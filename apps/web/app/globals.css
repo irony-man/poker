@@ -157,9 +157,31 @@ body > * {
   color: rgb(var(--text-primary));
 }
 
-.lobby-sidebar {
+.lobby-sidebar,
+.lobby-appbar {
   background-color: rgb(var(--bg-chrome));
+  background-image: linear-gradient(
+    180deg,
+    rgb(var(--chrome-top)) 0%,
+    rgb(var(--bg-chrome)) 40%,
+    rgb(var(--chrome-bottom)) 100%
+  );
   color: rgb(var(--on-chrome));
+}
+
+.lobby-appbar {
+  background-image: linear-gradient(180deg, rgb(var(--chrome-top)), rgb(var(--bg-chrome)));
+}
+
+/* Mobile tab bar: white paper with a hairline, same in every look. */
+.lobby-tabbar {
+  background-color: rgb(var(--bar));
+  border-top: 1px solid rgb(var(--line));
+  color: rgb(var(--text-primary));
+}
+
+html[data-ui-theme='v2'] .lobby-tabbar {
+  border-top: 3px solid rgb(var(--arcade-ink));
 }
 
 .lobby-main {
@@ -311,32 +333,34 @@ body > * {
 
 .lobby-shell .btn-primary,
 .lobby-paper .btn-primary {
-  border-color: rgb(var(--sidebar) / 0.35);
-  background-image: linear-gradient(
-    to bottom,
-    rgb(52 18 82),
-    rgb(var(--sidebar))
-  );
-  color: rgb(var(--on-chrome));
-  box-shadow: 0 8px 20px rgb(var(--sidebar) / 0.22);
+  background-image: none;
+  background-color: rgb(var(--brass));
+  border-color: rgb(var(--accent-shadow) / 0.6);
+  color: rgb(var(--accent-ink));
+  box-shadow: 0 2px 0 rgb(var(--accent-shadow) / 0.55);
 }
 
-.lobby-shell .btn-primary:hover,
-.lobby-paper .btn-primary:hover {
-  filter: brightness(1.08);
+.lobby-shell .btn-primary:hover:not(:disabled),
+.lobby-paper .btn-primary:hover:not(:disabled) {
+  filter: none;
+  background-color: rgb(var(--brass-light));
 }
 
 .lobby-shell .btn-ghost,
-.lobby-paper .btn-ghost {
-  border-color: rgb(var(--sidebar) / 0.22);
-  background-color: rgb(var(--bg-page) / 0.65);
+.lobby-paper .btn-ghost,
+.lobby-shell .btn-secondary,
+.lobby-paper .btn-secondary {
+  border-color: rgb(var(--line-strong) / 0.45);
+  background-color: transparent;
   color: rgb(var(--text-primary));
 }
 
 .lobby-shell .btn-ghost:hover,
-.lobby-paper .btn-ghost:hover {
-  border-color: rgb(var(--sidebar) / 0.4);
-  background-color: rgb(var(--sidebar) / 0.06);
+.lobby-paper .btn-ghost:hover,
+.lobby-shell .btn-secondary:hover,
+.lobby-paper .btn-secondary:hover {
+  border-color: rgb(var(--line-strong) / 0.8);
+  background-color: rgb(var(--text-primary) / 0.05);
 }
 
 .lobby-shell .field-select,
@@ -481,15 +505,25 @@ body > * {
     @apply cursor-not-allowed opacity-40;
   }
 
-  /* Match lobby primary CTAs: purple fill, mushroom type. */
+  /*
+   * Primary CTA (redesign): gold/brass fill, ink label, sentence case, ~10px radius,
+   * room for a leading icon. Arcade swaps to a dark ink fill (gold on sunflower fails).
+   */
   .btn-primary {
-    @apply rounded-md border bg-gradient-to-b from-[#341252] to-sidebar px-4 py-2.5 font-display font-bold uppercase tracking-wider shadow-glow transition hover:brightness-110 disabled:opacity-50;
-    border-color: rgb(var(--border-subtle) / 0.2);
-    color: rgb(var(--on-chrome));
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+    background-color: rgb(var(--brass));
+    border-color: rgb(var(--accent-shadow) / 0.6);
+    color: rgb(var(--accent-ink));
+    box-shadow: 0 2px 0 rgb(var(--accent-shadow) / 0.55);
   }
 
+  .btn-primary:hover:not(:disabled) {
+    background-color: rgb(var(--brass-light));
+  }
+
+  /* Secondary / ghost: outline + icon, sentence case. */
   .btn-ghost {
-    @apply rounded-md border px-4 py-2.5 font-display font-semibold uppercase tracking-wider transition disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50;
     border-color: rgb(var(--border-subtle) / 0.25);
     background-color: rgb(var(--bg-raised) / 0.8);
     color: rgb(var(--on-chrome));
@@ -501,12 +535,12 @@ body > * {
   }
 
   .btn-danger {
-    @apply rounded-md border border-danger/40 bg-gradient-to-b from-danger to-[#7c2119] py-3 font-display font-bold uppercase tracking-wider transition hover:brightness-110;
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border border-danger/40 bg-gradient-to-b from-danger to-[#7c2119] py-3 text-sm font-semibold transition hover:brightness-110;
     color: rgb(var(--on-chrome));
   }
 
   .btn-secondary {
-    @apply rounded-md border py-3 font-display font-bold uppercase tracking-wider transition;
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border py-3 text-sm font-semibold transition;
     border-color: rgb(var(--border-subtle) / 0.2);
     background-color: rgb(var(--bg-raised));
     color: rgb(var(--on-chrome));
@@ -518,7 +552,7 @@ body > * {
   }
 
   .btn-pill {
-    @apply inline-flex items-center justify-center rounded-full border border-sidebar/30 bg-transparent px-4 py-2 text-xs font-display font-bold uppercase tracking-wider text-sidebar transition hover:border-sidebar hover:bg-sidebar/5 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full border border-sidebar/30 bg-transparent px-4 py-2 text-xs font-semibold text-sidebar transition hover:border-sidebar hover:bg-sidebar/5 disabled:opacity-50;
   }
 
   /* Darkened from --positive so white text stays readable (about 4.6:1). */
@@ -537,7 +571,7 @@ body > * {
   }
 
   .btn-soft {
-    @apply inline-flex items-center justify-center rounded border border-sidebar/20 bg-white px-2 font-display font-bold uppercase tracking-wide text-sidebar shadow-[0_2px_8px_rgb(29_4_50/0.06)] transition hover:bg-sidebar/5 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-sidebar/20 bg-white px-2 font-semibold text-sidebar shadow-[0_2px_8px_rgb(29_4_50/0.06)] transition hover:bg-sidebar/5 disabled:opacity-50;
   }
 
   .btn-soft:hover {
@@ -545,7 +579,7 @@ body > * {
   }
 
   .btn-segment {
-    @apply min-h-9 min-w-0 flex-1 px-3 py-2 text-xs font-display font-bold uppercase tracking-wide;
+    @apply min-h-9 min-w-0 flex-1 px-3 py-2 text-xs font-semibold;
   }
 
   .status-chip {
@@ -962,21 +996,22 @@ body > * {
     color-scheme: light;
   }
 
+  /* —— Shell: sidebar (desktop) —— */
   .sidebar-rail {
-    @apply hidden h-full min-h-0 md:flex md:w-60 md:shrink-0 md:flex-col;
+    @apply hidden h-full min-h-0 md:flex md:shrink-0 md:flex-col;
+    width: var(--shell-sidebar-w);
   }
 
   .sidebar-brand {
-    @apply block shrink-0 px-4 pb-2 pt-5 transition hover:opacity-90;
+    @apply block shrink-0 transition hover:opacity-90;
   }
 
   .sidebar-footer {
-    @apply mt-auto border-t px-3 py-3;
-    border-color: rgb(var(--border-subtle) / 0.1);
+    @apply mt-auto flex flex-col gap-2 px-4 pb-4 pt-3;
   }
 
   .sidebar-footer-link {
-    @apply block rounded-lg px-3 py-2 text-center text-xs font-display font-semibold uppercase tracking-[0.14em] transition;
+    @apply block rounded-[10px] px-3 py-2 text-center text-sm font-semibold transition;
     color: rgb(var(--on-chrome) / 0.92);
   }
 
@@ -985,13 +1020,189 @@ body > * {
     background-color: rgb(var(--on-chrome) / 0.08);
   }
 
+  /* 40px row, 20px icon, 14px sentence-case label (ds sidebar navigation). */
   .nav-sidebar-item {
-    @apply rounded-md px-3 py-2.5 text-left text-sm font-display font-semibold uppercase tracking-[0.12em] transition;
+    @apply relative flex min-h-10 items-center gap-3 rounded-[10px] px-3 text-left text-sm font-medium transition;
+    color: rgb(var(--on-chrome) / 0.78);
+  }
+
+  .nav-sidebar-item:hover {
+    color: rgb(var(--on-chrome));
+    background-color: rgb(var(--on-chrome) / 0.06);
+  }
+
+  .nav-sidebar-item-active,
+  .nav-sidebar-item-active:hover {
+    @apply font-semibold;
+    color: rgb(var(--on-chrome));
+    background-color: rgb(var(--on-chrome) / 0.1);
+  }
+
+  /* Gold marker hugging the rail edge (16px gutter). */
+  .nav-sidebar-item-active::before {
+    content: '';
+    position: absolute;
+    left: -1rem;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 4px;
+    border-radius: 0 4px 4px 0;
+    background-color: rgb(var(--brass));
+  }
+
+  .nav-sidebar-sub {
+    @apply min-h-[34px] text-[13px];
+  }
+
+  .nav-sidebar-sub.nav-sidebar-item-active::before {
+    display: none;
   }
 
   .sidebar-nav-kicker {
-    @apply px-3 pb-1.5 text-[11px] font-display font-semibold uppercase tracking-[0.16em];
-    color: rgb(var(--on-chrome) / 0.9);
+    @apply px-3 pb-1.5 text-xs font-semibold uppercase tracking-[0.08em];
+    color: rgb(var(--on-chrome) / 0.6);
+  }
+
+  .sidebar-icon-btn {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition;
+    background-color: rgb(var(--on-chrome) / 0.06);
+    color: rgb(var(--on-chrome) / 0.8);
+  }
+
+  .sidebar-icon-btn:hover {
+    background-color: rgb(var(--on-chrome) / 0.12);
+    color: rgb(var(--on-chrome));
+  }
+
+  /* Profile chip (avatar + name + balances) and the signed-out invite card. */
+  .sidebar-card {
+    @apply flex flex-col gap-3 rounded-2xl border p-3 transition;
+    background-color: rgb(var(--on-chrome) / 0.07);
+    border-color: rgb(var(--on-chrome) / 0.1);
+  }
+
+  .sidebar-card-active {
+    border-color: rgb(var(--brass) / 0.6);
+  }
+
+  .sidebar-card-guest {
+    border-color: rgb(var(--brass) / 0.35);
+  }
+
+  /* Dark inset balance cell (chips / Whuffies) in the sidebar profile chip. */
+  .wallet-cell {
+    @apply flex min-w-0 flex-1 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-2.5 py-1.5 text-[13px] font-semibold tabular-nums;
+    background-color: rgb(0 0 0 / 0.22);
+    color: rgb(var(--on-chrome));
+  }
+
+  /* Mobile app bar balance pill. */
+  .wallet-pill {
+    @apply inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold tabular-nums transition;
+    background-color: rgb(var(--on-chrome) / 0.1);
+    color: rgb(var(--on-chrome));
+  }
+
+  .wallet-pill:hover {
+    background-color: rgb(var(--on-chrome) / 0.16);
+  }
+
+  .wallet-pill-divider {
+    @apply mx-0.5 h-4 w-px;
+    background-color: rgb(var(--on-chrome) / 0.25);
+  }
+
+  /* Accent (gold) CTA — the single most important action on a view. */
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 text-[15px] font-semibold transition;
+    min-height: 2.75rem;
+    background-color: rgb(var(--brass));
+    color: rgb(var(--accent-ink));
+    box-shadow: 0 3px 0 rgb(var(--accent-shadow));
+  }
+
+  .btn-accent:hover {
+    background-color: rgb(var(--brass-light));
+  }
+
+  /* Count + NEW badges (red-500, at least 12px). */
+  .badge-notify {
+    @apply inline-flex h-5 min-w-5 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-xs font-bold leading-none tabular-nums;
+    background-color: rgb(var(--notify));
+    color: rgb(255 255 255);
+  }
+
+  .badge-new {
+    @apply inline-flex h-5 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-[7px] text-xs font-bold uppercase leading-none tracking-[0.06em];
+    background-color: rgb(var(--notify));
+    color: rgb(255 255 255);
+  }
+
+  /* —— Shell: mobile tab bar —— */
+  .tabbar-item {
+    @apply relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition;
+    color: rgb(var(--text-subtle));
+  }
+
+  .tabbar-item:hover,
+  .tabbar-item-active {
+    color: rgb(var(--text-primary));
+  }
+
+  .tabbar-icon {
+    @apply relative flex h-[30px] w-14 items-center justify-center rounded-full transition;
+  }
+
+  .tabbar-item-active .tabbar-icon {
+    background-color: rgb(var(--brand-soft));
+  }
+
+  /* —— Shell: bottom sheet (More menu) —— */
+  .lobby-sheet {
+    background-color: rgb(var(--bg-panel));
+    color: rgb(var(--text-primary));
+    box-shadow: var(--shadow-lift);
+  }
+
+  .sheet-card {
+    @apply rounded-[18px] border;
+    background-color: rgb(var(--bar));
+    border-color: rgb(var(--line));
+    box-shadow: var(--shadow-soft);
+  }
+
+  .sheet-row {
+    @apply flex min-h-[60px] items-center gap-3 px-4 py-2 transition;
+  }
+
+  .sheet-row + .sheet-row {
+    border-top: 1px solid rgb(var(--line));
+  }
+
+  .sheet-row:hover {
+    background-color: rgb(var(--brand-soft) / 0.5);
+  }
+
+  .sheet-icon-tile {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-xl;
+    background-color: rgb(var(--brand-soft));
+    color: rgb(var(--brand-hover));
+  }
+
+  .btn-sheet {
+    @apply inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-[14px] border px-4 text-base font-semibold transition;
+    background-color: rgb(var(--bar));
+    border-color: rgb(var(--line-strong));
+    color: rgb(var(--text-primary));
+  }
+
+  .btn-sheet:hover {
+    background-color: rgb(var(--brand-soft) / 0.5);
+  }
+
+  .btn-sheet-danger {
+    border-color: rgb(var(--danger) / 0.4);
+    color: rgb(var(--danger));
   }
 
   .menu-item-dark {
@@ -1020,7 +1231,7 @@ body > * {
   }
 
   .presence-dot {
-    @apply absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-sidebar bg-positive;
+    @apply absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-chrome bg-positive;
   }
 
   .admin-empty {
@@ -1534,44 +1745,28 @@ html[data-ui-theme='v2'] body,
 html[data-ui-theme='v2'] .lobby-shell,
 html[data-ui-theme='v2'] .lobby-main,
 html[data-ui-theme='v2'] .play-shell {
+  /* Flat sunflower ground (redesign dropped the 24px grid). */
   background-color: rgb(var(--bg-page));
-  background-image:
-    linear-gradient(to right, rgb(0 0 0 / 0.07) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(0 0 0 / 0.07) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-image: none;
 }
 
-html[data-ui-theme='v2'] .lobby-sidebar {
-  color: #fff;
-  border-right: 3px solid #000;
-  box-shadow: 4px 0 0 0 #000;
+/* Shell chrome (sidebar, app bar, tab bar) is identical across looks — see .lobby-sidebar. */
+
+html[data-ui-theme='v2'] .btn-accent {
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
 }
 
-html[data-ui-theme='v2'] .lobby-sidebar .sidebar-nav-kicker {
-  color: rgb(253 233 61);
-}
-
-html[data-ui-theme='v2'] .lobby-sidebar .nav-sidebar-item {
-  color: rgb(255 255 255 / 0.9);
-}
-
-html[data-ui-theme='v2'] .lobby-sidebar .nav-sidebar-item:hover {
-  background-color: rgb(255 255 255 / 0.12);
-  color: #fff;
-}
-
-html[data-ui-theme='v2'] .lobby-sidebar .nav-sidebar-item-active {
-  background-color: rgb(253 233 61);
-  color: #1a1028;
-  border: 2px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+html[data-ui-theme='v2'] .lobby-sheet .sheet-card {
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 4px 4px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .hud-panel {
   overflow: visible;
-  border: 3px solid #000;
+  border: 3px solid rgb(var(--arcade-ink));
   background-color: rgb(var(--bg-panel) / 0.95);
-  box-shadow: 4px 4px 0 0 #000;
+  box-shadow: 4px 4px 0 0 rgb(var(--arcade-ink));
   backdrop-filter: none;
   border-radius: var(--radius-lg);
 }
@@ -1583,29 +1778,29 @@ html[data-ui-theme='v2'] .hud-panel::before {
 html[data-ui-theme='v2'] .lobby-shell .hud-panel {
   background-color: #fff;
   color: rgb(var(--text-primary));
-  box-shadow: 4px 4px 0 0 #000;
+  box-shadow: 4px 4px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .lobby-shell .hud-panel .surface-card,
 html[data-ui-theme='v2'] .lobby-shell .hud-panel .surface-card-lg {
   background-color: rgb(var(--bg-raised));
-  border: 3px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .surface-card,
 html[data-ui-theme='v2'] .surface-card-lg {
-  border: 3px solid #000;
+  border: 3px solid rgb(var(--arcade-ink));
   background-color: #fff;
-  box-shadow: 4px 4px 0 0 #000;
+  box-shadow: 6px 6px 0 0 rgb(var(--arcade-ink));
   border-radius: var(--radius-xl);
 }
 
 html[data-ui-theme='v2'] .surface-row,
 html[data-ui-theme='v2'] .surface-empty,
 html[data-ui-theme='v2'] .surface-empty-lg {
-  border: 2px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 2px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .btn-primary,
@@ -1613,8 +1808,8 @@ html[data-ui-theme='v2'] .lobby-shell .btn-primary {
   background-image: none;
   background-color: rgb(var(--sidebar));
   color: #fff;
-  border: 3px solid #000;
-  box-shadow: 4px 4px 0 0 #000;
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 4px 4px 0 0 rgb(var(--arcade-ink));
   border-radius: var(--radius-md);
   filter: none;
 }
@@ -1639,8 +1834,8 @@ html[data-ui-theme='v2'] .lobby-shell .btn-primary:disabled:hover {
 html[data-ui-theme='v2'] .btn-ghost,
 html[data-ui-theme='v2'] .lobby-shell .btn-ghost,
 html[data-ui-theme='v2'] .play-shell .btn-ghost {
-  border: 3px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
   background-color: #fff;
   color: rgb(var(--text-primary));
 }
@@ -1648,13 +1843,13 @@ html[data-ui-theme='v2'] .play-shell .btn-ghost {
 html[data-ui-theme='v2'] .btn-soft,
 html[data-ui-theme='v2'] .btn-secondary,
 html[data-ui-theme='v2'] .btn-pill {
-  border: 3px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .btn-positive {
-  border: 3px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
   border-radius: var(--radius-md);
 }
 
@@ -1662,22 +1857,22 @@ html[data-ui-theme='v2'] .hud-input,
 html[data-ui-theme='v2'] .lobby-shell .hud-input,
 html[data-ui-theme='v2'] .field-select,
 html[data-ui-theme='v2'] .lobby-shell .field-select {
-  border: 3px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
   border-radius: var(--radius-sm);
 }
 
 html[data-ui-theme='v2'] .choice-chip,
 html[data-ui-theme='v2'] .lobby-shell .choice-chip {
-  border: 2px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 2px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .choice-chip-selected,
 html[data-ui-theme='v2'] .lobby-shell .choice-chip-selected {
   background-color: rgb(var(--sidebar));
   color: #fff;
-  border-color: #000;
+  border-color: rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .choice-chip-selected .text-muted,
@@ -1687,13 +1882,13 @@ html[data-ui-theme='v2'] .lobby-shell .choice-chip-selected .text-muted {
 
 html[data-ui-theme='v2'] .status-chip,
 html[data-ui-theme='v2'] .lobby-shell .status-chip {
-  border: 2px solid #000;
-  box-shadow: 2px 2px 0 0 #000;
+  border: 2px solid rgb(var(--arcade-ink));
+  box-shadow: 2px 2px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .notice {
-  border: 2px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 2px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .notice-positive {
@@ -1710,19 +1905,19 @@ html[data-ui-theme='v2'] .notice-info {
 
 html[data-ui-theme='v2'] .play-chrome-control,
 html[data-ui-theme='v2'] .play-chrome-control-icon {
-  border: 2px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 2px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .play-chrome-control-active {
   background-color: rgb(var(--sidebar));
   color: #fff;
-  border-color: #000;
+  border-color: rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .play-chrome-leave {
-  border: 3px solid #000;
-  box-shadow: 3px 3px 0 0 #000;
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
 }
 
 /* —— Glass (v3) —— */
@@ -1732,10 +1927,13 @@ html[data-ui-theme='v3'] .lobby-shell,
 html[data-ui-theme='v3'] .lobby-main,
 html[data-ui-theme='v3'] .play-shell {
   background-color: rgb(var(--bg-page));
-  background-image:
-    radial-gradient(ellipse at 16% -8%, rgb(168 100 255 / 0.45), transparent 52%),
-    radial-gradient(ellipse at 92% 10%, rgb(80 200 220 / 0.28), transparent 46%),
-    radial-gradient(ellipse at 50% 112%, rgb(200 80 180 / 0.22), transparent 52%);
+  background-image: radial-gradient(
+    circle at 15% 0%,
+    rgb(var(--glass-wash-top)) 0%,
+    rgb(var(--bg-page)) 45%,
+    rgb(var(--glass-wash-bottom)) 100%
+  );
+  background-attachment: fixed;
 }
 
 html[data-ui-theme='v3'] .lobby-page-intro > header .link-sidebar,
@@ -1743,34 +1941,7 @@ html[data-ui-theme='v3'] .lobby-main .link-auth-footer {
   color: rgb(var(--glass-highlight));
 }
 
-html[data-ui-theme='v3'] .lobby-sidebar {
-  background-color: rgb(var(--ink-panel) / 0.38);
-  backdrop-filter: blur(28px) saturate(1.45);
-  -webkit-backdrop-filter: blur(28px) saturate(1.45);
-  border-right: 1px solid rgb(80 200 220 / 0.22);
-  box-shadow: 0 1px 0 0 rgb(var(--glass-highlight) / 0.28) inset;
-  color: #fff;
-}
-
-html[data-ui-theme='v3'] .lobby-sidebar .sidebar-nav-kicker {
-  color: rgb(var(--on-chrome) / 0.88);
-}
-
-html[data-ui-theme='v3'] .lobby-sidebar .nav-sidebar-item {
-  color: rgb(255 255 255 / 0.92);
-}
-
-html[data-ui-theme='v3'] .lobby-sidebar .nav-sidebar-item:hover {
-  background-color: rgb(255 255 255 / 0.12);
-  color: #fff;
-}
-
-html[data-ui-theme='v3'] .lobby-sidebar .nav-sidebar-item-active {
-  background-color: rgb(var(--glass-fill) / 0.18);
-  color: #fff;
-  border: 1px solid rgb(var(--glass-highlight) / 0.4);
-  box-shadow: 0 1px 0 0 rgb(var(--glass-highlight) / 0.45) inset;
-}
+/* Glass keeps the opaque aubergine shell (sidebar / app bar) from the base rules. */
 
 html[data-ui-theme='v3'] .hud-panel {
   overflow: hidden;
@@ -1792,17 +1963,17 @@ html[data-ui-theme='v3'] .hud-panel::before {
 }
 
 html[data-ui-theme='v3'] .lobby-shell .hud-panel {
-  background-color: rgb(var(--glass-fill) / 0.72);
-  border-color: rgb(var(--glass-stroke) / 0.55);
+  background-color: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.18);
   color: rgb(var(--text-primary));
 }
 
 html[data-ui-theme='v3'] .surface-card,
 html[data-ui-theme='v3'] .surface-card-lg,
 html[data-ui-theme='v3'] .surface-modal {
-  border: 1px solid rgb(var(--glass-stroke) / 0.5);
-  background-color: rgb(var(--glass-fill) / 0.72);
-  box-shadow: var(--shadow-panel);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background-color: rgb(255 255 255 / 0.08);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   border-radius: var(--radius-xl);
@@ -1822,14 +1993,14 @@ html[data-ui-theme='v3'] .surface-row,
 html[data-ui-theme='v3'] .surface-empty,
 html[data-ui-theme='v3'] .surface-empty-lg,
 html[data-ui-theme='v3'] .surface-list {
-  border-color: rgb(var(--glass-stroke) / 0.4);
-  background-color: rgb(var(--glass-fill) / 0.62);
+  border-color: rgb(255 255 255 / 0.14);
+  background-color: rgb(255 255 255 / 0.06);
   backdrop-filter: blur(20px) saturate(1.3);
   -webkit-backdrop-filter: blur(20px) saturate(1.3);
 }
 
 html[data-ui-theme='v3'] .glass-sheet {
-  background-color: rgb(var(--glass-fill) / 0.66);
+  background-color: rgb(43 11 74 / 0.72);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   border-color: rgb(var(--glass-stroke) / 0.45);
@@ -1973,13 +2144,12 @@ html[data-ui-theme='v3'] .recent-chat-ticker {
 
 html[data-ui-theme='v3'] .btn-primary,
 html[data-ui-theme='v3'] .lobby-shell .btn-primary {
+  /* Glass primary = the shared gold CTA (ink on gold ≈ 10:1); no lilac/white. */
   background-image: none;
-  background-color: rgb(var(--sidebar) / 0.7);
-  color: #fff;
-  border: 1px solid rgb(var(--glass-highlight) / 0.4);
-  box-shadow:
-    0 1px 0 0 rgb(var(--glass-highlight) / 0.5) inset,
-    0 8px 22px rgb(96 64 168 / 0.32);
+  background-color: rgb(var(--brass));
+  color: rgb(var(--accent-ink));
+  border: 1px solid rgb(var(--accent-shadow) / 0.6);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.28);
   backdrop-filter: blur(12px) saturate(1.3);
   -webkit-backdrop-filter: blur(12px) saturate(1.3);
   border-radius: var(--radius-md);
@@ -1989,16 +2159,16 @@ html[data-ui-theme='v3'] .lobby-shell .btn-primary {
 html[data-ui-theme='v3'] .btn-primary:hover,
 html[data-ui-theme='v3'] .lobby-shell .btn-primary:hover {
   filter: none;
-  background-color: rgb(var(--ink-raised) / 0.78);
+  background-color: rgb(var(--brass-light));
 }
 
 html[data-ui-theme='v3'] .btn-ghost,
 html[data-ui-theme='v3'] .lobby-shell .btn-ghost,
 html[data-ui-theme='v3'] .play-shell .btn-ghost {
-  border: 1px solid rgb(var(--glass-stroke) / 0.45);
-  background-color: rgb(var(--glass-fill) / 0.55);
-  /* Inherit context --text-primary (dark in frost panels; set dark below for page ground). */
-  color: rgb(var(--text-primary));
+  border: 1px solid rgb(255 255 255 / 0.35);
+  background-color: rgb(255 255 255 / 0.1);
+  /* Light glyphs everywhere in Glass (dark frost cards + dusk page ground). */
+  color: rgb(255 255 255);
   box-shadow: 0 1px 0 0 rgb(var(--glass-highlight) / 0.4) inset;
   backdrop-filter: blur(12px) saturate(1.25);
   -webkit-backdrop-filter: blur(12px) saturate(1.25);
@@ -2011,7 +2181,7 @@ html[data-ui-theme='v3'] .play-shell .btn-ghost {
 html[data-ui-theme='v3'] .lobby-main > :not(.hud-panel) .btn-ghost,
 html[data-ui-theme='v3'] .lobby-page-intro .btn-ghost,
 html[data-ui-theme='v3'] .lobby-main .btn-ghost {
-  color: rgb(22 12 40);
+  color: rgb(255 255 255);
 }
 
 html[data-ui-theme='v3'] .lobby-shell .hud-panel .btn-ghost,
@@ -2024,8 +2194,9 @@ html[data-ui-theme='v3'] .glass-sheet .btn-ghost {
 html[data-ui-theme='v3'] .btn-soft,
 html[data-ui-theme='v3'] .btn-secondary,
 html[data-ui-theme='v3'] .btn-pill {
-  border-color: rgb(var(--glass-stroke) / 0.42);
-  background-color: rgb(var(--glass-fill) / 0.55);
+  border-color: rgb(255 255 255 / 0.35);
+  background-color: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255);
   box-shadow: 0 1px 0 0 rgb(var(--glass-highlight) / 0.4) inset;
   backdrop-filter: blur(12px) saturate(1.25);
   -webkit-backdrop-filter: blur(12px) saturate(1.25);
@@ -2035,44 +2206,46 @@ html[data-ui-theme='v3'] .hud-input,
 html[data-ui-theme='v3'] .lobby-shell .hud-input,
 html[data-ui-theme='v3'] .field-select,
 html[data-ui-theme='v3'] .lobby-shell .field-select {
-  border-color: rgb(var(--glass-stroke) / 0.42);
-  background-color: rgb(var(--glass-fill) / 0.62);
-  box-shadow: 0 1px 0 0 rgb(var(--glass-highlight) / 0.35) inset;
+  border-color: rgb(255 255 255 / 0.28);
+  background-color: rgb(255 255 255 / 0.08);
+  box-shadow: none;
   backdrop-filter: blur(12px) saturate(1.2);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
   border-radius: var(--radius-sm);
-  /* Frost fill is paper-light — force dark ink even on dusk page ground. */
-  --text-primary: 22 12 40;
-  --text-muted: 58 40 82;
-  color: rgb(22 12 40);
+  /* Dark frost field — light glyphs. */
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  color: rgb(255 255 255);
+  color-scheme: dark;
 }
 
 html[data-ui-theme='v3'] .lobby-shell .hud-input::placeholder,
 html[data-ui-theme='v3'] .hud-input::placeholder {
-  color: rgb(58 40 82 / 0.72);
+  color: rgb(255 255 255 / 0.62);
 }
 
 html[data-ui-theme='v3'] .lobby-shell .field-select option {
-  background-color: rgb(255 252 250);
-  color: rgb(22 12 40);
+  background-color: rgb(43 11 74);
+  color: rgb(255 255 255);
 }
 
 html[data-ui-theme='v3'] .choice-chip,
 html[data-ui-theme='v3'] .lobby-shell .choice-chip {
-  border-color: rgb(var(--glass-stroke) / 0.4);
-  background-color: rgb(var(--glass-fill) / 0.55);
+  border-color: rgb(255 255 255 / 0.28);
+  background-color: rgb(255 255 255 / 0.08);
   backdrop-filter: blur(12px) saturate(1.2);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
-  --text-primary: 22 12 40;
-  --text-muted: 58 40 82;
-  color: rgb(22 12 40);
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  color: rgb(255 255 255);
 }
 
 html[data-ui-theme='v3'] .choice-chip-selected,
 html[data-ui-theme='v3'] .lobby-shell .choice-chip-selected {
-  background-color: rgb(var(--sidebar));
+  /* Redesign option card "on": gold wash + gold stroke. */
+  background-color: rgb(232 193 90 / 0.16);
   color: #fff;
-  border-color: rgb(var(--glass-highlight) / 0.5);
+  border-color: rgb(232 193 90);
 }
 
 html[data-ui-theme='v3'] .choice-chip-selected .text-muted,
@@ -2083,8 +2256,8 @@ html[data-ui-theme='v3'] .lobby-shell .choice-chip-selected .text-muted,
 
 html[data-ui-theme='v3'] .status-chip,
 html[data-ui-theme='v3'] .lobby-shell .status-chip {
-  border-color: rgb(var(--glass-stroke) / 0.4);
-  background-color: rgb(var(--glass-fill) / 0.5);
+  border-color: rgb(255 255 255 / 0.18);
+  background-color: rgb(255 255 255 / 0.14);
   backdrop-filter: blur(10px) saturate(1.2);
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
 }
@@ -2130,4 +2303,23 @@ html[data-ui-theme='v3'] .table-felt {
 
 html[data-ui-theme='v3'] .table-felt::after {
   opacity: 0.35;
+}
+
+/* Toast + social popup card: paper in Classic / Arcade, dark frost in Glass (white glyphs). */
+.notify-card {
+  background-color: rgb(255 252 250 / 0.97);
+}
+
+/* Secondary action inside the card = outline (Glass / Arcade button rules still win). */
+.notify-card .btn-ghost {
+  background-color: transparent;
+  border-color: rgb(var(--line-strong) / 0.45);
+  color: rgb(var(--text-primary));
+}
+
+html[data-ui-theme='v3'] .notify-card {
+  background-color: rgb(43 11 74 / 0.94);
+  border-color: rgb(255 255 255 / 0.18);
+  /* Kicker labels use text-sidebar/70: lift to the Glass lavender on dark frost. */
+  --sidebar: 216 196 255;
 }

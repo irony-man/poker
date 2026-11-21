@@ -25,6 +25,16 @@ export default {
         /** Border pigment — `border-subtle/15`, `border-strong`. */
         subtle: token('border-subtle'),
         strong: token('border-strong'),
+        /** Redesign shell tokens — captions, hairlines, soft brand wash, badges. */
+        caption: token('text-subtle'),
+        line: {
+          DEFAULT: token('line'),
+          strong: token('line-strong'),
+        },
+        'brand-soft': token('brand-soft'),
+        'brand-hover': token('brand-hover'),
+        notify: token('notify'),
+        bar: token('bar'),
 
         /** Brand / domain (felt, money, status, cards) + migration aliases */
         ink: {
@@ -96,6 +106,10 @@ export default {
         /** Prefixed to avoid clashing with semantic colors `panel` / `raised`. */
         'elev-panel': 'var(--shadow-panel)',
         'elev-raised': 'var(--shadow-raised)',
+        /** Paper elevation (ds shadow sm / md / lg) — hard offsets in Arcade. */
+        'elev-sm': 'var(--shadow-soft)',
+        'elev-md': 'var(--shadow-float)',
+        'elev-lg': 'var(--shadow-lift)',
         glow: 'var(--shadow-glow)',
         card: 'var(--shadow-card)',
         felt: 'inset 0 0 120px rgb(8 2 16 / 0.5), 0 12px 36px rgb(29 4 50 / 0.2)',

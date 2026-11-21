@@ -247,10 +247,10 @@ export function OnlineFriendsStrip({
       className={`flex items-center gap-2 overflow-x-auto overscroll-contain py-1 ${className}`.trim()}
       aria-label={`${online.length} online friend${online.length === 1 ? '' : 's'}`}
     >
-      <span className="shrink-0 text-[10px] font-display font-bold uppercase tracking-[0.14em] text-on-chrome/80">
-        Online
+      <span className="shrink-0 text-xs font-semibold text-on-chrome/70">
+        Online · {online.length}
       </span>
-      <ul className="flex items-center gap-1.5">
+      <ul className="flex items-center gap-1">
         {online.map((f) => (
           <li key={f.userId} className="shrink-0">
             <Link
@@ -262,7 +262,7 @@ export function OnlineFriendsStrip({
                 userId={f.userId}
                 avatarId={f.avatarId}
                 avatarUrl={f.avatarUrl}
-                size={28}
+                size={26}
                 title={f.name}
               />
               <span

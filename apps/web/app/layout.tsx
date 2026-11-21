@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { GoogleAnalytics } from '@next/third-parties/google';
-import { Inter } from 'next/font/google';
+import { Inter, Outfit } from 'next/font/google';
 import './globals.css';
 import { AppChrome } from '@/components/AppChrome';
 import {
@@ -13,6 +13,8 @@ import {
 } from '@/lib/site';
 
 const body = Inter({ subsets: ['latin'], variable: '--font-body', display: 'swap' });
+/** Display face from the redesign (headings, buttons); theme.css reads --font-outfit. */
+const display = Outfit({ subsets: ['latin'], variable: '--font-outfit', display: 'swap' });
 
 const verification = siteVerification();
 
@@ -93,7 +95,7 @@ const gaId = gaMeasurementId();
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`h-full ${body.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`h-full ${body.variable} ${display.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

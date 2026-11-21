@@ -21,7 +21,7 @@ const sizes = {
   md: '',
   sm: 'min-h-9 px-3 py-2 text-xs',
   icon: 'inline-flex h-9 w-9 shrink-0 items-center justify-center p-0 rounded-xl',
-  compact: 'inline-flex items-center justify-center rounded py-2 text-xs',
+  compact: 'inline-flex items-center justify-center gap-1.5 rounded-[10px] py-2 text-xs',
 } as const;
 
 export type ButtonVariant = keyof typeof variants;

@@ -37,7 +37,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
       role={item.kind === 'error' ? 'alert' : 'status'}
       aria-live={item.kind === 'error' ? 'assertive' : 'polite'}
       aria-atomic="true"
-      className={`glass-sheet pointer-events-auto w-full max-w-[17.5rem] overflow-hidden rounded-xl border ${style.border} bg-[rgb(255_252_250_/0.97)] shadow-[0_10px_32px_rgb(29_4_50/0.24),0_1px_0_rgb(255_255_255/0.65)_inset] backdrop-blur-xl ${
+      className={`glass-sheet pointer-events-auto w-full max-w-[17.5rem] overflow-hidden rounded-xl border ${style.border} notify-card shadow-[0_10px_32px_rgb(29_4_50/0.24),0_1px_0_rgb(255_255_255/0.65)_inset] backdrop-blur-xl ${
         item.leaving ? 'app-toast-out' : 'app-toast-in'
       }`}
     >
@@ -82,7 +82,7 @@ export function ToastViewport() {
   // Portal to <body>: `body > *` gets z-index 1 in globals.css, which would
   // otherwise keep toasts under body-level modals like the friend invite dialogs.
   return createPortal(
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-[80] flex flex-col items-end gap-2 px-3 pt-[max(0.65rem,env(safe-area-inset-top))] sm:px-4 sm:pt-3">
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[80] flex flex-col items-end gap-2 px-3 pt-[calc(3.5rem+max(0.65rem,env(safe-area-inset-top)))] sm:px-4 md:pt-3">
       {items.map((item) => (
         <ToastCard key={item.id} item={item} onDismiss={() => dismiss(item.id)} />
       ))}

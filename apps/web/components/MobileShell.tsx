@@ -1,0 +1,353 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { LEGAL_DOC_PATHS } from '@poker/protocol';
+import { ChipsImage, CurrencyIcon } from '@/components/CurrencyIcon';
+import { OnlineFriendsStrip } from '@/components/OnlineFriends';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
+import { HowToPlayHelp } from '@/components/HowToPlayHelp';
+import { imageAssetUrl } from '@/lib/assets';
+import { authHref } from '@/lib/authRedirect';
+import { loadSavedAvatarId } from '@/lib/avatars';
+import { mobileOverflowNav, type MobileBottomIcon } from '@/lib/lobbyNav';
+import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
+import { useLobbyNav } from '@/lib/useLobbyNav';
+import { useSession } from '@/lib/store';
+
+/** More-sheet rows for lobby items that don't fit the tab bar (descriptions are generic, not data). */
+const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; title: string; sub: string }>> = {
+  public: { icon: 'public', title: 'Public tables', sub: 'Drop into an open table' },
+  offline: { icon: 'offline', title: 'Offline arena', sub: 'Practise against bots · no chips at risk' },
+  analysis: { icon: 'analysis', title: 'Hand analysis', sub: 'Review your tables and hands' },
+  chat: { icon: 'chat', title: 'Chat', sub: 'Ask the Pokr assistant' },
+};
+
+/** Chips | Whuffies pill for the mobile app bar. Hidden until /api/me has loaded balances. */
+function WalletPill() {
+  const chipBalance = useSession((s) => s.chipBalance);
+  const whuffieBalance = useSession((s) => s.whuffieBalance);
+  if (chipBalance == null) return null;
+  return (
+    <Link
+      href="/profile?tab=wallet"
+      className="wallet-pill"
+      aria-label={`Wallet: ${formatMoneyLabel(chipBalance)} chips${
+        whuffieBalance != null ? `, ${formatMoneyLabel(whuffieBalance)} Whuffies` : ''
+      }`}
+    >
+      <ChipsImage className="!h-4 !w-6 sm:!h-4" />
+      <span title={`${formatMoneyLabel(chipBalance)} chips`}>{formatCompactAmount(chipBalance)}</span>
+      {whuffieBalance != null ? (
+        <>
+          <span className="wallet-pill-divider" aria-hidden />
+          <CurrencyIcon size={14} className="text-on-chrome" />
+          <span title={`${formatMoneyLabel(whuffieBalance)} Whuffies`}>
+            {formatCompactAmount(whuffieBalance)}
+          </span>
+        </>
+      ) : null}
+    </Link>
+  );
+}
+
+function SheetRow({
+  href,
+  icon,
+  title,
+  sub,
+  badge,
+}: {
+  href: string;
+  icon: ShellIconName;
+  title: string;
+  sub: string;
+  badge?: ReactNode;
+}) {
+  return (
+    <Link href={href} className="sheet-row">
+      <span className="sheet-icon-tile">
+        <ShellIcon name={icon} size={22} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-base font-semibold leading-5">
+          {title}
+          {badge}
+        </span>
+        <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-muted">{sub}</span>
+      </span>
+      <ShellIcon name="chevron-right" size={18} className="shrink-0 text-muted" />
+    </Link>
+  );
+}
+
+/** Mobile "More" bottom sheet: profile + balances, overflow nav, settings, legal, sign out. */
+function MoreSheet({
+  open,
+  onClose,
+  signedIn,
+  displayName,
+  onLogout,
+  onHowToPlay,
+}: {
+  open: boolean;
+  onClose: () => void;
+  signedIn: boolean;
+  displayName: string | null;
+  onLogout: () => void;
+  /** Close the sheet and open the existing HowToPlayHelp panel. */
+  onHowToPlay: () => void;
+}) {
+  const pathname = usePathname();
+  const lobbyNav = useLobbyNav();
+  const userId = useSession((s) => s.userId);
+  const username = useSession((s) => s.username);
+  const avatarUrl = useSession((s) => s.avatarUrl);
+  const chipBalance = useSession((s) => s.chipBalance);
+  const whuffieBalance = useSession((s) => s.whuffieBalance);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const [avatarId, setAvatarId] = useState(0);
+  const handle = (username ?? displayName ?? '').trim();
+
+  useEffect(() => {
+    if (!open) return;
+    if (signedIn) setAvatarId(loadSavedAvatarId());
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose, signedIn]);
+
+  if (!open) return null;
+
+  const overflow = mobileOverflowNav(lobbyNav);
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col justify-end md:hidden">
+      <button
+        type="button"
+        className="absolute inset-0 bg-overlay/60"
+        aria-label="Close menu"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="more-sheet-title"
+        className="lobby-sheet relative flex max-h-[92dvh] flex-col overflow-y-auto overscroll-contain rounded-t-[28px] px-4 pb-6 pt-2"
+        style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+      >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong/50" aria-hidden />
+        <div className="mb-4 flex items-center justify-between">
+          <h2 id="more-sheet-title" className="font-display text-xl font-bold">
+            More
+          </h2>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-raised text-primary transition hover:bg-brand-soft"
+            aria-label="Close"
+          >
+            <ShellIcon name="close" size={20} />
+          </button>
+        </div>
+
+        {signedIn ? (
+          <div className="sheet-card mb-3 flex items-center gap-3 p-3">
+            <span className="relative shrink-0">
+              <PlayerAvatar avatarId={avatarId} avatarUrl={avatarUrl} userId={userId} size={44} title={handle || 'Player'} />
+              <span className="presence-dot border-white" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-base font-bold leading-5">{handle || 'Player'}</span>
+              <span className="mt-1 flex items-center gap-3 text-[13px] font-semibold tabular-nums text-muted">
+                <span className="inline-flex items-center gap-1">
+                  <ChipsImage className="!h-4 !w-6 sm:!h-4" />
+                  {chipBalance != null ? formatMoneyLabel(chipBalance) : '…'}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <CurrencyIcon size={13} />
+                  {whuffieBalance != null ? formatMoneyLabel(whuffieBalance) : '…'}
+                </span>
+              </span>
+            </span>
+            <Link href="/profile" className="text-[15px] font-semibold text-primary underline underline-offset-2">
+              View profile
+            </Link>
+          </div>
+        ) : (
+          <div className="sheet-card mb-3 flex flex-col gap-3 p-4">
+            <p className="text-base font-bold">Play free with friends</p>
+            <p className="text-sm text-muted">
+              Save chips, add friends and earn Whuffies with a free account.
+            </p>
+            <div className="flex gap-2">
+              <Link href={authHref('sign-up', pathname)} className="btn-accent flex-1">
+                Create account
+              </Link>
+              <Link href={authHref('sign-in', pathname)} className="btn-sheet">
+                Sign in
+              </Link>
+            </div>
+          </div>
+        )}
+
+        <div className="sheet-card mb-3 overflow-hidden">
+          {overflow.map((item) => {
+            const meta = OVERFLOW_META[item.id];
+            if (!meta) return null;
+            return (
+              <SheetRow
+                key={item.id}
+                href={item.href}
+                icon={meta.icon}
+                title={meta.title}
+                sub={meta.sub}
+              />
+            );
+          })}
+          <SheetRow
+            href="/courtpiece"
+            icon="cards"
+            title="Court Piece"
+            sub="4-player team trick-taking · Rang"
+          />
+          {signedIn ? (
+            <SheetRow
+              href="/profile?tab=theme"
+              icon="palette"
+              title="Theme & sounds"
+              sub="App look, table felt, cards and sound"
+            />
+          ) : null}
+        </div>
+
+        <div className="sheet-card mb-3 overflow-hidden">
+          <button type="button" className="sheet-row w-full text-left" onClick={onHowToPlay}>
+            <span className="sheet-icon-tile">
+              <ShellIcon name="help" size={22} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-base font-semibold leading-5">How to play</span>
+              <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-muted">
+                Hand rankings, betting rounds
+              </span>
+            </span>
+            <ShellIcon name="chevron-right" size={18} className="shrink-0 text-muted" />
+          </button>
+        </div>
+
+        <div className="mb-3 flex gap-3">
+          <Link href={LEGAL_DOC_PATHS.privacy} className="btn-sheet">
+            <ShellIcon name="shield" size={18} />
+            Privacy
+          </Link>
+          <Link href={LEGAL_DOC_PATHS.terms} className="btn-sheet">
+            <ShellIcon name="file" size={18} />
+            Terms
+          </Link>
+        </div>
+        {signedIn ? (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onLogout();
+            }}
+            className="btn-sheet btn-sheet-danger w-full flex-none"
+          >
+            <ShellIcon name="logout" size={18} />
+            Sign out
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Mobile app bar: logo, wallet pill (or Sign in), More menu; online friends strip underneath. */
+export function MobileAppBar({
+  signedIn,
+  displayName,
+  onLogout,
+}: {
+  signedIn: boolean;
+  displayName: string | null;
+  onLogout: () => void;
+}) {
+  const pathname = usePathname();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [howToOpen, setHowToOpen] = useState(false);
+  const closeMore = useCallback(() => setMoreOpen(false), []);
+  const openHowToPlay = useCallback(() => {
+    setMoreOpen(false);
+    setHowToOpen(true);
+  }, []);
+
+  useEffect(() => {
+    setMoreOpen(false);
+    setHowToOpen(false);
+  }, [pathname]);
+
+  return (
+    <header className="lobby-appbar relative z-30 flex shrink-0 flex-col md:hidden">
+      <div className="flex h-14 items-center gap-2 pl-4 pr-2.5">
+        <Link href="/" className="flex min-w-0 flex-1 items-center" aria-label="POKR home">
+          <Image
+            src={imageAssetUrl('pokr-logo.webp')}
+            alt="POKR"
+            width={120}
+            height={36}
+            className="h-7 w-auto object-contain"
+            priority
+          />
+        </Link>
+        {signedIn ? (
+          <WalletPill />
+        ) : (
+          <Link href={authHref('sign-in', pathname)} className="wallet-pill">
+            <ShellIcon name="login" size={16} />
+            Sign in
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={() => setMoreOpen(true)}
+          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-on-chrome transition hover:bg-on-chrome/10"
+          aria-label="More"
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+        >
+          <ShellIcon name="more" size={22} strokeWidth={2.4} />
+        </button>
+      </div>
+      {pathname === '/' ? (
+        <OnlineFriendsStrip signedIn={signedIn} className="px-4 pb-2.5 pt-0.5" />
+      ) : null}
+      <MoreSheet
+        open={moreOpen}
+        onClose={closeMore}
+        signedIn={signedIn}
+        displayName={displayName}
+        onLogout={onLogout}
+        onHowToPlay={openHowToPlay}
+      />
+      {/*
+        Existing HowToPlayHelp popover, opened from More → How to play. Its own "?" trigger is kept
+        invisible (not focusable) at the app bar's bottom edge so the panel anchors under the bar.
+      */}
+      <HowToPlayHelp
+        open={howToOpen}
+        onOpenChange={setHowToOpen}
+        className="invisible pointer-events-none !absolute bottom-0 right-3 h-0 w-0 overflow-hidden"
+      />
+    </header>
+  );
+}

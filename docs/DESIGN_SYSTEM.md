@@ -30,6 +30,43 @@ Lobby (`.lobby-shell`) and play HUD (`.hud-panel`, chat docks) re-bind the seman
 
 Canonical tokens: [apps/web/app/theme.css](../apps/web/app/theme.css). Structural Arcade/Glass chrome (borders, blur, grid): [apps/web/app/globals.css](../apps/web/app/globals.css). Tailwind bridge: [apps/web/tailwind.config.ts](../apps/web/tailwind.config.ts). Android mirrors in [PokrTokens.kt](../apps/android/core/designsystem/src/main/java/com/pokr/android/core/designsystem/PokrTokens.kt).
 
+## Redesign shell (2026)
+
+Token values follow the redesign handoff (`ds_tokens`: rose / aubergine / gold / ink). The shell —
+sidebar, mobile app bar, mobile tab bar and More sheet — looks the same in every app look; only
+the page ground and surfaces change per look.
+
+| Token | Classic | Arcade | Glass | Tailwind | Used for |
+| --- | --- | --- | --- | --- | --- |
+| `--bg-page` | `#E8DAD8` rose-200 | `#FFD23F` | `#2B0B4A` + radial wash (`--glass-wash-top` `#4F2283` → `--glass-wash-bottom` `#160428`) | `bg-page` | Page ground |
+| `--bg-chrome` / `--sidebar` | `#1E0536` | `#1E0536` | `#1E0536` | `bg-chrome` | Sidebar + app bar |
+| `--chrome-top` / `--chrome-bottom` | `#22063D` / `#170329` | same | same | — | Sidebar / app bar gradient |
+| Lobby `--bg-panel` | `#FBF7F4` cream-50 | `#FFFFFF` | frost (unchanged) | `bg-panel` | Cards |
+| Lobby `--bg-raised` | `#F2E9E7` rose-100 | `#FFF59D` | frost (unchanged) | `bg-raised` | Nested cards |
+| `--text-primary` | `#1E0536` ink-900 | `#1E0536` | white on dusk | `text-primary` | Body / titles |
+| `--text-muted` | `#4E3D5A` ink-700 | `#3D2A45` | `#D6CCE8` | `text-muted` | Secondary copy |
+| `--text-subtle` | `#6A5873` ink-600 | `#3D2A45` | `#D6CCE8` | `text-caption` | Captions, inactive tabs |
+| `--line` / `--line-strong` | `#E2D3D0` / `#8F7D8A` | ink `#1E0536` | white (use with alpha) | `border-line`, `border-line-strong` | Opaque hairlines on paper |
+| `--brand-soft` / `--brand-hover` | `#EFE6F6` / `#3D1766` | same | same | `bg-brand-soft`, `text-brand-hover` | Active tab pill, icon tiles |
+| `--brass` (accent) | `#E8C15A` gold-500 (light `#F3D98F`, dim `#8A6510`) | same | same | `bg-brass` | Money, the single accent CTA (`.btn-accent`), active nav marker |
+| `--notify` | `#D93A3A` red-500 | same | same | `bg-notify` | Count + NEW badges (`.badge-notify`, `.badge-new`) |
+| `--danger` / `--positive` | `#B8262B` / `#2FA36B` | same | same | `text-danger`, `bg-positive` | Errors, live/win |
+| `--focus-ring` | `#7B4FD6` | ink | gold-300 | — | Focus outline |
+| `--arcade-ink` | — | `#1E0536` | — | — | Arcade 3px outlines + hard offset shadows |
+| `--shadow-soft/float/lift` | ds shadow sm / md / lg | hard 3 / 6 / 8px offsets | ds | `shadow-elev-sm/md/lg` | Paper elevation |
+| `--radius-sm/md/lg/xl/2xl` | 8 / 12 / 16 / 20 / 28px | Arcade keeps its larger radii | Glass radii | `rounded-sm…xl` | Corners |
+| `--font-display` | Outfit (next/font, `--font-outfit`) | Outfit | Outfit | `font-display` | Headings, buttons |
+| `--shell-sidebar-w` | 248px | same | same | — | Desktop sidebar width |
+
+Shell classes (globals.css): `.lobby-sidebar` / `.lobby-appbar` (purple chrome), `.nav-sidebar-item`
+(+ `-active` with gold marker), `.sidebar-nav-kicker`, `.sidebar-card`, `.wallet-cell`, `.wallet-pill`,
+`.lobby-tabbar` + `.tabbar-item`, `.lobby-sheet` + `.sheet-card` / `.sheet-row`, `.btn-accent`,
+`.badge-notify`, `.badge-new`.
+
+Sidebar groups lobby items into Play / Compete / Social / Improve (`groupedLobbyNav`), keeping the
+Admin → Sidebar order and visibility inside each group. The mobile tab bar is Home · Play · Contests ·
+Friends · Profile (`mobileTabBar`); other visible items go to the More sheet (`mobileOverflowNav`).
+
 ## Color (brand / domain)
 
 | Token | Hex | Web (CSS var / Tailwind) | Android | Used for |
@@ -123,3 +160,10 @@ Numbers are money: use tabular figures (web `.tabular` / `tabular-nums`).
 - Body and caption text floors at 11px (12px when it is body-adjacent). Glow belongs on live state, never on static chrome.
 - Playing card backs use page-stock + sidebar hatch (not wood/brass). Cards do not follow Arcade.
 - Prefer semantic utilities (`bg-page`, `text-primary`, `text-muted`, `border-subtle`, `text-on-chrome`) so the same classes work across Classic / Arcade / Glass.
+
+### Buttons (redesign v2)
+
+- `.btn-primary`: gold (`--brass`) fill, `--accent-ink` label, sentence case, 10px radius, `gap-2` for a leading icon. Glass uses the same gold. Arcade keeps a dark aubergine fill with a white label and ink outline, because gold on the sunflower ground fails contrast.
+- `.btn-ghost` / `.btn-secondary`: outline (`--line-strong`) with a transparent fill and a leading icon. No uppercase or letter-spacing on any button primitive.
+- Shell badges: NEW only on "Host a table". Friends shows the incoming friend-request count (hidden at 0). The mobile tab bar shows no other dots.
+- Wallet: compact amounts (`formatCompactAmount`: 12.3K, 1.2M) with the full value in `title`.

@@ -166,3 +166,64 @@ export function isMobileNavActive(pathname: string, item: MobileBottomNavItem): 
   if (item.id === 'play') return isPlayPath(pathname);
   return isLobbyNavActive(pathname, item.href);
 }
+
+/* —— Redesign shell (2026): grouped sidebar + 5-slot mobile tab bar —— */
+
+export type LobbyNavGroupId = 'play' | 'compete' | 'social' | 'improve';
+
+export const LOBBY_NAV_GROUP_LABELS: Record<LobbyNavGroupId, string> = {
+  play: 'Play',
+  compete: 'Compete',
+  social: 'Social',
+  improve: 'Improve',
+};
+
+const LOBBY_NAV_GROUP_OF: Record<LobbyNavId, LobbyNavGroupId> = {
+  host: 'play',
+  join: 'play',
+  public: 'play',
+  solo: 'play',
+  contests: 'compete',
+  friends: 'social',
+  chat: 'social',
+  analysis: 'improve',
+};
+
+const LOBBY_NAV_GROUP_ORDER: readonly LobbyNavGroupId[] = ['play', 'compete', 'social', 'improve'];
+
+export type LobbyNavGroup = {
+  id: LobbyNavGroupId;
+  label: string;
+  items: LobbyNavEntry[];
+};
+
+/**
+ * Sidebar sections: Play / Compete / Social / Improve.
+ * Admin order and visibility (Admin → Sidebar) are kept inside each section.
+ * Play is always returned (the shell prepends Home); other empty sections are dropped.
+ */
+export function groupedLobbyNav(config: LobbyNavConfig): LobbyNavGroup[] {
+  const groups: LobbyNavGroup[] = LOBBY_NAV_GROUP_ORDER.map((id) => ({
+    id,
+    label: LOBBY_NAV_GROUP_LABELS[id],
+    items: [],
+  }));
+  for (const entry of orderedLobbyNav(config)) {
+    const group = groups.find((g) => g.id === LOBBY_NAV_GROUP_OF[entry.id]);
+    group?.items.push(entry);
+  }
+  return groups.filter((g) => g.id === 'play' || g.items.length > 0);
+}
+
+/** Slots that live in the mobile tab bar; Profile is appended by the tab bar itself. */
+const MOBILE_TAB_IDS: readonly MobileBottomIcon[] = ['home', 'play', 'contests', 'friends'];
+
+/** Mobile tab bar: Home, Play, Contests, Friends (each only when visible). */
+export function mobileTabBar(config: LobbyNavConfig): MobileBottomNavItem[] {
+  return mobileBottomNav(config).filter((item) => MOBILE_TAB_IDS.includes(item.id));
+}
+
+/** Visible lobby items that don't fit the tab bar — listed in the mobile More sheet. */
+export function mobileOverflowNav(config: LobbyNavConfig): MobileBottomNavItem[] {
+  return mobileBottomNav(config).filter((item) => !MOBILE_TAB_IDS.includes(item.id));
+}

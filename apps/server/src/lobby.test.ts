@@ -90,6 +90,8 @@ describe('Hosted table lobby', () => {
     expect(room.isLobby()).toBe(true);
 
     expect(room.startGame('host').ok).toBe(true);
+    expect(room.isLobby()).toBe(true);
+    await vi.advanceTimersByTimeAsync(Room.START_COUNTDOWN_MS);
     expect(room.isLobby()).toBe(false);
     expect(room.startGame('host').ok).toBe(false);
   });
@@ -101,6 +103,8 @@ describe('Hosted table lobby', () => {
     await room.sit('u2', 'Guest', 1, BUY_IN);
 
     expect(room.startGame('host').ok).toBe(true);
+    expect(room.state.street).toBe('waiting');
+    await vi.advanceTimersByTimeAsync(Room.START_COUNTDOWN_MS);
     expect(room.state.street).not.toBe('waiting');
     expect(room.state.street).not.toBe('payout');
 
@@ -276,7 +280,7 @@ describe('TablesController invite-friends', () => {
     );
     const ctrl = new TablesController(
       roomsService(rooms),
-      { createFriendInvites } as unknown as FriendsService,
+      { createFriendInvites, setChallengeSeats: vi.fn(async () => undefined) } as unknown as FriendsService,
       {} as HistoryService,
       {} as SiteConfigService,
     );

@@ -43,6 +43,8 @@ import {
   pickBotBanterLine,
   pickReactingBot,
   resolveBotPersonalityId,
+  isBotDifficulty,
+  type BotDifficulty,
   resolveChatReplyBot,
   shouldAttemptBotBanter,
 } from '../bot.js';
@@ -231,6 +233,17 @@ export class Room {
   private botNamePool: string[] | null = null;
   /** Style map from an admin bot group; sticks with the name pool. */
   private botStyles: BotStyleOptions | null = null;
+  /** Default Easy/Medium/Hard applied to bots seated from now on. */
+  private defaultBotDifficulty: BotDifficulty = 'hard';
+  private botDifficultyByUser = new Map<string, BotDifficulty>();
+  /** Epoch ms when each seated user sat down (JUST JOINED badge). */
+  private seatedAtByUser = new Map<string, number>();
+  /** Reserved lobby seats for outstanding friend invites. */
+  private invitedSeatByUser = new Map<string, number>();
+  /** Host 3-2-1 start countdown (lobby only). */
+  private startCountdownEndsAt: number | null = null;
+  private startCountdownTimer: ReturnType<typeof setTimeout> | null = null;
+  static readonly START_COUNTDOWN_MS = 3_000;
   /** Optional in-house LLM for elaborate banter (null → templates only). */
   private banterLlm: BotBanterLlmService | null = null;
   private exploitLlm: PlayerExploitLlmService | null = null;
@@ -327,9 +340,66 @@ export class Room {
     if (userId !== this.meta.hostUserId) {
       return { ok: false, error: 'Only the host can start the game' };
     }
+    if (this.startCountdownEndsAt) {
+      return { ok: false, error: 'Start already in progress' };
+    }
     const eligible = this.eligibleForNextHand();
     if (eligible.length < 2 || !eligible.some((e) => e.human)) {
       return { ok: false, error: 'Need at least 2 players to start' };
+    }
+    this.startCountdownEndsAt = Date.now() + Room.START_COUNTDOWN_MS;
+    this.startCountdownTimer = setTimeout(() => {
+      this.finishStartCountdown();
+    }, Room.START_COUNTDOWN_MS);
+    this.systemChat('Dealer', 'Game starting in 3…');
+    void this.afterStateChange();
+    return { ok: true };
+  }
+
+  /** Host aborts the 3-2-1 lobby start countdown. */
+  cancelStart(userId: string): { ok: boolean; error?: string } {
+    if (userId !== this.meta.hostUserId) {
+      return { ok: false, error: 'Only the host can cancel the start' };
+    }
+    if (!this.startCountdownEndsAt) {
+      return { ok: false, error: 'No start in progress' };
+    }
+    this.clearStartCountdown();
+    this.systemChat('Dealer', 'Start cancelled');
+    void this.afterStateChange();
+    return { ok: true };
+  }
+
+  isStartCountdownPending(): boolean {
+    return this.startCountdownEndsAt !== null;
+  }
+
+  private clearStartCountdown(): void {
+    if (this.startCountdownTimer) {
+      clearTimeout(this.startCountdownTimer);
+      this.startCountdownTimer = null;
+    }
+    this.startCountdownEndsAt = null;
+  }
+
+  private maybeCancelCountdownForSeats(): void {
+    if (!this.startCountdownEndsAt) return;
+    const eligible = this.eligibleForNextHand();
+    if (eligible.length >= 2 && eligible.some((e) => e.human)) return;
+    this.clearStartCountdown();
+    this.systemChat('Dealer', 'Start cancelled — need at least 2 players');
+    void this.afterStateChange();
+  }
+
+  private finishStartCountdown(): void {
+    this.startCountdownTimer = null;
+    this.startCountdownEndsAt = null;
+    if (!this.isLobby()) return;
+    const eligible = this.eligibleForNextHand();
+    if (eligible.length < 2 || !eligible.some((e) => e.human)) {
+      this.systemChat('Dealer', 'Start cancelled — need at least 2 players');
+      void this.afterStateChange();
+      return;
     }
     this.meta.lobby = false;
     this.systemChat('Dealer', 'Game started');
@@ -337,14 +407,16 @@ export class Room {
     if (!result.ok) {
       this.meta.lobby = true;
       void this.afterStateChange();
-      return result;
+      return;
     }
-    return { ok: true };
   }
 
   /** Lobby only: change the seat count, packing seated players into the first seats. */
   resizeSeats(userId: string, maxSeats: number): { ok: boolean; error?: string } {
     if (!this.isLobby()) return { ok: false, error: 'Seats can only change before the game starts' };
+    if (this.startCountdownEndsAt != null) {
+      return { ok: false, error: 'Seats are locked while the game is starting' };
+    }
     if (userId !== this.meta.hostUserId) {
       return { ok: false, error: 'Only the host can change seats' };
     }
@@ -929,9 +1001,44 @@ export class Room {
    */
   async autoSit(userId: string, name: string): Promise<{ ok: boolean; error?: string }> {
     if (this.seatOf(userId) !== null) return { ok: true };
-    const empty = this.state.players.find((p) => p.status === 'empty');
+    const reserved = this.invitedSeatByUser.get(userId);
+    const reservedOpen =
+      reserved !== undefined && this.state.players[reserved]?.status === 'empty'
+        ? this.state.players[reserved]
+        : null;
+    const empty = reservedOpen ?? this.state.players.find((p) => p.status === 'empty');
     if (!empty) return { ok: false, error: 'Table full' };
     return this.sit(userId, name, empty.seat, this.config.buyIn);
+  }
+
+  /** Reserve open lobby seats for pending table invites (first-fit, no double-book). */
+  assignInviteSeats(userIds: readonly string[]): Record<string, number> {
+    const reserved = new Set(this.invitedSeatByUser.values());
+    const taken = new Set(
+      this.state.players.filter((p) => p.userId).map((p) => p.seat).concat([...reserved]),
+    );
+    const open = this.state.players
+      .filter((p) => p.status === 'empty' && !taken.has(p.seat))
+      .map((p) => p.seat);
+    const map: Record<string, number> = {};
+    let i = 0;
+    for (const id of userIds) {
+      const existing = this.invitedSeatByUser.get(id);
+      if (existing !== undefined && this.state.players[existing]?.status === 'empty') {
+        map[id] = existing;
+        continue;
+      }
+      const seat = open[i++];
+      if (seat === undefined) break;
+      this.invitedSeatByUser.set(id, seat);
+      taken.add(seat);
+      map[id] = seat;
+    }
+    return map;
+  }
+
+  reservedInviteSeat(userId: string): number | undefined {
+    return this.invitedSeatByUser.get(userId);
   }
 
   /**
@@ -1107,6 +1214,7 @@ export class Room {
       style,
       exploitCtx,
       this.botStyles,
+      this.botDifficultyByUser.get(userId) ?? this.defaultBotDifficulty,
     );
     if (!intent) return;
     const street = this.state.street;
@@ -1156,16 +1264,20 @@ export class Room {
     namePool?: readonly string[],
     styles?: BotStyleOptions | null,
     botGroupId?: string | null,
+    difficulty?: BotDifficulty | null,
   ): { ok: boolean; error?: string; added?: number } {
     // Players can't seat bots on public tables; matchmaking uses `seatSystemBots`.
     if (!this.meta.isPrivate) {
       return { ok: false, error: 'Bots are only allowed on private tables' };
     }
+    if (this.startCountdownEndsAt != null) {
+      return { ok: false, error: 'Seats are locked while the game is starting' };
+    }
     const amount = buyIn ?? this.config.buyIn;
     if (amount !== this.config.buyIn) {
       return { ok: false, error: 'Buy-in must match table buy-in' };
     }
-    return this.seatBots(seat, count, namePool, styles, botGroupId);
+    return this.seatBots(seat, count, namePool, styles, botGroupId, difficulty);
   }
 
   /** Matchmaking: fill seats on a matchmade public table with house bots. */
@@ -1187,6 +1299,7 @@ export class Room {
     namePool?: readonly string[],
     styles?: BotStyleOptions | null,
     botGroupId?: string | null,
+    difficulty?: BotDifficulty | null,
   ): { ok: boolean; error?: string; added?: number } {
     // Allowed mid-hand — new bots sit as `seated` and join on the next deal.
     if (this.state.street === 'payout') {
@@ -1206,6 +1319,12 @@ export class Room {
     if (botGroupId) {
       this.botGroupId = botGroupId;
     }
+    if (isBotDifficulty(difficulty)) {
+      this.defaultBotDifficulty = difficulty;
+    }
+    const appliedDifficulty: BotDifficulty = isBotDifficulty(difficulty)
+      ? difficulty
+      : this.defaultBotDifficulty;
 
     // Specific seat → always one bot
     const toAdd = seat !== undefined ? 1 : Math.max(1, Math.min(9, count));
@@ -1231,6 +1350,8 @@ export class Room {
       if (!result.ok) break;
       this.state = result.state;
       this.avatarByUser.set(userId, avatarIdFromUserId(userId));
+      this.botDifficultyByUser.set(userId, appliedDifficulty);
+      this.seatedAtByUser.set(userId, Date.now());
       joined.push(name);
       added += 1;
     }
@@ -1258,13 +1379,20 @@ export class Room {
   }
 
   removeBot(seat: number): { ok: boolean; error?: string } {
+    if (this.startCountdownEndsAt != null) {
+      return { ok: false, error: 'Seats are locked while the game is starting' };
+    }
     const p = this.state.players[seat];
     if (!p || !isBotUserId(p.userId)) return { ok: false, error: 'Not a bot seat' };
     if (this.state.street === 'payout') {
       this.state = returnToWaiting(this.state);
     }
     const name = p.name ?? 'Bot';
-    if (p.userId) this.clearBotReady(p.userId);
+    if (p.userId) {
+      this.clearBotReady(p.userId);
+      this.botDifficultyByUser.delete(p.userId);
+      this.seatedAtByUser.delete(p.userId);
+    }
     const result = standUp(this.state, seat);
     if (!result.ok) return { ok: false, error: result.error };
     this.state = result.state;
@@ -1322,6 +1450,7 @@ export class Room {
       autoDeal: this.isAutoDeal(),
       nextHandAt: this.nextHandAt,
       lobby: this.isLobby(),
+      startCountdownEndsAt: this.startCountdownEndsAt,
       playMoney: Boolean(this.meta.playMoney),
       name: this.meta.name,
       tournament: this.meta.tournament
@@ -1359,6 +1488,11 @@ export class Room {
             ? (this.avatarByUser.get(p.userId) ?? avatarIdFromUserId(p.userId))
             : null,
           avatarUrl: p.userId ? (this.avatarUrlByUser.get(p.userId) ?? null) : null,
+          joinedAt: p.userId ? (this.seatedAtByUser.get(p.userId) ?? null) : null,
+          botDifficulty:
+            p.userId && isBotUserId(p.userId)
+              ? (this.botDifficultyByUser.get(p.userId) ?? null)
+              : null,
         };
       }),
     };
@@ -1380,6 +1514,7 @@ export class Room {
   }
 
   private async afterStateChange(): Promise<void> {
+    if (this.isLobby()) this.maybeCancelCountdownForSeats();
     if (this.pendingMaxSeats !== null && this.isBetweenHands()) {
       this.applySeatGrowth(this.pendingMaxSeats);
     }
@@ -1825,6 +1960,8 @@ export class Room {
     else if (!this.avatarByUser.has(userId)) {
       this.avatarByUser.set(userId, avatarIdFromUserId(userId));
     }
+    this.seatedAtByUser.set(userId, Date.now());
+    this.invitedSeatByUser.delete(userId);
     this.recordStake(userId, stack);
     this.gameHands.set(userId, 0);
     this.refreshIdleClock();

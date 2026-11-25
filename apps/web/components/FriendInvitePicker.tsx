@@ -26,6 +26,8 @@ export function FriendInvitePicker({
   excludeUserIds = [],
   title,
   help,
+  previewLimit,
+  showSelectOnline = true,
 }: {
   sessionToken: string | null;
   selectedIds: string[];
@@ -36,6 +38,10 @@ export function FriendInvitePicker({
   excludeUserIds?: string[];
   title?: string;
   help?: string;
+  /** When set, show this many rows plus “See all” instead of a short scrolling list. */
+  previewLimit?: number;
+  /** Table lobby (70a) hides this; other hosts can keep it. */
+  showSelectOnline?: boolean;
 }) {
   const social = useSession((s) => s.social);
   const socialLoaded = useSession((s) => s.socialLoaded);
@@ -44,6 +50,7 @@ export function FriendInvitePicker({
   const groups = social?.groups ?? [];
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [query, setQuery] = useState("");
+  const [listExpanded, setListExpanded] = useState(false);
   const [loadTimedOut, setLoadTimedOut] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -77,6 +84,9 @@ export function FriendInvitePicker({
   );
 
   const q = normalizeQuery(query);
+  useEffect(() => {
+    setListExpanded(false);
+  }, [q, onlineOnly]);
   const availableFriends = useMemo(
     () =>
       friends.filter(
@@ -154,10 +164,12 @@ export function FriendInvitePicker({
           <span className="hud-label">{title}</span>
         </div>
       ) : null}
-      <p className="field-help mt-1.5">
-        {help ??
-          "Selected friends get a notification to join. Optional — you can also share the code."}
-      </p>
+      {help !== "" ? (
+        <p className="field-help mt-1.5">
+          {help ??
+            "Selected friends get a notification to join. Optional — you can also share the code."}
+        </p>
+      ) : null}
 
       {invitableCount > 0 ? (
         <FriendSearchField value={query} onChange={setQuery} className="mt-3" />
@@ -179,7 +191,7 @@ export function FriendInvitePicker({
             </span>
           ) : null}
         </button>
-        {onlineFriends.length > 0 ? (
+        {showSelectOnline && onlineFriends.length > 0 ? (
           <button
             type="button"
             disabled={disabled || selectedIds.length >= maxSelect}
@@ -239,11 +251,19 @@ export function FriendInvitePicker({
               : "Everyone on your list already joined."}
         </p>
       ) : (
+        <>
         <ul
-          className="mt-2.5 max-h-44 space-y-1 overflow-y-auto pr-0.5"
+          className={
+            previewLimit
+              ? "mt-2.5 space-y-1 pr-0.5"
+              : "mt-2.5 max-h-44 space-y-1 overflow-y-auto pr-0.5"
+          }
           aria-label={title ?? "Friends to invite"}
         >
-          {visibleFriends.map((f) => {
+          {(previewLimit && !listExpanded
+            ? visibleFriends.slice(0, previewLimit)
+            : visibleFriends
+          ).map((f) => {
             const isOn = selected.has(f.userId);
             const atCap = !isOn && selectedIds.length >= maxSelect;
             return (
@@ -259,6 +279,16 @@ export function FriendInvitePicker({
             );
           })}
         </ul>
+        {previewLimit && !listExpanded && visibleFriends.length > previewLimit ? (
+          <button
+            type="button"
+            className="tl-invite-see-all"
+            onClick={() => setListExpanded(true)}
+          >
+            See all · {visibleFriends.length - previewLimit} more
+          </button>
+        ) : null}
+        </>
       )}
     </div>
   );

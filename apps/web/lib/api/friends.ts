@@ -61,6 +61,8 @@ export interface OutgoingChallenge {
   courtpieceId?: string | null;
   inviteCode: string;
   createdAt: number;
+  expiresAt?: number;
+  seat?: number | null;
   groupId?: string;
   groupName?: string;
 }
@@ -300,6 +302,14 @@ export async function declineFriendChallenge(challengeId: string, options: AuthO
 
 export async function cancelFriendChallenge(challengeId: string, options: AuthOptions) {
   return authedFetch(`/api/friends/challenges/${challengeId}/cancel`, {
+    ...options,
+    method: 'POST',
+    body: {},
+  }) as Promise<{ ok: boolean }>;
+}
+
+export async function resendFriendChallenge(challengeId: string, options: AuthOptions) {
+  return authedFetch(`/api/friends/challenges/${challengeId}/resend`, {
     ...options,
     method: 'POST',
     body: {},

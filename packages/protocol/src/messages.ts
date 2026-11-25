@@ -16,6 +16,9 @@ import { SnakesPublicViewSchema, SnakesSeatSchema, SnakesYouSchema } from './sna
 
 export const ActionTypeSchema = z.enum(['fold', 'check', 'call', 'bet', 'raise', 'allin']);
 
+export const BotDifficultySchema = z.enum(['easy', 'medium', 'hard']);
+export type BotDifficulty = z.infer<typeof BotDifficultySchema>;
+
 /** Client → Server */
 export const ClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
@@ -80,6 +83,11 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('start_game'),
     tableId: z.string().min(1),
   }),
+  /** Host only: abort a lobby 3-2-1 start countdown. */
+  z.object({
+    type: z.literal('cancel_start'),
+    tableId: z.string().min(1),
+  }),
   /** Host only, pre-game lobby: change the seat count. */
   z.object({
     type: z.literal('set_table_seats'),
@@ -113,6 +121,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     count: z.number().int().min(1).max(9).optional(),
     /** Admin bot name group; default group when omitted and table has no pool yet. */
     botGroupId: z.string().min(1).max(64).optional(),
+    /** How strongly the bot should play (Easy makes mistakes; Hard plays tighter). */
+    difficulty: BotDifficultySchema.optional(),
   }),
   z.object({
     type: z.literal('remove_bot'),
@@ -981,3 +991,4 @@ export const RegisterBodySchema = z.object({
   avatarId: z.number().int().min(0).max(7).optional(),
   userId: z.string().min(1).max(128).optional(),
 });
+

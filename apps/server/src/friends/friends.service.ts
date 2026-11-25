@@ -371,6 +371,18 @@ export class FriendsService implements OnModuleInit {
     return result;
   }
 
+  async resendChallenge(challengeId: string, userId: string) {
+    const result = await this.store.resendChallenge(challengeId, userId);
+    if (result.ok) {
+      await this.notifyUsers(result.challengerId, result.challengedId);
+    }
+    return result;
+  }
+
+  async setChallengeSeats(seatsById: Record<string, number>) {
+    return this.store.setChallengeSeats(seatsById);
+  }
+
   async createGroup(ownerUserId: string, name: string, memberUserIds: string[]) {
     const group = await this.store.createGroup(this.authStore(), ownerUserId, name, memberUserIds);
     await this.notifyUsers(ownerUserId, ...memberUserIds);

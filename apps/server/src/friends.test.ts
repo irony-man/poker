@@ -2,6 +2,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStore } from './auth/auth.store.js';
+import { FriendsService } from './friends/friends.service.js';
 import {
   CHALLENGE_TTL_MS,
   EMAIL_INVITE_DAILY_CAP,
@@ -400,5 +401,80 @@ describe('FriendsStore', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('exposes invite expiry and seat, and resend resets the TTL', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    const req = await friends.sendRequest('user-alice', 'user-bob');
+    await friends.respondRequest('user-bob', req.id, true);
+    const challenge = await friends.createChallenge(
+      'user-alice',
+      'user-bob',
+      'table-1',
+      'invite-1',
+    );
+    await friends.setChallengeSeats({ [challenge.id]: 3 });
+    const outgoing = await friends.listOutgoingChallenges(auth, 'user-alice');
+    expect(outgoing).toHaveLength(1);
+    expect(outgoing[0]!.seat).toBe(3);
+    expect(outgoing[0]!.expiresAt).toBe(outgoing[0]!.createdAt + CHALLENGE_TTL_MS);
+    const createdAt = outgoing[0]!.createdAt;
+
+    vi.setSystemTime(new Date(createdAt + 30_000));
+    const resent = await friends.resendChallenge(challenge.id, 'user-alice', Date.now());
+    expect(resent.ok).toBe(true);
+    const after = await friends.listOutgoingChallenges(auth, 'user-alice');
+    expect(after[0]!.createdAt).toBe(createdAt + 30_000);
+    expect(after[0]!.expiresAt).toBe(createdAt + 30_000 + CHALLENGE_TTL_MS);
+    expect(after[0]!.seat).toBe(3);
+
+    const asBob = await friends.resendChallenge(challenge.id, 'user-bob', Date.now());
+    expect(asBob.ok).toBe(false);
+    vi.useRealTimers();
+  });
+});
+
+describe('FriendsService invite resend', () => {
+  const dir = path.join(process.cwd(), '.test-social-resend');
+  let auth: AuthStore;
+  let friends: FriendsStore;
+
+  beforeEach(async () => {
+    await mkdir(dir, { recursive: true });
+    auth = new AuthStore(path.join(dir, 'auth'));
+    await auth.init();
+    await auth.seedUser('user-alice', 'Alice', 'password1', 0);
+    await auth.seedUser('user-bob', 'Bob', 'password1', 1);
+    friends = new FriendsStore(dir);
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('notifies the challenger and the challenged friend via the social push path', async () => {
+    const req = await friends.sendRequest('user-alice', 'user-bob');
+    await friends.respondRequest('user-bob', req.id, true);
+    const challenge = await friends.createChallenge(
+      'user-alice',
+      'user-bob',
+      'table-1',
+      'invite-1',
+    );
+
+    const pushSocial = vi.fn(async (_userId: string) => undefined);
+    const svc = Object.create(FriendsService.prototype) as FriendsService;
+    Object.assign(svc, { store: friends, realtime: { pushSocial } });
+
+    const result = await svc.resendChallenge(challenge.id, 'user-alice');
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.challengerId).toBe('user-alice');
+      expect(result.challengedId).toBe('user-bob');
+    }
+    expect(pushSocial).toHaveBeenCalledWith('user-alice');
+    expect(pushSocial).toHaveBeenCalledWith('user-bob');
+    expect(pushSocial).toHaveBeenCalledTimes(2);
   });
 });

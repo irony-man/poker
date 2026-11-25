@@ -8,6 +8,7 @@ import type {
 } from '@poker/engine';
 import { create } from 'zustand';
 import type {
+  BotDifficulty,
   CourtpiecePublicView,
   CourtpieceYou,
   LudoLegalMove,
@@ -44,6 +45,10 @@ export type PublicPlayer = PublicPlayerView & {
   ready?: boolean;
   /** Requested sit-out after the current hand ends. */
   pendingSitOut?: boolean;
+  /** Epoch ms when this player sat (lobby JUST JOINED badge). */
+  joinedAt?: number | null;
+  /** Easy/Medium/Hard for seated bots. */
+  botDifficulty?: BotDifficulty | null;
 };
 
 export type PublicTable = Omit<PublicTableView, 'players' | 'showdownHands'> & {
@@ -61,6 +66,8 @@ export type PublicTable = Omit<PublicTableView, 'players' | 'showdownHands'> & {
   nextHandAt?: number | null;
   /** Hosted pre-game lobby: nothing deals until the host starts. */
   lobby?: boolean;
+  /** Epoch ms when the lobby 3-2-1 countdown ends (null if idle). */
+  startCountdownEndsAt?: number | null;
   /** Free practice chips (private host + bots). */
   playMoney?: boolean;
   /** Table display name. */

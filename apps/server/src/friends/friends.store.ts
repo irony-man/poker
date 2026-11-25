@@ -41,6 +41,8 @@ export interface Challenge {
   /** Present when this challenge was created via a group quick-invite. */
   groupId?: string;
   groupName?: string;
+  /** Intended table seat for a private-table invite (not reserved in-engine until join). */
+  seat?: number;
 }
 
 export interface FriendGroup {
@@ -117,6 +119,8 @@ export interface PendingChallengeView {
   courtpieceId: string | null;
   inviteCode: string;
   createdAt: number;
+  expiresAt: number;
+  seat: number | null;
   groupId?: string;
   groupName?: string;
 }
@@ -134,6 +138,8 @@ export interface OutgoingChallengeView {
   courtpieceId: string | null;
   inviteCode: string;
   createdAt: number;
+  expiresAt: number;
+  seat: number | null;
   groupId?: string;
   groupName?: string;
 }
@@ -694,6 +700,8 @@ export class FriendsStore {
       courtpieceId: c.courtpieceId ?? null,
       inviteCode: c.inviteCode,
       createdAt: c.createdAt,
+      expiresAt: c.createdAt + CHALLENGE_TTL_MS,
+      seat: typeof c.seat === 'number' ? c.seat : null,
       ...(c.groupId ? { groupId: c.groupId } : {}),
       ...(c.groupName ? { groupName: c.groupName } : {}),
     };
@@ -917,6 +925,41 @@ export class FriendsStore {
     c.status = 'expired';
     await this.persist();
     return { ok: true, challengerId, challengedId };
+  }
+
+  /** Persist intended seats on pending table invites (backward compatible). */
+  async setChallengeSeats(seatsById: Record<string, number>): Promise<void> {
+    await this.ensureLoaded();
+    let n = 0;
+    for (const c of this.challenges) {
+      const seat = seatsById[c.id];
+      if (typeof seat !== 'number') continue;
+      c.seat = seat;
+      n += 1;
+    }
+    if (n > 0) await this.persist();
+  }
+
+  /** Reset the TTL on a still-pending invite the challenger sent. */
+  async resendChallenge(
+    challengeId: string,
+    userId: string,
+    now: number = Date.now(),
+  ): Promise<
+    { ok: true; challengerId: string; challengedId: string } | { ok: false; error: string }
+  > {
+    await this.ensureLoaded();
+    await this.expireStaleChallenges(now);
+    const c = this.challenges.find((x) => x.id === challengeId);
+    if (!c || c.challengerId !== userId) {
+      return { ok: false, error: 'Invite not found' };
+    }
+    if (c.status !== 'pending') {
+      return { ok: false, error: 'Invite is no longer pending' };
+    }
+    c.createdAt = now;
+    await this.persist();
+    return { ok: true, challengerId: c.challengerId, challengedId: c.challengedId };
   }
 
   /** Mark pending invites older than {@link CHALLENGE_TTL_MS} as expired. */

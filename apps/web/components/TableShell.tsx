@@ -91,6 +91,7 @@ export function TableShell({
   voice,
   chatEmptyHint,
   chatFocusRequestId = 0,
+  lobbyMode = false,
 }: {
   children: ReactNode;
   onSend: (text: string) => void;
@@ -110,6 +111,8 @@ export function TableShell({
   chatEmptyHint?: string;
   /** Increment to open chat and focus the composer. */
   chatFocusRequestId?: number;
+  /** When true, host layout owns desktop chat & bottom strip (waiting lobby). */
+  lobbyMode?: boolean;
 }) {
   const narrow = useIsNarrow();
   const sessionToken = useSession((s) => s.sessionToken);
@@ -231,11 +234,11 @@ export function TableShell({
 
       <div
         className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
-          narrow ? 'px-0 py-0' : 'px-0 pb-2 pt-0'
+          narrow || lobbyMode ? 'px-0 py-0' : 'px-0 pb-2 pt-0'
         }`}
       >
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
-        {narrow && !mobileOpen ? (
+        {narrow && !lobbyMode && !mobileOpen ? (
           voice ? (
             <div className="flex shrink-0 items-end gap-1 px-1.5 pb-0.5 pt-0.5">
               <div className="min-w-0 flex-1">
@@ -249,7 +252,7 @@ export function TableShell({
             </div>
           )
         ) : null}
-        {narrow ? <MobileQuickReactions onEmoji={onEmoji} /> : null}
+        {narrow && !lobbyMode ? <MobileQuickReactions onEmoji={onEmoji} /> : null}
         {showFloat ? (
           <FloatingActionDock
             expanded={actionsExpanded}
@@ -260,10 +263,10 @@ export function TableShell({
           </FloatingActionDock>
         ) : null}
         {/* Bottom-right of table column only (not over chat) */}
-        <OnlineFriendsOverlay signedIn={signedIn} />
+        {!lobbyMode ? <OnlineFriendsOverlay signedIn={signedIn} /> : null}
       </div>
 
-      {!narrow && desktopOpen ? (
+      {!narrow && !lobbyMode && desktopOpen ? (
         <aside
           className="play-chat-column relative flex shrink-0 flex-col overflow-hidden border-l border-sidebar/12 bg-page shadow-[-8px_0_28px_rgb(29_4_50/0.06)]"
           style={{ width: chatWidth }}
@@ -337,7 +340,7 @@ export function TableShell({
         </aside>
       ) : null}
 
-      {!narrow && !desktopOpen ? (
+      {!narrow && !lobbyMode && !desktopOpen ? (
         <button
           type="button"
           onClick={() => setChatVisible(true)}

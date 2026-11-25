@@ -281,7 +281,14 @@ export function OnlineFriendsStrip({
  * Floating compact panel for immersive table / offline play.
  * Only when friends are online — pinned to the bottom-right of the table column.
  */
-export function OnlineFriendsOverlay({ signedIn }: { signedIn: boolean }) {
+export function OnlineFriendsOverlay({
+  signedIn,
+  lobbyMode = false,
+}: {
+  signedIn: boolean;
+  /** Waiting lobby has a shorter footer than the in-hand action strip. */
+  lobbyMode?: boolean;
+}) {
   const { online, loaded, pendingCount } = useOnlineFriends();
   const [open, setOpen] = useState(false);
   const narrow = useIsNarrow();
@@ -295,8 +302,12 @@ export function OnlineFriendsOverlay({ signedIn }: { signedIn: boolean }) {
       : '';
 
   // Mobile docks actions in-flow (~160px); lift the chip above that strip.
+  // In the waiting lobby the start footer is shorter, so sit just above it
+  // and clear the Room details accordion chevron.
   const positionClass = narrow
-    ? 'bottom-[calc(10.5rem+env(safe-area-inset-bottom,0px))] right-2'
+    ? lobbyMode
+      ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-2'
+      : 'bottom-[calc(10.5rem+env(safe-area-inset-bottom,0px))] right-2'
     : 'bottom-3 right-3';
 
   return (

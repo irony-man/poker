@@ -17,6 +17,7 @@ import { PlayTableLogo } from './PlayTableLogo';
 import { VoiceCallBar } from './VoiceCallBar';
 import { WinHandModal } from './WinHandModal';
 import { MAX_TABLE_SEATS, TableInviteSheet } from './TableInviteFriends';
+import { ChatPanel } from './ChatPanel';
 import { TableLobby } from './TableLobby';
 import { buildTableJoinShareText } from '@/lib/tableLink';
 import { coerceMoney, formatMoneyAmount } from '@/lib/currency';
@@ -33,10 +34,11 @@ import { StackedTableLayout } from '@/components/table-v2/StackedTableLayout';
 import { useConfirm } from './ConfirmPopover';
 import { Button, buttonClass } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { fetchPublicBotGroups, type PublicBotGroup } from '@/lib/api';
+import { fetchPublicBotGroupsWithLabels, type BotGroupLabels, type PublicBotGroup } from '@/lib/api';
 import { useSfxMuted } from '@/lib/useSfxMuted';
 import { useTableHotkeys, type PlayHotkeyHandlers } from '@/lib/useTableHotkeys';
 import { rememberStayOnContest } from '@/lib/contestStay';
+import { DEFAULT_BOT_DIFFICULTY, type BotDifficulty } from '@/lib/tableLobbyData';
 
 export function TableView({
   tableId,
@@ -71,7 +73,9 @@ export function TableView({
   const [spectating, setSpectating] = useState(initialSpectate);
   const [tableColorId, setTableColorId] = useState(0);
   const [botGroups, setBotGroups] = useState<PublicBotGroup[]>([]);
+  const [botGroupLabels, setBotGroupLabels] = useState<BotGroupLabels | null>(null);
   const [botGroupId, setBotGroupId] = useState<string | null>(null);
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>(DEFAULT_BOT_DIFFICULTY);
 
   useEffect(() => {
     setTableColorId(loadSavedTableColorId());
@@ -79,9 +83,10 @@ export function TableView({
 
   useEffect(() => {
     let cancelled = false;
-    void fetchPublicBotGroups().then((groups) => {
+    void fetchPublicBotGroupsWithLabels().then(({ groups, labels }) => {
       if (cancelled) return;
       setBotGroups(groups);
+      setBotGroupLabels(labels);
       setBotGroupId((cur) => {
         if (cur && groups.some((g) => g.id === cur)) return cur;
         return groups.find((g) => g.isDefault)?.id ?? groups[0]?.id ?? null;
@@ -101,6 +106,7 @@ export function TableView({
       ...(opts.seat !== undefined ? { seat: opts.seat } : {}),
       ...(opts.count !== undefined ? { count: opts.count } : {}),
       ...(botGroupId ? { botGroupId } : {}),
+      ...(botDifficulty ? { difficulty: botDifficulty } : {}),
     });
   }
   const [dismissedWinHandId, setDismissedWinHandId] = useState<string | null>(null);
@@ -706,6 +712,7 @@ export function TableView({
 
   return (
     <TableShell
+      lobbyMode={inLobby}
       tableColorId={tableColorId}
       onSend={(text) => send({ type: 'chat', tableId, text })}
       onEmoji={(emoji) => send({ type: 'emoji', tableId, emoji })}
@@ -738,7 +745,8 @@ export function TableView({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <TableLiveAnnouncer />
-        {/* Cohesive play chrome: brand + room tools */}
+        {/* Cohesive play chrome: brand + room tools (hidden in redesigned waiting lobby) */}
+        {!inLobby ? (
         <header className="play-chrome-bar">
           <div className="play-table-logo-row">
             <PlayTableLogo />
@@ -785,6 +793,7 @@ export function TableView({
             </div>
           )}
         </header>
+        ) : null}
 
         {table?.tournament && (
           <div className="mb-2 flex flex-wrap items-center gap-2 px-0.5">
@@ -854,6 +863,7 @@ export function TableView({
             userId={userId}
             inviteCode={inviteCode ?? null}
             botGroups={botGroups}
+            botGroupLabels={botGroupLabels}
             botGroupId={botGroupId}
             onBotGroupChange={setBotGroupId}
             onAddBot={(seat) => sendAddBot({ seat })}
@@ -861,7 +871,34 @@ export function TableView({
             onRemoveBot={(seat) => send({ type: 'remove_bot', tableId, seat })}
             onSetSeats={(maxSeats) => send({ type: 'set_table_seats', tableId, maxSeats })}
             onStart={() => send({ type: 'start_game', tableId })}
+            onCancelStart={() => send({ type: 'cancel_start', tableId })}
+            botDifficulty={botDifficulty}
+            onBotDifficultyChange={setBotDifficulty}
             onLeave={() => void leaveRoom()}
+            isSpectating={isSpectating}
+            voiceControl={
+              <VoiceCallBar
+                inVoice={voice.inVoice}
+                state={voice.state}
+                muted={voice.muted}
+                peers={voice.peers}
+                error={voice.error}
+                onJoinVoice={voice.joinVoice}
+                onLeave={voice.leaveVoice}
+                onToggleMute={voice.toggleMute}
+              />
+            }
+            soundControl={<TableSoundMuteButton />}
+            helpControl={<HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />}
+            desktopChat={
+              <ChatPanel
+                onSend={(text) => send({ type: 'chat', tableId, text })}
+                onEmoji={(emoji) => send({ type: 'emoji', tableId, emoji })}
+                emptyHint="Drop a reaction or say hi."
+                focusRequestId={chatFocusRequestId}
+              />
+            }
+            onOpenMobileChat={() => setChatOpen(true)}
           />
         ) : (
         <div className="play-table-stage">

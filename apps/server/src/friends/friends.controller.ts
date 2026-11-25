@@ -241,6 +241,15 @@ export class FriendsController {
     return { ok: true };
   }
 
+  @Post('challenges/:id/resend')
+  async resendChallenge(@CurrentUser() user: User, @Param('id') id: string) {
+    const result = await this.friends.resendChallenge(id, user.id);
+    if (!result.ok) {
+      throw new NotFoundException({ error: result.error });
+    }
+    return { ok: true };
+  }
+
   @Post('groups')
   async createGroup(@CurrentUser() user: User, @Body() body: unknown) {
     const parsed = CreateFriendGroupBodySchema.safeParse(body);

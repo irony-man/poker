@@ -35,7 +35,10 @@ export type ShellIconName =
   | 'arrow-right'
   | 'zap'
   | 'swords'
-  | 'eye';
+  | 'eye'
+  | 'share'
+  | 'link'
+  | 'lock';
 
 const PATHS: Record<ShellIconName, ReactNode> = {
   sparkles: (
@@ -214,6 +217,26 @@ const PATHS: Record<ShellIconName, ReactNode> = {
     <>
       <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" />
       <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  share: (
+    <>
+      <circle cx="18" cy="5" r="3" />
+      <circle cx="6" cy="12" r="3" />
+      <circle cx="18" cy="19" r="3" />
+      <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98" />
+    </>
+  ),
+  link: (
+    <>
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
     </>
   ),
 };

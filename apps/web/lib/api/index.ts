@@ -58,6 +58,7 @@ export {
   joinFriendChallenge,
   declineFriendChallenge,
   cancelFriendChallenge,
+  resendFriendChallenge,
   listFriendSuggestions,
   dismissFriendSuggestion,
   getFriendLink,

@@ -593,3 +593,70 @@ describe('RoomManager', () => {
     vi.useRealTimers();
   });
 });
+
+describe('lobby start countdown, bot difficulty, and joinedAt', () => {
+  function makeLobbyRoom() {
+    const kv = new MemoryKv();
+    const history = new FileHistoryStore(path.join(os.tmpdir(), `poker-lobby-${Date.now()}-${Math.random()}`));
+    const rooms = new RoomManager(kv, history);
+    const meta = rooms.create({
+      name: 'Lobby',
+      hostUserId: 'host',
+      isPrivate: true,
+      lobby: true,
+      config: { ...cashConfig() },
+    });
+    return rooms.get(meta.id)!;
+  }
+
+  it('start_game waits 3 seconds and cancel_start aborts the deal', async () => {
+    vi.useFakeTimers();
+    const room = makeLobbyRoom();
+    expect((await room.sit('host', 'Host', 0, 1000)).ok).toBe(true);
+    expect(room.addBot('host', 1, 1000, 1, undefined, undefined, undefined, 'hard').ok).toBe(true);
+    expect(room.isLobby()).toBe(true);
+    expect(room.startGame('host').ok).toBe(true);
+    expect(room.isLobby()).toBe(true);
+    expect(room.isStartCountdownPending()).toBe(true);
+    const snap = () =>
+      (room as unknown as { enrichPublic: () => { startCountdownEndsAt: number | null } }).enrichPublic();
+    expect(typeof snap().startCountdownEndsAt).toBe('number');
+    expect(room.cancelStart('other-user').ok).toBe(false);
+    expect(room.isStartCountdownPending()).toBe(true);
+    expect(room.cancelStart('host').ok).toBe(true);
+    expect(room.isStartCountdownPending()).toBe(false);
+    expect(snap().startCountdownEndsAt).toBeNull();
+    // Advancing past the original 3s window after cancel must NOT deal.
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(room.isLobby()).toBe(true);
+    expect(room.state.street).toBe('waiting');
+    expect(room.startGame('host').ok).toBe(true);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(room.isLobby()).toBe(false);
+    expect(room.state.street).not.toBe('waiting');
+    vi.useRealTimers();
+  });
+
+  it('records joinedAt and botDifficulty on newly seated players', async () => {
+    const room = makeLobbyRoom();
+    const before = Date.now();
+    expect((await room.sit('host', 'Host', 0, 1000)).ok).toBe(true);
+    expect(room.addBot('host', 1, 1000, 1, undefined, undefined, undefined, 'easy').ok).toBe(true);
+    const table = (
+      room as unknown as {
+        enrichPublic: () => {
+          players: Array<{
+            userId: string | null;
+            joinedAt: number | null;
+            botDifficulty: string | null;
+          }>;
+        };
+      }
+    ).enrichPublic();
+    const host = table.players.find((p) => p.userId === 'host');
+    const bot = table.players.find((p) => p.userId?.startsWith('bot:'));
+    expect(host?.joinedAt).toBeGreaterThanOrEqual(before);
+    expect(bot?.botDifficulty).toBe('easy');
+    expect(bot?.joinedAt).toBeGreaterThanOrEqual(before);
+  });
+});

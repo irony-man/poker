@@ -683,6 +683,11 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
         if (!result.ok) send({ type: 'error', message: result.error ?? 'Start failed' });
         break;
       }
+      case 'cancel_start': {
+        const result = r.cancelStart(userId);
+        if (!result.ok) send({ type: 'error', message: result.error ?? 'Cancel failed' });
+        break;
+      }
       case 'set_table_seats': {
         const result = r.resizeSeats(userId, msg.maxSeats);
         if (!result.ok) send({ type: 'error', message: result.error ?? 'Seat change failed' });
@@ -726,6 +731,7 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
           namePool,
           styles,
           msg.botGroupId ?? null,
+          msg.difficulty ?? null,
         );
         if (!result.ok) send({ type: 'error', message: result.error ?? 'Add bot failed' });
         break;

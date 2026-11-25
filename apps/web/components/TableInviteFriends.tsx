@@ -47,12 +47,17 @@ export function TableInviteFriends({
   seatedUserIds,
   seatedCount,
   help,
+  pickerTitle = 'Invite friends',
+  previewLimit,
 }: {
   tableId: string;
   /** Humans already at the table — hidden from the picker. */
   seatedUserIds: string[];
   seatedCount: number;
   help?: string;
+  /** Empty string hides the picker's own heading (the lobby card already has one). */
+  pickerTitle?: string;
+  previewLimit?: number;
 }) {
   const sessionToken = useSession((s) => s.sessionToken);
   const [selected, setSelected] = useState<string[]>([]);
@@ -96,13 +101,23 @@ export function TableInviteFriends({
         disabled={busy}
         maxSelect={openSlots}
         excludeUserIds={seatedUserIds}
-        title="Invite friends"
-        help={help ?? `Up to ${openSlots} more · seats are added for invited friends (max ${MAX_TABLE_SEATS}).`}
+        title={pickerTitle || undefined}
+        previewLimit={previewLimit}
+        showSelectOnline={false}
+        help={
+          pickerTitle
+            ? (help ?? `Up to ${openSlots} more · seats are added for invited friends (max ${MAX_TABLE_SEATS}).`)
+            : ""
+        }
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {!pickerTitle && help ? (
+          <p className="field-help m-0 flex-1">{help}</p>
+        ) : null}
         <Button
           type="button"
           size="sm"
+          variant="ink"
           disabled={busy || selected.length === 0}
           onClick={() => void invite()}
         >

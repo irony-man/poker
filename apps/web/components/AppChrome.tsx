@@ -60,6 +60,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const setChipBalance = useSession((s) => s.setChipBalance);
   const setWhuffieBalance = useSession((s) => s.setWhuffieBalance);
   const setCardThemeId = useSession((s) => s.setCardThemeId);
+  const setAvatarId = useSession((s) => s.setAvatarId);
   const setAvatarUrl = useSession((s) => s.setAvatarUrl);
   const sessionName = useSession((s) => s.name);
   const sessionToken = useSession((s) => s.sessionToken);
@@ -88,6 +89,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
       name: stored.name,
       ticket: stored.ticket,
       sessionToken: stored.sessionToken,
+      ...(stored.avatarId != null ? { avatarId: stored.avatarId } : {}),
     });
     setSignedIn(true);
     setDisplayName(stored.name);
@@ -118,6 +120,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
       setChipBalance(null);
       setWhuffieBalance(null);
       setCardThemeId(null);
+      setAvatarId(null);
       setAvatarUrl(null);
       setIsAdmin(false);
       return;
@@ -129,6 +132,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         setChipBalance(me.chipBalance);
         setWhuffieBalance(me.whuffieBalance);
         setIsAdmin(Boolean(me.isAdmin));
+        setAvatarId(me.avatarId);
         saveAvatarId(me.avatarId);
         setAvatarUrl(me.avatarUrl);
         saveTableColorId(me.tableColorId);
@@ -145,7 +149,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [sessionToken, setAvatarUrl, setCardThemeId, setChipBalance, setWhuffieBalance]);
+  }, [sessionToken, setAvatarId, setAvatarUrl, setCardThemeId, setChipBalance, setWhuffieBalance]);
 
   const onLogout = useCallback(async () => {
     const token = sessionToken ?? readStoredSession()?.sessionToken;

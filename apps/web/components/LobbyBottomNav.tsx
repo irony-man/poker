@@ -25,17 +25,19 @@ export function LobbyBottomNav() {
   const pathname = usePathname();
   const signedIn = !!useSession((s) => s.sessionToken);
   const userId = useSession((s) => s.userId);
+  const sessionAvatarId = useSession((s) => s.avatarId);
   const avatarUrl = useSession((s) => s.avatarUrl);
   // Only Friends carries a badge on the tab bar: the real incoming-request count, hidden at 0.
   const { incomingCount } = useOnlineFriends();
   const lobbyNav = useLobbyNav();
-  const [avatarId, setAvatarId] = useState(0);
+  const [savedAvatarId, setSavedAvatarId] = useState(0);
+  const avatarId = sessionAvatarId ?? savedAvatarId;
   const profileActive = pathname === '/profile' || pathname.startsWith('/profile/');
 
   useEffect(() => {
     if (!signedIn) return;
-    setAvatarId(loadSavedAvatarId());
-  }, [signedIn, userId, pathname]);
+    setSavedAvatarId(loadSavedAvatarId());
+  }, [signedIn, userId, pathname, sessionAvatarId]);
 
   return (
     <nav

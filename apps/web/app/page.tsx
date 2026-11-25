@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import { HomeHero } from '@/components/HomeHero';
-import { HomeLanding } from '@/components/HomeLanding';
-import { HomeFaq } from '@/components/HomeFaq';
+import { HomeDashboard } from '@/components/HomeDashboard';
 import { resolveHomeFeaturesForSeo } from '@/lib/homeFeatures';
 import { fetchLobbyNav } from '@/lib/lobbyNavServer';
 import { fetchPublicSiteServer, SITE_REVALIDATE_SECONDS } from '@/lib/siteServer';
@@ -15,11 +13,17 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
+  // Admin-managed Home features (Admin → Home), resolved on the server so they render without a
+  // client round-trip; the client refreshes them for the active theme.
   const [site, lobbyNav] = await Promise.all([
     fetchPublicSiteServer(SITE_REVALIDATE_SECONDS),
     fetchLobbyNav(SITE_REVALIDATE_SECONDS),
   ]);
-  const initialFeatures = resolveHomeFeaturesForSeo(site, lobbyNav, 'v1');
+  const initialFeatures = {
+    features: resolveHomeFeaturesForSeo(site, lobbyNav, 'v1'),
+    homeFeatures: site.homeFeatures,
+    homeFeaturesByTheme: site.homeFeaturesByTheme,
+  };
 
   return (
     <>
@@ -31,13 +35,7 @@ export default async function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(homeFaqJsonLd()) }}
       />
-      <HomeHero />
-      <HomeLanding
-        initialFeatures={initialFeatures}
-        initialHomeFeatures={site.homeFeatures}
-        initialHomeFeaturesByTheme={site.homeFeaturesByTheme}
-      />
-      {/* <HomeFaq /> */}
+      <HomeDashboard initialFeatures={initialFeatures} />
     </>
   );
 }

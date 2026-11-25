@@ -30,9 +30,35 @@ export type ShellIconName =
   | 'admin'
   | 'user-plus'
   | 'cards'
-  | 'help';
+  | 'help'
+  | 'sparkles'
+  | 'arrow-right'
+  | 'zap'
+  | 'swords'
+  | 'eye';
 
 const PATHS: Record<ShellIconName, ReactNode> = {
+  sparkles: (
+    <>
+      <path d="M9.94 14.06 8 20l-1.94-5.94L0 12l6.06-1.94L8 4l1.94 6.06L16 12z" transform="translate(2 -1) scale(.85)" />
+      <path d="M19 3v4M17 5h4" />
+    </>
+  ),
+  'arrow-right': <path d="M5 12h14M13 6l6 6-6 6" />,
+  zap: <path d="M13 2 3 14h9l-1 8 10-12h-9z" />,
+  swords: (
+    <>
+      <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+      <path d="m13 19 6-6M16 16l4 4M19 21l2-2" />
+      <path d="M14.5 6.5 18 3h3v3l-3.5 3.5M5 14l4 4M7 17l-3 3M3 19l2 2" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </>
+  ),
   home: (
     <>
       <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />

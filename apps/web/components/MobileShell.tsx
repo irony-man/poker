@@ -105,16 +105,18 @@ function MoreSheet({
   const lobbyNav = useLobbyNav();
   const userId = useSession((s) => s.userId);
   const username = useSession((s) => s.username);
+  const sessionAvatarId = useSession((s) => s.avatarId);
   const avatarUrl = useSession((s) => s.avatarUrl);
   const chipBalance = useSession((s) => s.chipBalance);
   const whuffieBalance = useSession((s) => s.whuffieBalance);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [avatarId, setAvatarId] = useState(0);
+  const [savedAvatarId, setSavedAvatarId] = useState(0);
+  const avatarId = sessionAvatarId ?? savedAvatarId;
   const handle = (username ?? displayName ?? '').trim();
 
   useEffect(() => {
     if (!open) return;
-    if (signedIn) setAvatarId(loadSavedAvatarId());
+    if (signedIn) setSavedAvatarId(loadSavedAvatarId());
     closeRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();

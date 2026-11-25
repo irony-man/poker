@@ -53,8 +53,8 @@ export interface PublicTableSummary {
   };
 }
 
-export async function listPublicTables() {
-  const res = await apiFetch(`${apiBase()}/api/tables`);
+export async function listPublicTables(opts: { silent?: boolean } = {}) {
+  const res = await apiFetch(`${apiBase()}/api/tables`, { silent: opts.silent });
   if (!res.ok) throw new Error('Failed to load tables');
   return res.json() as Promise<{ tables: PublicTableSummary[] }>;
 }

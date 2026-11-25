@@ -137,6 +137,8 @@ interface SessionState {
   whuffieBalance: number | null;
   /** Playing card face theme id from site config. */
   cardThemeId: string | null;
+  /** Selected preset avatar index (0–7) from /api/me. */
+  avatarId: number | null;
   /** Uploaded profile photo (overrides the preset avatar). */
   avatarUrl: string | null;
 
@@ -166,6 +168,7 @@ interface SessionState {
     sessionToken?: string;
     chipBalance?: number;
     whuffieBalance?: number;
+    avatarId?: number | null;
   }) => void;
   clearSession: () => void;
   setConnection: (c: SessionState['connection']) => void;
@@ -195,6 +198,7 @@ interface SessionState {
   setChipBalance: (balance: number | null) => void;
   setWhuffieBalance: (balance: number | null) => void;
   setCardThemeId: (id: string | null) => void;
+  setAvatarId: (id: number | null) => void;
   setAvatarUrl: (url: string | null) => void;
   applyPublicTables: (tables: PublicTableSummary[]) => void;
   applyPublicContests: (contests: ContestView[]) => void;
@@ -264,6 +268,7 @@ export const useSession = create<SessionState>((set) => ({
   chipBalance: null,
   whuffieBalance: null,
   cardThemeId: null,
+  avatarId: null,
   avatarUrl: null,
   publicTables: [],
   publicContests: [],
@@ -281,6 +286,7 @@ export const useSession = create<SessionState>((set) => ({
       sessionToken: s.sessionToken ?? null,
       ...(s.chipBalance !== undefined ? { chipBalance: s.chipBalance } : {}),
       ...(s.whuffieBalance !== undefined ? { whuffieBalance: s.whuffieBalance } : {}),
+      ...(s.avatarId !== undefined ? { avatarId: s.avatarId } : {}),
     }),
   clearSession: () =>
     set({
@@ -292,6 +298,7 @@ export const useSession = create<SessionState>((set) => ({
       chipBalance: null,
       whuffieBalance: null,
       cardThemeId: null,
+      avatarId: null,
       avatarUrl: null,
       connection: 'idle',
       ...clearedTable,
@@ -552,6 +559,7 @@ export const useSession = create<SessionState>((set) => ({
   setChipBalance: (chipBalance) => set({ chipBalance }),
   setWhuffieBalance: (whuffieBalance) => set({ whuffieBalance }),
   setCardThemeId: (cardThemeId) => set({ cardThemeId }),
+  setAvatarId: (avatarId) => set({ avatarId }),
   setAvatarUrl: (avatarUrl) => set({ avatarUrl }),
   applyPublicTables: (publicTables) => set({ publicTables }),
   applyPublicContests: (publicContests) => set({ publicContests }),

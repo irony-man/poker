@@ -431,8 +431,23 @@ html[data-ui-theme='v3'] .lobby-appbar {
   --sidebar: 30 5 54;
 }
 
-/* Tab bar + More sheet stay white paper in Glass (per mocks). */
-html[data-ui-theme='v3'] .lobby-tabbar,
+/* More sheet stays white paper in Glass; bottom tab bar is dark translucent (per review). */
+html[data-ui-theme='v3'] .lobby-tabbar {
+  --bg-page: 28 18 56;
+  --bg-panel: 28 18 56;
+  --bg-raised: 52 36 96;
+  --text-primary: 255 255 255;
+  --text-muted: 214 202 224;
+  --text-subtle: 214 202 224;
+  --border-subtle: 255 255 255;
+  --border-strong: 255 255 255;
+  --focus-ring: 243 217 143;
+  --sidebar: 216 196 255;
+  --on-chrome: 255 255 255;
+  --line: 255 255 255;
+  color: rgb(255 255 255);
+}
+
 html[data-ui-theme='v3'] .lobby-sheet {
   --bg-page: 251 247 244;
   --bg-panel: 251 247 244;

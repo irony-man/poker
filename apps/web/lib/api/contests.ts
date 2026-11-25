@@ -45,8 +45,8 @@ export async function inviteContestFriends(
   }) as Promise<{ inviteCount: number; challengeIds: string[]; contest?: ContestView }>;
 }
 
-export async function listPublicContests() {
-  const res = await apiFetch(`${apiBase()}/api/contests`);
+export async function listPublicContests(opts: { silent?: boolean } = {}) {
+  const res = await apiFetch(`${apiBase()}/api/contests`, { silent: opts.silent });
   if (!res.ok) throw new Error('Failed to load contests');
   return res.json() as Promise<{ contests: ContestView[] }>;
 }

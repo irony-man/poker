@@ -4,6 +4,8 @@ import { cn } from '@/lib/cn';
 
 const variants = {
   primary: 'btn-primary',
+  /** Dark ink row action (e.g. Live now "Sit down"); quieter than the gold primary. */
+  ink: 'btn-ink',
   ghost: 'btn-ghost',
   danger: 'btn-danger',
   positive: 'btn-positive',

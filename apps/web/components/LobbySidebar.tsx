@@ -64,13 +64,15 @@ export function LobbySidebar({
   const username = useSession((s) => s.username);
   const chipBalance = useSession((s) => s.chipBalance);
   const whuffieBalance = useSession((s) => s.whuffieBalance);
+  const sessionAvatarId = useSession((s) => s.avatarId);
   const avatarUrl = useSession((s) => s.avatarUrl);
   // Friends badge = incoming friend requests only (real social data); hidden at 0.
   const { incomingCount } = useOnlineFriends();
   const lobbyNav = useLobbyNav();
   // Only "Host a table" carries a NEW pill in the shell (designer review, v2).
   const hostBotGroupsNew = useNewFeature('host-bot-groups');
-  const [avatarId, setAvatarId] = useState(0);
+  const [savedAvatarId, setSavedAvatarId] = useState(0);
+  const avatarId = sessionAvatarId ?? savedAvatarId;
   const [hotOfflineGroups, setHotOfflineGroups] = useState<{ id: string; name: string }[]>([]);
   const onOfflineRoute =
     pathname === '/solo' ||
@@ -85,8 +87,8 @@ export function LobbySidebar({
 
   useEffect(() => {
     if (!signedIn) return;
-    setAvatarId(loadSavedAvatarId());
-  }, [signedIn, userId, pathname, chipBalance]);
+    setSavedAvatarId(loadSavedAvatarId());
+  }, [signedIn, userId, pathname, chipBalance, sessionAvatarId]);
 
   useEffect(() => {
     let cancelled = false;

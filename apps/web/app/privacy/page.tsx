@@ -5,7 +5,7 @@ import { pageJsonLd, publicPageMetadata } from '@/lib/site';
 
 const title = 'Privacy Policy';
 const description =
-  'How pokr.site collects, uses, and protects your information when you play free poker and arcade games.';
+  'How pokr.site collects, uses, and protects your information when you play free poker and casual games.';
 const path = '/privacy';
 
 export const revalidate = 300;

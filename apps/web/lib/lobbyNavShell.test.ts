@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LOBBY_NAV, type LobbyNavConfig } from '@poker/protocol';
-import { groupedLobbyNav, mobileOverflowNav, mobileTabBar } from './lobbyNav';
+import {
+  groupedLobbyNav,
+  isCourtPieceNavActive,
+  isGamesNavActive,
+  isGamesSectionPath,
+  isMobileNavActive,
+  GAMES_NAV_ITEM,
+  mobileOverflowNav,
+  mobileTabBar,
+} from './lobbyNav';
 
 describe('groupedLobbyNav', () => {
   it('groups the default sidebar into Play / Compete / Social / Improve', () => {
@@ -31,23 +40,51 @@ describe('groupedLobbyNav', () => {
 });
 
 describe('mobileTabBar / mobileOverflowNav', () => {
-  it('puts Home, Play, Contests, Friends in the tab bar and the rest in More', () => {
+  it('puts Home, Games, Contests, Friends in the tab bar and the rest (incl. Play) in More', () => {
     expect(mobileTabBar(DEFAULT_LOBBY_NAV).map((i) => i.id)).toEqual([
       'home',
-      'play',
+      'games',
       'contests',
       'friends',
     ]);
     expect(mobileOverflowNav(DEFAULT_LOBBY_NAV).map((i) => i.id)).toEqual([
+      'play',
       'public',
       'offline',
       'analysis',
     ]);
   });
 
+  it('always shows Games even when every admin item is hidden', () => {
+    const config: LobbyNavConfig = DEFAULT_LOBBY_NAV.map((c) => ({ ...c, visible: false }));
+    expect(mobileTabBar(config).map((i) => i.id)).toEqual(['home', 'games']);
+    expect(mobileOverflowNav(config)).toEqual([]);
+  });
+
   it('never loses a visible item between the two lists', () => {
     const config: LobbyNavConfig = DEFAULT_LOBBY_NAV.map((c) => ({ ...c, visible: true }));
     const all = [...mobileTabBar(config), ...mobileOverflowNav(config)].map((i) => i.id).sort();
-    expect(all).toEqual(['analysis', 'chat', 'contests', 'friends', 'home', 'offline', 'play', 'public']);
+    expect(all).toEqual(['analysis', 'chat', 'contests', 'friends', 'games', 'home', 'offline', 'play', 'public']);
+  });
+});
+
+describe('Games section routes', () => {
+  it('lights the Games tab on the landing page and every game', () => {
+    for (const p of ['/games', '/ludo', '/snakes/abc', '/memory', '/court-piece', '/court-piece/xyz', '/courtpiece/old']) {
+      expect(isGamesSectionPath(p)).toBe(true);
+      expect(isMobileNavActive(p, GAMES_NAV_ITEM)).toBe(true);
+    }
+    for (const p of ['/', '/play', '/contests', '/gamesx', '/table/1']) {
+      expect(isGamesSectionPath(p)).toBe(false);
+    }
+  });
+
+  it('keeps the sidebar Games and Court Piece items distinct', () => {
+    expect(isGamesNavActive('/games')).toBe(true);
+    expect(isGamesNavActive('/court-piece')).toBe(false);
+    expect(isCourtPieceNavActive('/court-piece')).toBe(true);
+    expect(isCourtPieceNavActive('/court-piece/abc')).toBe(true);
+    expect(isCourtPieceNavActive('/courtpiece')).toBe(true);
+    expect(isCourtPieceNavActive('/games')).toBe(false);
   });
 });

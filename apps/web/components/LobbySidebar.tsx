@@ -20,9 +20,12 @@ import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
 import {
   groupedLobbyNav,
   hotOfflineSoloHref,
+  isCourtPieceNavActive,
+  isGamesNavActive,
   isHotOfflineNavActive,
   isLobbyNavActive,
 } from '@/lib/lobbyNav';
+import { GamepadIcon } from '@/components/games/GamepadIcon';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { useSession } from '@/lib/store';
@@ -108,7 +111,8 @@ export function LobbySidebar({
   const profileActive = pathname === '/profile' || pathname.startsWith('/profile/');
   const adminActive = pathname === '/admin' || pathname.startsWith('/admin/');
   const homeActive = isLobbyNavActive(pathname, '/');
-  const courtPieceActive = pathname === '/courtpiece' || pathname.startsWith('/courtpiece/');
+  const courtPieceActive = isCourtPieceNavActive(pathname);
+  const gamesActive = isGamesNavActive(pathname);
 
   return (
     <aside className="lobby-sidebar sidebar-rail" aria-label="Sidebar">
@@ -229,9 +233,22 @@ export function LobbySidebar({
               })}
               {group.id === 'play' ? (
                 <li>
+                  {/* Games (formerly Arcade) is a fixed section entry (not part of Admin → Sidebar config). */}
+                  <Link
+                    href="/games"
+                    aria-current={gamesActive ? 'page' : undefined}
+                    className={navItemClass(gamesActive)}
+                  >
+                    <GamepadIcon />
+                    <span className="flex-1">Games</span>
+                  </Link>
+                </li>
+              ) : null}
+              {group.id === 'play' ? (
+                <li>
                   {/* Court Piece is a fixed game entry (not part of Admin → Sidebar config). */}
                   <Link
-                    href="/courtpiece"
+                    href="/court-piece"
                     aria-current={courtPieceActive ? 'page' : undefined}
                     className={navItemClass(courtPieceActive)}
                   >

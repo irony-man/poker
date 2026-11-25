@@ -1469,7 +1469,7 @@ function ProfilePageInner() {
                 }}
                 onNavigateCourtpiece={(courtpieceId, inviteCode) => {
                   enterMobileFullscreen();
-                  router.push(`/courtpiece/${courtpieceId}?invite=${inviteCode}`);
+                  router.push(`/court-piece/${courtpieceId}?invite=${inviteCode}`);
                 }}
               />
             </section>

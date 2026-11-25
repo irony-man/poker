@@ -6,7 +6,7 @@ export function buildCourtpieceJoinLink(
 ): string {
   const base = origin ?? (typeof window !== 'undefined' ? window.location.origin : '');
   const params = new URLSearchParams({ invite: inviteCode });
-  return `${base}/courtpiece/${encodeURIComponent(courtpieceId)}?${params}`;
+  return `${base}/court-piece/${encodeURIComponent(courtpieceId)}?${params}`;
 }
 
 /** Plain-text blurb for clipboard / native share sheets. */

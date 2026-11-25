@@ -50,7 +50,7 @@ export default function FriendsPage() {
         }}
         onNavigateCourtpiece={(courtpieceId, inviteCode) => {
           enterMobileFullscreen();
-          router.push(`/courtpiece/${courtpieceId}?invite=${inviteCode}`);
+          router.push(`/court-piece/${courtpieceId}?invite=${inviteCode}`);
         }}
       />
     </LobbyPageShell>

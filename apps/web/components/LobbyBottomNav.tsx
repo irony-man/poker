@@ -12,6 +12,7 @@ import { isMobileNavActive, mobileTabBar, type MobileBottomIcon } from '@/lib/lo
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
+import { GamepadIcon } from '@/components/games/GamepadIcon';
 
 const TAB_ICON: Partial<Record<MobileBottomIcon, ShellIconName>> = {
   home: 'home',
@@ -20,7 +21,7 @@ const TAB_ICON: Partial<Record<MobileBottomIcon, ShellIconName>> = {
   friends: 'friends',
 };
 
-/** Mobile tab bar: Home · Play · Contests · Friends · Profile. Everything else lives in More. */
+/** Mobile tab bar: Home · Games · Contests · Friends · Profile. Everything else (incl. Hold'em Play) lives in More. */
 export function LobbyBottomNav() {
   const pathname = usePathname();
   const signedIn = !!useSession((s) => s.sessionToken);
@@ -58,7 +59,11 @@ export function LobbyBottomNav() {
                 aria-current={active ? 'page' : undefined}
               >
                 <span className="tabbar-icon">
-                  <ShellIcon name={TAB_ICON[item.icon] ?? 'home'} size={22} strokeWidth={active ? 2.2 : 2} />
+                  {item.icon === 'games' ? (
+                    <GamepadIcon size={22} strokeWidth={active ? 2.2 : 2} />
+                  ) : (
+                    <ShellIcon name={TAB_ICON[item.icon] ?? 'home'} size={22} strokeWidth={active ? 2.2 : 2} />
+                  )}
                   {isFriends && incomingCount > 0 ? (
                     <span
                       className="badge-notify absolute right-1 -top-1 ring-2 ring-white"

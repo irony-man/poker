@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import { pageJsonLd, publicPageMetadata } from '@/lib/site';
 
-const title = 'Arcade';
+const title = 'Court Piece';
 const description =
-  'POKR side quests: Ludo, Snakes & Ladders, and Memory Match. No stakes — just boards and friends.';
-const path = '/arcade';
+  'Play Court Piece (Rang) on POKR: 4 players in 2 teams, call trump, win 7 of 13 tricks. Classic, Classic Full or Hokm with friends or bots. Play money only.';
+const path = '/court-piece';
 
 export const metadata: Metadata = publicPageMetadata({ title, description, path });
 
-export default function ArcadeLayout({ children }: { children: React.ReactNode }) {
+export default function CourtPieceLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <script

@@ -14,10 +14,10 @@ const routes: {
   { path: '/contests', changeFrequency: 'weekly', priority: 0.8 },
   { path: '/public', changeFrequency: 'weekly', priority: 0.7 },
   { path: '/ludo', changeFrequency: 'monthly', priority: 0.6 },
-  { path: '/arcade', changeFrequency: 'monthly', priority: 0.6 },
+  { path: '/games', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/snakes', changeFrequency: 'monthly', priority: 0.55 },
   { path: '/memory', changeFrequency: 'monthly', priority: 0.55 },
-  { path: '/courtpiece', changeFrequency: 'monthly', priority: 0.55 },
+  { path: '/court-piece', changeFrequency: 'monthly', priority: 0.55 },
   { path: '/privacy', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/terms', changeFrequency: 'yearly', priority: 0.3 },
 ];

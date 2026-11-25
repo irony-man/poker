@@ -53,7 +53,7 @@ export const PAGE_COPY_LABELS: Record<PageCopyKey, string> = {
   friends: 'Friends',
   solo: 'Offline',
   chat: 'Bots',
-  arcade: 'Arcade',
+  arcade: 'Games',
   ludo: 'Ludo',
   snakes: 'Snakes & Ladders',
   memory: 'Memory Match',
@@ -71,11 +71,11 @@ export const PAGE_COPY_PATHS: Record<PageCopyKey, string> = {
   friends: '/friends',
   solo: '/solo',
   chat: '/chat',
-  arcade: '/arcade',
+  arcade: '/games',
   ludo: '/ludo',
   snakes: '/snakes',
   memory: '/memory',
-  courtpiece: '/courtpiece',
+  courtpiece: '/court-piece',
   signIn: '/sign-in',
   signUp: '/sign-up',
   homeAuthFooter: '/',
@@ -87,7 +87,7 @@ export const PAGE_COPY_GROUPS: { label: string; keys: PageCopyKey[] }[] = [
     keys: ['host', 'join', 'public', 'contests', 'friends', 'solo', 'chat'],
   },
   {
-    label: 'Arcade',
+    label: 'Games',
     keys: ['arcade', 'ludo', 'snakes', 'memory', 'courtpiece'],
   },
   {
@@ -107,7 +107,7 @@ export const DEFAULT_PAGES_COPY: PagesCopy = {
   join: {
     title: 'Join a Table',
     subtitle:
-      'Enter the invite code you were sent to take a seat or watch — private table, contest, or an arcade game.',
+      'Enter the invite code you were sent to take a seat or watch — private table, contest, or one of our games.',
     image: '/join-table.webp',
     imageAlt: 'Enter a table with an invite code',
   },
@@ -145,12 +145,13 @@ export const DEFAULT_PAGES_COPY: PagesCopy = {
     image: '/home-offline.webp',
     imageAlt: 'Chat with BanterBot',
   },
+  /** Key stays `arcade` to match server DEFAULT_PAGES_COPY; the section is now called Games (/games). */
   arcade: {
-    title: 'Arcade',
+    title: 'Games',
     subtitle:
-      'Side quests with no stakes — Ludo, Snakes & Ladders, Memory Match, and Court Piece. Pick a board and share a code.',
+      'Board games, card classics, and quick challenges — play solo, vs bots, or with friends.',
     image: '/home-ludo.webp',
-    imageAlt: 'Arcade side quests on POKR',
+    imageAlt: 'Games on POKR',
   },
   ludo: {
     title: 'Ludo',

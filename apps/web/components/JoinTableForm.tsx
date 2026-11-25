@@ -66,7 +66,7 @@ export function JoinTableForm({
         /* not Memory — try Court Piece */
       }
       const board = await resolveCourtpieceInvite(code);
-      router.push(`/courtpiece/${board.courtpieceId}?invite=${board.inviteCode}${spectate}`);
+      router.push(`/court-piece/${board.courtpieceId}?invite=${board.inviteCode}${spectate}`);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Failed');
     } finally {

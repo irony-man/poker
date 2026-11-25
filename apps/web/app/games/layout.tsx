@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import { pageJsonLd, publicPageMetadata } from '@/lib/site';
 
-const title = 'Host Court Piece';
+const title = 'Games';
 const description =
-  'A POKR side quest: host Court Piece with Classic, Classic Full, or Hokm rules. Partnerships, trump, no stakes.';
-const path = '/courtpiece';
+  'Free casual games on POKR — Ludo, Snakes & Ladders, Memory Match and Court Piece. Play vs bots or with friends. Play money only.';
+const path = '/games';
 
 export const metadata: Metadata = publicPageMetadata({ title, description, path });
 
-export default function CourtpieceLayout({ children }: { children: React.ReactNode }) {
+export default function GamesLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <script

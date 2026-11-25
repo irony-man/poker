@@ -11,7 +11,8 @@ export type LobbyHref =
   | '/solo'
   | '/friends'
   | '/chat'
-  | '/analysis';
+  | '/analysis'
+  | '/games';
 
 export type LobbyNavEntry = { id: LobbyNavId; href: LobbyHref; label: string };
 
@@ -33,6 +34,7 @@ export function orderedLobbyNav(config: LobbyNavConfig): LobbyNavEntry[] {
 
 export type MobileBottomIcon =
   | 'home'
+  | 'games'
   | 'play'
   | 'public'
   | 'contests'
@@ -164,6 +166,7 @@ export function isHotOfflineNavActive(
 
 export function isMobileNavActive(pathname: string, item: MobileBottomNavItem): boolean {
   if (item.id === 'play') return isPlayPath(pathname);
+  if (item.id === 'games') return isGamesSectionPath(pathname);
   return isLobbyNavActive(pathname, item.href);
 }
 
@@ -215,15 +218,46 @@ export function groupedLobbyNav(config: LobbyNavConfig): LobbyNavGroup[] {
   return groups.filter((g) => g.id === 'play' || g.items.length > 0);
 }
 
-/** Slots that live in the mobile tab bar; Profile is appended by the tab bar itself. */
-const MOBILE_TAB_IDS: readonly MobileBottomIcon[] = ['home', 'play', 'contests', 'friends'];
+/* —— Games section (formerly "Arcade") —— */
 
-/** Mobile tab bar: Home, Play, Contests, Friends (each only when visible). */
-export function mobileTabBar(config: LobbyNavConfig): MobileBottomNavItem[] {
-  return mobileBottomNav(config).filter((item) => MOBILE_TAB_IDS.includes(item.id));
+/** Fixed Games entry: not part of Admin → Sidebar config, always shown. */
+export const GAMES_NAV_ITEM: MobileBottomNavItem = {
+  id: 'games',
+  href: '/games',
+  label: 'Games',
+  shortLabel: 'Games',
+  icon: 'games',
+};
+
+const GAMES_SECTION_PREFIXES = ['/games', '/ludo', '/snakes', '/memory', '/court-piece', '/courtpiece'] as const;
+
+/** The Games landing page plus every game hub and table. */
+export function isGamesSectionPath(pathname: string): boolean {
+  return GAMES_SECTION_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** Visible lobby items that don't fit the tab bar — listed in the mobile More sheet. */
+/** Desktop sidebar Games item: the landing page only (each game has its own entry or lives on the page). */
+export function isGamesNavActive(pathname: string): boolean {
+  return pathname === '/games' || pathname.startsWith('/games/');
+}
+
+/** Sidebar Court Piece item (old /courtpiece links redirect but still count). */
+export function isCourtPieceNavActive(pathname: string): boolean {
+  return ['/court-piece', '/courtpiece'].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/** Slots that live in the mobile tab bar; Profile is appended by the tab bar itself. */
+const MOBILE_TAB_IDS: readonly MobileBottomIcon[] = ['home', 'games', 'contests', 'friends'];
+
+/** Mobile tab bar: Home, Games, Contests, Friends (Contests / Friends only when visible). */
+export function mobileTabBar(config: LobbyNavConfig): MobileBottomNavItem[] {
+  const all = mobileBottomNav(config);
+  const home = all.filter((item) => item.id === 'home');
+  const rest = all.filter((item) => item.id !== 'home' && MOBILE_TAB_IDS.includes(item.id));
+  return [...home, GAMES_NAV_ITEM, ...rest];
+}
+
+/** Visible lobby items that don't fit the tab bar (incl. Hold'em Play) — listed in the mobile More sheet. */
 export function mobileOverflowNav(config: LobbyNavConfig): MobileBottomNavItem[] {
   return mobileBottomNav(config).filter((item) => !MOBILE_TAB_IDS.includes(item.id));
 }

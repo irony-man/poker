@@ -51,7 +51,7 @@ export function challengeInvitePath(challenge: PendingChallenge): string | null 
   if (isSnakes && challenge.snakesId) return `/snakes/${challenge.snakesId}${q}`;
   if (isMemory && challenge.memoryId) return `/memory/${challenge.memoryId}${q}`;
   if (isCourtpiece && challenge.courtpieceId) {
-    return `/courtpiece/${challenge.courtpieceId}${q}`;
+    return `/court-piece/${challenge.courtpieceId}${q}`;
   }
   if (challenge.tableId) return `/table/${challenge.tableId}${q}`;
   return null;

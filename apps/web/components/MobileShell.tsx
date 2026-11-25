@@ -20,6 +20,7 @@ import { useSession } from '@/lib/store';
 
 /** More-sheet rows for lobby items that don't fit the tab bar (descriptions are generic, not data). */
 const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; title: string; sub: string }>> = {
+  play: { icon: 'play', title: "Host or join Hold'em", sub: 'Private tables with a room code' },
   public: { icon: 'public', title: 'Public tables', sub: 'Drop into an open table' },
   offline: { icon: 'offline', title: 'Offline arena', sub: 'Practise against bots · no chips at risk' },
   analysis: { icon: 'analysis', title: 'Hand analysis', sub: 'Review your tables and hands' },
@@ -216,7 +217,7 @@ function MoreSheet({
             );
           })}
           <SheetRow
-            href="/courtpiece"
+            href="/court-piece"
             icon="cards"
             title="Court Piece"
             sub="4-player team trick-taking · Rang"

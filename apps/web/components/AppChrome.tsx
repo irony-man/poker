@@ -41,7 +41,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
     (pathname.startsWith('/ludo/') && pathname !== '/ludo') ||
     (pathname.startsWith('/snakes/') && pathname !== '/snakes') ||
     (pathname.startsWith('/memory/') && pathname !== '/memory') ||
-    (pathname.startsWith('/courtpiece/') && pathname !== '/courtpiece');
+    (pathname.startsWith('/courtpiece/') && pathname !== '/courtpiece') ||
+    (pathname.startsWith('/court-piece/') && pathname !== '/court-piece');
   /** Full-bleed play only — contest lobby uses sidebar + scrollable main like other tools. */
   const immersive = tablePlay;
   // On the admin subdomain the URL is `/` (rewritten to /admin), so check the rendered segment too.

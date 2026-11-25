@@ -346,7 +346,7 @@ export function FriendsPanel({
         if (onNavigateCourtpiece) {
           onNavigateCourtpiece(challenge.courtpieceId, challenge.inviteCode);
         } else {
-          window.location.href = `/courtpiece/${challenge.courtpieceId}?invite=${challenge.inviteCode}`;
+          window.location.href = `/court-piece/${challenge.courtpieceId}?invite=${challenge.inviteCode}`;
         }
       } else if (challenge.tableId) {
         onNavigateTable(challenge.tableId, challenge.inviteCode);

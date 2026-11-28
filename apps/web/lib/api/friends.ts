@@ -194,7 +194,7 @@ export async function sendFriendRequest(targetUserId: string, options: AuthOptio
     ...options,
     method: 'POST',
     body: { targetUserId },
-  });
+  }) as Promise<{ request: { id: string } }>;
 }
 
 export async function respondFriendRequest(
@@ -276,11 +276,27 @@ export async function inviteFriendGroup(
   }>;
 }
 
-export async function challengeFriend(friendUserId: string, options: AuthOptions) {
+export async function challengeFriend(
+  friendUserId: string,
+  options: AuthOptions & {
+    smallBlind?: number;
+    bigBlind?: number;
+    buyIn?: number;
+    turnTimeMs?: number;
+  },
+) {
+  const { smallBlind, bigBlind, buyIn, turnTimeMs, ...auth } = options;
   return authedFetch('/api/friends/challenge', {
-    ...options,
+    ...auth,
     method: 'POST',
-    body: { friendUserId, lobby: true },
+    body: {
+      friendUserId,
+      lobby: true,
+      ...(smallBlind != null ? { smallBlind } : {}),
+      ...(bigBlind != null ? { bigBlind } : {}),
+      ...(buyIn != null ? { buyIn } : {}),
+      ...(turnTimeMs != null ? { turnTimeMs } : {}),
+    },
   }) as Promise<{ tableId: string; inviteCode: string; challengeId: string }>;
 }
 

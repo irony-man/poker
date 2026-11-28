@@ -18,6 +18,15 @@ import { isBotUserId } from '../bot.js';
 import { dataSourceAsQueryable } from '../database/queryable.js';
 import type { TableMeta } from '../rooms/room.js';
 import {
+  HAND_SCAN_CAP,
+  buildTableSessions,
+  presentTablesTogether,
+  toTogetherHand,
+  type TablesTogetherPayload,
+  type TogetherQuery,
+  type TogetherTableMeta,
+} from './tables-together.js';
+import {
   FileHistoryStore,
   PostgresHistoryStore,
   clampUserHandsLimit,
@@ -403,6 +412,69 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     limit?: number,
   ): Promise<HandHistoryRow[]> {
     return this.store.listHandsForUsers(userIdA, userIdB, limit);
+  }
+
+  async presentSharedTables(opts: {
+    viewerId: string;
+    otherId: string | null;
+    query: TogetherQuery;
+    headsUpTableIds: (
+      tableIds: string[],
+      metas: Map<string, TogetherTableMeta>,
+    ) => Promise<Set<string>>;
+    now?: number;
+  }): Promise<TablesTogetherPayload> {
+    const rows = opts.otherId
+      ? await this.listHandsForUsers(opts.viewerId, opts.otherId, HAND_SCAN_CAP)
+      : await this.listHandsForUser(opts.viewerId, HAND_SCAN_CAP);
+    const hands = rows.flatMap((row) => {
+      const hand = toTogetherHand(row);
+      return hand ? [hand] : [];
+    });
+    const metas = await this.tableMetaByIds(hands.map((hand) => hand.tableId));
+    const headsUpTableIds = await opts.headsUpTableIds([...metas.keys(), ...hands.map((h) => h.tableId)], metas);
+    const sessions = buildTableSessions({
+      viewerId: opts.viewerId,
+      otherId: opts.otherId,
+      hands,
+      tables: metas,
+      headsUpTableIds,
+    });
+    return presentTablesTogether(
+      sessions,
+      opts.query,
+      opts.now ?? Date.now(),
+      rows.length >= HAND_SCAN_CAP,
+    );
+  }
+
+  /** Names and stakes for tables that already have recorded hands. */
+  async tableMetaByIds(ids: string[]): Promise<Map<string, TogetherTableMeta>> {
+    const unique = [...new Set(ids.filter(Boolean))];
+    const out = new Map<string, TogetherTableMeta>();
+    if (unique.length === 0 || typeof this.dataSource?.query !== 'function') return out;
+    try {
+      const res = await this.dataSource.query(
+        `SELECT id, name, small_blind as "smallBlind", big_blind as "bigBlind",
+                max_seats as "maxSeats", is_private as "isPrivate"
+         FROM tables WHERE id = ANY($1::text[])`,
+        [unique],
+      );
+      const rows = Array.isArray(res) ? (res as Record<string, unknown>[]) : [];
+      for (const row of rows) {
+        if (typeof row.id !== 'string') continue;
+        out.set(row.id, {
+          name: typeof row.name === 'string' ? row.name : 'Table',
+          smallBlind: Number(row.smallBlind) || 0,
+          bigBlind: Number(row.bigBlind) || 0,
+          maxSeats: Number(row.maxSeats) || 0,
+          isPrivate: row.isPrivate !== false && row.isPrivate !== 'f',
+        });
+      }
+    } catch (err) {
+      console.error('[history] table meta lookup failed', err);
+    }
+    return out;
   }
 
   listHandsPage(query: ListHandsPageQuery): Promise<HandHistoryPage> {

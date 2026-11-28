@@ -55,6 +55,7 @@ import {
   parseWalletTrailView,
 } from '@/lib/walletTrail';
 import { HandsMap } from '@/features/progress/HandsMap';
+import { TablesTogether } from '@/features/profile/TablesTogether';
 import { PlayingCard } from '@/components/PlayingCard';
 import { DEFAULT_CARD_THEME_ID } from '@/lib/cardFaceTheme';
 import { loadSavedCardThemeId, saveCardThemeId } from '@/lib/cardThemePref';
@@ -79,6 +80,7 @@ import { cn } from '@/lib/cn';
 
 type ProfileTab =
   | 'overview'
+  | 'tables'
   | 'wallet'
   | 'hands'
   | 'theme'
@@ -171,7 +173,8 @@ function parseProfileTab(raw: string | null): ProfileTab {
     raw === 'contests' ||
     raw === 'theme' ||
     raw === 'shortcuts' ||
-    raw === 'hands'
+    raw === 'hands' ||
+    raw === 'tables'
   ) {
     return raw;
   }
@@ -719,7 +722,29 @@ function ProfilePageInner() {
                     >
                       {friendCount} {friendCount === 1 ? 'friend' : 'friends'}
                     </button>
+                    <span className="mx-1.5 text-sidebar/30" aria-hidden>
+                      ·
+                    </span>
+                    <button type="button" onClick={() => selectTab('tables')} className="link-sidebar">
+                      {(profile.handsPlayed ?? 0).toLocaleString('en-US')} hands played
+                    </button>
                   </p>
+                  <p className="mt-1 text-sm text-muted">Play money only · chips and Whuffies</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button type="button" variant="ghost" onClick={openAvatarEditor}>
+                      Edit profile
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        const url = `${window.location.origin}/u/${encodeURIComponent(profile.username)}`;
+                        void navigator.clipboard.writeText(url);
+                      }}
+                    >
+                      Share profile
+                    </Button>
+                  </div>
                 </div>
 
                 {editingAvatar ? (
@@ -766,6 +791,7 @@ function ProfilePageInner() {
               className="px-5 sm:px-7"
               options={[
                 { id: 'overview', label: 'Overview', panelId: 'profile-panel-overview' },
+                { id: 'tables', label: 'Tables', panelId: 'profile-panel-tables' },
                 { id: 'wallet', label: 'Wallet', panelId: 'profile-panel-wallet' },
                 { id: 'hands', label: 'Hands', panelId: 'profile-panel-hands' },
                 {
@@ -830,6 +856,17 @@ function ProfilePageInner() {
               <AccountRecoveryCard profile={profile} sessionToken={token} onProfile={setProfile} />
             ) : null}
             </>
+          ) : tab === 'tables' ? (
+            <section
+              role="tabpanel"
+              id="profile-panel-tables"
+              aria-labelledby="profile-tab-tables"
+              className="bg-transparent p-0"
+            >
+              {token ? (
+                <TablesTogether mode="own" sessionToken={token} />
+              ) : null}
+            </section>
           ) : tab === 'wallet' ? (
             <section
               role="tabpanel"

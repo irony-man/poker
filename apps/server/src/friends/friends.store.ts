@@ -43,6 +43,8 @@ export interface Challenge {
   groupName?: string;
   /** Intended table seat for a private-table invite (not reserved in-engine until join). */
   seat?: number;
+  /** Heads-up challenge from the profile Challenge action. Absent on table invites. */
+  headsUp?: boolean;
 }
 
 export interface FriendGroup {
@@ -581,6 +583,7 @@ export class FriendsStore {
   ): Promise<{
     relationship: 'self' | 'friends' | 'outgoing' | 'incoming' | 'none';
     incomingRequestId?: string;
+    outgoingRequestId?: string;
   }> {
     await this.ensureLoaded();
     if (viewerId === targetId) {
@@ -597,11 +600,57 @@ export class FriendsStore {
     );
     if (pending) {
       if (pending.fromUserId === viewerId) {
-        return { relationship: 'outgoing' };
+        return { relationship: 'outgoing', outgoingRequestId: pending.id };
       }
       return { relationship: 'incoming', incomingRequestId: pending.id };
     }
     return { relationship: 'none' };
+  }
+
+  /**
+   * Table ids that are heads-up challenges. New rows set `headsUp`. Older rows
+   * are recognised when the saved table is a 2-max private game named "A vs B",
+   * which is how the challenge action names its table.
+   */
+  async headsUpTableIds(
+    tableIds: string[],
+    metas: Map<string, { name: string; maxSeats: number; isPrivate: boolean }>,
+  ): Promise<Set<string>> {
+    await this.ensureLoaded();
+    const want = new Set(tableIds);
+    const out = new Set<string>();
+    for (const c of this.challenges) {
+      if (!c.tableId || !want.has(c.tableId) || c.groupId) continue;
+      if (c.kind && c.kind !== 'table') continue;
+      if (c.headsUp) {
+        out.add(c.tableId);
+        continue;
+      }
+      const meta = metas.get(c.tableId);
+      if (meta && meta.isPrivate && meta.maxSeats === 2 && /\svs\s/i.test(meta.name)) {
+        out.add(c.tableId);
+      }
+    }
+    return out;
+  }
+
+  /** Pending heads-up challenge the viewer already sent to this player. */
+  async pendingHeadsUpChallenge(
+    fromUserId: string,
+    toUserId: string,
+    now: number = Date.now(),
+  ): Promise<{ id: string; tableId: string } | null> {
+    await this.ensureLoaded();
+    await this.expireStaleChallenges(now);
+    const found = this.challenges.find(
+      (c) =>
+        c.headsUp === true &&
+        c.status === 'pending' &&
+        c.challengerId === fromUserId &&
+        c.challengedId === toUserId &&
+        !!c.tableId,
+    );
+    return found ? { id: found.id, tableId: found.tableId } : null;
   }
 
   async listFriends(auth: AuthStore, userId: string): Promise<FriendProfile[]> {
@@ -729,6 +778,7 @@ export class FriendsStore {
       createdAt: Date.now(),
       groupId: extra?.groupId,
       groupName: extra?.groupName,
+      headsUp: !extra?.groupId,
     };
     this.challenges.push(challenge);
     await this.persist();

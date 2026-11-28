@@ -32,8 +32,15 @@ export {
 export {
   fetchPublicProfile,
   fetchHandsTogether,
+  fetchTablesTogether,
+  fetchMyTables,
   type PublicProfile,
   type PublicProfileRelationship,
+  type TableKind,
+  type TableSession,
+  type TablesTogetherPayload,
+  type TablesTogetherQuery,
+  type TogetherHand,
 } from './users';
 export {
   createTable,

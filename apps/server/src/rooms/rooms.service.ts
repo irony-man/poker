@@ -101,6 +101,15 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     return this.manager;
   }
 
+  locateSeated(userId: string): {
+    tableId: string;
+    name: string;
+    isPrivate: boolean;
+    inviteCode: string;
+  } | null {
+    return this.manager?.locateSeated(userId) ?? null;
+  }
+
   setTournamentHook(hook: TournamentHandEndedHook | null): void {
     this.manager.setTournamentHook(hook);
   }

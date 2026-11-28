@@ -22,6 +22,11 @@ export interface PublicProfile {
   whuffieBalance: number;
   relationship?: PublicProfileRelationship;
   incomingRequestId?: string;
+  outgoingRequestId?: string;
+  online?: boolean;
+  playing?: { tableId: string; name: string; isPrivate: boolean } | null;
+  outgoingChallengeId?: string;
+  outgoingChallengeTableId?: string;
 }
 
 function normalizePublicProfile(data: PublicProfile): PublicProfile {
@@ -45,6 +50,21 @@ function normalizePublicProfile(data: PublicProfile): PublicProfile {
     relationship: data.relationship,
     incomingRequestId:
       typeof data.incomingRequestId === 'string' ? data.incomingRequestId : undefined,
+    outgoingRequestId:
+      typeof data.outgoingRequestId === 'string' ? data.outgoingRequestId : undefined,
+    online: data.online === true,
+    playing:
+      data.playing && typeof data.playing.tableId === 'string' && typeof data.playing.name === 'string'
+        ? {
+            tableId: data.playing.tableId,
+            name: data.playing.name,
+            isPrivate: data.playing.isPrivate !== false,
+          }
+        : null,
+    outgoingChallengeId:
+      typeof data.outgoingChallengeId === 'string' ? data.outgoingChallengeId : undefined,
+    outgoingChallengeTableId:
+      typeof data.outgoingChallengeTableId === 'string' ? data.outgoingChallengeTableId : undefined,
   };
 }
 
@@ -75,4 +95,123 @@ export async function fetchHandsTogether(
   if (res.status === 404) throw new Error('User not found');
   if (!res.ok) throw new Error(await parseError(res, 'Could not load shared hands'));
   return res.json() as Promise<{ hands: MyHandRow[] }>;
+}
+
+export type TableKind = 'public' | 'private' | 'challenge' | 'contest' | 'unknown';
+
+export interface TogetherHand {
+  id: string;
+  handId: string;
+  number: number;
+  startedAt: number;
+  viewerNet: number;
+  winner: 'you' | 'them' | 'split';
+  winnerName: string | null;
+  foldedName: string | null;
+  handName: string | null;
+  viewerCards: string[];
+  otherCards: string[] | null;
+  otherName: string | null;
+  board: string[];
+}
+
+export interface TableSession {
+  tableId: string;
+  name: string;
+  smallBlind: number | null;
+  bigBlind: number | null;
+  kind: TableKind;
+  startedAt: number;
+  endedAt: number;
+  durationMs: number;
+  sharedHands: number;
+  viewerNet: number;
+  opponentNet: number | null;
+  opponentUserId: string | null;
+  opponentName: string | null;
+  winner: 'you' | 'them' | 'tie';
+  viewerHandsWon: number;
+  opponentHandsWon: number;
+  biggestPot: number;
+  bestHandName: string | null;
+  bestHandOwner: string | null;
+  hands: TogetherHand[];
+}
+
+export interface TablesTogetherPayload {
+  truncated: boolean;
+  summary: {
+    tables: number;
+    sharedHands: number;
+    tablesWonViewer: number;
+    tablesWonOther: number;
+    handsWonViewer: number;
+    viewerNet: number;
+  };
+  stats: {
+    tables: number;
+    tablesLast90Days: number;
+    hands: number;
+    handsWon: number;
+    biggestPot: number;
+    biggestPotTableName: string | null;
+    bestHandName: string | null;
+    bestHandOwner: string | null;
+  };
+  matchCount: number;
+  matchHands: number;
+  tables: TableSession[];
+  nextBefore: number | null;
+  nextBeforeId: string | null;
+}
+
+export interface TablesTogetherQuery {
+  since?: number;
+  until?: number;
+  winner?: 'any' | 'you' | 'them';
+  type?: 'all' | TableKind;
+  sort?: 'newest' | 'oldest';
+  limit?: number;
+  before?: number;
+  beforeId?: string;
+}
+
+function togetherQueryString(query: TablesTogetherQuery = {}): string {
+  const params = new URLSearchParams();
+  if (query.since != null) params.set('since', String(query.since));
+  if (query.until != null) params.set('until', String(query.until));
+  if (query.winner && query.winner !== 'any') params.set('winner', query.winner);
+  if (query.type && query.type !== 'all') params.set('type', query.type);
+  if (query.sort && query.sort !== 'newest') params.set('sort', query.sort);
+  params.set('limit', String(query.limit ?? 4));
+  if (query.before != null) params.set('before', String(query.before));
+  if (query.beforeId) params.set('beforeId', query.beforeId);
+  return params.toString();
+}
+
+export async function fetchTablesTogether(
+  username: string,
+  sessionToken: string,
+  query: TablesTogetherQuery = {},
+): Promise<TablesTogetherPayload> {
+  const qs = togetherQueryString(query);
+  const res = await apiFetch(
+    `${apiBase()}/api/users/${encodeURIComponent(username)}/tables-together?${qs}`,
+    { headers: sessionHeaders(sessionToken) },
+  );
+  if (res.status === 404) throw new Error('User not found');
+  if (!res.ok) throw new Error(await parseError(res, 'Could not load tables together'));
+  return res.json() as Promise<TablesTogetherPayload>;
+}
+
+export async function fetchMyTables(
+  sessionToken: string,
+  query: TablesTogetherQuery = {},
+): Promise<TablesTogetherPayload> {
+  const qs = togetherQueryString(query);
+  const res = await apiFetch(`${apiBase()}/api/me/tables?${qs}`, {
+    headers: sessionHeaders(sessionToken),
+  });
+  if (!res.ok) throw new Error(await parseError(res, 'Could not load your tables'));
+  return res.json() as Promise<TablesTogetherPayload>;
 }

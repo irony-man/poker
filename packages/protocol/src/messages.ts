@@ -593,6 +593,10 @@ export const ChallengeFriendBodySchema = z.object({
   friendUserId: z.string().min(1).max(128),
   /** Open in a pre-game lobby; the host starts the first hand. */
   lobby: z.boolean().default(false),
+  smallBlind: z.number().int().positive().optional(),
+  bigBlind: z.number().int().positive().optional(),
+  buyIn: z.number().int().positive().optional(),
+  turnTimeMs: z.number().int().min(10_000).max(60_000).optional(),
 });
 
 export const CreateFriendGroupBodySchema = z.object({

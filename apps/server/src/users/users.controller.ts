@@ -37,6 +37,7 @@ import {
   toOwnerHandRows,
   type AnalysisQuery,
 } from '../history/history.service.js';
+import { parseTogetherQuery } from '../history/tables-together.js';
 import { ALLOWED_AVATAR_CONTENT_TYPES } from '../storage/storage.constants.js';
 import { StorageService } from '../storage/storage.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
@@ -231,6 +232,16 @@ export class UsersController {
     } catch (err) {
       throw toAuthHttpError(err, 'Could not disconnect Instagram');
     }
+  }
+
+  @Get('me/tables')
+  async myTables(@CurrentUser() user: User, @Query() query: Record<string, unknown>) {
+    return this.history.presentSharedTables({
+      viewerId: user.id,
+      otherId: null,
+      query: parseTogetherQuery(query),
+      headsUpTableIds: (ids, metas) => this.friends.headsUpTableIds(ids, metas),
+    });
   }
 
   @Get('me/hands')

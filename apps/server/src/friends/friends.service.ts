@@ -105,6 +105,17 @@ export class FriendsService implements OnModuleInit {
     return this.store.getRelationship(viewerId, targetId);
   }
 
+  headsUpTableIds(
+    tableIds: string[],
+    metas: Map<string, { name: string; maxSeats: number; isPrivate: boolean }>,
+  ) {
+    return this.store.headsUpTableIds(tableIds, metas);
+  }
+
+  pendingHeadsUpChallenge(fromUserId: string, toUserId: string) {
+    return this.store.pendingHeadsUpChallenge(fromUserId, toUserId);
+  }
+
   async listFriends(userId: string) {
     const list = await this.store.listFriends(this.authStore(), userId);
     return list.map((p) => ({

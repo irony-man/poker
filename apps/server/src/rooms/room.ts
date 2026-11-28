@@ -2706,6 +2706,25 @@ export class RoomManager {
     }));
   }
 
+  /** Live seat for a signed-in player, if they are in a room on this process. */
+  locateSeated(userId: string): {
+    tableId: string;
+    name: string;
+    isPrivate: boolean;
+    inviteCode: string;
+  } | null {
+    for (const room of this.rooms.values()) {
+      if (!room.isSeated(userId)) continue;
+      return {
+        tableId: room.meta.id,
+        name: room.meta.name,
+        isPrivate: room.meta.isPrivate,
+        inviteCode: room.meta.inviteCode,
+      };
+    }
+    return null;
+  }
+
   /** Every in-process room for admin (private, matchmade public, contest). */
   listAllAdmin(inactivityMs: number = ROOM_INACTIVITY_MS): {
     tableId: string;

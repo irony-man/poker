@@ -15,6 +15,8 @@ import {
   unregisterContest,
 } from '@/lib/api';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
+import { ContestResults } from '@/features/contests/ContestResults';
+import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import { MoneyAmount } from '@/components/CurrencyIcon';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { Button } from '@/components/ui/Button';
@@ -75,6 +77,8 @@ export default function ContestPage() {
   const [inviteFriendIds, setInviteFriendIds] = useState<string[]>([]);
   const navigatedTable = useRef<string | null>(null);
   const [hands, setHands] = useState<ContestHandSummary[]>([]);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
 
   useEffect(() => {
     if (sessionToken && ticket) return;
@@ -321,7 +325,13 @@ export default function ContestPage() {
               disabled={busy}
               type="button"
               className="min-h-11 px-6"
-              onClick={onRegister}
+              onClick={() => {
+                if (!sessionToken) {
+                  setGateOpen(true);
+                  return;
+                }
+                setRegisterOpen(true);
+              }}
             >
               {paid ? `Register · ${formatMoneyLabel(contest.entryFee)} chips` : 'Register'}
             </Button>
@@ -481,7 +491,15 @@ export default function ContestPage() {
         </section>
       )}
 
-      {contest.placements.length > 0 && (
+      {contest.status === 'running' ? <ContestResults contest={contest} hands={hands} userId={userId} signedIn={Boolean(sessionToken)} /> : null}
+
+      {(contest.status === 'completed' || contest.status === 'cancelled') ? (
+        <div className="mt-6">
+          <ContestResults contest={contest} hands={hands} userId={userId} signedIn={Boolean(sessionToken)} />
+        </div>
+      ) : null}
+
+      {contest.status !== 'completed' && contest.status !== 'cancelled' && contest.placements.length > 0 && (
         <section className="hud-panel mt-4 p-5 sm:p-6">
           <h2 className="hud-label">Standings</h2>
           <ol className="mt-3 space-y-1.5">
@@ -521,7 +539,7 @@ export default function ContestPage() {
         </section>
       )}
 
-      {contestStarted && (
+      {contestStarted && contest.status !== 'completed' && contest.status !== 'cancelled' && (
         <section className="hud-panel mt-4 p-5 sm:p-6">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="hud-label">Hands</h2>
@@ -549,6 +567,39 @@ export default function ContestPage() {
           )}
         </section>
       )}
+
+      {registerOpen ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/70 p-3 sm:items-center" role="presentation" onClick={() => setRegisterOpen(false)}>
+          <div role="dialog" aria-labelledby="register-title" className="surface-card w-full max-w-md p-5" onClick={(event) => event.stopPropagation()}>
+            <h2 id="register-title" className="font-display text-xl font-bold text-primary">Register for {contest.name}</h2>
+            <p className="mt-2 text-sm text-muted">
+              {paid
+                ? `${formatMoneyLabel(contest.entryFee)} chips are held until the host starts. Unregister before then and the entry is refunded. Winner takes the pot.`
+                : 'No chip entry on this contest. Winner takes the pot.'}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setRegisterOpen(false)}>Not now</Button>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setRegisterOpen(false);
+                  void onRegister();
+                }}
+              >
+                {busy ? 'Registering…' : 'Confirm'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <ProfileSignInGate
+        open={gateOpen}
+        title="Sign in to register"
+        summary="Free. Play money only. 18+."
+        returnTo={`/contest/${contestId}`}
+        onClose={() => setGateOpen(false)}
+      />
     </div>
   );
 }

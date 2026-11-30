@@ -70,6 +70,14 @@ export class ContestsService implements OnModuleInit, OnModuleDestroy {
     return this.tournaments.listPublic();
   }
 
+  listPublicBrowse() {
+    return this.tournaments.listPublicBrowse();
+  }
+
+  cancelByHost(id: string, userId: string) {
+    return this.tournaments.cancelByHost(id, userId);
+  }
+
   listAll() {
     return this.tournaments.listAll();
   }

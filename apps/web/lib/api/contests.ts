@@ -51,6 +51,13 @@ export async function listPublicContests(opts: { silent?: boolean } = {}) {
   return res.json() as Promise<{ contests: ContestView[] }>;
 }
 
+/** Public contests in every status. Open-registration home lists stay on `listPublicContests`. */
+export async function listContestBrowse(opts: { silent?: boolean } = {}) {
+  const res = await apiFetch(`${apiBase()}/api/contests/browse`, { silent: opts.silent });
+  if (!res.ok) throw new Error('Failed to load contests');
+  return res.json() as Promise<{ contests: ContestView[] }>;
+}
+
 export async function listMyContests(options: AuthOptions) {
   return authedFetch('/api/contests/mine', options) as Promise<{ contests: ContestView[] }>;
 }
@@ -102,6 +109,14 @@ export async function unregisterContest(contestId: string, options: AuthOptions)
 
 export async function startContest(contestId: string, options: AuthOptions) {
   return authedFetch(`/api/contests/${contestId}/start`, {
+    ...options,
+    method: 'POST',
+    body: {},
+  }) as Promise<{ contest: ContestView }>;
+}
+
+export async function cancelContest(contestId: string, options: AuthOptions) {
+  return authedFetch(`/api/contests/${contestId}/cancel`, {
     ...options,
     method: 'POST',
     body: {},

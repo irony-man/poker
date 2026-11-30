@@ -88,6 +88,7 @@ export {
   createContest,
   inviteContestFriends,
   listPublicContests,
+  listContestBrowse,
   listMyContests,
   resolveContestInvite,
   getContest,
@@ -96,6 +97,7 @@ export {
   registerContest,
   unregisterContest,
   startContest,
+  cancelContest,
 } from './contests';
 export {
   createLudo,

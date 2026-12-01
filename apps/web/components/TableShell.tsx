@@ -18,11 +18,10 @@ import {
   type ActionPlacement,
 } from './FloatingActionDock';
 import { MobileQuickReactions } from './MobileQuickReactions';
-import { RecentChatTicker } from './RecentChatTicker';
 import { OnlineFriendsOverlay } from './OnlineFriends';
 import { useSeatActionAutoClear, useTableNoticeToasts } from './TableActionToast';
 import { useSession } from '@/lib/store';
-import { useIsNarrow } from '@/lib/tableLayout';
+import { useIsLandscapePhone, useIsNarrow } from '@/lib/tableLayout';
 
 const STORAGE_KEY = 'felt-chat-open';
 const CHAT_WIDTH_KEY = 'felt-chat-width';
@@ -115,7 +114,12 @@ export function TableShell({
   lobbyMode?: boolean;
 }) {
   const narrow = useIsNarrow();
+  const landscape = useIsLandscapePhone();
   const sessionToken = useSession((s) => s.sessionToken);
+  const playerChatCount = useSession((s) =>
+    s.chat.reduce((n, m) => n + (m.userId === 'system' ? 0 : 1), 0),
+  );
+  const [seenChat, setSeenChat] = useState(0);
   const signedIn = !!sessionToken;
   const [internalMobileOpen, setInternalMobileOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
@@ -222,6 +226,12 @@ export function TableShell({
 
   const showFloat = dockActions && !!actions && (narrow || actionPlacement === 'float');
   const showChatDock = dockActions && !!actions && !narrow && actionPlacement === 'chat' && desktopOpen;
+  const chatVisible = narrow ? mobileOpen : desktopOpen;
+  const unreadChat = Math.max(0, playerChatCount - seenChat);
+
+  useEffect(() => {
+    if (chatVisible) setSeenChat(playerChatCount);
+  }, [chatVisible, playerChatCount]);
 
   return (
     <div
@@ -233,26 +243,45 @@ export function TableShell({
       <EmojiOverlay />
 
       <div
-        className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${
-          narrow || lobbyMode ? 'px-0 py-0' : 'px-0 pb-2 pt-0'
+        className={`relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-chrome [--on-chrome:255_255_255] ${
+          landscape && showFloat ? 'flex-row' : 'flex-col'
         }`}
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse at 42% 40%, rgb(var(--felt-mid) / 0.55), rgb(var(--bg-chrome)) 68%)',
+        }}
       >
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
-        {narrow && !lobbyMode && !mobileOpen ? (
-          voice ? (
-            <div className="flex shrink-0 items-end gap-1 px-1.5 pb-0.5 pt-0.5">
-              <div className="min-w-0 flex-1">
-                <RecentChatTicker onOpen={() => setMobileOpen(true)} />
-              </div>
-              <div className="shrink-0">{voice}</div>
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
+          {narrow && !lobbyMode && !mobileOpen ? (
+            <div className="flex shrink-0 items-center gap-2 px-3 pb-1.5">
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-[13px] font-semibold text-on-chrome"
+                aria-label="Open chat"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <path
+                    d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {unreadChat > 0 ? (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white">
+                    {unreadChat > 9 ? '9+' : unreadChat}
+                  </span>
+                ) : null}
+              </button>
+              {voice ? <div className="ml-auto shrink-0">{voice}</div> : null}
             </div>
-          ) : (
-            <div className="px-1.5 pb-0.5 pt-0.5">
-              <RecentChatTicker onOpen={() => setMobileOpen(true)} />
-            </div>
-          )
-        ) : null}
-        {narrow && !lobbyMode ? <MobileQuickReactions onEmoji={onEmoji} /> : null}
+          ) : null}
+          {narrow && !lobbyMode ? <MobileQuickReactions onEmoji={onEmoji} /> : null}
+          {!lobbyMode ? <OnlineFriendsOverlay signedIn={signedIn} /> : null}
+        </div>
         {showFloat ? (
           <FloatingActionDock
             expanded={actionsExpanded}
@@ -262,13 +291,11 @@ export function TableShell({
             {actions}
           </FloatingActionDock>
         ) : null}
-        {/* Bottom-right of table column only (not over chat) */}
-        {!lobbyMode ? <OnlineFriendsOverlay signedIn={signedIn} /> : null}
       </div>
 
       {!narrow && !lobbyMode && desktopOpen ? (
         <aside
-          className="play-chat-column relative flex shrink-0 flex-col overflow-hidden border-l border-sidebar/12 bg-page shadow-[-8px_0_28px_rgb(29_4_50/0.06)]"
+          className="play-chat-column relative flex shrink-0 flex-col overflow-hidden border-l border-white/10 bg-chrome text-on-chrome shadow-[-8px_0_28px_rgb(0_0_0/0.35)] [--on-chrome:255_255_255]"
           style={{ width: chatWidth }}
         >
           {/* Drag handle on the left edge — laptop resize */}
@@ -344,7 +371,7 @@ export function TableShell({
         <button
           type="button"
           onClick={() => setChatVisible(true)}
-          className="play-chat-toggle fixed right-4 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-2 rounded-full border border-sidebar/20 bg-white px-3 py-5 text-[10px] font-display font-bold uppercase tracking-[0.18em] text-sidebar shadow-[0_10px_28px_rgb(29_4_50/0.12)] transition hover:border-sidebar/35 hover:bg-page"
+          className="play-chat-toggle fixed right-4 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-2 rounded-full border border-white/20 bg-chrome px-3 py-5 text-[10px] font-display font-bold uppercase tracking-[0.18em] text-on-chrome shadow-[0_10px_28px_rgb(0_0_0/0.35)] [--on-chrome:255_255_255]"
           style={{ writingMode: 'vertical-rl' }}
           title="Show chat"
         >
@@ -357,21 +384,22 @@ export function TableShell({
         <button
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="play-chat-toggle fixed right-2 top-2 z-40 flex h-11 min-w-11 items-center justify-center rounded-full border border-sidebar/20 bg-white px-3.5 text-[10px] font-display font-bold uppercase tracking-wider text-sidebar shadow-[0_8px_24px_rgb(29_4_50/0.12)]"
+          className="play-chat-toggle fixed right-2 top-2 z-40 flex h-11 min-w-11 items-center justify-center rounded-full border border-white/20 bg-chrome px-3.5 text-[10px] font-display font-bold uppercase tracking-wider text-on-chrome [--on-chrome:255_255_255]"
         >
           Chat
         </button>
       )}
 
       {narrow && mobileOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end">
+        <div className="fixed inset-0 z-50 flex items-end">
           <button
             type="button"
             aria-label="Close chat"
-            className="absolute inset-0 bg-sidebar/35 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/55"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="play-chat-column relative z-10 flex h-full w-[min(100%,22rem)] flex-col overflow-hidden border-l border-sidebar/12 bg-page shadow-[-12px_0_40px_rgb(29_4_50/0.18)] pb-[env(safe-area-inset-bottom)]">
+          <aside className="play-chat-column relative z-10 flex max-h-[min(78dvh,36rem)] w-full flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-chrome text-on-chrome shadow-[0_-16px_40px_rgb(0_0_0/0.45)] [--on-chrome:255_255_255] pb-[env(safe-area-inset-bottom)]">
+            <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-white/30" aria-hidden />
             <ChatPanel
               onSend={onSend}
               onEmoji={onEmoji}

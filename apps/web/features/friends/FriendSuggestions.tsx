@@ -44,14 +44,14 @@ export function FriendSuggestions({
       <h2 id="friend-suggestions-heading" className="hud-label">
         People you may know
       </h2>
-      <ul className="surface-list bg-white/80">
+      <ul className="divide-y divide-line rounded-xl border border-line">
         {visible.map((s) => {
           const handle = s.username ?? s.name;
           const rowBusy = busy === s.userId || busy === `dismiss-${s.userId}`;
           return (
             <li
               key={s.userId}
-              className="flex items-center gap-3 bg-raised/60 px-3 py-2.5 transition-colors hover:bg-raised"
+              className="flex items-center gap-3 px-3 py-2.5"
             >
               <Link
                 href={publicProfileHref(handle)}
@@ -66,8 +66,8 @@ export function FriendSuggestions({
                   title={handle}
                 />
                 <span
-                  className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${
-                    s.online ? 'bg-positive' : 'bg-sidebar/25'
+                  className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-panel ${
+                    s.online ? 'bg-positive' : 'bg-caption'
                   }`}
                   title={s.online ? 'Online' : 'Offline'}
                   aria-hidden

@@ -86,27 +86,27 @@ fun PokrPrimaryButton(
     enabled: Boolean = true,
 ) {
     val arcade = LocalPokrUiTheme.current == PokrUiTheme.Arcade
-    val shape = RoundedCornerShape(if (arcade) 16.dp else PokrRadius.Md)
+    val shape = RoundedCornerShape(PokrRadius.Button)
+    val label = text
     if (arcade) {
         Box(
             modifier = modifier
                 .arcadeOffsetShadow(shape)
                 .background(
-                    if (enabled) PokrColors.Mushroom else PokrColors.Mushroom.copy(alpha = 0.45f),
+                    if (enabled) PokrColors.BgChrome else PokrColors.BgChrome.copy(alpha = 0.45f),
                     shape,
                 )
-                .border(3.dp, Color.Black, shape)
+                .border(3.dp, PokrPalette.Ink, shape)
                 .clickable(enabled = enabled, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = text.uppercase(),
-                color = PokrColors.InkStrong.copy(alpha = if (enabled) 1f else 0.45f),
+                text = label,
+                color = Color.White.copy(alpha = if (enabled) 1f else 0.55f),
                 fontFamily = PokrFonts.Display,
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                letterSpacing = 0.8.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
                 maxLines = 1,
             )
         }
@@ -114,34 +114,18 @@ fun PokrPrimaryButton(
     }
     Box(
         modifier = modifier
-            .shadow(
-                elevation = if (enabled) 8.dp else 0.dp,
-                shape = shape,
-                ambientColor = PokrColors.Sidebar.copy(alpha = 0.22f),
-                spotColor = PokrColors.Sidebar.copy(alpha = 0.22f),
-            )
             .clip(shape)
-            .background(
-                if (enabled) PokrColors.PrimaryGradient
-                else Brush.verticalGradient(
-                    listOf(
-                        PokrColors.FeltMid.copy(alpha = 0.4f),
-                        PokrColors.Sidebar.copy(alpha = 0.4f),
-                    ),
-                ),
-            )
-            .border(1.dp, PokrColors.Mushroom.copy(alpha = if (enabled) 0.2f else 0.08f), shape)
+            .background(if (enabled) PokrColors.Brass else PokrColors.Brass.copy(alpha = 0.45f))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = text.uppercase(),
-            color = PokrColors.Mushroom.copy(alpha = if (enabled) 1f else 0.5f),
+            text = label,
+            color = PokrColors.AccentInk.copy(alpha = if (enabled) 1f else 0.5f),
             fontFamily = PokrFonts.Display,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            letterSpacing = 0.8.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
             maxLines = 1,
         )
     }
@@ -156,22 +140,22 @@ fun PokrGhostButton(
     chrome: PokrChrome = PokrChrome.Lobby,
 ) {
     val arcade = LocalPokrUiTheme.current == PokrUiTheme.Arcade
-    val shape = RoundedCornerShape(if (arcade) 16.dp else PokrRadius.Md)
+    val shape = RoundedCornerShape(PokrRadius.Button)
     val (bg, border, fg) = when {
         arcade -> Triple(
-            PokrColors.White,
-            Color.Black,
+            Color.Transparent,
+            PokrPalette.Ink,
             PokrColors.InkStrong.copy(alpha = if (enabled) 1f else 0.4f),
         )
         chrome == PokrChrome.Lobby -> Triple(
-            PokrColors.Mushroom.copy(alpha = 0.65f),
-            PokrColors.Sidebar.copy(alpha = 0.22f),
+            Color.Transparent,
+            PokrColors.LineStrong,
             PokrColors.InkStrong.copy(alpha = if (enabled) 1f else 0.4f),
         )
         else -> Triple(
             Color.Transparent,
-            PokrColors.Mushroom.copy(alpha = 0.28f),
-            PokrColors.Mushroom.copy(alpha = if (enabled) 0.92f else 0.35f),
+            Color.White.copy(alpha = 0.35f),
+            Color.White.copy(alpha = if (enabled) 0.92f else 0.35f),
         )
     }
     Box(
@@ -204,7 +188,7 @@ fun PokrDangerButton(
     enabled: Boolean = true,
 ) {
     val arcade = LocalPokrUiTheme.current == PokrUiTheme.Arcade
-    val shape = RoundedCornerShape(if (arcade) 16.dp else PokrRadius.Md)
+    val shape = RoundedCornerShape(PokrRadius.Button)
     Box(
         modifier = modifier
             .then(if (arcade) Modifier.arcadeOffsetShadow(shape, offset = 3.dp) else Modifier)
@@ -212,7 +196,7 @@ fun PokrDangerButton(
             .background(PokrColors.Danger.copy(alpha = if (enabled) 0.12f else 0.05f))
             .border(
                 if (arcade) 3.dp else 1.dp,
-                if (arcade) Color.Black else PokrColors.Danger.copy(alpha = if (enabled) 0.35f else 0.15f),
+                if (arcade) PokrPalette.Ink else PokrColors.Danger.copy(alpha = if (enabled) 0.45f else 0.15f),
                 shape,
             )
             .clickable(enabled = enabled, onClick = onClick)
@@ -239,7 +223,7 @@ fun PokrSoftButton(
     enabled: Boolean = true,
 ) {
     val arcade = LocalPokrUiTheme.current == PokrUiTheme.Arcade
-    val shape = RoundedCornerShape(if (arcade) 16.dp else 12.dp)
+    val shape = RoundedCornerShape(PokrRadius.Button)
     Box(
         modifier = modifier
             .then(if (arcade) Modifier.arcadeOffsetShadow(shape, offset = 3.dp) else Modifier)
@@ -247,7 +231,7 @@ fun PokrSoftButton(
             .background(PokrColors.White)
             .border(
                 if (arcade) 3.dp else 1.dp,
-                if (arcade) Color.Black else PokrColors.Sidebar.copy(alpha = 0.2f),
+                if (arcade) PokrPalette.Ink else PokrColors.LineStrong,
                 shape,
             )
             .clickable(enabled = enabled, onClick = onClick)

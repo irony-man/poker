@@ -68,7 +68,7 @@ const adminHost = (() => {
 })();
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@poker/protocol', '@poker/engine', '@letele/playing-cards'],
+  transpilePackages: ['@poker/protocol', '@poker/engine', '@poker/gadha-engine', '@poker/teenpatti-engine', '@letele/playing-cards'],
   poweredByHeader: false,
   images: {
     remotePatterns: [

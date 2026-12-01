@@ -4,6 +4,8 @@ import {
   clearHands,
   cloneState,
   completeDealAfterTrump,
+  cutSeats,
+  sirDealDecided,
   dealFull,
   dealHokmPreview,
   defaultShuffle,
@@ -19,8 +21,18 @@ import {
 import {
   DEFAULT_TURN_TIME_MS,
   HANDS_TO_WIN,
+  MATCH_LENGTHS,
+  RULES_VARIANTS,
   SEAT_COUNT,
+  dealsToWin,
+  emptySeatStats,
+  isSirVariant,
   type ApplyResult,
+  type BotDifficulty,
+  type CourtpieceConfig,
+  type DealRecord,
+  type MatchLength,
+  type RulesVariant,
   type CourtpieceEvent,
   type CourtpieceState,
   type CreateMatchOpts,
@@ -68,22 +80,50 @@ function clearHumanReady(s: CourtpieceState): void {
   }
 }
 
-export function createMatch(opts: CreateMatchOpts): CourtpieceState {
+const BOT_DIFFICULTIES: readonly BotDifficulty[] = ['easy', 'medium', 'hard'];
+
+/** Validate and normalise table rules (shared by createMatch and configure). */
+export function buildConfig(opts: {
+  rulesVariant: RulesVariant;
+  turnTimeMs?: number;
+  handsToWin?: number;
+  matchLength?: MatchLength | null;
+  stakePerDeal?: number;
+  botDifficulty?: BotDifficulty;
+}): CourtpieceConfig {
   const { rulesVariant } = opts;
-  if (rulesVariant !== 'classic' && rulesVariant !== 'classic_full' && rulesVariant !== 'hokm') {
-    throw new Error('Invalid rulesVariant');
-  }
+  if (!RULES_VARIANTS.includes(rulesVariant)) throw new Error('Invalid rulesVariant');
   const turnTimeMs = opts.turnTimeMs ?? DEFAULT_TURN_TIME_MS;
-  if (!Number.isFinite(turnTimeMs) || turnTimeMs <= 0) {
-    throw new Error('turnTimeMs must be a positive number');
+  if (!Number.isFinite(turnTimeMs) || turnTimeMs < 0) {
+    throw new Error('turnTimeMs must be 0 (off) or a positive number');
   }
-  const handsToWin = opts.handsToWin ?? HANDS_TO_WIN;
+  let matchLength: MatchLength | null = opts.matchLength ?? null;
+  if (matchLength == null && isSirVariant(rulesVariant) && opts.handsToWin == null) {
+    matchLength = 'best_of_7';
+  }
+  if (matchLength != null && !MATCH_LENGTHS.includes(matchLength)) {
+    throw new Error('Invalid matchLength');
+  }
+  const handsToWin =
+    matchLength != null ? dealsToWin(matchLength) : (opts.handsToWin ?? HANDS_TO_WIN);
+  if (!Number.isInteger(handsToWin) || handsToWin <= 0) throw new Error('Invalid handsToWin');
+  const stakePerDeal = opts.stakePerDeal ?? 0;
+  if (!Number.isInteger(stakePerDeal) || stakePerDeal < 0) {
+    throw new Error('stakePerDeal must be a non-negative integer');
+  }
+  const botDifficulty = opts.botDifficulty ?? 'medium';
+  if (!BOT_DIFFICULTIES.includes(botDifficulty)) throw new Error('Invalid botDifficulty');
+  return { rulesVariant, turnTimeMs, handsToWin, matchLength, stakePerDeal, botDifficulty };
+}
+
+export function createMatch(opts: CreateMatchOpts): CourtpieceState {
+  const config = buildConfig(opts);
   const seats = [];
   for (let i = 0; i < SEAT_COUNT; i++) seats.push(emptySeat(i));
   return {
     matchId: opts.matchId ?? '',
     phase: 'lobby',
-    config: { rulesVariant, turnTimeMs, handsToWin },
+    config,
     seats,
     dealer: 0,
     hakem: null,
@@ -97,9 +137,68 @@ export function createMatch(opts: CreateMatchOpts): CourtpieceState {
     winnerTeam: null,
     lastHand: null,
     undealt: [],
+    pile: 0,
+    streakSeat: null,
+    streakCount: 0,
+    lastTrick: null,
+    trickLog: [],
+    deals: [],
+    courts: [0, 0],
+    stats: seats.map(() => emptySeatStats()),
+    stakesLive: false,
     actionSeq: 0,
     version: 0,
   };
+}
+
+/** Host changes table rules between matches (lobby / finished only). */
+export function configure(
+  state: CourtpieceState,
+  patch: Partial<
+    Pick<CourtpieceConfig, 'rulesVariant' | 'turnTimeMs' | 'matchLength' | 'stakePerDeal' | 'botDifficulty'>
+  >,
+): ApplyResult {
+  if (!inLobbyOrFinished(state)) return fail(state, 'Rules can only change between matches');
+  let config: CourtpieceConfig;
+  try {
+    const rulesVariant = patch.rulesVariant ?? state.config.rulesVariant;
+    const matchLength =
+      patch.matchLength !== undefined
+        ? patch.matchLength
+        : isSirVariant(rulesVariant)
+          ? (state.config.matchLength ?? 'best_of_7')
+          : state.config.matchLength;
+    config = buildConfig({
+      rulesVariant,
+      turnTimeMs: patch.turnTimeMs ?? state.config.turnTimeMs,
+      matchLength,
+      handsToWin: matchLength == null ? state.config.handsToWin : undefined,
+      stakePerDeal: patch.stakePerDeal ?? state.config.stakePerDeal,
+      botDifficulty: patch.botDifficulty ?? state.config.botDifficulty,
+    });
+  } catch (err) {
+    return fail(state, err instanceof Error ? err.message : 'Invalid rules');
+  }
+  const s = cloneState(state);
+  s.config = config;
+  clearHumanReady(s);
+  bump(s);
+  return { state: s, events: [], ok: true };
+}
+
+/**
+ * Rematch with new partners: rotate seats 1→2→3 so everyone gets a different partner
+ * (seat 0 stays put). Lobby / finished only.
+ */
+export function swapPartners(state: CourtpieceState): ApplyResult {
+  if (!inLobbyOrFinished(state)) return fail(state, 'Cannot swap partners during a match');
+  const s = cloneState(state);
+  const [, a, b, c] = s.seats;
+  const moved = [s.seats[0]!, c!, a!, b!];
+  s.seats = moved.map((seat, i) => ({ ...seat, seat: i }));
+  clearHumanReady(s);
+  bump(s);
+  return { state: s, events: [], ok: true };
 }
 
 export function sit(
@@ -124,6 +223,8 @@ export function sit(
   p.status = 'seated';
   p.hand = [];
   p.tricksThisHand = 0;
+  if (bot && opts?.botDifficulty) p.botDifficulty = opts.botDifficulty;
+  else delete p.botDifficulty;
   bump(s);
   return {
     state: s,
@@ -165,11 +266,17 @@ function beginHand(
   s.currentTrick = [];
   s.trickLeader = null;
 
+  s.lastTrick = null;
   const variant = s.config.rulesVariant;
   if (variant === 'hokm') {
     if (s.hakem == null) s.hakem = s.dealer;
     s.trumpSetter = s.hakem;
     dealHokmPreview(s, s.hakem, shuffle);
+  } else if (isSirVariant(variant)) {
+    // Rang: the player after the dealer sees 5 cards, calls trump, then leads.
+    s.hakem = null;
+    s.trumpSetter = nextSeat(s.dealer);
+    dealHokmPreview(s, s.trumpSetter, shuffle);
   } else {
     s.hakem = null;
     s.trumpSetter = nextSeat(s.dealer);
@@ -206,6 +313,12 @@ export function startMatch(
   s.lastHand = null;
   s.dealer = 0;
   s.hakem = s.config.rulesVariant === 'hokm' ? 0 : null;
+  s.deals = [];
+  s.courts = [0, 0];
+  // Chips only move between four humans — bot tables are always practice.
+  s.stakesLive = s.config.stakePerDeal > 0 && s.seats.every((x) => !x.isBot);
+  s.stats = s.seats.map(() => emptySeatStats());
+  s.lastTrick = null;
   bump(s);
   events.push({ type: 'match_started', handNumber: 1 });
   beginHand(s, events, opts?.shuffle ?? defaultShuffle);
@@ -248,11 +361,14 @@ export function setTrump(
   s.trump = suit;
   events.push({ type: 'trump_set', suit, bySeat: seat });
 
-  if (s.config.rulesVariant === 'hokm') {
+  const variant = s.config.rulesVariant;
+  if (variant === 'hokm' || isSirVariant(variant)) {
     completeDealAfterTrump(s);
   }
+  s.stats[seat]!.trumpCalls += 1;
 
-  const leader = s.config.rulesVariant === 'hokm' ? s.hakem! : nextSeat(s.dealer);
+  const leader =
+    variant === 'hokm' ? s.hakem! : isSirVariant(variant) ? seat : nextSeat(s.dealer);
   s.trickLeader = leader;
   s.toAct = leader;
   s.currentTrick = [];
@@ -274,12 +390,36 @@ function finishHand(
   events: CourtpieceEvent[],
   _shuffle: <T>(arr: T[]) => T[],
 ): void {
-  const { winningTeam, handsAwarded, tricks } = scoreHand(s);
+  const { winningTeam, handsAwarded, tricks, court, stakeMultiplier } = scoreHand(s);
   s.teamHands[winningTeam] += handsAwarded;
-  s.lastHand = { winningTeam, handsAwarded, tricks };
-  events.push({ type: 'hand_scored', winningTeam, handsAwarded, tricks });
+  s.lastHand = { winningTeam, handsAwarded, tricks, court, stakeMultiplier };
+  if (court) s.courts[winningTeam] += 1;
+  const caller = s.trumpSetter;
+  if (caller != null && teamOf(caller) === winningTeam) s.stats[caller]!.trumpCallsWon += 1;
+  if (stakeMultiplier > 0) {
+    const amount = s.config.stakePerDeal * stakeMultiplier;
+    for (const seat of s.seats) {
+      s.stats[seat.seat]!.chips += teamOf(seat.seat) === winningTeam ? amount : -amount;
+    }
+  }
+  const record: DealRecord = {
+    handNumber: s.handNumber,
+    variant: s.config.rulesVariant,
+    dealer: s.dealer,
+    callerSeat: caller,
+    trump: s.trump,
+    tricks: [tricks[0], tricks[1]],
+    winningTeam,
+    court,
+    handsAwarded,
+    stakeMultiplier,
+    trickLog: s.trickLog,
+  };
+  s.deals.push(record);
+  events.push({ type: 'hand_scored', winningTeam, handsAwarded, tricks, court, stakeMultiplier });
 
-  if (s.teamHands[winningTeam] >= s.config.handsToWin) {
+  const courtEndsMatch = court && s.config.matchLength === 'first_to_court';
+  if (courtEndsMatch || s.teamHands[winningTeam] >= s.config.handsToWin) {
     s.phase = 'finished';
     s.winnerTeam = winningTeam;
     s.toAct = null;
@@ -335,13 +475,40 @@ export function playCard(
   }
 
   const winner = trickWinner(s.currentTrick, s.trump!);
-  s.seats[winner]!.tricksThisHand += 1;
+  const cuts = cutSeats(s.currentTrick, s.trump!);
+  for (const c of cuts) s.stats[c]!.cuts += 1;
   events.push({ type: 'trick_won', seat: winner, team: teamOf(winner) });
+  const cardsLeft = s.seats.reduce((n, p) => n + p.hand.length, 0);
+
+  let collected = 1;
+  if (s.config.rulesVariant === 'double_sir') {
+    s.pile += 1;
+    if (s.streakSeat === winner) s.streakCount += 1;
+    else {
+      s.streakSeat = winner;
+      s.streakCount = 1;
+    }
+    // Two in a row collects the pile; the last trick of the deal sweeps whatever is left.
+    if (s.streakCount >= 2 || cardsLeft === 0) {
+      collected = s.pile;
+      s.pile = 0;
+      s.streakSeat = null;
+      s.streakCount = 0;
+      if (collected >= 2) s.stats[winner]!.pickups += 1;
+      events.push({ type: 'pile_collected', seat: winner, team: teamOf(winner), count: collected });
+    } else {
+      collected = 0;
+    }
+  }
+  s.seats[winner]!.tricksThisHand += collected;
+  s.stats[winner]!.tricks += collected;
+  const plays = s.currentTrick.map((p) => ({ seat: p.seat, card: { ...p.card } }));
+  s.trickLog.push({ trick: s.trickLog.length + 1, plays, winner, collected, cuts });
+  s.lastTrick = { plays, winner, collected };
   s.currentTrick = [];
   s.trickLeader = winner;
 
-  const cardsLeft = s.seats.reduce((n, p) => n + p.hand.length, 0);
-  if (cardsLeft === 0) {
+  if (cardsLeft === 0 || sirDealDecided(s)) {
     bump(s);
     finishHand(s, events, opts?.shuffle ?? defaultShuffle);
     return { state: s, events, ok: true };

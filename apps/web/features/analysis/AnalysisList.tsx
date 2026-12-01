@@ -1,0 +1,627 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { ShellIcon } from '@/components/ShellIcon';
+import { Button } from '@/components/ui/Button';
+import { StatusChip } from '@/components/ui/StatusChip';
+import { ChallengeDialog } from '@/features/profile/ChallengeDialog';
+import {
+  fetchAnalysisTables,
+  listFriends,
+  type AnalysisHandsQuery,
+  type AnalysisTableRow,
+} from '@/lib/api';
+import { cn } from '@/lib/cn';
+import {
+  ANALYSIS_PANEL,
+  analysisTableHref,
+  formatTableWhen,
+  mergeTables,
+  playersHeadingParts,
+  sinceDaysAgo,
+  tableHasOpponent,
+  tableLabel,
+} from './analysisHand';
+import { AnalyseConfirm } from './AnalyseConfirm';
+import { AnalysisQuotaCard, useCoachQuota } from './TableCoach';
+
+type OpponentFilter = 'all' | 'bots' | 'players';
+type StatusFilter = 'any' | 'analysed' | 'open';
+type RangeFilter = 'all' | '7' | '30';
+
+const PAGE = 20;
+
+function usePagedTables(sessionToken: string, opponents: OpponentFilter, range: RangeFilter) {
+  const [items, setItems] = useState<AnalysisTableRow[]>([]);
+  const [nextBefore, setNextBefore] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const requestId = useRef(0);
+
+  const load = useCallback(
+    async (before?: number) => {
+      const id = ++requestId.current;
+      setLoading(true);
+      setError(null);
+      if (before === undefined) {
+        setItems([]);
+        setNextBefore(null);
+      }
+      const query: AnalysisHandsQuery = {
+        before,
+        limit: PAGE,
+        opponents: opponents === 'all' ? undefined : opponents,
+        since: range === 'all' ? undefined : sinceDaysAgo(range === '7' ? 7 : 30),
+      };
+      try {
+        const res = await fetchAnalysisTables(
+          sessionToken,
+          query as Omit<AnalysisHandsQuery, 'tableId' | 'since'>,
+        );
+        if (id !== requestId.current) return;
+        setItems((prev) => (before === undefined ? res.tables : mergeTables(prev, res.tables)));
+        setNextBefore(res.nextBefore);
+      } catch (err) {
+        if (id !== requestId.current) return;
+        setError(err instanceof Error ? err.message : 'Could not load analysis');
+      } finally {
+        if (id === requestId.current) setLoading(false);
+      }
+    },
+    [opponents, range, sessionToken],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return {
+    items,
+    nextBefore,
+    loading,
+    error,
+    loadMore: () => {
+      if (nextBefore !== null) void load(nextBefore);
+    },
+  };
+}
+
+function chipClass(on: boolean) {
+  return cn(
+    'inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold',
+    on ? 'bg-sidebar text-on-chrome' : 'border border-line bg-panel text-primary',
+  );
+}
+
+function SkeletonList() {
+  return (
+    <div className={`${ANALYSIS_PANEL} divide-y divide-line`} aria-hidden>
+        {Array.from({ length: 7 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3 px-4 py-4">
+            <div className="flex -space-x-2">
+              {Array.from({ length: 3 }).map((__, j) => (
+                <span key={j} className="h-8 w-8 rounded-full bg-raised" />
+              ))}
+            </div>
+            <div className="h-3 flex-1 rounded-full bg-raised" />
+            <span className="h-6 w-16 rounded-full bg-raised" />
+            <span className="h-3 w-8 rounded bg-raised" />
+            <span className="h-8 w-20 rounded-full bg-raised" />
+          </div>
+        ))}
+    </div>
+  );
+}
+
+function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
+  return (
+    <div className={`${ANALYSIS_PANEL} px-4 py-3`}>
+      <p className="text-[11px] font-bold uppercase tracking-wide text-caption">{label}</p>
+      <p className="mt-1 font-display text-3xl font-bold tabular-nums text-primary">{value}</p>
+      <p className="mt-1 text-xs text-muted">{hint}</p>
+    </div>
+  );
+}
+
+function EmptyTables({
+  filter,
+  searched,
+}: {
+  filter: OpponentFilter;
+  searched: boolean;
+}) {
+  const title = searched
+    ? 'No tables match that player'
+    : filter === 'players'
+      ? 'No tables vs players yet'
+      : filter === 'bots'
+        ? 'No tables vs bots yet'
+        : 'No tables to analyse yet';
+  const body = searched
+    ? 'Try another name, or load more tables.'
+    : filter === 'players'
+      ? 'Hands you play against real people at private or public tables show up here, ready for the coach to review.'
+      : filter === 'bots'
+        ? 'Play a table against bots and the hands will show up here.'
+        : 'Play a table and each hand is saved here.';
+  return (
+    <div className={`${ANALYSIS_PANEL} px-6 py-14 text-center`}>
+      <div className="relative mx-auto h-16 w-36 rounded-[999px] border border-dashed border-line bg-chrome [--on-chrome:255_255_255]">
+        {[
+          ['18%', '8%'],
+          ['50%', '0%'],
+          ['82%', '8%'],
+          ['8%', '55%'],
+          ['92%', '55%'],
+          ['50%', '78%'],
+        ].map(([left, top]) => (
+          <span
+            key={`${left}-${top}`}
+            className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-on-chrome/60"
+            style={{ left, top }}
+          />
+        ))}
+      </div>
+      <h2 className="mt-5 font-display text-xl font-bold text-primary">{title}</h2>
+      <p className="mx-auto mt-2 max-w-md text-sm text-muted">{body}</p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <Button href="/public" variant="ghost">
+          <ShellIcon name="public" size={16} />
+          Browse public tables
+        </Button>
+        <Button href="/play">
+          <ShellIcon name="host" size={16} />
+          Host a table
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function TableLine({
+  table,
+  onAnalyse,
+}: {
+  table: AnalysisTableRow;
+  onAnalyse: (table: AnalysisTableRow) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const names = table.players?.map((p) => p.name) ?? [];
+  const heading = playersHeadingParts(names, 3);
+  const href = analysisTableHref(table.tableId);
+  const when = formatTableWhen(table.firstAt, table.lastAt);
+  const wonPct = table.hands > 0 ? Math.round((table.handsWon / table.hands) * 100) : 0;
+  const shown = table.players?.slice(0, 3) ?? [];
+
+  return (
+    <>
+      <div className="flex items-center gap-3 px-3 py-3 transition hover:bg-raised sm:px-4">
+        <Link href={href} className="flex w-[4.5rem] shrink-0 -space-x-2">
+          {shown.map((p) => (
+            <PlayerAvatar key={p.userId} userId={p.userId} size={32} className="ring-2 ring-panel" title={p.name} />
+          ))}
+        </Link>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-baseline gap-1">
+            <Link href={href} className="truncate text-sm font-bold text-primary" title={names.join(', ') || undefined}>
+              {names.length ? heading.text : tableLabel(table)}
+            </Link>
+            {heading.more > 0 ? (
+              <button type="button" className="shrink-0 font-bold text-brass" onClick={() => setOpen(true)}>
+                +{heading.more} more
+              </button>
+            ) : null}
+          </div>
+          <Link href={href} className="mt-0.5 block truncate text-xs text-muted">
+            {when || 'Unknown time'}
+          </Link>
+        </div>
+        <Link href={href} className="hidden shrink-0 md:inline-flex">
+          <StatusChip tone={table.opponents === 'bots' ? 'brass' : 'neutral'}>
+            {table.opponents === 'bots' ? 'Vs bots' : 'Vs players'}
+          </StatusChip>
+        </Link>
+        <Link href={href} className="hidden w-14 shrink-0 text-center text-sm font-semibold tabular-nums text-primary md:block">
+          {table.hands}
+        </Link>
+        <Link href={href} className="hidden w-24 shrink-0 text-center text-sm tabular-nums text-primary md:block">
+          {table.handsWon} ({wonPct}%)
+        </Link>
+        <div className="shrink-0">
+          {table.coached ? (
+            <Link href={href}>
+              <StatusChip tone="positive">
+                <ShellIcon name="check" size={12} />
+                Analyzed
+              </StatusChip>
+            </Link>
+          ) : (
+            <Button type="button" variant="ghost" size="sm" onClick={() => onAnalyse(table)}>
+              <ShellIcon name="sparkles" size={14} />
+              Analyse
+            </Button>
+          )}
+        </div>
+        <Link href={href} className="shrink-0 text-muted" aria-label="Open table">
+          <ShellIcon name="chevron-right" size={16} />
+        </Link>
+      </div>
+      {open ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/80 p-3 sm:items-center">
+          <div role="dialog" aria-modal="true" className={`${ANALYSIS_PANEL} w-full max-w-sm p-5`}>
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="font-display text-lg font-bold text-primary">Players at this table</h3>
+              <button type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={() => setOpen(false)}>
+                <ShellIcon name="close" size={18} />
+              </button>
+            </div>
+            <ul className="mt-3 divide-y divide-line">
+              {(table.players ?? []).map((p) => (
+                <li key={p.userId} className="flex items-center justify-between gap-3 py-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <PlayerAvatar userId={p.userId} size={28} title={p.name} />
+                    <span className="truncate text-sm font-semibold text-primary">{p.name}</span>
+                  </span>
+                  <StatusChip tone={p.isBot ? 'muted' : 'neutral'}>{p.isBot ? 'Bot' : 'Player'}</StatusChip>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: string }) {
+  const router = useRouter();
+  const quota = useCoachQuota(sessionToken);
+  const [filter, setFilter] = useState<OpponentFilter>('all');
+  const [status, setStatus] = useState<StatusFilter>('any');
+  const [range, setRange] = useState<RangeFilter>('all');
+  const [search, setSearch] = useState('');
+  const [menu, setMenu] = useState<'range' | 'status' | 'filters' | null>(null);
+  const [target, setTarget] = useState<AnalysisTableRow | null>(null);
+  const [rematchOpen, setRematchOpen] = useState(false);
+  const [friendIds, setFriendIds] = useState<Set<string> | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const { items, nextBefore, loading, error, loadMore } = usePagedTables(sessionToken, filter, range);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onDoc = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenu(null);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [menu]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((table) => {
+      if (vs && !tableHasOpponent(table, vs)) return false;
+      if (q && !(table.players ?? []).some((p) => p.name.toLowerCase().includes(q))) return false;
+      if (status === 'analysed' && !table.coached) return false;
+      if (status === 'open' && table.coached) return false;
+      return true;
+    });
+  }, [items, search, status, vs]);
+
+  const vsLabel = useMemo(() => {
+    if (!vs) return '';
+    for (const table of items) {
+      const hit = table.players?.find((p) => tableHasOpponent({ ...table, players: [p] }, vs));
+      if (hit) return hit.name;
+    }
+    return vs;
+  }, [items, vs]);
+
+  const humans = useMemo(() => {
+    const map = new Map<string, { userId: string; name: string }>();
+    for (const table of visible) {
+      for (const p of table.players ?? []) {
+        if (p.isBot) continue;
+        map.set(p.userId, { userId: p.userId, name: p.name });
+      }
+    }
+    return [...map.values()];
+  }, [visible]);
+  const rematch = (filter === 'players' || Boolean(vs)) && humans.length === 1 ? humans[0]! : null;
+
+  useEffect(() => {
+    if (!rematch) return;
+    let cancelled = false;
+    void listFriends({ sessionToken })
+      .then((res) => {
+        if (!cancelled) setFriendIds(new Set(res.friends.map((f) => f.userId)));
+      })
+      .catch(() => {
+        if (!cancelled) setFriendIds(new Set());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rematch, sessionToken]);
+
+  const hands = visible.reduce((sum, t) => sum + t.hands, 0);
+  const won = visible.reduce((sum, t) => sum + t.handsWon, 0);
+  const analysed = visible.filter((t) => t.coached).length;
+  const wonPct = hands > 0 ? Math.round((won / hands) * 100) : 0;
+  const rangeHint = range === '7' ? 'last 7 days' : range === '30' ? 'last 30 days' : nextBefore ? 'loaded so far' : 'saved tables';
+  const showSkeleton = loading && items.length === 0;
+  const serverEmpty = !loading && items.length === 0 && !error;
+  const filteredEmpty = !showSkeleton && !error && !serverEmpty && visible.length === 0;
+
+  const clearVs = () => {
+    router.replace('/analysis');
+  };
+
+  return (
+    <div>
+      <header className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="max-w-2xl">
+          <h1 className="font-title-page">Hand analysis</h1>
+          <p className="mt-2 text-sm text-muted sm:text-base">
+            Every table you play is saved here. Open one to see each hand, your win chance and the coach&apos;s notes.
+          </p>
+        </div>
+        {quota ? <AnalysisQuotaCard quota={quota} /> : null}
+      </header>
+
+      {showSkeleton ? (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden>
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className={`${ANALYSIS_PANEL} h-24 animate-pulse`} />
+          ))}
+        </div>
+      ) : null}
+
+      {!showSkeleton && !serverEmpty && !error ? (
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Tables" value={String(visible.length)} hint={rangeHint} />
+          <Stat label="Hands played" value={String(hands)} hint="across these tables" />
+          <Stat label="Hands won" value={`${wonPct}%`} hint={`${won} of ${hands}`} />
+          <Stat label="Analyzed" value={String(analysed)} hint={`of ${visible.length} tables`} />
+        </div>
+      ) : null}
+
+      <div ref={menuRef} className="mb-3 flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              ['all', 'All tables', 'cards'],
+              ['bots', 'Vs bots', 'offline'],
+              ['players', 'Vs players', 'user'],
+            ] as const
+          ).map(([id, label, icon]) => (
+            <button key={id} type="button" className={chipClass(filter === id)} aria-pressed={filter === id} onClick={() => setFilter(id)}>
+              <ShellIcon name={icon} size={15} />
+              {label}
+              {filter === id && !error ? <span className="text-on-chrome/80">{visible.length}</span> : null}
+            </button>
+          ))}
+          {vs ? (
+            <button type="button" className={chipClass(true)} onClick={clearVs}>
+              Vs {vsLabel}
+              <ShellIcon name="close" size={14} />
+            </button>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-[12rem] flex-1">
+            <span className="sr-only">Search opponents</span>
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search opponents"
+              className="h-10 w-full rounded-full border border-line bg-panel px-4 text-sm text-primary"
+            />
+          </label>
+          <div className="relative hidden sm:block">
+            <button type="button" className={chipClass(false)} onClick={() => setMenu(menu === 'range' ? null : 'range')}>
+              <ShellIcon name="calendar" size={15} />
+              {range === '7' ? 'Last 7 days' : range === '30' ? 'Last 30 days' : 'Any time'}
+            </button>
+            {menu === 'range' ? (
+              <div className="absolute right-0 z-20 mt-1 min-w-40 rounded-2xl border border-line bg-panel p-1 shadow-elev-md">
+                {(
+                  [
+                    ['all', 'Any time'],
+                    ['7', 'Last 7 days'],
+                    ['30', 'Last 30 days'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised"
+                    onClick={() => {
+                      setRange(id);
+                      setMenu(null);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="relative hidden sm:block">
+            <button type="button" className={chipClass(false)} onClick={() => setMenu(menu === 'status' ? null : 'status')}>
+              <ShellIcon name="filter" size={15} />
+              {status === 'analysed' ? 'Analyzed' : status === 'open' ? 'Not analysed' : 'Any status'}
+            </button>
+            {menu === 'status' ? (
+              <div className="absolute right-0 z-20 mt-1 min-w-44 rounded-2xl border border-line bg-panel p-1 shadow-elev-md">
+                {(
+                  [
+                    ['any', 'Any status'],
+                    ['analysed', 'Analyzed'],
+                    ['open', 'Not analysed'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised"
+                    onClick={() => {
+                      setStatus(id);
+                      setMenu(null);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <button type="button" className={`${chipClass(false)} sm:hidden`} onClick={() => setMenu(menu === 'filters' ? null : 'filters')}>
+            <ShellIcon name="filter" size={15} />
+            Filters
+          </button>
+        </div>
+        {menu === 'filters' ? (
+          <div className="rounded-2xl border border-line bg-panel p-3 sm:hidden">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-caption">Time</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(
+                [
+                  ['all', 'Any time'],
+                  ['7', 'Last 7 days'],
+                  ['30', 'Last 30 days'],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} type="button" className={chipClass(range === id)} onClick={() => setRange(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-caption">Status</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(
+                [
+                  ['any', 'Any status'],
+                  ['analysed', 'Analyzed'],
+                  ['open', 'Not analysed'],
+                ] as const
+              ).map(([id, label]) => (
+                <button key={id} type="button" className={chipClass(status === id)} onClick={() => setStatus(id)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {showSkeleton ? (
+        <>
+          <p className="mb-3 text-sm text-muted">Fetching your latest tables. Filters still work while this loads.</p>
+          <SkeletonList />
+        </>
+      ) : null}
+
+      {error ? (
+        <StatusChip tone="danger" role="alert" className="mb-3 text-xs normal-case tracking-normal">
+          {error}
+        </StatusChip>
+      ) : null}
+
+      {loading && items.length > 0 ? (
+        <p className="mb-2 text-sm text-muted">Fetching your latest tables. Filters still work while this loads.</p>
+      ) : null}
+
+      {serverEmpty ? <EmptyTables filter={filter} searched={false} /> : null}
+      {filteredEmpty ? <EmptyTables filter={filter} searched={Boolean(search.trim() || vs || status !== 'any')} /> : null}
+
+      {visible.length > 0 ? (
+        <div className={`${ANALYSIS_PANEL} overflow-hidden`}>
+          <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-caption md:flex">
+            <span className="w-[4.5rem]" />
+            <span className="flex-1">Table</span>
+            <span className="w-24 text-center">Type</span>
+            <span className="w-14 text-center">Hands</span>
+            <span className="w-24 text-center">Won</span>
+            <span className="w-28 text-center">Coach</span>
+            <span className="w-4" />
+          </div>
+          <div className="divide-y divide-line">
+            {visible.map((table) => (
+              <TableLine key={table.tableId} table={table} onAnalyse={setTarget} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div className="mt-4 flex flex-col items-center gap-2">
+        {nextBefore !== null ? (
+          <Button type="button" variant="ghost" onClick={loadMore} disabled={loading}>
+            {loading ? 'Loading…' : 'Load more tables'}
+          </Button>
+        ) : null}
+        {items.length > 0 ? (
+          <p className="text-xs text-muted">
+            Showing {visible.length}
+            {nextBefore !== null ? ' loaded' : ''}
+          </p>
+        ) : null}
+      </div>
+
+      {rematch ? (
+        <div className={`${ANALYSIS_PANEL} mt-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between`}>
+          <div className="flex items-start gap-3">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-primary">
+              <ShellIcon name="swords" size={18} />
+            </span>
+            <div>
+              <p className="font-display text-base font-bold text-primary">Challenge {rematch.name}?</p>
+              <p className="text-sm text-muted">Another heads-up table. Play chips only.</p>
+            </div>
+          </div>
+          <Button type="button" onClick={() => setRematchOpen(true)}>
+            <ShellIcon name="swords" size={16} />
+            Challenge {rematch.name}
+          </Button>
+        </div>
+      ) : null}
+
+      {target ? (
+        <AnalyseConfirm
+          open
+          sessionToken={sessionToken}
+          table={{
+            tableId: target.tableId,
+            opponents: target.opponents,
+            hands: target.hands,
+            players: target.players,
+            title: playersHeadingParts(target.players?.map((p) => p.name) ?? []).text,
+            when: formatTableWhen(target.firstAt, target.lastAt),
+          }}
+          onClose={() => setTarget(null)}
+          onDone={() => {
+            const id = target.tableId;
+            setTarget(null);
+            router.push(analysisTableHref(id));
+          }}
+        />
+      ) : null}
+
+      {rematch ? (
+        <ChallengeDialog
+          open={rematchOpen}
+          username={rematch.name}
+          friendUserId={rematch.userId}
+          sessionToken={sessionToken}
+          canSend={friendIds?.has(rematch.userId) ?? false}
+          onClose={() => setRematchOpen(false)}
+          onSent={(result) => {
+            router.push(`/table/${encodeURIComponent(result.tableId)}`);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

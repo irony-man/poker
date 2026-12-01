@@ -38,10 +38,10 @@ class MainActivity : ComponentActivity() {
                 tableSounds.enabled = !muted
             }
         }
-        val ink = PokrPalette.Classic.ink.toArgb()
+        val chrome = PokrPalette.Chrome.toArgb()
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(ink),
-            navigationBarStyle = SystemBarStyle.dark(ink),
+            statusBarStyle = SystemBarStyle.dark(chrome),
+            navigationBarStyle = SystemBarStyle.dark(chrome),
         )
         setContent {
             val uiThemeRaw by sessionPreferences.uiThemeFlow.collectAsStateWithLifecycle("v1")

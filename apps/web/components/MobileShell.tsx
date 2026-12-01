@@ -8,12 +8,14 @@ import { LEGAL_DOC_PATHS } from '@poker/protocol';
 import { ChipsImage, CurrencyIcon } from '@/components/CurrencyIcon';
 import { OnlineFriendsStrip } from '@/components/OnlineFriends';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { NewBadge } from '@/components/NewBadge';
 import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
 import { HowToPlayHelp } from '@/components/HowToPlayHelp';
 import { imageAssetUrl } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
 import { loadSavedAvatarId } from '@/lib/avatars';
 import { mobileOverflowNav, type MobileBottomIcon } from '@/lib/lobbyNav';
+import { useNewFeature } from '@/lib/useNewFeature';
 import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
@@ -112,6 +114,7 @@ function MoreSheet({
   const whuffieBalance = useSession((s) => s.whuffieBalance);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [savedAvatarId, setSavedAvatarId] = useState(0);
+  const learnNew = useNewFeature('learn');
   const avatarId = sessionAvatarId ?? savedAvatarId;
   const handle = (username ?? displayName ?? '').trim();
 
@@ -233,6 +236,13 @@ function MoreSheet({
         </div>
 
         <div className="sheet-card mb-3 overflow-hidden">
+          <SheetRow
+            href="/learn"
+            icon="help"
+            title="Learn poker"
+            sub="Rankings, quiz and a coached hand"
+            badge={learnNew ? <NewBadge tone="light" /> : null}
+          />
           <button type="button" className="sheet-row w-full text-left" onClick={onHowToPlay}>
             <span className="sheet-icon-tile">
               <ShellIcon name="help" size={22} />

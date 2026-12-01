@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
 import { GAME_FILTERS, GAMES, filterCount, filterGames, type GameEntry, type GameFilter } from '@/lib/gamesCatalog';
@@ -9,81 +10,68 @@ import { useLobbySession } from '@/lib/useLobbySession';
 import { useModalFocus } from '@/lib/useModalFocus';
 import { GamepadIcon } from './GamepadIcon';
 import { GAME_ICON, SVG_ART } from './gameArtSvg';
-import s from './games.module.css';
 
-/** /games — the Games section landing (formerly Arcade). */
+/** /games — Ludo, Snakes & Ladders, Memory Match, and Court Piece. */
 export function GamesLanding() {
   const { authReady, signedIn } = useLobbySession();
   const [filter, setFilter] = useState<GameFilter>('all');
   const [rulesFor, setRulesFor] = useState<GameEntry | null>(null);
   const games = filterGames(filter);
 
-  const filterLabel = (id: GameFilter, label: string) => `${label} · ${filterCount(id)}`;
-
   return (
-    <div className={s.page}>
+    <div className="flex flex-col gap-5 pb-6 text-primary sm:gap-6">
       {authReady && !signedIn ? (
-        <div className={s.banner}>
-          <span aria-hidden>✦</span>
-          <span className={s.bannerText}>
-            <b>Play casual games free — create a free account to sit down</b>
-            Save streaks, challenge friends and get starter chips. Play money only · 18+.
-          </span>
-          <Link href={authHref('sign-up', '/games')} className={cn(s.btnPrimary, s.btnSm)} style={{ flex: 'none' }}>
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-brass/20 px-4 py-3">
+          <p className="min-w-0 flex-1 text-sm text-primary">
+            <b>Play casual games free — create a free account to sit down.</b>
+            <span className="mt-0.5 block text-xs text-muted">Save streaks, challenge friends, and get starter chips. Play money only · 18+.</span>
+          </p>
+          <Button href={authHref('sign-up', '/games')} variant="chrome">
             Create free account
-          </Link>
-          <Link href={authHref('sign-in', '/games')} style={{ fontWeight: 600, fontSize: 14, textDecoration: 'underline' }}>
+          </Button>
+          <Link href={authHref('sign-in', '/games')} className="text-sm font-semibold text-primary underline">
             Sign in
           </Link>
         </div>
       ) : null}
 
-      <header className={s.head}>
-        <div style={{ minWidth: 0 }}>
-          <h1 className={s.title}>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-title-page flex flex-wrap items-center gap-3">
             Games
-            <span className={cn(s.freePill, s.titlePill)}>Play money only</span>
+            <span className="inline-flex h-7 items-center rounded-full bg-brand-soft px-3 text-xs font-semibold text-primary md:hidden">
+              Play money only
+            </span>
           </h1>
-          <p className={s.sub}>Board games, card classics, and quick challenges — play solo, vs bots, or with friends.</p>
+          <p className="mt-1 max-w-xl text-sm text-muted sm:text-base">
+            Board games, card classics, and quick challenges — play solo, vs bots, or with friends.
+          </p>
         </div>
-        <div className={s.headRight}>
-          <span className={s.freePill}>
-            <span aria-hidden>✦</span> Free · Play money only
+        <div className="hidden items-center gap-3 md:flex">
+          <span className="inline-flex h-7 items-center rounded-full bg-brand-soft px-3 text-xs font-semibold text-primary">
+            Free · Play money only
           </span>
-          <div className={s.seg} role="group" aria-label="Filter games">
-            {GAME_FILTERS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                className={s.segItem}
-                aria-pressed={filter === f.id}
-                onClick={() => setFilter(f.id)}
-              >
-                {filterLabel(f.id, f.label)}
-              </button>
-            ))}
-          </div>
+          <FilterGroup filter={filter} onSelect={setFilter} className="rounded-2xl border border-line bg-raised p-1" />
         </div>
       </header>
 
-      <div className={s.chips} role="group" aria-label="Filter games">
-        {GAME_FILTERS.map((f) => (
-          <button key={f.id} type="button" className={s.chip} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-            {filterLabel(f.id, f.label)}
-          </button>
-        ))}
-      </div>
+      <FilterGroup
+        filter={filter}
+        onSelect={setFilter}
+        className="flex gap-2 overflow-x-auto md:hidden"
+        chipClass="rounded-full border border-line"
+      />
 
-      <div className={s.grid} aria-busy={!authReady}>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6" aria-busy={!authReady}>
         {!authReady ? (
           GAMES.map((g) => <SkeletonCard key={g.id} />)
         ) : games.length === 0 ? (
-          <div className={s.empty}>
+          <div className="flex flex-col items-center gap-3 rounded-[20px] border border-line bg-panel px-5 py-10 text-center shadow-elev-sm md:col-span-2">
             <GamepadIcon size={32} />
-            <p style={{ fontWeight: 600 }}>No games in this category yet.</p>
-            <button type="button" className={s.btnSecondary} onClick={() => setFilter('all')}>
+            <p className="font-semibold">No games in this category yet.</p>
+            <Button type="button" variant="ghost" onClick={() => setFilter('all')}>
               Show all games
-            </button>
+            </Button>
           </div>
         ) : (
           games.map((g) => <GameCard key={g.id} game={g} signedIn={signedIn} onRules={() => setRulesFor(g)} />)
@@ -91,141 +79,162 @@ export function GamesLanding() {
       </div>
 
       {authReady ? (
-        signedIn ? (
-          <section className={s.strip} aria-label="More on POKR">
-            <div>
-              <h2 className={s.stripTitle}>Looking for Poker &amp; Contests?</h2>
-              <p className={s.stripSub}>Jump back to No-Limit Hold&apos;em tables, Offline arena bots, or scheduled Whuffie contests.</p>
-            </div>
-            <div className={s.stripActions}>
-              <Link href="/" className={s.btnSecondary}>
-                Hold&apos;em home
-              </Link>
-              <Link href="/contests" className={s.btnSecondary}>
-                Contests
-              </Link>
-            </div>
-          </section>
-        ) : (
-          <section className={s.strip} aria-label="Create an account">
-            <div>
-              <h2 className={s.stripTitle}>Ready to play with friends?</h2>
-              <p className={s.stripSub}>Create a free account to host private rooms and get starter chips.</p>
-            </div>
-            <div className={s.stripActions}>
-              <Link href={authHref('sign-in', '/games')} className={s.btnSecondary}>
-                Sign in
-              </Link>
-              <Link href={authHref('sign-up', '/games')} className={s.btnAccent}>
-                Create free account
-              </Link>
-            </div>
-          </section>
-        )
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] border border-line bg-panel px-5 py-4 shadow-elev-sm" aria-label="More on Pokr">
+          <div>
+            <h2 className="font-display text-lg font-semibold">Looking for Poker &amp; Hold&apos;em?</h2>
+            <p className="text-sm text-muted">Jump back to No-Limit Hold&apos;em tables, or scheduled contests. Play money only.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button href="/play" variant="chrome">
+              Hold&apos;em home
+            </Button>
+            <Button href="/contests" variant="chrome">
+              Contests
+            </Button>
+          </div>
+        </section>
       ) : null}
 
-      <footer className={s.footer}>
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs text-caption">
         <span>© {new Date().getFullYear()} pokr.site · Play money only — chips and Whuffies have no cash value. 18+</span>
-        <nav aria-label="Legal">
+        <nav aria-label="Legal" className="flex gap-4">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
         </nav>
       </footer>
 
-      <RulesDialog game={rulesFor} onClose={() => setRulesFor(null)} />
+      <RulesDialog game={rulesFor} onClose={() => setRulesFor(null)} signedIn={signedIn} />
+    </div>
+  );
+}
+
+function FilterGroup({
+  filter,
+  onSelect,
+  className,
+  chipClass,
+}: {
+  filter: GameFilter;
+  onSelect: (id: GameFilter) => void;
+  className?: string;
+  chipClass?: string;
+}) {
+  return (
+    <div className={cn('flex', className)} role="group" aria-label="Filter games">
+      {GAME_FILTERS.map((f) => {
+        const pressed = filter === f.id;
+        return (
+          <button
+            key={f.id}
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => onSelect(f.id)}
+            className={cn(
+              'inline-flex h-10 shrink-0 items-center justify-center rounded-xl px-4 text-sm font-semibold',
+              chipClass,
+              pressed
+                ? 'bg-sidebar text-on-chrome [--on-chrome:255_255_255]'
+                : 'bg-panel text-muted',
+            )}
+          >
+            {f.label} · {filterCount(f.id)}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 function GameCard({ game, signedIn, onRules }: { game: GameEntry; signedIn: boolean; onRules: () => void }) {
   return (
-    <article className={s.card} aria-labelledby={`game-${game.id}`}>
+    <article className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm transition hover:-translate-y-0.5 md:p-5" aria-labelledby={`game-${game.id}`}>
       <GameArt id={game.id} />
-      <div className={s.titleRow}>
-        <span className={s.iconBox}>{GAME_ICON[game.id]}</span>
-        <h2 id={`game-${game.id}`} className={s.gameTitle}>
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">{GAME_ICON[game.id]}</span>
+        <h2 id={`game-${game.id}`} className="min-w-0 flex-1 font-display text-xl font-semibold">
           {game.title}
         </h2>
-        <span className={s.badge}>{game.badge}</span>
+        <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-bold text-primary">{game.badge}</span>
       </div>
-      <p className={s.desc}>{game.description}</p>
-      <div className={s.meta}>
-        <span className={s.metaPill}>
+      <p className="line-clamp-2 text-sm leading-5 text-muted">{game.description}</p>
+      <div className="flex flex-wrap gap-2">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full bg-raised px-2.5 text-xs font-semibold text-muted">
           <UsersIcon /> {game.meta[0]}
         </span>
-        <span className={s.metaPill}>{game.meta[1]}</span>
+        <span className="inline-flex h-6 items-center rounded-full bg-raised px-2.5 text-xs font-semibold text-muted">{game.meta[1]}</span>
       </div>
-      {signedIn ? (
-        <div className={s.foot}>
-          <Link href={game.href} className={s.btnPrimary} aria-label={`Play ${game.title}`}>
+      <div className="mt-auto flex flex-col gap-2 sm:flex-row sm:items-center">
+        {signedIn ? (
+          <Button href={game.href} className="flex-1" aria-label={`Play ${game.title}`}>
             <PlayIcon /> Play
-          </Link>
-          <button type="button" className={s.btnSecondary} onClick={onRules} aria-label={`${game.title} rules`}>
-            <HelpIcon /> Rules
-          </button>
-        </div>
-      ) : (
-        <div className={cn(s.foot, s.footStack)}>
-          <Link href={authHref('sign-in', game.href)} className={s.btnPrimary} aria-label={`Sign in to play ${game.title}`}>
+          </Button>
+        ) : (
+          <Button href={authHref('sign-in', game.href)} className="flex-1" aria-label={`Sign in to play ${game.title}`}>
             <PlayIcon /> Sign in to play
-          </Link>
-          <Link href={authHref('sign-up', game.href)} className={s.btnSecondary} aria-label={`Sign up to play ${game.title}`}>
-            <LockIcon /> Sign up to play
-          </Link>
-        </div>
-      )}
+          </Button>
+        )}
+        <Button type="button" variant="chrome" onClick={onRules} aria-label={`${game.title} rules`} className="sm:min-w-28">
+          <HelpIcon /> Rules
+        </Button>
+      </div>
     </article>
   );
 }
 
 function SkeletonCard() {
   return (
-    <div className={s.card} aria-hidden>
-      <div className={s.skel} style={{ height: 164, borderRadius: 14 }} />
-      <div className={s.skel} style={{ height: 24, width: '45%' }} />
-      <div className={s.skel} style={{ height: 14, width: '90%' }} />
-      <div className={s.skel} style={{ height: 26, width: '55%', borderRadius: 999 }} />
-      <div className={s.skel} style={{ height: 44 }} />
+    <div className="flex flex-col gap-3 rounded-[20px] border border-line bg-panel p-5" aria-hidden>
+      <div className="h-40 animate-pulse rounded-xl bg-raised" />
+      <div className="h-6 w-2/5 animate-pulse rounded-lg bg-raised" />
+      <div className="h-4 w-11/12 animate-pulse rounded-lg bg-raised" />
+      <div className="h-6 w-1/2 animate-pulse rounded-full bg-raised" />
+      <div className="h-11 animate-pulse rounded-xl bg-raised" />
     </div>
   );
 }
 
-function RulesDialog({ game, onClose }: { game: GameEntry | null; onClose: () => void }) {
+function RulesDialog({ game, onClose, signedIn }: { game: GameEntry | null; onClose: () => void; signedIn: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useModalFocus({ open: game !== null, containerRef: ref, onClose });
   if (!game) return null;
   return (
     <div
-      className={cn(s.page, s.scrim)}
+      className="fixed inset-0 z-50 grid place-items-end bg-overlay/70 p-0 sm:place-items-center sm:p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div ref={ref} className={s.dialog} role="dialog" aria-modal="true" aria-labelledby="game-rules-title">
-        <button type="button" className={s.dialogClose} onClick={onClose} aria-label="Close">
+      <div ref={ref} className="relative flex w-full max-w-md flex-col gap-3.5 rounded-t-3xl border border-line bg-panel p-5 text-primary shadow-elev-md sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="game-rules-title">
+        <button type="button" className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl bg-raised text-primary" onClick={onClose} aria-label="Close">
           ×
         </button>
-        <h2 id="game-rules-title" className={s.dialogTitle}>
+        <h2 id="game-rules-title" className="pr-10 font-display text-xl font-bold">
           How to play {game.title}
         </h2>
-        <p className={s.desc} style={{ WebkitLineClamp: 'unset' }}>
-          {game.meta.join(' · ')}
-        </p>
-        <ol className={s.ruleList}>
+        <p className="text-sm text-muted">{game.meta.join(' · ')}</p>
+        <ol className="flex list-none flex-col gap-2.5 p-0">
           {game.rules.map((r, i) => (
-            <li key={r}>
-              <span className={s.ruleNum}>{i + 1}</span>
+            <li key={r} className="flex gap-2.5 text-sm leading-5 text-muted">
+              <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-sidebar text-xs font-bold text-on-chrome [--on-chrome:255_255_255]">
+                {i + 1}
+              </span>
               <span>{r}</span>
             </li>
           ))}
         </ol>
-        <div className={s.foot} style={{ marginTop: 6 }}>
-          <Link href={game.href} className={s.btnPrimary}>
-            <PlayIcon /> Play {game.title}
-          </Link>
-          <button type="button" className={s.btnSecondary} onClick={onClose}>
+        <div className="mt-1 flex flex-col gap-2 sm:flex-row">
+          {signedIn ? (
+            <Button href={game.href} className="flex-1">
+              <PlayIcon /> Play {game.title}
+            </Button>
+          ) : (
+            <Button href={authHref('sign-in', game.href)} className="flex-1">
+              <PlayIcon /> Sign in to play
+            </Button>
+          )}
+          <Button type="button" variant="ghost" onClick={onClose}>
             Got it
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -236,25 +245,21 @@ function GameArt({ id }: { id: GameEntry['id'] }) {
   const svgArt = SVG_ART[id];
   if (svgArt) {
     return (
-      <div className={s.art} style={{ background: svgArt.background }}>
+      <div className="relative flex h-40 items-center justify-center overflow-hidden rounded-xl border border-line" style={{ background: svgArt.background }} aria-hidden>
         {svgArt.svg}
       </div>
     );
   }
   if (id === 'memory-match') {
-    const back = <span className={s.pcBack} style={{ width: 50, height: 70 }} />;
+    const back = <span className="h-[70px] w-[50px] shrink-0 rounded-lg border-2 border-card-face bg-card-back shadow-elev-sm" />;
     const ace = (
-      <span style={{ borderRadius: 8, boxShadow: '0 0 0 3px #e8c15a, 0 8px 18px rgba(232,193,90,.45)' }}>
+      <span className="rounded-lg shadow-elev-sm ring-2 ring-brass">
         <MiniCard rank="A" suit="♠" w={50} h={70} />
       </span>
     );
     return (
-      <div
-        className={s.art}
-        style={{ background: 'radial-gradient(circle at 45% 45%,#4a1d7a 0%,#260c45 65%,#13021f 100%)', padding: '0 16px' }}
-        aria-hidden
-      >
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 50px)', gap: 14 }}>
+      <div className="relative flex h-40 items-center justify-center overflow-hidden rounded-xl border border-line bg-chrome [--on-chrome:255_255_255]" aria-hidden>
+        <div className="grid grid-cols-3 gap-3.5">
           {back}
           {ace}
           {back}
@@ -262,57 +267,27 @@ function GameArt({ id }: { id: GameEntry['id'] }) {
           {back}
           {ace}
         </div>
-        <span className={s.artPill}>✦ Pair matched!</span>
+        <span className="absolute right-3 top-3 inline-flex h-6 items-center rounded-full border border-brass/40 bg-brass/20 px-2.5 text-xs font-semibold text-brass">
+          Pair matched
+        </span>
       </div>
     );
   }
-  // court-piece
-  const seat = (left: number, top: number, color: string) => (
-    <span
-      style={{
-        position: 'absolute',
-        left,
-        top,
-        width: 28,
-        height: 28,
-        borderRadius: 999,
-        boxShadow: `0 0 0 2.5px ${color}`,
-        background: '#fbf7f4',
-      }}
-    />
-  );
   return (
-    <div
-      className={s.art}
-      style={{ background: 'radial-gradient(circle at 50% 45%,#2a1450 0%,#170a30 65%,#0c0518 100%)' }}
-      aria-hidden
-    >
-      <div style={{ position: 'relative', width: 360, height: 140, flexShrink: 0 }}>
-        <span
-          style={{
-            position: 'absolute',
-            left: 24,
-            top: 18,
-            width: 210,
-            height: 104,
-            borderRadius: 52,
-            background: 'radial-gradient(ellipse at 50% 42%,#2f4594 0%,#26387a 50%,#1d2a5c 100%)',
-            boxShadow: 'inset 0 0 0 6px #0f1736, inset 0 0 0 8px rgba(232,193,90,.4), 0 14px 28px rgba(0,0,0,.45)',
-          }}
-        />
-        <span style={{ position: 'absolute', left: 128, top: 24, height: 92, borderLeft: '1.5px dashed rgba(232,193,90,.6)' }} />
-        <span style={{ position: 'absolute', left: 34, top: 69, width: 190, borderTop: '1.5px dashed rgba(43,179,163,.6)' }} />
-        {seat(114, 6, '#e8c15a')}
-        {seat(114, 106, '#e8c15a')}
-        {seat(10, 56, '#2bb3a3')}
-        {seat(220, 56, '#2bb3a3')}
-        <span style={{ position: 'absolute', right: 64, top: 28, transform: 'rotate(-10deg)' }}>
+    <div className="relative flex h-40 items-center justify-center overflow-hidden rounded-xl border border-line bg-chrome [--on-chrome:255_255_255]" aria-hidden>
+      <div className="relative h-[140px] w-[360px] max-w-full shrink-0">
+        <span className="absolute left-6 top-4 h-[104px] w-[210px] rounded-full bg-felt shadow-elev-sm ring-2 ring-brass/40" />
+        <span className="absolute left-[114px] top-1.5 h-7 w-7 rounded-full border-2 border-brass bg-panel" />
+        <span className="absolute left-[114px] top-[106px] h-7 w-7 rounded-full border-2 border-brass bg-panel" />
+        <span className="absolute left-2.5 top-14 h-7 w-7 rounded-full border-2 border-patina bg-panel" />
+        <span className="absolute left-[220px] top-14 h-7 w-7 rounded-full border-2 border-patina bg-panel" />
+        <span className="absolute right-16 top-7 -rotate-6">
           <MiniCard rank="A" suit="♥" red w={54} h={75} />
         </span>
-        <span style={{ position: 'absolute', right: 36, top: 24, transform: 'rotate(2deg)' }}>
+        <span className="absolute right-9 top-6 rotate-2">
           <MiniCard rank="K" suit="♥" red w={54} h={75} />
         </span>
-        <span style={{ position: 'absolute', right: 10, top: 32, transform: 'rotate(14deg)' }}>
+        <span className="absolute right-2.5 top-8 rotate-12">
           <MiniCard rank="Q" suit="♠" w={54} h={75} />
         </span>
       </div>
@@ -322,14 +297,12 @@ function GameArt({ id }: { id: GameEntry['id'] }) {
 
 function MiniCard({ rank, suit, red = false, w, h }: { rank: string; suit: string; red?: boolean; w: number; h: number }) {
   return (
-    <span className={cn(s.pc, red && s.pcRed)} style={{ width: w, height: h, padding: '4px 5px' }}>
-      <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', fontSize: 18, lineHeight: 1 }}>
+    <span className={cn('relative flex shrink-0 flex-col rounded-lg bg-card-face p-1 font-display text-lg font-bold leading-none shadow-elev-sm', red ? 'text-card-red' : 'text-card-ink')} style={{ width: w, height: h }}>
+      <span className="flex flex-col items-start">
         <span>{rank}</span>
-        <span style={{ fontSize: 15 }}>{suit}</span>
+        <span className="text-[15px]">{suit}</span>
       </span>
-      <span className={s.pcBig} style={{ fontSize: 28 }}>
-        {suit}
-      </span>
+      <span className="absolute inset-0 flex items-center justify-center text-[28px]">{suit}</span>
     </span>
   );
 }
@@ -348,15 +321,6 @@ function HelpIcon() {
       <circle cx="12" cy="12" r="10" />
       <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
       <path d="M12 17h.01" />
-    </svg>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
     </svg>
   );
 }

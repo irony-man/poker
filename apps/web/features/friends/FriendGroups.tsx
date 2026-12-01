@@ -186,7 +186,7 @@ export function FriendGroups({
   const createForm = (
     <form
       onSubmit={onCreateGroup}
-      className="flex flex-col gap-4 rounded-2xl border border-sidebar/15 bg-page/55 p-4 sm:p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-line bg-raised p-4 sm:p-5"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -346,7 +346,7 @@ export function FriendGroups({
               return (
                 <li
                   key={g.id}
-                  className="flex flex-col gap-4 rounded-2xl border border-sidebar/30 bg-page/60 p-4 shadow-[0_8px_24px_rgb(29_4_50/0.06)] sm:p-5"
+                  className="flex flex-col gap-4 rounded-2xl border border-line bg-raised p-4 shadow-elev-sm sm:p-5"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -414,7 +414,7 @@ export function FriendGroups({
             return (
               <li
                 key={g.id}
-                className="rounded-2xl border border-sidebar/12 bg-raised/60 p-4 transition-colors hover:border-sidebar/20"
+                className="rounded-2xl border border-line bg-raised p-4"
               >
                 <div className="flex items-center gap-3">
                   <MemberAvatarStack members={g.members} selfUserId={userId} />

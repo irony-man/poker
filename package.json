@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w @poker/engine -w @poker/ludo-engine -w @poker/snakes-engine -w @poker/memory-engine -w @poker/courtpiece-engine -w @poker/protocol -w @poker/db -w @poker/server -w @poker/web",
+    "build": "npm run build -w @poker/engine -w @poker/ludo-engine -w @poker/snakes-engine -w @poker/memory-engine -w @poker/courtpiece-engine -w @poker/gadha-engine -w @poker/teenpatti-engine -w @poker/protocol -w @poker/db -w @poker/server -w @poker/web",
     "build:web": "npm run build -w @poker/web",
     "dev": "npm run dev -w @poker/server & npm run dev -w @poker/web",
     "dev:server": "npm run dev -w @poker/server",
@@ -22,7 +22,7 @@
     "redis:up": "docker compose --profile local-redis up -d redis",
     "redis:down": "docker compose --profile local-redis stop redis",
     "redis:logs": "docker compose --profile local-redis logs -f redis",
-    "test": "npm run test -w @poker/engine -w @poker/ludo-engine -w @poker/snakes-engine -w @poker/memory-engine -w @poker/courtpiece-engine -w @poker/server -w @poker/web -w @poker/loadtest",
+    "test": "npm run test -w @poker/engine -w @poker/ludo-engine -w @poker/snakes-engine -w @poker/memory-engine -w @poker/courtpiece-engine -w @poker/gadha-engine -w @poker/teenpatti-engine -w @poker/server -w @poker/web -w @poker/loadtest",
     "test:engine": "npm run test -w @poker/engine",
     "smoke": "npm run smoke -w @poker/server",
     "sync:assets": "npm run sync:assets -w @poker/server",

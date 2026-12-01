@@ -26,8 +26,16 @@ import com.pokr.android.feature.ludo.LudoBoardRoute
 import com.pokr.android.feature.ludo.LudoBoardScreen
 import com.pokr.android.feature.memory.MemoryBoardRoute
 import com.pokr.android.feature.memory.MemoryBoardScreen
+import com.pokr.android.feature.analysis.AnalysisRoute
+import com.pokr.android.feature.analysis.AnalysisScreen
 import com.pokr.android.feature.courtpiece.CourtpieceBoardRoute
 import com.pokr.android.feature.courtpiece.CourtpieceBoardScreen
+import com.pokr.android.feature.gadha.GadhaBoardRoute
+import com.pokr.android.feature.gadha.GadhaBoardScreen
+import com.pokr.android.feature.learn.LearnRoute
+import com.pokr.android.feature.learn.LearnScreen
+import com.pokr.android.feature.teenpatti.TeenpattiBoardRoute
+import com.pokr.android.feature.teenpatti.TeenpattiBoardScreen
 import com.pokr.android.feature.offline.OfflineTableRoute
 import com.pokr.android.feature.offline.OfflineTableScreen
 import com.pokr.android.feature.progress.HandsRoute
@@ -46,7 +54,9 @@ fun PokrNavHost(modifier: Modifier = Modifier) {
         dest.contains("LudoBoard", ignoreCase = true) ||
         dest.contains("SnakesBoard", ignoreCase = true) ||
         dest.contains("MemoryBoard", ignoreCase = true) ||
-        dest.contains("CourtpieceBoard", ignoreCase = true)
+        dest.contains("CourtpieceBoard", ignoreCase = true) ||
+        dest.contains("GadhaBoard", ignoreCase = true) ||
+        dest.contains("TeenpattiBoard", ignoreCase = true)
 
     Box(modifier = modifier.fillMaxSize()) {
     NavHost(
@@ -90,6 +100,18 @@ fun PokrNavHost(modifier: Modifier = Modifier) {
                         CourtpieceBoardRoute(id = courtpieceId, invite = invite, spectate = spectate),
                     )
                 },
+                onGadha = { gadhaId, invite, spectate ->
+                    navController.navigate(
+                        GadhaBoardRoute(id = gadhaId, invite = invite, spectate = spectate),
+                    )
+                },
+                onTeenpatti = { teenpattiId, invite, spectate ->
+                    navController.navigate(
+                        TeenpattiBoardRoute(id = teenpattiId, invite = invite, spectate = spectate),
+                    )
+                },
+                onAnalysis = { navController.navigate(AnalysisRoute()) },
+                onLearn = { navController.navigate(LearnRoute) },
                 onProfile = {
                     navController.navigate(ProfileRoute)
                 },
@@ -145,7 +167,22 @@ fun PokrNavHost(modifier: Modifier = Modifier) {
                 onOpenTable = { tableId, invite ->
                     navController.navigate(OnlineTableRoute(tableId = tableId, invite = invite))
                 },
+                onAnalyse = { tableId ->
+                    navController.navigate(AnalysisRoute(tableId = tableId))
+                },
             )
+        }
+        composable<LearnRoute> {
+            LearnScreen(onBack = { navController.popBackStack() })
+        }
+        composable<AnalysisRoute> {
+            AnalysisScreen(onBack = { navController.popBackStack() })
+        }
+        composable<GadhaBoardRoute> {
+            GadhaBoardScreen(onBack = { navController.popBackStack(LobbyRoute, inclusive = false) })
+        }
+        composable<TeenpattiBoardRoute> {
+            TeenpattiBoardScreen(onBack = { navController.popBackStack(LobbyRoute, inclusive = false) })
         }
         composable<AdminRoute> {
             AdminScreen(

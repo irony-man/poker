@@ -13,6 +13,8 @@ import {
   CourtpieceYouSchema,
 } from './courtpiece.js';
 import { SnakesPublicViewSchema, SnakesSeatSchema, SnakesYouSchema } from './snakes.js';
+import { GadhaChatMessageSchema, GadhaClientMessageSchema, GadhaStateSyncSchema } from './gadha.js';
+import { TeenpattiChatServerSchema, TeenpattiClientMessageSchema, TeenpattiStateSyncSchema } from './teenpatti.js';
 
 export const ActionTypeSchema = z.enum(['fold', 'check', 'call', 'bet', 'raise', 'allin']);
 
@@ -369,6 +371,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     courtpieceId: z.string().min(1),
     text: z.string().min(1).max(280),
   }),
+  ...GadhaClientMessageSchema.options,
+  ...TeenpattiClientMessageSchema.options,
 ]);
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
@@ -542,6 +546,10 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     text: z.string(),
     at: z.number(),
   }),
+  GadhaStateSyncSchema,
+  GadhaChatMessageSchema,
+  TeenpattiStateSyncSchema,
+  TeenpattiChatServerSchema,
 ]);
 
 export type ServerMessage = z.infer<typeof ServerMessageSchema>;

@@ -87,6 +87,10 @@ dependencies {
     implementation(project(":feature:snakes"))
     implementation(project(":feature:memory"))
     implementation(project(":feature:courtpiece"))
+    implementation(project(":feature:gadha"))
+    implementation(project(":feature:teenpatti"))
+    implementation(project(":feature:learn"))
+    implementation(project(":feature:analysis"))
     implementation(project(":feature:admin"))
     implementation(project(":feature:progress"))
 

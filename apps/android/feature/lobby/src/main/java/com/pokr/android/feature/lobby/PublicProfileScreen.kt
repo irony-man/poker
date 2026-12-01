@@ -1,6 +1,8 @@
 package com.pokr.android.feature.lobby
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +40,7 @@ fun PublicProfileScreen(
     onBack: () -> Unit,
     onOpenSelf: () -> Unit,
     onOpenTable: (tableId: String, invite: String) -> Unit,
+    onAnalyse: (tableId: String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: PublicProfileViewModel = hiltViewModel(),
 ) {
@@ -58,6 +61,7 @@ fun PublicProfileScreen(
             .pokrPageGround()
             .statusBarsPadding()
             .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -164,6 +168,68 @@ fun PublicProfileScreen(
                     }
                 }
             }
+            if (!state.self) {
+            Text(
+                "Tables together",
+                color = PokrColors.Sidebar,
+                fontFamily = PokrFonts.Display,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp,
+            )
+            state.tablesError?.let { FieldHelp(it) }
+            if (!state.tablesLoaded && state.tablesError == null) {
+                Text(
+                    "Loading tables…",
+                    color = PokrColors.InkStrongMuted,
+                    fontSize = 14.sp,
+                )
+            } else if (state.tables.isEmpty() && state.tablesError == null) {
+                Text(
+                    "No tables together yet.",
+                    color = PokrColors.InkStrongMuted,
+                    fontSize = 14.sp,
+                )
+            }
+            state.tables.forEach { session ->
+                HudPanel(modifier = Modifier.fillMaxWidth(), chrome = PokrChrome.Lobby) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            session.name.ifBlank { "Table" },
+                            color = PokrColors.InkStrong,
+                            fontFamily = PokrFonts.Display,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                        )
+                        val whenText = formatHandWhen(session.startedAt)
+                        Text(
+                            buildString {
+                                if (whenText.isNotBlank()) append(whenText)
+                                if (isNotEmpty()) append(" · ")
+                                append("${session.sharedHands} hands")
+                                session.viewerNet?.let { net ->
+                                    append(" · ")
+                                    append(signedNet(net))
+                                }
+                            },
+                            color = PokrColors.InkStrongMuted,
+                            fontSize = 14.sp,
+                        )
+                        if (session.tableId.isNotBlank()) {
+                            PokrGhostButton(
+                                text = "Analyse",
+                                onClick = { onAnalyse(session.tableId) },
+                            )
+                        }
+                    }
+                }
+            }
+            }
         }
     }
+}
+
+private fun signedNet(net: Int): String = when {
+    net > 0 -> "+${formatChips(net)}"
+    net < 0 -> "−${formatChips(-net)}"
+    else -> "0"
 }

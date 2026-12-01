@@ -41,8 +41,12 @@ fun LobbyShell(
     onSnakes: (snakesId: String, invite: String, spectate: Boolean) -> Unit,
     onMemory: (memoryId: String, invite: String, spectate: Boolean) -> Unit,
     onCourtpiece: (courtpieceId: String, invite: String, spectate: Boolean) -> Unit,
+    onGadha: (gadhaId: String, invite: String, spectate: Boolean) -> Unit = { _, _, _ -> },
+    onTeenpatti: (teenpattiId: String, invite: String, spectate: Boolean) -> Unit = { _, _, _ -> },
     onProfile: () -> Unit,
     onPublicProfile: (username: String) -> Unit = {},
+    onAnalysis: () -> Unit = {},
+    onLearn: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: LobbyViewModel = hiltViewModel(),
 ) {
@@ -56,11 +60,11 @@ fun LobbyShell(
         viewModel.openFriends.collect { tab = LobbyTab.Friends }
     }
     var playMode by remember { mutableStateOf("host") }
-    var playMenuOpen by remember { mutableStateOf(false) }
+    var moreOpen by remember { mutableStateOf(false) }
     var arcadeGame by remember { mutableStateOf<String?>(null) }
 
     fun goHome() {
-        playMenuOpen = false
+        moreOpen = false
         tab = LobbyTab.Home
     }
 
@@ -74,9 +78,10 @@ fun LobbyShell(
                 avatarId = state.avatarId,
                 avatarUrl = state.avatarUrl,
                 onAvatarClick = {
-                    playMenuOpen = false
+                    moreOpen = false
                     onProfile()
                 },
+                onMoreClick = { moreOpen = true },
             )
             state.announcement?.let { text ->
                 SiteAnnouncementBanner(text = text)
@@ -91,6 +96,7 @@ fun LobbyShell(
                         state = state,
                         viewModel = viewModel,
                         onOffline = onOffline,
+                        onLearn = onLearn,
                     )
                     LobbyTab.Play -> if (!state.signedIn) {
                         LobbyScrollColumn { SignInGate(onGoHome = ::goHome) }
@@ -106,6 +112,8 @@ fun LobbyShell(
                             onSnakes = onSnakes,
                             onMemory = onMemory,
                             onCourtpiece = onCourtpiece,
+                            onGadha = onGadha,
+                            onTeenpatti = onTeenpatti,
                         )
                     } else {
                         HostTab(
@@ -144,7 +152,7 @@ fun LobbyShell(
                             onOpenProfile = onPublicProfile,
                         )
                     }
-                    LobbyTab.Arcade -> if (!state.signedIn) {
+                    LobbyTab.Games -> if (!state.signedIn) {
                         LobbyScrollColumn { SignInGate(onGoHome = ::goHome) }
                     } else {
                         ArcadeTab(
@@ -156,6 +164,8 @@ fun LobbyShell(
                             onSnakes = { id, invite -> onSnakes(id, invite, false) },
                             onMemory = { id, invite -> onMemory(id, invite, false) },
                             onCourtpiece = { id, invite -> onCourtpiece(id, invite, false) },
+                            onGadha = { id, invite -> onGadha(id, invite, false) },
+                            onTeenpatti = { id, invite -> onTeenpatti(id, invite, false) },
                         )
                     }
                     LobbyTab.Offline -> OfflineTab(
@@ -172,50 +182,57 @@ fun LobbyShell(
             LobbyBottomNav(
                 selected = tab,
                 friendsBadge = friendsBadge,
+                avatarId = state.avatarId,
+                avatarUrl = state.avatarUrl,
+                signedIn = state.signedIn,
                 onSelect = { next ->
-                    playMenuOpen = false
-                    if (next != LobbyTab.Arcade) arcadeGame = null
+                    moreOpen = false
+                    if (next != LobbyTab.Games) arcadeGame = null
                     tab = next
                 },
-                onPlayClick = {
-                    if (tab == LobbyTab.Play) {
-                        playMenuOpen = !playMenuOpen
-                    } else {
-                        tab = LobbyTab.Play
-                        playMenuOpen = false
-                    }
+                onProfile = {
+                    moreOpen = false
+                    onProfile()
                 },
             )
         }
 
-        if (playMenuOpen) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(bottom = 84.dp),
-            ) {
-                Spacer(modifier = Modifier.weight(1f))
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    PlayHostJoinMenu(
-                        onHost = {
-                            playMode = "host"
-                            tab = LobbyTab.Play
-                            playMenuOpen = false
-                        },
-                        onJoin = {
-                            playMode = "join"
-                            tab = LobbyTab.Play
-                            playMenuOpen = false
-                        },
-                    )
-                }
-                Spacer(modifier = Modifier.weight(4f))
-            }
+        if (moreOpen) {
+            LobbyMoreSheet(
+                signedIn = state.signedIn,
+                onClose = { moreOpen = false },
+                onHost = {
+                    playMode = "host"
+                    tab = LobbyTab.Play
+                    moreOpen = false
+                },
+                onJoin = {
+                    playMode = "join"
+                    tab = LobbyTab.Play
+                    moreOpen = false
+                },
+                onPublic = {
+                    tab = LobbyTab.Public
+                    moreOpen = false
+                },
+                onOffline = {
+                    tab = LobbyTab.Offline
+                    moreOpen = false
+                },
+                onAnalysis = {
+                    moreOpen = false
+                    onAnalysis()
+                },
+                onLearn = {
+                    moreOpen = false
+                    onLearn()
+                },
+                onSignOut = {
+                    moreOpen = false
+                    viewModel.signOut()
+                    goHome()
+                },
+            )
         }
     }
 }

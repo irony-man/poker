@@ -6,6 +6,7 @@ import { LudoModule } from '../ludo/ludo.module.js';
 import { RoomsModule } from '../rooms/rooms.module.js';
 import { SiteConfigModule } from '../site-config/site-config.module.js';
 import { SnakesModule } from '../snakes/snakes.module.js';
+import { WalletModule } from '../wallet/wallet.module.js';
 import { CourtpieceController } from './courtpiece.controller.js';
 import { CourtpieceRoomsService } from './courtpiece.service.js';
 
@@ -16,6 +17,7 @@ import { CourtpieceRoomsService } from './courtpiece.service.js';
     LudoModule,
     SnakesModule,
     SiteConfigModule,
+    WalletModule,
     forwardRef(() => FriendsModule),
     forwardRef(() => AuthModule),
   ],

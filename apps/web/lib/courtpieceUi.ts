@@ -2,7 +2,12 @@
  * Pure UI helpers for the Court Piece table (no React).
  * Reuses the existing engine/server protocol: team 0 = seats 0+2 ("Gold"), team 1 = seats 1+3 ("Teal").
  */
-import type { CourtpieceRulesVariant, CourtpieceSuit } from '@poker/protocol';
+import type {
+  CourtpieceBotDifficulty,
+  CourtpieceMatchLength,
+  CourtpieceRulesVariant,
+  CourtpieceSuit,
+} from '@poker/protocol';
 
 export type CpTeam = 0 | 1;
 export type SeatPosition = 'bottom' | 'left' | 'top' | 'right';
@@ -27,17 +32,30 @@ export function teamOfSeat(seat: number): CpTeam {
   return (seat % 2) as CpTeam;
 }
 
-export const RULES_VARIANTS: CourtpieceRulesVariant[] = ['classic', 'classic_full', 'hokm'];
+/** Every variant the server knows (older tables may still run Classic / Hokm). */
+export const RULES_VARIANTS: CourtpieceRulesVariant[] = ['single_sir', 'double_sir', 'classic', 'classic_full', 'hokm'];
+/** What the hub offers when hosting (design: Single Sir / Double Sir). */
+export const HOST_VARIANTS: CourtpieceRulesVariant[] = ['single_sir', 'double_sir'];
 
 export const VARIANT_META: Record<
   CourtpieceRulesVariant,
   { label: string; short: string; blurb: string; badge?: string }
 > = {
+  single_sir: {
+    label: 'Single Sir',
+    short: 'Single Sir',
+    blurb: "Tricks count as soon as they're won. Court = first 7 tricks in a row.",
+  },
+  double_sir: {
+    label: 'Double Sir',
+    short: 'Double Sir',
+    blurb: 'Tricks pile up in the middle until one player wins 2 in a row. Court = all 13.',
+    badge: 'Most played',
+  },
   classic: {
     label: 'Classic',
     short: 'Classic',
     blurb: 'Full 13-card deal, the player left of the dealer calls trump. Most tricks wins the deal.',
-    badge: 'Most played',
   },
   classic_full: {
     label: 'Classic Full',
@@ -52,8 +70,87 @@ export const VARIANT_META: Record<
 };
 
 export function variantLabel(v: string | null | undefined): string {
-  if (v === 'classic_full' || v === 'hokm' || v === 'classic') return VARIANT_META[v].label;
+  if (v && v in VARIANT_META) return VARIANT_META[v as CourtpieceRulesVariant].label;
   return 'Classic';
+}
+
+export function isSirVariant(v: string | null | undefined): boolean {
+  return v === 'single_sir' || v === 'double_sir';
+}
+
+export const MATCH_LENGTHS: CourtpieceMatchLength[] = ['best_of_5', 'best_of_7', 'best_of_9', 'first_to_court'];
+export const MATCH_LENGTH_LABEL: Record<CourtpieceMatchLength, string> = {
+  best_of_5: 'Best of 5 deals',
+  best_of_7: 'Best of 7 deals',
+  best_of_9: 'Best of 9 deals',
+  first_to_court: 'First to a court',
+};
+export const MATCH_LENGTH_SHORT: Record<CourtpieceMatchLength, string> = {
+  best_of_5: 'Best of 5',
+  best_of_7: 'Best of 7',
+  best_of_9: 'Best of 9',
+  first_to_court: 'First to a court',
+};
+
+/** "best of 7" / "first to a court" / "first to 7 deals" (older tables). */
+export function matchLengthText(ml: CourtpieceMatchLength | null | undefined, handsToWin: number): string {
+  if (ml === 'first_to_court') return 'first to a court';
+  if (ml) return MATCH_LENGTH_SHORT[ml].toLowerCase();
+  return `first to ${handsToWin} deals`;
+}
+
+export const STAKE_OPTIONS = [100, 250, 500, 1000] as const;
+export const TURN_OPTIONS = [15, 30, 45, 0] as const;
+export const BOT_DIFFICULTIES: CourtpieceBotDifficulty[] = ['easy', 'medium', 'hard'];
+export const DIFFICULTY_LABEL: Record<CourtpieceBotDifficulty, string> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
+
+export function formatChips(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
+}
+
+export function signedChips(n: number): string {
+  if (n === 0) return '0';
+  return `${n > 0 ? '+' : '−'}${formatChips(Math.abs(n))}`;
+}
+
+export function turnLabel(seconds: number): string {
+  return seconds <= 0 ? 'Off' : `${seconds}s`;
+}
+
+export function turnTimeText(turnTimeMs: number | null | undefined): string {
+  const sec = Math.round((turnTimeMs ?? 0) / 1000);
+  return sec <= 0 ? 'No timer' : `${sec}s turns`;
+}
+
+/** "Double Sir · best of 7 · 250 chips a deal · 30s turns" */
+export function rulesSummary(opts: {
+  variant: CourtpieceRulesVariant;
+  matchLength: CourtpieceMatchLength | null;
+  handsToWin?: number;
+  stake: number;
+  turnSeconds: number;
+}): string {
+  const parts = [variantLabel(opts.variant), matchLengthText(opts.matchLength, opts.handsToWin ?? 7)];
+  parts.push(opts.stake > 0 ? `${formatChips(opts.stake)} chips a deal` : 'no chips');
+  parts.push(opts.turnSeconds > 0 ? `${opts.turnSeconds}s turns` : 'no timer');
+  return parts.join(' · ');
+}
+
+/** How a deal is won, for rules panes and headers. */
+export function dealGoalText(v: string | null | undefined): string {
+  if (v === 'single_sir') return 'First to 7 tricks';
+  if (v === 'double_sir') return 'First to 7 collected tricks';
+  return 'Most of 13 tricks';
+}
+
+export function courtText(v: string | null | undefined): string {
+  if (v === 'single_sir') return 'Court = the first 7 tricks in a row (7–0).';
+  if (v === 'double_sir') return 'Court = all 13 tricks (13–0).';
+  return 'Court = all 13 tricks.';
 }
 
 const SUIT_ORDER: Record<string, number> = { s: 0, h: 1, d: 2, c: 3 };
@@ -131,9 +228,10 @@ export function isCourt(tricks: [number, number] | null | undefined): boolean {
 }
 
 /** 1-based trick number currently in play (0 before any card). */
-export function currentTrickNumber(tricks: [number, number], phase: string): number {
-  if (phase !== 'playing') return tricks[0] + tricks[1];
-  return Math.min(TRICKS_PER_DEAL, tricks[0] + tricks[1] + 1);
+export function currentTrickNumber(tricks: [number, number], phase: string, pile = 0): number {
+  const done = tricks[0] + tricks[1] + pile;
+  if (phase !== 'playing') return done;
+  return Math.min(TRICKS_PER_DEAL, done + 1);
 }
 
 /** Legal-suit hint: the led suit when following is forced, else null. */
@@ -158,6 +256,8 @@ export type DealRecord = {
   winningTeam: CpTeam;
   handsAwarded: number;
   court: boolean;
+  /** 4 on a court, 1 otherwise (server deals only). */
+  stakeMultiplier?: number;
 };
 
 /** Append a deal once (keyed by hand number). */

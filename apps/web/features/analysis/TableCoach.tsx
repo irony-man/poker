@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { ShellIcon } from '@/components/ShellIcon';
 import { fetchCoachQuota, requestTableCoach, type CoachQuota } from '@/lib/api';
 
 const coachInflight = new Map<string, Promise<CoachQuota & { cached: boolean }>>();
 
-function requestTableCoachOnce(sessionToken: string, tableId: string) {
+export function requestTableCoachOnce(sessionToken: string, tableId: string) {
   const key = `${sessionToken}:${tableId}`;
   const existing = coachInflight.get(key);
   if (existing) return existing;
@@ -17,16 +17,11 @@ function requestTableCoachOnce(sessionToken: string, tableId: string) {
   return pending;
 }
 
-function quotaLine(quota: CoachQuota | null): string | null {
-  if (!quota) return null;
-  if (quota.remaining === 0) return `No table coaching left today (${quota.limit} a day)`;
-  return `${quota.remaining} of ${quota.limit} tables left today`;
-}
-
-/** Remaining coaching slots, shown above the table list. */
-export function CoachQuotaNote({ sessionToken }: { sessionToken: string }) {
+/** Daily coach slots for the list header. Hidden when the quota call fails. */
+export function useCoachQuota(sessionToken: string | null) {
   const [quota, setQuota] = useState<CoachQuota | null>(null);
   useEffect(() => {
+    if (!sessionToken) return;
     let cancelled = false;
     void fetchCoachQuota(sessionToken)
       .then((res) => {
@@ -37,36 +32,45 @@ export function CoachQuotaNote({ sessionToken }: { sessionToken: string }) {
       cancelled = true;
     };
   }, [sessionToken]);
-  const line = quotaLine(quota);
-  if (!line) return null;
+  return quota;
+}
+
+export function AnalysisQuotaCard({ quota }: { quota: CoachQuota }) {
+  const pct = quota.limit > 0 ? Math.max(0, Math.min(100, (quota.remaining / quota.limit) * 100)) : 0;
   return (
-    <p className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-sidebar ring-1 ring-inset ring-sidebar/12">
-      {line}
-    </p>
+    <aside className="w-full rounded-2xl border border-line bg-panel p-3 shadow-elev-sm sm:max-w-xs">
+      <div className="flex items-start gap-2">
+        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
+          <ShellIcon name="sparkles" size={16} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-primary">
+            {quota.remaining} of {quota.limit} analyses left
+          </p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised">
+            <div className="h-full rounded-full bg-sidebar" style={{ width: `${pct}%` }} />
+          </div>
+          <p className="mt-2 text-[11px] leading-snug text-muted">
+            Resets at midnight UTC. Re-opening an analyzed table is free.
+          </p>
+        </div>
+      </div>
+    </aside>
   );
 }
 
-/** Written review for one table. The model runs only after Analyse table. */
-export function TableCoach({
-  sessionToken,
-  tableId,
-  requestCoach,
-  onReviews,
-}: {
-  sessionToken: string;
-  tableId: string;
-  requestCoach: boolean;
-  onReviews: (reviews: Record<string, string>) => void;
-}) {
+/** Loads a saved review. The confirm dialog is what spends a daily analysis. */
+export function useTableCoach(sessionToken: string, tableId: string) {
   const [quota, setQuota] = useState<CoachQuota | null>(null);
   const [summary, setSummary] = useState('');
+  const [reviews, setReviews] = useState<Record<string, string>>({});
   const [coached, setCoached] = useState(false);
-  const [coaching, setCoaching] = useState(requestCoach);
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    setCoaching(requestCoach);
     setError(null);
     void (async () => {
       try {
@@ -74,51 +78,26 @@ export function TableCoach({
         if (cancelled) return;
         setQuota(quotaRes);
         setSummary(quotaRes.summary);
+        setReviews(quotaRes.reviews);
         setCoached(Object.keys(quotaRes.reviews).length > 0 || quotaRes.summary.length > 0);
-        onReviews(quotaRes.reviews);
-        if (!requestCoach) return;
-        const res = await requestTableCoachOnce(sessionToken, tableId);
-        if (cancelled) return;
-        setCoached(true);
-        setQuota(res);
-        setSummary(res.summary);
-        onReviews(res.reviews);
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Coaching failed');
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load the coach');
       } finally {
-        if (!cancelled) setCoaching(false);
+        if (!cancelled) setReady(true);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [sessionToken, tableId, requestCoach, onReviews]);
+  }, [sessionToken, tableId, tick]);
 
-  const blocked = quota != null && quota.remaining === 0 && !coached;
-  const line = quotaLine(quota);
-  const daily = quota?.limit ?? 3;
-  if (!coaching && !summary && !error && !blocked) return null;
-
-  return (
-    <section className="mb-5 rounded-2xl border border-sidebar/12 bg-white p-4 shadow-[0_4px_16px_rgb(29_4_50_/_0.04)] sm:p-5">
-      <h2 className="font-heading-section">Table coach</h2>
-      {line ? <p className="mt-2 text-xs font-semibold text-sidebar">{line}</p> : null}
-      {coaching ? <p className="mt-3 text-sm text-muted">Reviewing this table…</p> : null}
-      {blocked ? (
-        <p className="mt-3 text-sm text-muted">
-          You have coached {daily} tables today. This one can be coached tomorrow.
-        </p>
-      ) : null}
-      {error ? (
-        <StatusChip tone="danger" role="alert" className="mt-3 text-xs">
-          {error}
-        </StatusChip>
-      ) : null}
-      {summary ? (
-        <p className="mt-4 whitespace-pre-wrap rounded-xl bg-sidebar/[0.05] p-3 text-sm leading-relaxed text-primary ring-1 ring-inset ring-sidebar/10">
-          {summary}
-        </p>
-      ) : null}
-    </section>
-  );
+  return {
+    quota,
+    summary,
+    reviews,
+    coached,
+    ready,
+    error,
+    reload: () => setTick((n) => n + 1),
+  };
 }

@@ -18,6 +18,7 @@ const routes: {
   { path: '/snakes', changeFrequency: 'monthly', priority: 0.55 },
   { path: '/memory', changeFrequency: 'monthly', priority: 0.55 },
   { path: '/court-piece', changeFrequency: 'monthly', priority: 0.55 },
+  { path: '/teen-patti', changeFrequency: 'monthly', priority: 0.55 },
   { path: '/privacy', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/terms', changeFrequency: 'yearly', priority: 0.3 },
 ];

@@ -1,27 +1,45 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { DEFAULT_STAKE_ID, validateStakes } from '@poker/protocol';
 import { ChoiceRow } from '@/components/ChoiceRow';
 import { BotGroupPicker } from '@/components/BotGroupPicker';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
 import { NewBadge } from '@/components/NewBadge';
+import { ShellIcon } from '@/components/ShellIcon';
 import {
+  CUSTOM_STAKE_ID,
   presetStakeSelection,
-  StakeChoiceRow,
   type StakeSelection,
 } from '@/components/StakeChoiceRow';
 import { Button } from '@/components/ui/Button';
-import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
 import { TextField } from '@/components/ui/TextField';
+import { SeatRing, type SeatMark } from '@/features/play/SeatRing';
+import { StakeCards } from '@/features/play/StakeCards';
 import { createTable, fetchPublicBotGroupsWithLabels, type BotGroupLabels, type PublicBotGroup } from '@/lib/api';
 import { DEFAULT_BOT_GROUP_LABELS } from '@/lib/api';
+import { formatMoneyLabel } from '@/lib/currency';
+import { plural } from '@/lib/homeData';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { markFeatureSeen } from '@/lib/newFeatures';
 import { useNewFeature } from '@/lib/useNewFeature';
-import { DEFAULT_STAKE_ID } from '@poker/protocol';
+import { useSession } from '@/lib/store';
 
 const SEAT_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+function customSelection(text: { smallBlind: string; bigBlind: string; stack: string }): StakeSelection {
+  const smallBlind = Number(text.smallBlind);
+  const bigBlind = Number(text.bigBlind);
+  const stack = Number(text.stack);
+  const missing = !text.smallBlind || !text.bigBlind || !text.stack;
+  return {
+    smallBlind,
+    bigBlind,
+    stack,
+    error: missing ? 'Enter blinds and a starting stack' : validateStakes(smallBlind, bigBlind, stack),
+  };
+}
 
 export function HostTableForm({
   sessionToken,
@@ -35,28 +53,32 @@ export function HostTableForm({
   onError: (message: string | null) => void;
 }) {
   const router = useRouter();
+  const userId = useSession((s) => s.userId);
+  const avatarId = useSession((s) => s.avatarId);
+  const avatarUrl = useSession((s) => s.avatarUrl);
+  const balance = useSession((s) => s.chipBalance);
   const [maxSeats, setMaxSeats] = useState(6);
   const [botCount, setBotCount] = useState(0);
   const [botGroups, setBotGroups] = useState<PublicBotGroup[]>([]);
-  const [botGroupLabels, setBotGroupLabels] = useState<BotGroupLabels>([
-    ...DEFAULT_BOT_GROUP_LABELS,
-  ]);
+  const [botGroupLabels, setBotGroupLabels] = useState<BotGroupLabels>([...DEFAULT_BOT_GROUP_LABELS]);
   const [botGroupId, setBotGroupId] = useState<string | null>(null);
   const [hostStakeId, setHostStakeId] = useState(DEFAULT_STAKE_ID);
-  const [stakes, setStakes] = useState<StakeSelection>(() =>
-    presetStakeSelection(DEFAULT_STAKE_ID),
-  );
+  const [stakes, setStakes] = useState<StakeSelection>(() => presetStakeSelection(DEFAULT_STAKE_ID));
+  const [custom, setCustom] = useState(() => {
+    const s = presetStakeSelection(DEFAULT_STAKE_ID);
+    return { smallBlind: String(s.smallBlind), bigBlind: String(s.bigBlind), stack: String(s.stack) };
+  });
+  const lastPreset = useRef(DEFAULT_STAKE_ID);
   const [customRoomCode, setCustomRoomCode] = useState('');
   const [inviteFriendIds, setInviteFriendIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const botGroupsNew = useNewFeature('host-bot-groups');
 
   const maxBots = Math.max(0, maxSeats - 1);
   const maxFriendInvites = Math.min(8, Math.max(0, maxSeats - botCount - 1));
   const codePreview = customRoomCode.trim();
-  const moreSummary =
-    `${botCount === 0 ? 'No bots' : `${botCount} bot${botCount === 1 ? '' : 's'}`}` +
-    ` · ${codePreview ? `code ${codePreview}` : 'auto code'}`;
+  const isCustom = hostStakeId === CUSTOM_STAKE_ID;
 
   useEffect(() => {
     if (botCount > maxBots) setBotCount(maxBots);
@@ -83,6 +105,27 @@ export function HostTableForm({
       setInviteFriendIds((ids) => ids.slice(0, maxFriendInvites));
     }
   }, [maxFriendInvites, inviteFriendIds.length]);
+
+  useEffect(() => {
+    if (isCustom) setStakes(customSelection(custom));
+  }, [isCustom, custom]);
+
+  function selectStake(id: string) {
+    if (id === CUSTOM_STAKE_ID) {
+      if (hostStakeId !== CUSTOM_STAKE_ID) {
+        const seed = presetStakeSelection(lastPreset.current);
+        setCustom({
+          smallBlind: String(seed.smallBlind),
+          bigBlind: String(seed.bigBlind),
+          stack: String(seed.stack),
+        });
+      }
+    } else {
+      lastPreset.current = id;
+      setStakes(presetStakeSelection(id));
+    }
+    setHostStakeId(id);
+  }
 
   async function onCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -126,92 +169,220 @@ export function HostTableForm({
     }
   }
 
+  const locked = disabled || busy;
+  const youSeats = userId ? 1 : 0;
+  const seats: SeatMark[] = Array.from({ length: maxSeats }, (_, i) => {
+    if (i < youSeats) return 'you';
+    if (i < youSeats + botCount) return 'bot';
+    return 'empty';
+  });
+  const after =
+    balance != null && !stakes.error && Number.isFinite(stakes.stack) ? balance - stakes.stack : null;
+  const moreSummary = `${botCount === 0 ? 'No bots' : `${botCount} ${plural(botCount, 'bot', 'bots')}`} · ${
+    codePreview ? `Room code ${codePreview}` : 'Room code auto-generated'
+  } · Anyone with the code can join`;
+
   return (
-    <form onSubmit={onCreate} className="flex flex-col gap-6">
-      <StakeChoiceRow
-        name="host-stakes"
-        selected={hostStakeId}
-        onSelect={setHostStakeId}
-        onStakesChange={setStakes}
-        disabled={disabled || busy}
-        allowCustom
-      />
-      <ChoiceRow
-        label="Seats"
-        name="host-seats"
-        selected={maxSeats}
-        options={SEAT_OPTIONS}
-        onSelect={setMaxSeats}
-        disabled={disabled || busy}
-        trackClassName="grid grid-cols-4 gap-2.5 sm:flex sm:flex-wrap"
-        optionClassName="inline-flex min-h-11 min-w-11 items-center justify-center px-0 py-0 text-base font-bold tabular-nums"
-      />
+    <form onSubmit={onCreate} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="surface-card flex flex-col gap-7 p-5 sm:p-7">
+        <section className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-base font-bold text-primary">1 · Stakes</h2>
+            <p className="text-xs text-muted">Blinds · starting stack</p>
+          </div>
+          <StakeCards selected={hostStakeId} onSelect={selectStake} disabled={locked} allowCustom />
+          {isCustom ? (
+            <div className="grid grid-cols-3 gap-2.5">
+              {(
+                [
+                  ['smallBlind', 'Small blind'],
+                  ['bigBlind', 'Big blind'],
+                  ['stack', 'Buy-in'],
+                ] as const
+              ).map(([key, label]) => (
+                <TextField
+                  key={key}
+                  variant="hud"
+                  label={label}
+                  value={custom[key]}
+                  onChange={(e) => {
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, 7);
+                    setCustom((c) => ({ ...c, [key]: digits }));
+                  }}
+                  className="tabular-nums"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  disabled={locked}
+                />
+              ))}
+            </div>
+          ) : null}
+          {isCustom ? (
+            <p className={stakes.error ? 'text-xs font-medium text-danger' : 'text-xs text-muted'} role={stakes.error ? 'alert' : undefined}>
+              {stakes.error ??
+                (stakes.bigBlind > 0 ? `${Math.round(stakes.stack / stakes.bigBlind)} big blinds deep` : '')}
+            </p>
+          ) : null}
+        </section>
 
-      <CollapsibleSection
-        title="Bots & room code"
-        summary={moreSummary}
-        badge={botGroupsNew && botGroups.length > 0 ? <NewBadge tone="light" /> : null}
-        onOpenChange={(open) => {
-          if (open && botGroups.length > 0) markFeatureSeen('host-bot-groups');
-        }}
-      >
-        <ChoiceRow
-          label="Starting bots"
-          name="host-bots"
-          selected={botCount}
-          options={Array.from({ length: maxBots + 1 }, (_, n) => n)}
-          onSelect={setBotCount}
-          format={(n) => (n === 0 ? 'None' : String(n))}
-          disabled={disabled || busy}
-          trackClassName="gap-2.5"
-          optionClassName="inline-flex min-h-11 min-w-11 items-center justify-center px-3 py-0 text-base font-bold tabular-nums"
-        />
-        {botCount > 0 && botGroups.length > 0 ? (
-          <BotGroupPicker
-            groups={botGroups}
-            labels={botGroupLabels}
-            name="host-bot-group"
-            selectedId={botGroupId ?? botGroups[0]!.id}
-            onSelect={setBotGroupId}
-            disabled={disabled || busy}
+        <div className="border-t border-line" />
+
+        <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-base font-bold text-primary">2 · Seats</h2>
+            <p className="text-xs text-muted">6-handed is the sweet spot for friends</p>
+          </div>
+          <ChoiceRow
+            name="host-seats"
+            selected={maxSeats}
+            options={SEAT_OPTIONS}
+            onSelect={setMaxSeats}
+            disabled={locked}
+            variant="segmented"
+            trackClassName="w-full sm:w-auto"
+            optionClassName="min-h-10 min-w-9 px-2 font-display text-base normal-case tracking-normal"
           />
+        </section>
+
+        <div className="border-t border-line" />
+
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-primary">3 · Bots & room code</h2>
+              <p className="text-xs text-muted">{moreSummary}</p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={moreOpen}
+              onClick={() => {
+                setMoreOpen((v) => !v);
+                if (!moreOpen && botGroups.length > 0) markFeatureSeen('host-bot-groups');
+              }}
+            >
+              Customize
+              {botGroupsNew && botGroups.length > 0 ? <NewBadge tone="light" /> : null}
+              <ShellIcon name="chevron-down" size={16} className={moreOpen ? 'rotate-180' : ''} />
+            </Button>
+          </div>
+          {moreOpen ? (
+            <div className="flex flex-col gap-4">
+              <ChoiceRow
+                label="Starting bots"
+                name="host-bots"
+                selected={botCount}
+                options={Array.from({ length: maxBots + 1 }, (_, n) => n)}
+                onSelect={setBotCount}
+                format={(n) => (n === 0 ? 'None' : String(n))}
+                disabled={locked}
+                variant="segmented"
+                optionClassName="min-h-10 min-w-10 px-2 normal-case tracking-normal"
+              />
+              {botCount > 0 && botGroups.length > 0 ? (
+                <BotGroupPicker
+                  groups={botGroups}
+                  labels={botGroupLabels}
+                  name="host-bot-group"
+                  selectedId={botGroupId ?? botGroups[0]!.id}
+                  onSelect={setBotGroupId}
+                  disabled={locked}
+                />
+              ) : null}
+              <TextField
+                variant="hud"
+                label="Room code (optional)"
+                value={customRoomCode}
+                onChange={(e) => setCustomRoomCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                className="font-mono tracking-[0.2em]"
+                inputMode="numeric"
+                pattern="\d{4,8}"
+                maxLength={8}
+                autoComplete="off"
+                help="Leave blank to auto-generate, or enter 4–8 digits"
+                disabled={locked}
+              />
+            </div>
+          ) : null}
+        </section>
+
+        <div className="border-t border-line" />
+
+        <section>
+          <h2 className="font-display text-base font-bold text-primary">
+            4 · Invite friends <span className="font-body text-sm font-medium text-muted">(optional)</span>
+          </h2>
+          <div className="mt-3">
+            {sessionToken ? (
+              <FriendInvitePicker
+                sessionToken={sessionToken}
+                selectedIds={inviteFriendIds}
+                onChange={setInviteFriendIds}
+                disabled={locked}
+                maxSelect={Math.max(0, maxFriendInvites)}
+                help={
+                  maxFriendInvites === 0
+                    ? 'Free a seat (reduce bots) to invite friends.'
+                    : 'They get a table invite in Friends. Anyone with the room code can still join.'
+                }
+              />
+            ) : (
+              <p className="text-sm text-muted">
+                Friends lists need an account. Anyone can still join with your room code.
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <aside className="surface-card flex flex-col gap-4 p-5 sm:p-6 lg:sticky lg:top-6">
+        <h2 className="font-display text-lg font-bold text-primary">Your table</h2>
+        <div className="flex justify-center py-1">
+          <SeatRing
+            seats={seats}
+            you={userId ? { userId, avatarId, avatarUrl } : undefined}
+          />
+        </div>
+        <dl className="flex flex-col gap-2.5 text-sm">
+          <Row k="Blinds" v={stakes.error ? '—' : `${stakes.smallBlind} / ${stakes.bigBlind}`} />
+          <Row k="Buy-in" v={stakes.error ? '—' : `${formatMoneyLabel(stakes.stack)} chips`} />
+          <Row k="Seats" v={String(maxSeats)} />
+          <Row k="Bots" v={botCount === 0 ? 'None' : String(botCount)} />
+          <Row
+            k="Invites"
+            v={
+              inviteFriendIds.length === 0
+                ? 'Room code only'
+                : `${inviteFriendIds.length} ${plural(inviteFriendIds.length, 'friend', 'friends')}`
+            }
+          />
+        </dl>
+        <div className="border-t border-line" />
+        {after != null ? (
+          <p className={`flex items-center gap-2 text-[13px] ${after < 0 ? 'text-danger' : 'text-primary'}`}>
+            <ShellIcon name="cards" size={16} />
+            You&apos;ll have <span className="font-semibold tabular-nums">{formatMoneyLabel(after)}</span> chips after
+            buy-in
+          </p>
         ) : null}
-        <TextField
-          variant="hud"
-          label="Room code (optional)"
-          value={customRoomCode}
-          onChange={(e) => setCustomRoomCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-          className="font-mono tracking-[0.2em]"
-          inputMode="numeric"
-          pattern="\d{4,8}"
-          maxLength={8}
-          autoComplete="off"
-          help="Leave blank to auto-generate, or enter 4–8 digits"
-          disabled={disabled || busy}
-        />
-      </CollapsibleSection>
-
-      <FriendInvitePicker
-        sessionToken={sessionToken}
-        selectedIds={inviteFriendIds}
-        onChange={setInviteFriendIds}
-        disabled={disabled || busy}
-        maxSelect={Math.max(0, maxFriendInvites)}
-        title="Invite friends"
-        help={
-          maxFriendInvites === 0
-            ? 'Free a seat (reduce bots) to invite friends.'
-            : 'They get a table invite in Friends. Optional — share the room code too.'
-        }
-      />
-
-      <Button disabled={disabled || busy} type="submit" className="mt-1 min-h-12 w-full text-sm">
-        {busy
-          ? 'Creating…'
-          : inviteFriendIds.length > 0
-            ? `Create table · invite ${inviteFriendIds.length}`
-            : 'Create private table'}
-      </Button>
+        <Button disabled={locked || !!stakes.error} type="submit" className="min-h-12 w-full">
+          {busy ? 'Creating…' : 'Create private table'}
+        </Button>
+        <p className="text-center text-xs text-muted">
+          You&apos;ll get a room code to share.
+          {inviteFriendIds.length > 0 ? ' Invites are sent when the table is created.' : ''}
+        </p>
+      </aside>
     </form>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-muted">{k}</dt>
+      <dd className="font-semibold tabular-nums text-primary">{v}</dd>
+    </div>
   );
 }

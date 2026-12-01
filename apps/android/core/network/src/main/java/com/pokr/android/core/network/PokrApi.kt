@@ -1,5 +1,7 @@
 package com.pokr.android.core.network
 
+import com.pokr.android.core.model.AnalysisHandsResponse
+import com.pokr.android.core.model.AnalysisTablesResponse
 import com.pokr.android.core.model.AdminBotGroupsResponse
 import com.pokr.android.core.model.AdminCreditBody
 import com.pokr.android.core.model.AdminCreditResponse
@@ -17,11 +19,22 @@ import com.pokr.android.core.model.AdminUploadUrlResponse
 import com.pokr.android.core.model.AdminUsersResponse
 import com.pokr.android.core.model.ChallengeCreateResponse
 import com.pokr.android.core.model.ChallengeFriendBody
+import com.pokr.android.core.model.CoachNoteResponse
+import com.pokr.android.core.model.CoachQuotaResponse
+import com.pokr.android.core.model.CoachRequest
+import com.pokr.android.core.model.ContestHandsResponse
 import com.pokr.android.core.model.ContestListResponse
 import com.pokr.android.core.model.ContestResponse
 import com.pokr.android.core.model.CreateContestRequest
+import com.pokr.android.core.model.CourtpieceHistoryResponse
+import com.pokr.android.core.model.CourtpieceMatchResponse
 import com.pokr.android.core.model.CreateCourtpieceRequest
 import com.pokr.android.core.model.CreateCourtpieceResponse
+import com.pokr.android.core.model.CreateGadhaRequest
+import com.pokr.android.core.model.CreateGadhaResponse
+import com.pokr.android.core.model.CreateTeenpattiRequest
+import com.pokr.android.core.model.CreateTeenpattiResponse
+import com.pokr.android.core.model.GadhaInviteResponse
 import com.pokr.android.core.model.CreateFriendGroupBody
 import com.pokr.android.core.model.CreateLudoRequest
 import com.pokr.android.core.model.CreateLudoResponse
@@ -31,6 +44,7 @@ import com.pokr.android.core.model.CreateSnakesRequest
 import com.pokr.android.core.model.CreateSnakesResponse
 import com.pokr.android.core.model.CreateTableRequest
 import com.pokr.android.core.model.CreateTableResponse
+import com.pokr.android.core.model.TeenpattiInviteResponse
 import com.pokr.android.core.model.CourtpieceChatListResponse
 import com.pokr.android.core.model.CourtpieceInviteResolveResponse
 import com.pokr.android.core.model.FriendGroupResponse
@@ -69,6 +83,7 @@ import com.pokr.android.core.model.SiteEconomy
 import com.pokr.android.core.model.SitePublicResponse
 import com.pokr.android.core.model.SnakesChatListResponse
 import com.pokr.android.core.model.SnakesInviteResolveResponse
+import com.pokr.android.core.model.TablesTogetherResponse
 import com.pokr.android.core.model.TableSoundsConfig
 import com.pokr.android.core.model.UpdateFriendGroupBody
 import com.pokr.android.core.model.UpdateMeBody
@@ -314,6 +329,18 @@ interface PokrApi {
         @Query("limit") limit: Int = 80,
     ): CourtpieceChatListResponse
 
+    @POST("api/gadha")
+    suspend fun createGadha(@Body body: CreateGadhaRequest): CreateGadhaResponse
+
+    @GET("api/gadha/invite/{code}")
+    suspend fun resolveGadhaInvite(@Path("code") code: String): GadhaInviteResponse
+
+    @POST("api/teenpatti")
+    suspend fun createTeenpatti(@Body body: CreateTeenpattiRequest): CreateTeenpattiResponse
+
+    @GET("api/teenpatti/invite/{code}")
+    suspend fun resolveTeenpattiInvite(@Path("code") code: String): TeenpattiInviteResponse
+
     @GET("api/admin/overview")
     suspend fun getAdminOverview(): AdminOverviewResponse
 
@@ -409,4 +436,48 @@ interface PokrApi {
 
     @POST("api/admin/images/upload-url")
     suspend fun requestAdminImageUploadUrl(@Body body: AdminUploadUrlBody): AdminUploadUrlResponse
+
+    @GET("api/me/analysis/tables")
+    @Headers(ApiErrorToastInterceptor.SILENT)
+    suspend fun getAnalysisTables(
+        @Query("limit") limit: Int = 20,
+        @Query("before") before: Long? = null,
+        @Query("opponents") opponents: String? = null,
+    ): AnalysisTablesResponse
+
+    @GET("api/me/analysis/hands")
+    @Headers(ApiErrorToastInterceptor.SILENT)
+    suspend fun getAnalysisHands(
+        @Query("tableId") tableId: String? = null,
+        @Query("limit") limit: Int = 30,
+        @Query("before") before: Long? = null,
+        @Query("opponents") opponents: String? = null,
+    ): AnalysisHandsResponse
+
+    @GET("api/me/analysis/coach/quota")
+    @Headers(ApiErrorToastInterceptor.SILENT)
+    suspend fun getCoachQuota(@Query("tableId") tableId: String? = null): CoachQuotaResponse
+
+    @POST("api/me/analysis/coach")
+    @Headers(ApiErrorToastInterceptor.SILENT)
+    suspend fun requestCoach(@Body body: CoachRequest): CoachNoteResponse
+
+    @GET("api/courtpiece/history")
+    @Headers(ApiErrorToastInterceptor.SILENT)
+    suspend fun getCourtpieceHistory(@Query("limit") limit: Int = 30): CourtpieceHistoryResponse
+
+    @GET("api/courtpiece/history/{id}")
+    @Headers(ApiErrorToastInterceptor.SILENT)
+    suspend fun getCourtpieceMatch(@Path("id") id: String): CourtpieceMatchResponse
+
+    @GET("api/contests/{id}/hands")
+    @Headers(ApiErrorToastInterceptor.SILENT)
+    suspend fun getContestHands(@Path("id") id: String): ContestHandsResponse
+
+    @GET("api/users/{username}/tables-together")
+    @Headers(ApiErrorToastInterceptor.SILENT)
+    suspend fun getTablesTogether(
+        @Path("username") username: String,
+        @Query("limit") limit: Int = 20,
+    ): TablesTogetherResponse
 }

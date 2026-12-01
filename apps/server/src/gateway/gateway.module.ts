@@ -5,6 +5,8 @@ import { FriendsModule } from '../friends/friends.module.js';
 import { LudoModule } from '../ludo/ludo.module.js';
 import { MemoryModule } from '../memory/memory.module.js';
 import { CourtpieceModule } from '../courtpiece/courtpiece.module.js';
+import { GadhaModule } from '../gadha/gadha.module.js';
+import { TeenpattiModule } from '../teenpatti/teenpatti.module.js';
 import { MatchmakingModule } from '../matchmaking/matchmaking.module.js';
 import { RoomsModule } from '../rooms/rooms.module.js';
 import { SiteConfigModule } from '../site-config/site-config.module.js';
@@ -23,6 +25,8 @@ import { PokerGateway } from './poker.gateway.js';
     SnakesModule,
     MemoryModule,
     CourtpieceModule,
+    GadhaModule,
+    TeenpattiModule,
     SiteConfigModule,
     forwardRef(() => FriendsModule),
   ],

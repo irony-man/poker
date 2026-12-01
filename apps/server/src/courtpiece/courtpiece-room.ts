@@ -3,7 +3,12 @@ import {
   advanceAfterHand,
   chooseBotAction,
   cardToString,
+  configure,
   createMatch,
+  COURT_STAKE_MULTIPLIER,
+  summarizeMatch,
+  swapPartners,
+  toPublicView as engineView,
   parseCard,
   playCard,
   setReady,
@@ -12,12 +17,21 @@ import {
   stand,
   startMatch,
   toPrivateView,
+  type BotDifficulty,
   type CourtpieceState,
+  type MatchLength,
+  type MatchSummary,
   type RulesVariant,
   type SeatState,
   type TrickPlay,
 } from '@poker/courtpiece-engine';
-import type { CourtpiecePublicView, CourtpieceYou } from '@poker/protocol';
+import type {
+  CourtpieceMatchRecord,
+  CourtpiecePublicTable,
+  CourtpiecePublicView,
+  CourtpieceVisibility,
+  CourtpieceYou,
+} from '@poker/protocol';
 import { avatarIdFromUserId, clampAvatarId } from '../avatars.js';
 import {
   isBotUserId,
@@ -33,6 +47,31 @@ const DISCONNECT_GRACE_MS = 120_000;
 const CHAT_BUFFER = 80;
 const BOT_TURN_MIN_MS = 450;
 const BOT_TURN_MAX_MS = 1100;
+/** Deal result stays up this long before the next deal starts on its own. */
+export const COURTPIECE_NEXT_DEAL_MS = 8000;
+/** Default human turn time when the host didn't pick one. */
+export const COURTPIECE_DEFAULT_TURN_MS = 30_000;
+
+const TEAM_LABEL = ['Gold', 'Teal'] as const;
+const SUIT_LABEL: Record<string, string> = { c: '♣ Clubs', d: '♦ Diamonds', h: '♥ Hearts', s: '♠ Spades' };
+
+export interface CourtpieceRules {
+  rulesVariant: RulesVariant;
+  matchLength?: MatchLength | null;
+  stakePerDeal?: number;
+  turnTimeMs?: number;
+  botDifficulty?: BotDifficulty;
+}
+
+/** Hooks the service wires to the wallet + history store (all optional for tests). */
+export interface CourtpieceRoomHooks {
+  /** Chips a human must hold to sit at a staked table (stake × court multiplier). */
+  canAfford?: (userId: string, amount: number) => boolean;
+  /** Settle one deal; called with per-user chip deltas (humans only, zero-sum by design). */
+  settleDeal?: (roomId: string, deltas: { userId: string; amount: number }[]) => void;
+  /** Store a finished match; returns the history id. */
+  recordMatch?: (record: CourtpieceMatchRecord) => void;
+}
 
 export interface CourtpieceMeta {
   id: string;
@@ -42,6 +81,7 @@ export interface CourtpieceMeta {
   maxSeats: 4;
   rulesVariant: RulesVariant;
   createdAt: number;
+  visibility: CourtpieceVisibility;
 }
 
 export interface CourtpieceConnection {
@@ -87,15 +127,29 @@ export class CourtpieceRoom {
   private botStyles: BotStyleOptions | null = null;
   private idleSince: number | null;
   private closed = false;
+  private nextDealTimer: NodeJS.Timeout | null = null;
+  private nextDealAt: number | null = null;
+  private matchStartedAt: number | null = null;
+  private matchCount = 0;
+  private historyId: string | null = null;
+  private hooks: CourtpieceRoomHooks = {};
 
-  constructor(meta: CourtpieceMeta, turnTimeMs?: number) {
+  constructor(meta: CourtpieceMeta, rules?: Partial<CourtpieceRules> | number) {
     this.meta = meta;
+    const r: Partial<CourtpieceRules> = typeof rules === 'number' ? { turnTimeMs: rules } : (rules ?? {});
     this.state = createMatch({
       matchId: meta.id,
       rulesVariant: meta.rulesVariant,
-      turnTimeMs,
+      turnTimeMs: r.turnTimeMs ?? COURTPIECE_DEFAULT_TURN_MS,
+      matchLength: r.matchLength ?? undefined,
+      stakePerDeal: r.stakePerDeal ?? 0,
+      botDifficulty: r.botDifficulty ?? 'medium',
     });
     this.idleSince = meta.createdAt;
+  }
+
+  setHooks(hooks: CourtpieceRoomHooks): void {
+    this.hooks = hooks;
   }
 
   isClosed(): boolean {
@@ -190,6 +244,10 @@ export class CourtpieceRoom {
 
   sit(userId: string, name: string, seat: number): { ok: boolean; error?: string } {
     if (this.seatOf(userId) === seat) return { ok: true };
+    const need = this.state.config.stakePerDeal * COURT_STAKE_MULTIPLIER;
+    if (need > 0 && !isBotUserId(userId) && this.hooks.canAfford && !this.hooks.canAfford(userId, need)) {
+      return { ok: false, error: `You need ${need.toLocaleString('en-US')} chips to sit at this table` };
+    }
     const result = sit(this.state, seat, userId, name);
     if (!result.ok) return { ok: false, error: result.error };
     this.state = result.state;
@@ -234,7 +292,7 @@ export class CourtpieceRoom {
     const result = setTrump(this.state, seat, suit, seq);
     if (!result.ok) return { ok: false, error: result.error };
     this.state = result.state;
-    this.systemChat(`Trump is ${suit.toUpperCase()}`);
+    this.systemChat(`${this.state.seats[seat]?.name ?? 'Caller'} calls ${SUIT_LABEL[suit] ?? suit} as trump`);
     this.afterStateChange();
     return { ok: true };
   }
@@ -250,15 +308,109 @@ export class CourtpieceRoom {
     }
     const result = playCard(this.state, seat, card, seq);
     if (!result.ok) return { ok: false, error: result.error };
+    this.applyPlay(result);
+    return { ok: true };
+  }
+
+  /** Shared tail for human, bot and timeout plays. */
+  private applyPlay(result: { state: CourtpieceState; events: { type: string }[] }): void {
     this.state = result.state;
-    this.announceHandEvents(result.events);
+    this.announceHandEvents(result.events as Parameters<CourtpieceRoom['announceHandEvents']>[0]);
+    if (result.events.some((e) => e.type === 'hand_scored')) this.settleLastDeal();
     if (result.state.phase === 'finished' && result.state.winnerTeam != null) {
-      const team = result.state.winnerTeam;
-      this.systemChat(`Team ${team === 0 ? 'NS' : 'EW'} wins the match`);
+      this.systemChat(`Team ${TEAM_LABEL[result.state.winnerTeam]} wins the match`);
+      this.recordFinishedMatch();
     }
     this.tryAdvanceAfterHand();
     this.afterStateChange();
+  }
+
+  /** Host-only: change rules between matches. */
+  configure(
+    userId: string,
+    patch: Partial<CourtpieceRules> & { visibility?: CourtpieceVisibility },
+  ): { ok: boolean; error?: string } {
+    if (userId !== this.meta.hostUserId) return { ok: false, error: 'Only the host can change the rules' };
+    const { visibility, ...rules } = patch;
+    if (Object.keys(rules).length > 0) {
+      const result = configure(this.state, rules);
+      if (!result.ok) return { ok: false, error: result.error };
+      this.state = result.state;
+      this.meta.rulesVariant = this.state.config.rulesVariant;
+    }
+    if (visibility) this.meta.visibility = visibility;
+    this.systemChat('The host updated the table rules');
+    this.afterStateChange();
     return { ok: true };
+  }
+
+  /** Host-only: rotate seats so everyone gets a new partner (lobby / match over). */
+  swapPartners(userId: string): { ok: boolean; error?: string } {
+    if (userId !== this.meta.hostUserId) return { ok: false, error: 'Only the host can swap partners' };
+    const result = swapPartners(this.state);
+    if (!result.ok) return { ok: false, error: result.error };
+    this.state = result.state;
+    this.systemChat('Partners swapped — new teams for the rematch');
+    this.afterStateChange();
+    return { ok: true };
+  }
+
+  /** History id of the most recently finished match (for the replay link). */
+  lastHistoryId(): string | null {
+    return this.historyId;
+  }
+
+  publicListing(): CourtpiecePublicTable {
+    const seats = this.state.seats.map((s: SeatState) => ({
+      seat: s.seat,
+      name: s.name,
+      isBot: s.isBot,
+      avatarId: s.userId ? (this.avatarByUser.get(s.userId) ?? avatarIdFromUserId(s.userId)) : undefined,
+      avatarUrl: s.userId ? (this.avatarUrlByUser.get(s.userId) ?? null) : null,
+      team: (s.seat % 2) as 0 | 1,
+    }));
+    return {
+      courtpieceId: this.meta.id,
+      inviteCode: this.meta.inviteCode,
+      name: this.meta.name,
+      rulesVariant: this.state.config.rulesVariant,
+      matchLength: this.state.config.matchLength,
+      stakePerDeal: this.state.config.stakePerDeal,
+      status: matchStatus(this.state.phase),
+      seated: this.state.seats.filter((s: SeatState) => s.status === 'seated').length,
+      seats: seats.map((s) => (this.state.seats[s.seat]!.status === 'seated' ? s : { ...s, name: null })),
+      createdAt: this.meta.createdAt,
+    };
+  }
+
+  private settleLastDeal(): void {
+    const deal = this.state.deals[this.state.deals.length - 1];
+    if (!deal || deal.stakeMultiplier <= 0 || !this.hooks.settleDeal) return;
+    const amount = this.state.config.stakePerDeal * deal.stakeMultiplier;
+    const deltas = this.state.seats
+      .filter((s: SeatState) => s.userId && !s.isBot)
+      .map((s: SeatState) => ({
+        userId: s.userId!,
+        amount: (s.seat % 2) === deal.winningTeam ? amount : -amount,
+      }));
+    try {
+      this.hooks.settleDeal(this.meta.id, deltas);
+    } catch {
+      /* settlement is best-effort; the ledger in view stats still shows the result */
+    }
+  }
+
+  private recordFinishedMatch(): void {
+    const summary = summarizeMatch(this.state);
+    if (!summary) return;
+    this.matchCount += 1;
+    const record = toMatchRecord(this.meta, summary, this.matchStartedAt, `${this.meta.id}-${this.matchCount}`);
+    this.historyId = record.id;
+    try {
+      this.hooks.recordMatch?.(record);
+    } catch {
+      /* history is best-effort */
+    }
   }
 
   addBot(
@@ -267,6 +419,7 @@ export class CourtpieceRoom {
     count = 1,
     namePool?: readonly string[],
     styles?: BotStyleOptions | null,
+    difficulty?: BotDifficulty,
   ): { ok: boolean; error?: string; added?: number } {
     if (namePool && namePool.length > 0) this.botNamePool = [...namePool];
     if (styles) {
@@ -295,7 +448,10 @@ export class CourtpieceRoom {
       const bareId = nanoid(8);
       const personality = resolveBotPersonalityId(name, bareId, this.botStyles);
       const userId = makeBotUserId(bareId, personality);
-      const result = sit(this.state, nextSeat, userId, name, { bot: true });
+      const result = sit(this.state, nextSeat, userId, name, {
+        bot: true,
+        botDifficulty: difficulty ?? this.state.config.botDifficulty,
+      });
       if (!result.ok) break;
       this.state = result.state;
       this.avatarByUser.set(userId, avatarIdFromUserId(userId));
@@ -336,6 +492,7 @@ export class CourtpieceRoom {
   }
 
   toPublicView(): CourtpiecePublicView {
+    const ev = engineView(this.state);
     return {
       id: this.meta.id,
       inviteCode: this.meta.inviteCode,
@@ -362,6 +519,7 @@ export class CourtpieceRoom {
           cardCount: s.hand.length,
           tricksThisHand: s.tricksThisHand,
           team: (s.seat % 2) as 0 | 1,
+          ...(s.isBot && s.botDifficulty ? { botDifficulty: s.botDifficulty } : {}),
         };
       }),
       dealer: this.state.dealer,
@@ -383,12 +541,28 @@ export class CourtpieceRoom {
             winningTeam: this.state.lastHand.winningTeam,
             handsAwarded: this.state.lastHand.handsAwarded,
             tricks: [this.state.lastHand.tricks[0], this.state.lastHand.tricks[1]],
+            court: this.state.lastHand.court ?? false,
+            stakeMultiplier: this.state.lastHand.stakeMultiplier ?? 0,
           }
         : null,
       seq: this.state.actionSeq,
       turnEndsAt: this.turnEndsAt,
       turnTimeMs: this.state.config.turnTimeMs,
       createdAt: this.meta.createdAt,
+      visibility: this.meta.visibility,
+      matchLength: ev.matchLength,
+      stakePerDeal: ev.stakePerDeal,
+      stakesLive: ev.stakesLive,
+      botDifficulty: ev.botDifficulty,
+      pile: ev.pile,
+      streakSeat: ev.streakSeat,
+      streakCount: ev.streakCount,
+      lastTrick: ev.lastTrick,
+      deals: ev.deals,
+      courts: ev.courts,
+      stats: ev.stats,
+      nextDealAt: this.nextDealAt,
+      historyId: this.state.phase === 'finished' ? this.historyId : null,
     };
   }
 
@@ -410,6 +584,7 @@ export class CourtpieceRoom {
     if (this.closed) return;
     this.closed = true;
     this.clearTurnTimer();
+    this.clearNextDealTimer();
     for (const timer of this.disconnectTimers.values()) clearTimeout(timer);
     this.disconnectTimers.clear();
     for (const conn of this.connections.values()) {
@@ -458,7 +633,13 @@ export class CourtpieceRoom {
     const result = startMatch(this.state);
     if (!result.ok) return;
     this.state = result.state;
-    this.systemChat('Match started');
+    this.matchStartedAt = Date.now();
+    this.historyId = null;
+    this.systemChat(
+      this.state.stakesLive
+        ? `Match started · ${this.state.config.stakePerDeal.toLocaleString('en-US')} chips a deal`
+        : 'Match started',
+    );
   }
 
   private tryAdvanceAfterHand(): void {
@@ -466,22 +647,68 @@ export class CourtpieceRoom {
     const result = advanceAfterHand(this.state);
     if (!result.ok) return;
     this.state = result.state;
-    this.systemChat(`Hand ${this.state.handNumber} started`);
+    this.clearNextDealTimer();
+    this.systemChat(`Deal ${this.state.handNumber} started`);
   }
 
   private announceHandEvents(
-    events: { type: string; winningTeam?: 0 | 1; handsAwarded?: number }[],
+    events: {
+      type: string;
+      winningTeam?: 0 | 1;
+      handsAwarded?: number;
+      tricks?: [number, number];
+      court?: boolean;
+      seat?: number;
+      count?: number;
+    }[],
   ): void {
     for (const ev of events) {
+      if (ev.type === 'pile_collected' && ev.seat != null && (ev.count ?? 0) >= 2) {
+        const name = this.state.seats[ev.seat]?.name ?? 'Player';
+        this.systemChat(`${name} wins 2 in a row — Team ${TEAM_LABEL[ev.seat % 2]} collects ${ev.count} tricks`);
+      }
       if (ev.type !== 'hand_scored' || ev.winningTeam == null || ev.handsAwarded == null) continue;
-      const team = ev.winningTeam === 0 ? 'NS' : 'EW';
-      const bonus = ev.handsAwarded > 1 ? ` (+${ev.handsAwarded})` : '';
-      this.systemChat(`${team} wins the hand${bonus}`);
+      const team = TEAM_LABEL[ev.winningTeam];
+      const score = ev.tricks ? ` ${ev.tricks[ev.winningTeam]}–${ev.tricks[1 - ev.winningTeam]}` : '';
+      if (ev.court) this.systemChat(`Court! Team ${team} takes the deal${score}`);
+      else this.systemChat(`Team ${team} wins the deal${score}`);
     }
+  }
+
+  private clearNextDealTimer(): void {
+    if (this.nextDealTimer) {
+      clearTimeout(this.nextDealTimer);
+      this.nextDealTimer = null;
+    }
+    this.nextDealAt = null;
+  }
+
+  /** Between deals: start the next deal automatically after COURTPIECE_NEXT_DEAL_MS. */
+  private armNextDealTimer(): void {
+    if (this.state.phase !== 'between_hands') {
+      this.clearNextDealTimer();
+      return;
+    }
+    if (this.nextDealTimer) return;
+    this.nextDealAt = Date.now() + COURTPIECE_NEXT_DEAL_MS;
+    this.nextDealTimer = setTimeout(() => {
+      this.nextDealTimer = null;
+      this.nextDealAt = null;
+      if (this.closed || this.state.phase !== 'between_hands') return;
+      for (const s of this.state.seats) {
+        if (s.status !== 'seated' || s.isBot || s.ready) continue;
+        const r = setReady(this.state, s.seat, true);
+        if (r.ok) this.state = r.state;
+      }
+      this.tryAdvanceAfterHand();
+      this.afterStateChange();
+    }, COURTPIECE_NEXT_DEAL_MS);
+    this.nextDealTimer.unref?.();
   }
 
   private afterStateChange(): void {
     this.vacateDisconnectedIfLobby();
+    this.armNextDealTimer();
     this.armTurnTimer();
     this.refreshIdleClock();
     this.broadcast();
@@ -525,6 +752,7 @@ export class CourtpieceRoom {
       return;
     }
     const ms = this.state.config.turnTimeMs;
+    if (ms <= 0) return; // turn timer off
     this.turnEndsAt = Date.now() + ms;
     this.turnTimer = setTimeout(() => this.onHumanTimeout(seat), ms);
   }
@@ -538,47 +766,32 @@ export class CourtpieceRoom {
       const result = setTrump(this.state, seat, intent.suit);
       if (result.ok) {
         this.state = result.state;
-        this.systemChat(`Trump is ${intent.suit.toUpperCase()}`);
+        this.systemChat(`${actor.name ?? 'Bot'} calls ${SUIT_LABEL[intent.suit] ?? intent.suit} as trump`);
         this.afterStateChange();
       }
       return;
     }
     if (intent.type === 'play') {
       const result = playCard(this.state, seat, intent.card);
-      if (result.ok) {
-        this.state = result.state;
-        this.announceHandEvents(result.events);
-        if (result.state.phase === 'finished' && result.state.winnerTeam != null) {
-          this.systemChat(`Team ${result.state.winnerTeam === 0 ? 'NS' : 'EW'} wins the match`);
-        }
-        this.tryAdvanceAfterHand();
-        this.afterStateChange();
-      }
+      if (result.ok) this.applyPlay(result);
     }
   }
 
   private onHumanTimeout(seat: number): void {
     if (this.state.toAct !== seat) return;
-    const intent = chooseBotAction(this.state);
+    const intent = chooseBotAction(this.state, { difficulty: 'medium' });
     if (intent.type === 'set_trump') {
       const result = setTrump(this.state, seat, intent.suit);
       if (result.ok) {
         this.state = result.state;
+        this.systemChat(`Time's up — ${SUIT_LABEL[intent.suit] ?? intent.suit} called as trump`);
         this.afterStateChange();
       }
       return;
     }
     if (intent.type === 'play') {
       const result = playCard(this.state, seat, intent.card);
-      if (result.ok) {
-        this.state = result.state;
-        this.announceHandEvents(result.events);
-        if (result.state.phase === 'finished' && result.state.winnerTeam != null) {
-          this.systemChat(`Team ${result.state.winnerTeam === 0 ? 'NS' : 'EW'} wins the match`);
-        }
-        this.tryAdvanceAfterHand();
-        this.afterStateChange();
-      }
+      if (result.ok) this.applyPlay(result);
     }
   }
 
@@ -634,9 +847,24 @@ export class CourtpieceRoomManager {
   private rooms = new Map<string, CourtpieceRoom>();
   private byInvite = new Map<string, string>();
   private externalInviteTaken: InviteTakenFn = () => false;
+  private hooks: CourtpieceRoomHooks = {};
 
   setExternalInviteTaken(fn: InviteTakenFn): void {
     this.externalInviteTaken = fn;
+  }
+
+  /** Wallet / history hooks applied to every room created after this call. */
+  setHooks(hooks: CourtpieceRoomHooks): void {
+    this.hooks = hooks;
+    for (const room of this.rooms.values()) room.setHooks(hooks);
+  }
+
+  /** Public, open rooms newest first (for the hub list). */
+  listPublic(): CourtpiecePublicTable[] {
+    return [...this.rooms.values()]
+      .filter((r) => !r.isClosed() && r.meta.visibility === 'public')
+      .map((r) => r.publicListing())
+      .sort((a, b) => (a.seated === 4 ? 1 : 0) - (b.seated === 4 ? 1 : 0) || b.createdAt - a.createdAt);
   }
 
   create(opts: {
@@ -645,6 +873,10 @@ export class CourtpieceRoomManager {
     rulesVariant: RulesVariant;
     inviteCode?: string;
     turnTimeMs?: number;
+    matchLength?: MatchLength | null;
+    stakePerDeal?: number;
+    botDifficulty?: BotDifficulty;
+    visibility?: CourtpieceVisibility;
   }): CourtpieceMeta {
     const inviteCode = opts.inviteCode ?? this.allocateInviteCode();
     if (this.isInviteTaken(inviteCode)) throw new Error('Room code already in use');
@@ -657,8 +889,16 @@ export class CourtpieceRoomManager {
       maxSeats: 4,
       rulesVariant: opts.rulesVariant,
       createdAt: Date.now(),
+      visibility: opts.visibility ?? 'private',
     };
-    this.rooms.set(id, new CourtpieceRoom(meta, opts.turnTimeMs));
+    const room = new CourtpieceRoom(meta, {
+      turnTimeMs: opts.turnTimeMs,
+      matchLength: opts.matchLength,
+      stakePerDeal: opts.stakePerDeal,
+      botDifficulty: opts.botDifficulty,
+    });
+    room.setHooks(this.hooks);
+    this.rooms.set(id, room);
     this.byInvite.set(inviteCode, id);
     return meta;
   }
@@ -712,4 +952,54 @@ export class CourtpieceRoomManager {
     }
     throw new Error('Could not allocate room code');
   }
+}
+
+/** Finished match → stored record (names/teams frozen at the end of the match). */
+export function toMatchRecord(
+  meta: CourtpieceMeta,
+  summary: MatchSummary,
+  startedAt: number | null,
+  id: string,
+): CourtpieceMatchRecord {
+  return {
+    id,
+    courtpieceId: meta.id,
+    name: meta.name,
+    finishedAt: Date.now(),
+    startedAt,
+    rulesVariant: summary.variant,
+    matchLength: summary.matchLength,
+    stakePerDeal: summary.stakePerDeal,
+    stakesLive: summary.stakesLive,
+    winnerTeam: summary.winnerTeam,
+    teamHands: summary.teamHands,
+    courts: summary.courts,
+    mvpSeat: summary.mvpSeat,
+    players: summary.seats.map((s) => ({
+      seat: s.seat,
+      userId: s.userId,
+      name: s.name,
+      isBot: s.isBot,
+      team: s.team,
+      stats: s.stats,
+    })),
+    deals: summary.deals.map((d) => ({
+      handNumber: d.handNumber,
+      callerSeat: d.callerSeat,
+      trump: d.trump,
+      tricks: d.tricks,
+      winningTeam: d.winningTeam,
+      court: d.court,
+      handsAwarded: d.handsAwarded,
+      stakeMultiplier: d.stakeMultiplier,
+      dealer: d.dealer,
+      trickLog: d.trickLog.map((t) => ({
+        trick: t.trick,
+        plays: t.plays.map((p) => ({ seat: p.seat, card: cardToString(p.card) })),
+        winner: t.winner,
+        collected: t.collected,
+        cuts: t.cuts,
+      })),
+    })),
+  };
 }

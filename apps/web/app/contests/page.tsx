@@ -26,8 +26,6 @@ export default function ContestsListPage() {
 
   return (
     <LobbyPageShell
-      title="Contests"
-      subtitle="Play-money knockout and rounds. Chips and Whuffies only."
       signedIn={signedIn}
       requireAuth={false}
       error={error}

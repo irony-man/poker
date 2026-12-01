@@ -12,12 +12,17 @@ function AnalysisTablePage() {
   const sinceRaw = Number(searchParams.get('since'));
   const since = Number.isFinite(sinceRaw) && sinceRaw > 0 ? sinceRaw : undefined;
 
+  const hand = searchParams.get('hand')?.trim() || undefined;
+  const vs = searchParams.get('vs')?.trim() || undefined;
+
   return (
     <AnalysisScreen
       key={`${tableId}:${since ?? ''}`}
       tableId={tableId}
       since={since}
       requestCoach={searchParams.get('coach') === '1'}
+      handId={hand}
+      vs={vs}
     />
   );
 }

@@ -13,7 +13,7 @@ import { CopyRoomLink } from './CopyRoomLink';
 import { TableOverflowMenu, type OverflowItem } from './TableOverflowMenu';
 import { TableLiveAnnouncer } from './TableLiveAnnouncer';
 import { TableShell } from './TableShell';
-import { PlayTableLogo } from './PlayTableLogo';
+import { FeltTopBar, streetCaption } from '@/features/table/FeltTopBar';
 import { VoiceCallBar } from './VoiceCallBar';
 import { WinHandModal } from './WinHandModal';
 import { MAX_TABLE_SEATS, TableInviteSheet } from './TableInviteFriends';
@@ -32,7 +32,7 @@ import { loadSavedTableColorId } from '@/lib/tableColors';
 import { useTableLayout } from '@/lib/useTableLayout';
 import { StackedTableLayout } from '@/components/table-v2/StackedTableLayout';
 import { useConfirm } from './ConfirmPopover';
-import { Button, buttonClass } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { fetchPublicBotGroupsWithLabels, type BotGroupLabels, type PublicBotGroup } from '@/lib/api';
 import { useSfxMuted } from '@/lib/useSfxMuted';
@@ -470,9 +470,19 @@ export function TableView({
   const potTotal =
     (table?.pot ?? 0) ||
     (table?.sidePots?.reduce((s, p) => s + p.amount, 0) ?? 0);
-  const dealerPlayer =
-    table?.dealerButton != null ? table.players[table.dealerButton] : undefined;
-  const showDealerZone = table?.street !== 'waiting' && table?.dealerButton != null;
+  const roundHandLabel = (() => {
+    const tourney = table?.tournament;
+    if (!tourney || tourney.mode !== 'rounds') return null;
+    if (typeof tourney.handLimit !== 'number' || tourney.handLimit <= 0) return null;
+    const limit = tourney.handLimit;
+    const done = Math.max(0, tourney.handsPlayed ?? 0);
+    const street = table?.street;
+    const current =
+      street === 'payout' || street === 'showdown' || tourney.frozen
+        ? Math.min(Math.max(done, 1), limit)
+        : Math.min(done + 1, limit);
+    return `Hand ${current}/${limit}`;
+  })();
 
   if (!table && lastErrorCode === 'not_found') {
     return (
@@ -747,56 +757,58 @@ export function TableView({
         <TableLiveAnnouncer />
         {/* Cohesive play chrome: brand + room tools (hidden in redesigned waiting lobby) */}
         {!inLobby ? (
-        <header className="play-chrome-bar">
-          <div className="play-table-logo-row">
-            <PlayTableLogo />
-            {isSpectating && (
-              <span className={buttonClass('chrome', 'md', 'cursor-default border-brass/35 bg-brass/15 text-[10px] uppercase tracking-wider hover:border-brass/35 hover:bg-brass/15')}>
-                Spec
-              </span>
-            )}
-          </div>
-
-          {narrow ? (
-            <div className="play-chrome-rail">
-              {inviteCode ? (
-                <CopyRoomLink tableId={tableId} inviteCode={inviteCode} compact />
-              ) : null}
-              <TableSoundMuteButton />
-              <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
-              <TableOverflowMenu items={mobileOverflowItems} />
-            </div>
-          ) : (
-            <div className="play-chrome-rail">
-              {inviteCode ? <CopyRoomLink tableId={tableId} inviteCode={inviteCode} /> : null}
-              {canInviteFriends ? (
-                <Button type="button" variant="chrome" onClick={() => setInviteSheetOpen(true)}>
-                  Invite friends
-                </Button>
-              ) : null}
-              <span className="play-chrome-divider" aria-hidden />
-              <VoiceCallBar
-                inVoice={voice.inVoice}
-                state={voice.state}
-                muted={voice.muted}
-                peers={voice.peers}
-                error={voice.error}
-                onJoinVoice={voice.joinVoice}
-                onLeave={voice.leaveVoice}
-                onToggleMute={voice.toggleMute}
-              />
-              <TableSoundMuteButton />
-              <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
-              <Button type="button" variant="chromeLeave" onClick={() => void leaveRoom()}>
-                Leave
-              </Button>
-            </div>
-          )}
-        </header>
+          <FeltTopBar
+            mode={
+              contestOver
+                ? 'Completed'
+                : connection === 'open'
+                  ? 'Online'
+                  : connection === 'connecting'
+                    ? 'Reconnecting'
+                    : 'Disconnected'
+            }
+            blinds={`Blinds ${table.config.smallBlind} / ${table.config.bigBlind}`}
+            handLabel={roundHandLabel}
+            badge={isSpectating ? 'Spectating' : null}
+            onLeave={() => void leaveRoom()}
+            trailing={
+              narrow ? (
+                <>
+                  {inviteCode ? (
+                    <CopyRoomLink tableId={tableId} inviteCode={inviteCode} compact />
+                  ) : null}
+                  <TableSoundMuteButton />
+                  <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
+                  <TableOverflowMenu items={mobileOverflowItems} />
+                </>
+              ) : (
+                <>
+                  {inviteCode ? <CopyRoomLink tableId={tableId} inviteCode={inviteCode} /> : null}
+                  {canInviteFriends ? (
+                    <Button type="button" variant="chrome" onClick={() => setInviteSheetOpen(true)}>
+                      Invite friends
+                    </Button>
+                  ) : null}
+                  <VoiceCallBar
+                    inVoice={voice.inVoice}
+                    state={voice.state}
+                    muted={voice.muted}
+                    peers={voice.peers}
+                    error={voice.error}
+                    onJoinVoice={voice.joinVoice}
+                    onLeave={voice.leaveVoice}
+                    onToggleMute={voice.toggleMute}
+                  />
+                  <TableSoundMuteButton />
+                  <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
+                </>
+              )
+            }
+          />
         ) : null}
 
         {table?.tournament && (
-          <div className="mb-2 flex flex-wrap items-center gap-2 px-0.5">
+          <div className="mb-2 flex flex-wrap items-center gap-2 px-3 text-on-chrome [--on-chrome:255_255_255]">
             <StatusChip tone="neutral">
               {table.tournament.mode === 'rounds' ? 'Rounds' : 'Knockout'}
               {table.tournament.frozen ? ' · Completed' : ''}
@@ -818,7 +830,7 @@ export function TableView({
                 })()}
               </StatusChip>
             ) : null}
-            <span className="text-xs text-muted">
+            <span className="text-xs text-white/75">
               Blinds {table.config.smallBlind}/{table.config.bigBlind}
               {table.tournament.noTopUp ? ' · no rebuy' : ' · top-ups on'}
             </span>
@@ -902,42 +914,6 @@ export function TableView({
           />
         ) : (
         <div className="play-table-stage">
-          {!narrow && (
-            <StatusChip
-              tone={
-                contestOver
-                  ? 'neutral'
-                  : connection === 'open'
-                    ? 'positive'
-                    : connection === 'connecting'
-                      ? 'amber'
-                      : 'danger'
-              }
-              className="pointer-events-none absolute bottom-2 left-2 z-30"
-              title={contestOver ? 'Contest completed' : connection}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  contestOver
-                    ? 'bg-sidebar/50'
-                    : connection === 'open'
-                      ? 'bg-felt-neon animate-live-blink'
-                      : connection === 'connecting'
-                        ? 'bg-amber-300 animate-live-blink'
-                        : 'bg-red-400'
-                }`}
-              />
-              <span>
-                {contestOver
-                  ? 'Completed'
-                  : connection === 'open'
-                    ? 'Live'
-                    : connection === 'connecting'
-                      ? 'Reconnecting'
-                      : 'Offline'}
-              </span>
-            </StatusChip>
-          )}
           <div className="relative min-h-0 min-w-0 flex-1">
           <div
             className={
@@ -975,24 +951,14 @@ export function TableView({
           ) : null}
 
           <div
-            className={`absolute left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 ${
-              landscape ? 'top-[14%]' : narrow ? 'top-[7%] scale-90' : 'top-[10%]'
+            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 ${
+              landscape ? 'top-[40%]' : narrow ? 'top-[36%]' : 'top-[42%]'
             }`}
           >
             <DealerPotZone
               amount={Math.max(potTotal, table?.pot ?? 0)}
               sidePotCount={table?.sidePots?.length ?? 0}
-              dealerName={narrow || landscape ? undefined : dealerPlayer?.name}
-              showDealer={showDealerZone}
-              landscape={landscape}
             />
-          </div>
-
-          <div
-            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center ${
-              landscape ? 'top-[40%]' : narrow ? 'top-[38%]' : 'top-[42%]'
-            }`}
-          >
             <CommunityBoard
               cards={table?.community ?? []}
               handId={table?.handId}
@@ -1003,6 +969,11 @@ export function TableView({
               winningCards={winningCards}
               street={table?.street}
             />
+            {(table?.community.length ?? 0) > 0 && streetCaption(table?.street) ? (
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
+                {streetCaption(table?.street)}
+              </p>
+            ) : null}
           </div>
 
           {table?.players.map((p) => {

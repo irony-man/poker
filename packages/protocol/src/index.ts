@@ -7,6 +7,8 @@ export * from './ludo.js';
 export * from './snakes.js';
 export * from './memory.js';
 export * from './courtpiece.js';
+export * from './gadha.js';
+export * from './teenpatti.js';
 export * from './legal.js';
 export * from './lobby-nav.js';
 export * from './ui-looks.js';

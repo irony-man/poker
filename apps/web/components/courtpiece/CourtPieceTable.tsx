@@ -2,28 +2,50 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { CourtpiecePlayerView, CourtpieceSuit } from '@poker/protocol';
+import type {
+  CourtpieceBotDifficulty,
+  CourtpieceMatchLength,
+  CourtpiecePlayerView,
+  CourtpieceRulesPatch,
+  CourtpieceRulesVariant,
+  CourtpieceSuit,
+} from '@poker/protocol';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { useSfxMuted } from '@/lib/useSfxMuted';
 import { fetchCourtpieceChat } from '@/lib/api';
+import { fetchCourtpieceStats, swapCourtpiecePartners, updateCourtpieceRules } from '@/lib/api/courtpiece';
 import { cn } from '@/lib/cn';
 import { buildCourtpieceJoinLink, buildCourtpieceJoinShareText } from '@/lib/courtpieceLink';
 import {
+  BOT_DIFFICULTIES,
   CP_SUITS,
+  DIFFICULTY_LABEL,
+  HOST_VARIANTS,
+  MATCH_LENGTHS,
+  MATCH_LENGTH_SHORT,
+  STAKE_OPTIONS,
   SUIT_NAME,
   SUIT_SYMBOL,
   TEAM_NAME,
   TRICKS_TO_WIN_DEAL,
+  TURN_OPTIONS,
   countBySuit,
+  courtText,
   currentTrickNumber,
+  dealGoalText,
+  formatChips,
   isCourt,
   isRedSuit,
+  matchLengthText,
   mustFollowSuit,
+  rankLabel,
   recordDeal,
   seatPosition,
   sortHandCodes,
   teamOfSeat,
   teamTricks,
+  turnLabel,
+  turnTimeText,
   variantLabel,
   type CpTeam,
   type DealRecord,
@@ -165,7 +187,8 @@ export function CourtPieceTable({
   const legalList = you?.legal ?? [];
   const legal = useMemo(() => new Set(legalList), [legalList]);
   const tricks = useMemo(() => teamTricks(seats), [seats]);
-  const trickNo = currentTrickNumber(tricks, phase);
+  const pile = board?.pile ?? 0;
+  const trickNo = currentTrickNumber(tricks, phase, pile);
   const displayCode = inviteCode || board?.inviteCode || '';
   const humans = seats.filter((p) => p.userId && !p.isBot);
   const readyHumans = humans.filter((p) => p.ready);
@@ -198,11 +221,13 @@ export function CourtPieceTable({
         if (winnerSeat >= 0) {
           setLastTrick({ plays, winnerSeat });
           const w = seats[winnerSeat];
-          setTrickToast(
-            `${w?.seat === mySeat ? 'You' : (w?.name ?? `Seat ${winnerSeat + 1}`)} won trick ${after} · Team ${
-              TEAM_NAME[teamOfSeat(winnerSeat)]
-            }`,
-          );
+          if (board.lastTrick === undefined) {
+            setTrickToast(
+              `${w?.seat === mySeat ? 'You' : (w?.name ?? `Seat ${winnerSeat + 1}`)} won trick ${after} · Team ${
+                TEAM_NAME[teamOfSeat(winnerSeat)]
+              }`,
+            );
+          }
         }
       }
     } else if (prev && prev.hand !== board.handNumber) {
@@ -227,9 +252,58 @@ export function CourtPieceTable({
     }
   }, [board, seats, mySeat, betweenHands, finished]);
 
+  /* server last trick → toast (2 in a row / pile / plain) */
+  const srvLast = board?.lastTrick ?? null;
+  const lastTrickKey = srvLast
+    ? `${board?.handNumber}:${srvLast.winner}:${srvLast.plays.map((p) => p.card).join('')}`
+    : '';
+  const trickKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!board) return;
+    const prevKey = trickKeyRef.current;
+    trickKeyRef.current = lastTrickKey;
+    if (prevKey === null || !srvLast || prevKey === lastTrickKey) return;
+    const w = srvLast.winner;
+    const who = w === mySeat ? 'You' : (seats[w]?.name ?? `Seat ${w + 1}`);
+    const card = srvLast.plays.find((p) => p.seat === w)?.card ?? '';
+    const cardTxt = card ? `${rankLabel(card[0]!.toUpperCase())}${SUIT_SYMBOL[card[1]!.toLowerCase() as CourtpieceSuit]}` : '';
+    const team = TEAM_NAME[teamOfSeat(w)];
+    if (board.rulesVariant === 'double_sir') {
+      if (srvLast.collected >= 2) {
+        setTrickToast(`${who} ${w === mySeat ? 'win' : 'wins'} with ${cardTxt} — 2 in a row! Team ${team} collects ${srvLast.collected} tricks`);
+      } else if (srvLast.collected === 1) {
+        setTrickToast(`${who} ${w === mySeat ? 'take' : 'takes'} the last trick · Team ${team} collects 1`);
+      } else {
+        const waiting = board.pile ?? 0;
+        setTrickToast(`${who} ${w === mySeat ? 'win' : 'wins'} with ${cardTxt} · ${waiting} trick${waiting === 1 ? '' : 's'} waiting in the middle`);
+      }
+    } else {
+      const done = seats.reduce((a, p) => a + p.tricksThisHand, 0);
+      setTrickToast(`${who} won trick ${Math.max(1, done)} with ${cardTxt} · Team ${team}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastTrickKey, board != null]);
+
+  /* career courts for the court dialog */
+  const [careerCourts, setCareerCourts] = useState<number | null>(null);
+  useEffect(() => {
+    if (!sessionToken) return;
+    let cancelled = false;
+    fetchCourtpieceStats(sessionToken)
+      .then((st) => {
+        if (!cancelled) setCareerCourts(st.courts);
+      })
+      .catch(() => {
+        /* optional */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionToken]);
+
   useEffect(() => {
     if (!trickToast) return;
-    const id = window.setTimeout(() => setTrickToast(null), 2200);
+    const id = window.setTimeout(() => setTrickToast(null), 2800);
     return () => window.clearTimeout(id);
   }, [trickToast]);
 
@@ -325,9 +399,9 @@ export function CourtPieceTable({
   /* ---------- status screens ---------- */
   if (lastErrorCode === 'not_found' || lastErrorCode === 'kicked') {
     return (
-      <div className={cn(s.root, s.center)}>
+      <div className={cn(s.root, s.center, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
         <p>This table is gone.</p>
-        <button type="button" className={s.btnAccent} onClick={() => router.push('/court-piece')}>
+        <button type="button" className="btn-primary" onClick={() => router.push('/court-piece')}>
           Back to Court Piece
         </button>
       </div>
@@ -335,13 +409,13 @@ export function CourtPieceTable({
   }
   if (!board && (lastErrorCode === 'bad_auth' || connection === 'closed')) {
     return (
-      <div className={cn(s.root, s.center)}>
+      <div className={cn(s.root, s.center, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
         <p>{lastErrorCode === 'bad_auth' ? 'Session expired' : "Can't reach the table"}</p>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className={s.btnAccent} onClick={() => window.location.reload()}>
+          <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
             Retry
           </button>
-          <button type="button" className={s.btnGhostDark} onClick={() => router.push('/court-piece')}>
+          <button type="button" className="btn-ghost" onClick={() => router.push('/court-piece')}>
             Back to Court Piece
           </button>
         </div>
@@ -350,15 +424,78 @@ export function CourtPieceTable({
   }
   if (!board) {
     return (
-      <div className={cn(s.root, s.center)}>
+      <div className={cn(s.root, s.center, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
         <p style={{ opacity: 0.75 }}>{connection === 'open' ? 'Syncing table…' : 'Connecting…'}</p>
       </div>
     );
   }
 
   const variant = board.rulesVariant;
+  const doubleSir = variant === 'double_sir';
   const caller = board.trumpSetter != null ? seats[board.trumpSetter] : undefined;
-  const latestDeal = deals[deals.length - 1];
+  const allDeals: DealRecord[] = board.deals
+    ? board.deals.map((d) => ({
+        handNumber: d.handNumber,
+        trump: d.trump,
+        callerSeat: d.callerSeat,
+        callerName: d.callerSeat != null ? (seats[d.callerSeat]?.name ?? null) : null,
+        tricks: [d.tricks[0], d.tricks[1]],
+        winningTeam: d.winningTeam,
+        handsAwarded: d.handsAwarded,
+        court: d.court,
+        stakeMultiplier: d.stakeMultiplier,
+      }))
+    : deals;
+  const latestDeal = allDeals[allDeals.length - 1];
+  const courts: [number, number] = board.courts
+    ? [board.courts[0], board.courts[1]]
+    : [allDeals.filter((d) => d.court && d.winningTeam === 0).length, allDeals.filter((d) => d.court && d.winningTeam === 1).length];
+  const shownLastTrick: LastTrick | null = board.lastTrick
+    ? { plays: board.lastTrick.plays.map((p) => ({ seat: p.seat, card: p.card })), winnerSeat: board.lastTrick.winner }
+    : board.lastTrick === null
+      ? null
+      : lastTrick;
+  const lastCut = (() => {
+    if (!shownLastTrick || !trump) return null;
+    const led = shownLastTrick.plays[0]?.card;
+    const win = shownLastTrick.plays.find((p) => p.seat === shownLastTrick.winnerSeat)?.card;
+    if (!led || !win) return null;
+    const winSuit = win[1]!.toLowerCase();
+    return winSuit === trump && led[1]!.toLowerCase() !== trump ? win : null;
+  })();
+  const stakePerDeal = board.stakePerDeal ?? 0;
+  const stakesLive = Boolean(board.stakesLive);
+  const myPriorCourts =
+    myTeam !== null ? allDeals.slice(0, -1).filter((d) => d.court && d.winningTeam === myTeam).length : 0;
+  const streakSeat = doubleSir && phase === 'playing' && (board.streakCount ?? 0) > 0 ? (board.streakSeat ?? null) : null;
+  const rulesForPanel = {
+    variant,
+    matchLength: board.matchLength ?? null,
+    handsToWin: board.handsToWin,
+    turnTimeMs: board.turnTimeMs ?? 30_000,
+    stakePerDeal,
+    stakesLive,
+    botDifficulty: board.botDifficulty ?? 'medium',
+    visibility: board.visibility ?? 'private',
+    hasBots: seats.some((p) => p.isBot),
+  } satisfies RulesInfo;
+  const changeRules = async (patch: CourtpieceRulesPatch) => {
+    if (!sessionToken) return;
+    try {
+      await updateCourtpieceRules(sessionToken, courtpieceId, patch);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not change the rules');
+    }
+  };
+  const swapAndRematch = async () => {
+    if (!sessionToken) return;
+    try {
+      await swapCourtpiecePartners(sessionToken, courtpieceId);
+      if (!myPlayer?.ready) setReady(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not swap partners');
+    }
+  };
   const showDeal =
     betweenHands && latestDeal && latestDeal.handNumber === board.handNumber && dealDismissed !== board.handNumber;
   const showMatch = finished && board.winnerTeam != null && !matchDismissed;
@@ -409,16 +546,16 @@ export function CourtPieceTable({
           {waiting ? (
             <span className={s.seatActions}>
               {isHost ? (
-                <button type="button" className={cn(s.btnGhostDark, s.btnSm)} onClick={() => addBot(p.seat)}>
+                <button type="button" className={cn('btn-ghost', s.btnSm)} onClick={() => addBot(p.seat)}>
                   Bot
                 </button>
               ) : null}
               {mySeat === null ? (
-                <button type="button" className={cn(s.btnAccent, s.btnSm)} onClick={() => sitAt(p.seat)}>
+                <button type="button" className={cn('btn-primary', s.btnSm)} onClick={() => sitAt(p.seat)}>
                   Sit
                 </button>
               ) : displayCode ? (
-                <button type="button" className={cn(s.btnAccent, s.btnSm)} onClick={() => void shareLink()}>
+                <button type="button" className={cn('btn-primary', s.btnSm)} onClick={() => void shareLink()}>
                   Invite
                 </button>
               ) : null}
@@ -451,8 +588,13 @@ export function CourtPieceTable({
             ) : st ? (
               <span className={st.cls}>{st.label}</span>
             ) : null}
+            {streakSeat === p.seat ? (
+              <span className={s.streakChip}>
+                {board.streakCount} in a row ★
+              </span>
+            ) : null}
             {waiting && isHost && p.isBot ? (
-              <button type="button" className={cn(s.btnGhostDark, s.btnSm)} style={{ minHeight: 24, padding: '0 8px', fontSize: 11 }} onClick={() => removeBot(p.seat)}>
+              <button type="button" className={cn('btn-ghost', s.btnSm)} style={{ minHeight: 24, padding: '0 8px', fontSize: 11 }} onClick={() => removeBot(p.seat)}>
                 Remove
               </button>
             ) : null}
@@ -478,7 +620,7 @@ export function CourtPieceTable({
           Partners sit opposite. <b style={{ color: '#f3d98f' }}>Gold</b> is seats 1 + 3, <b style={{ color: '#8fd9cf' }}>Teal</b> is seats 2 + 4.
         </span>
         {mySeat === null && emptySeats.length > 0 ? (
-          <button type="button" className={s.btnAccent} onClick={() => sitAt(emptySeats[0]!.seat)}>
+          <button type="button" className="btn-primary" onClick={() => sitAt(emptySeats[0]!.seat)}>
             Take a seat
           </button>
         ) : null}
@@ -532,7 +674,7 @@ export function CourtPieceTable({
         Watching
         {emptySeats.length > 0 ? ' · ' : ''}
         {emptySeats.length > 0 ? (
-          <button type="button" className={cn(s.btnAccent, s.btnSm)} style={{ minHeight: 24 }} onClick={() => sitAt(emptySeats[0]!.seat)}>
+          <button type="button" className={cn('btn-primary', s.btnSm)} style={{ minHeight: 24 }} onClick={() => sitAt(emptySeats[0]!.seat)}>
             Sit
           </button>
         ) : null}
@@ -547,7 +689,7 @@ export function CourtPieceTable({
       ) : (
         <>
           <span className={cn(s.topPill, s.topPillHideSm)}>
-            Deal {Math.max(1, board.handNumber)} · first to {board.handsToWin}
+            Deal {Math.max(1, board.handNumber)} · {matchLengthText(board.matchLength, board.handsToWin)}
           </span>
           <span className={cn(s.topPill, s.topPillHideSm)}>
             {choosingTrump ? 'Calling trump' : betweenHands ? 'Deal over' : finished ? 'Match over' : `Trick ${trickNo} of 13`}
@@ -565,9 +707,8 @@ export function CourtPieceTable({
           copied={copied}
           onCopy={() => void copyCode()}
           onShare={() => void shareLink()}
-          variant={variant}
-          handsToWin={board.handsToWin}
-          turnTimeMs={board.turnTimeMs ?? 20_000}
+          rules={rulesForPanel}
+          onChangeRules={isHost ? (patch) => void changeRules(patch) : undefined}
           isHost={isHost}
           seated={mySeat !== null}
           ready={Boolean(myPlayer?.ready)}
@@ -595,17 +736,23 @@ export function CourtPieceTable({
               <ScorePanel
                 teamHands={board.teamHands}
                 handsToWin={board.handsToWin}
+                matchLength={board.matchLength ?? null}
+                variant={variant}
+                pile={pile}
                 tricks={tricks}
-                lastTrick={lastTrick}
+                lastTrick={shownLastTrick}
+                lastCut={lastCut}
                 seats={seats}
                 mySeat={mySeat}
-                courts={[deals.filter((d) => d.court && d.winningTeam === 0).length, deals.filter((d) => d.court && d.winningTeam === 1).length]}
+                courts={courts}
                 timeline={
                   choosingTrump
                     ? [
                         `${displayName(seats[board.dealer], mySeat)} dealt`,
                         caller ? `${displayName(caller, mySeat)} calls trump` : 'Trump caller chooses',
-                        variant === 'hokm' ? 'Hakem sees 5 cards, then everyone gets 13' : 'Everyone holds 13 cards',
+                        variant === 'hokm' || variant === 'single_sir' || variant === 'double_sir'
+                          ? 'The caller sees 5 cards, then everyone gets 13'
+                          : 'Everyone holds 13 cards',
                         'The caller leads the first trick',
                       ]
                     : null
@@ -620,7 +767,7 @@ export function CourtPieceTable({
           ) : null}
           {sideTab === 'rules' ? (
             <div className={s.sideBody}>
-              <RulesPane variant={variant} handsToWin={board.handsToWin} turnTimeMs={board.turnTimeMs ?? 20_000} onHow={() => setHowOpen(true)} />
+              <RulesPane rules={rulesForPanel} onHow={() => setHowOpen(true)} />
             </div>
           ) : null}
         </>
@@ -629,10 +776,10 @@ export function CourtPieceTable({
   );
 
   return (
-    <div className={cn(s.root, s.table)}>
+    <div className={cn(s.root, s.table, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
       <div className={s.stage}>
         <header className={s.topBar}>
-          <button type="button" className={s.leaveBtn} onClick={() => leaveRoom()} aria-label="Leave table">
+          <button type="button" className={cn('btn-ghost', s.leaveBtn)} onClick={() => leaveRoom()} aria-label="Leave table">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
               <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -677,6 +824,7 @@ export function CourtPieceTable({
             </span>
             <span className={s.muted}>
               Deals {board.teamHands[0]}–{board.teamHands[1]}
+              {doubleSir && pile > 0 ? ` · ${pile} in middle` : ''}
             </span>
             <span>
               <b>{tricks[1]}</b> / {TRICKS_TO_WIN_DEAL}
@@ -689,10 +837,38 @@ export function CourtPieceTable({
           {renderSeat(bySeatPos('top'), 'top')}
           {renderSeat(bySeatPos('left'), 'left')}
           <div className={s.felt}>
-            {phase === 'playing' && trickPlays.length === 0 && lastTrick ? (
+            {phase === 'playing' && trickPlays.length === 0 && shownLastTrick && !(doubleSir && pile > 0) ? (
               <p className={s.feltNote}>
-                {displayName(seats[lastTrick.winnerSeat], mySeat)} won the last trick and leads.
+                {displayName(seats[shownLastTrick.winnerSeat], mySeat)} won the last trick and leads.
               </p>
+            ) : null}
+            {doubleSir && phase === 'playing' && pile > 0 ? (
+              <>
+                <div className={s.pileWrap} aria-label={`${pile} tricks waiting in the middle`}>
+                  <span className={s.pileStack}>
+                    {Array.from({ length: Math.min(pile, 5) }, (_, i) => (
+                      <span key={i} className={s.pileCard} style={{ '--i': i } as CSSProperties}>
+                        <CpCardBack w={30} h={42} />
+                      </span>
+                    ))}
+                  </span>
+                  <span className={s.pileBadge}>{pile}</span>
+                </div>
+                <div className={s.pileExplain} role="status">
+                  <b>
+                    {pile} trick{pile === 1 ? '' : 's'} waiting in the middle
+                  </b>
+                  <span>
+                    {streakSeat !== null
+                      ? `${displayName(seats[streakSeat], mySeat)} won trick ${Math.max(1, trickNo - 1)} (1 in a row). If ${
+                          streakSeat === mySeat ? 'you win' : 'they win'
+                        } this trick too, ${TEAM_NAME[teamOfSeat(streakSeat)]} takes all ${pile + 1} — ${
+                          TEAM_NAME[(1 - teamOfSeat(streakSeat)) as CpTeam]
+                        } needs to break the streak.`
+                      : 'Win 2 tricks in a row to collect the pile.'}
+                  </span>
+                </div>
+              </>
             ) : null}
             {trump ? (
               <span className={cn(s.trumpPill, s.feltTrump)}>
@@ -723,7 +899,7 @@ export function CourtPieceTable({
 
         <div className={s.handArea}>
           {lastError ? (
-            <span className={s.hintBanner} role="alert" style={{ color: '#b8262b' }}>
+            <span className={cn(s.hintBanner, 'text-danger')} role="alert">
               {lastError}
             </span>
           ) : null}
@@ -763,7 +939,12 @@ export function CourtPieceTable({
           teamHands={board.teamHands}
           handsToWin={board.handsToWin}
           variant={variant}
+          matchLength={board.matchLength ?? null}
           myTeam={myTeam}
+          stakePerDeal={stakePerDeal}
+          stakesLive={stakesLive}
+          careerCourts={careerCourts != null ? careerCourts + myPriorCourts : null}
+          nextDealAt={board.nextDealAt ?? null}
           canReady={canReady}
           isReady={Boolean(myPlayer?.ready)}
           readyCount={readyHumans.length}
@@ -782,9 +963,15 @@ export function CourtPieceTable({
           teamHands={board.teamHands}
           handsToWin={board.handsToWin}
           variant={variant}
-          deals={deals}
+          matchLength={board.matchLength ?? null}
+          deals={allDeals}
           seats={seats}
           mySeat={mySeat}
+          stats={board.stats}
+          stakesLive={stakesLive}
+          isHost={isHost}
+          historyHref={board.historyId ? `/analysis/court-piece/${encodeURIComponent(board.historyId)}` : null}
+          onSwapRematch={() => void swapAndRematch()}
           canReady={canReady}
           isReady={Boolean(myPlayer?.ready)}
           readyCount={readyHumans.length}
@@ -819,7 +1006,7 @@ function TrumpSelect({
   const best = CP_SUITS.reduce((a, b) => (counts[b] > counts[a] ? b : a), 's' as CourtpieceSuit);
   const pct = secondsLeft != null ? Math.max(0, Math.min(100, (secondsLeft * 1000 * 100) / totalMs)) : 100;
   return (
-    <div className={s.trumpPanel} role="dialog" aria-labelledby="cp-trump-title">
+    <div className={cn(s.trumpPanel, 'lobby-paper border-line bg-panel text-primary')} role="dialog" aria-labelledby="cp-trump-title">
       {secondsLeft != null ? (
         <span className={s.countdown} style={{ '--pct': `${pct}%` } as CSSProperties}>
           <span>{secondsLeft}s</span>
@@ -857,11 +1044,33 @@ function TrumpSelect({
   );
 }
 
+type RulesInfo = {
+  variant: CourtpieceRulesVariant;
+  matchLength: CourtpieceMatchLength | null;
+  handsToWin: number;
+  turnTimeMs: number;
+  stakePerDeal: number;
+  stakesLive: boolean;
+  botDifficulty: CourtpieceBotDifficulty;
+  visibility: 'private' | 'public';
+  hasBots: boolean;
+};
+
+function stakesText(r: RulesInfo): string {
+  if (r.stakePerDeal <= 0) return 'None · practice';
+  if (r.hasBots && !r.stakesLive) return `${formatChips(r.stakePerDeal)} a deal · practice while bots sit`;
+  return `${formatChips(r.stakePerDeal)} chips a deal · court 4×`;
+}
+
 function ScorePanel({
   teamHands,
   handsToWin,
+  matchLength,
+  variant,
+  pile,
   tricks,
   lastTrick,
+  lastCut,
   seats,
   mySeat,
   courts,
@@ -869,19 +1078,25 @@ function ScorePanel({
 }: {
   teamHands: [number, number];
   handsToWin: number;
+  matchLength: CourtpieceMatchLength | null;
+  variant: string;
+  pile: number;
   tricks: [number, number];
   lastTrick: LastTrick | null;
+  lastCut: string | null;
   seats: CourtpiecePlayerView[];
   mySeat: number | null;
   courts: [number, number];
   timeline: string[] | null;
 }) {
+  const goal = matchLength === 'first_to_court' ? 'first to a court' : `first to ${handsToWin}`;
+  const cutTxt = lastCut ? `${rankLabel(lastCut[0]!.toUpperCase())}${SUIT_SYMBOL[lastCut[1]!.toLowerCase() as CourtpieceSuit]}` : null;
   return (
     <>
       <div className={s.panel}>
         <div className={s.panelRow}>
           <span className={s.muted}>Match · deals won</span>
-          <span className={s.muted}>first to {handsToWin}</span>
+          <span className={s.muted}>{goal}</span>
         </div>
         <div className={s.panelRow} style={{ marginTop: 8 }}>
           <span className={s.teamGoldDark}>
@@ -912,7 +1127,7 @@ function ScorePanel({
       ) : (
         <>
           <p className={s.kicker} style={{ color: 'rgba(255,255,255,.66)' }}>
-            Tricks this deal · 7 takes it
+            {variant === 'double_sir' ? 'Collected tricks · first to 7' : 'Tricks this deal · first to 7'}
           </p>
           {([0, 1] as const).map((team) => (
             <div key={team}>
@@ -932,13 +1147,30 @@ function ScorePanel({
               </div>
             </div>
           ))}
+          {variant === 'double_sir' && pile > 0 ? (
+            <div className={cn(s.panel, s.pileNote)}>
+              <span className={s.pileMini} aria-hidden>
+                <CpCardBack w={16} h={22} />
+                <CpCardBack w={16} h={22} />
+              </span>
+              <span>
+                <b>
+                  {pile} trick{pile === 1 ? '' : 's'} in the middle
+                </b>{' '}
+                · win 2 in a row to collect (Double Sir)
+              </span>
+            </div>
+          ) : null}
         </>
       )}
       {lastTrick ? (
         <div className={s.panel}>
           <div className={s.panelRow}>
             <b style={{ fontSize: 13 }}>Last trick</b>
-            <span className={s.muted}>{displayName(seats[lastTrick.winnerSeat], mySeat)}</span>
+            <span className={s.muted}>
+              {lastTrick.winnerSeat === mySeat ? 'You' : (seats[lastTrick.winnerSeat]?.name ?? `Seat ${lastTrick.winnerSeat + 1}`)}
+              {cutTxt ? ` · cut with ${cutTxt}` : ' won'}
+            </span>
           </div>
           <div className={s.lastTrick}>
             {lastTrick.plays.map((p) => (
@@ -956,42 +1188,83 @@ function ScorePanel({
   );
 }
 
-function RulesPane({
-  variant,
-  handsToWin,
-  turnTimeMs,
-  onHow,
-}: {
-  variant: string;
-  handsToWin: number;
-  turnTimeMs: number;
-  onHow: () => void;
-}) {
+function RulesRows({ rules }: { rules: RulesInfo }) {
+  return (
+    <dl className={s.rulesTable}>
+      <div>
+        <dt>Variant</dt>
+        <dd>{variantLabel(rules.variant)}</dd>
+      </div>
+      <div>
+        <dt>Match</dt>
+        <dd>{matchLengthText(rules.matchLength, rules.handsToWin).replace(/^./, (c) => c.toUpperCase())}</dd>
+      </div>
+      <div>
+        <dt>Deal</dt>
+        <dd>{dealGoalText(rules.variant)}</dd>
+      </div>
+      <div>
+        <dt>Court</dt>
+        <dd>{courtText(rules.variant).replace(/^Court = /, '').replace(/\.$/, '')}</dd>
+      </div>
+      <div>
+        <dt>Turn timer</dt>
+        <dd>{rules.turnTimeMs > 0 ? `${Math.round(rules.turnTimeMs / 1000)}s` : 'Off'}</dd>
+      </div>
+      <div>
+        <dt>Stakes</dt>
+        <dd>{stakesText(rules)}</dd>
+      </div>
+      {rules.hasBots ? (
+        <div>
+          <dt>Bots</dt>
+          <dd>{DIFFICULTY_LABEL[rules.botDifficulty]}</dd>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
+function RulesEditor({ rules, onChange }: { rules: RulesInfo; onChange: (patch: CourtpieceRulesPatch) => void }) {
+  const turnSec = Math.round(rules.turnTimeMs / 1000);
+  const row = <T extends string | number>(
+    label: string,
+    options: readonly T[],
+    value: T,
+    text: (v: T) => string,
+    pick: (v: T) => void,
+  ) => (
+    <div className={s.ruleEditRow}>
+      <span className={s.ruleEditLabel}>{label}</span>
+      <div className={cn(s.segDark, s.segTiny)} role="radiogroup" aria-label={label}>
+        {options.map((o) => (
+          <button key={String(o)} type="button" role="radio" aria-checked={o === value} className={s.segItem} onClick={() => o !== value && pick(o)}>
+            {text(o)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <div className={s.ruleEdit}>
+      {row('Variant', HOST_VARIANTS, rules.variant, (v) => variantLabel(v), (v) => onChange({ rulesVariant: v }))}
+      {row('Match', MATCH_LENGTHS, rules.matchLength ?? 'best_of_7', (v) => (v === 'first_to_court' ? 'Court' : MATCH_LENGTH_SHORT[v].replace('Best of ', 'Bo')), (v) => onChange({ matchLength: v }))}
+      {row('Stake', STAKE_OPTIONS, (STAKE_OPTIONS as readonly number[]).includes(rules.stakePerDeal) ? (rules.stakePerDeal as (typeof STAKE_OPTIONS)[number]) : 250, (v) => formatChips(v), (v) => onChange({ stakePerDeal: v }))}
+      {row('Timer', TURN_OPTIONS, ((TURN_OPTIONS as readonly number[]).includes(turnSec) ? turnSec : 30) as (typeof TURN_OPTIONS)[number], (v) => turnLabel(v), (v) => onChange({ turnSeconds: v }))}
+      {rules.hasBots ? row('Bots', BOT_DIFFICULTIES, rules.botDifficulty, (v) => DIFFICULTY_LABEL[v], (v) => onChange({ botDifficulty: v })) : null}
+      {row('Listing', ['private', 'public'] as const, rules.visibility, (v) => (v === 'public' ? 'Public' : 'Private'), (v) => onChange({ visibility: v }))}
+    </div>
+  );
+}
+
+function RulesPane({ rules, onHow }: { rules: RulesInfo; onHow: () => void }) {
   return (
     <>
-      <dl className={s.rulesTable}>
-        <div>
-          <dt>Variant</dt>
-          <dd>{variantLabel(variant)}</dd>
-        </div>
-        <div>
-          <dt>Match</dt>
-          <dd>First to {handsToWin} deals</dd>
-        </div>
-        <div>
-          <dt>Deal</dt>
-          <dd>Most of 13 tricks</dd>
-        </div>
-        <div>
-          <dt>Turn timer</dt>
-          <dd>{Math.round(turnTimeMs / 1000)}s</dd>
-        </div>
-        <div>
-          <dt>Stakes</dt>
-          <dd>None · play money</dd>
-        </div>
-      </dl>
-      <button type="button" className={s.btnGhostDark} onClick={onHow}>
+      <RulesRows rules={rules} />
+      <p className={s.muted} style={{ margin: 0 }}>
+        {turnTimeText(rules.turnTimeMs)} · {courtText(rules.variant)}
+      </p>
+      <button type="button" className="btn-ghost" onClick={onHow}>
         How to play
       </button>
     </>
@@ -1070,9 +1343,8 @@ function WaitingRoomPanel({
   copied,
   onCopy,
   onShare,
-  variant,
-  handsToWin,
-  turnTimeMs,
+  rules,
+  onChangeRules,
   isHost,
   seated,
   ready,
@@ -1090,9 +1362,8 @@ function WaitingRoomPanel({
   copied: boolean;
   onCopy: () => void;
   onShare: () => void;
-  variant: string;
-  handsToWin: number;
-  turnTimeMs: number;
+  rules: RulesInfo;
+  onChangeRules?: (patch: CourtpieceRulesPatch) => void;
   isHost: boolean;
   seated: boolean;
   ready: boolean;
@@ -1137,36 +1408,24 @@ function WaitingRoomPanel({
           <p className={s.kicker} style={{ color: 'rgba(255,255,255,.66)', marginBottom: 8 }}>
             Table rules
           </p>
-          <dl className={s.rulesTable}>
-            <div>
-              <dt>Variant</dt>
-              <dd>{variantLabel(variant)}</dd>
-            </div>
-            <div>
-              <dt>Match</dt>
-              <dd>First to {handsToWin} deals</dd>
-            </div>
-            <div>
-              <dt>Turn timer</dt>
-              <dd>{Math.round(turnTimeMs / 1000)}s</dd>
-            </div>
-            <div>
-              <dt>Stakes</dt>
-              <dd>None · play money</dd>
-            </div>
-          </dl>
+          {onChangeRules ? <RulesEditor rules={rules} onChange={onChangeRules} /> : <RulesRows rules={rules} />}
+          {onChangeRules ? (
+            <p className={s.muted} style={{ marginTop: 6 }}>
+              {dealGoalText(rules.variant)} · {courtText(rules.variant)}
+            </p>
+          ) : null}
         </div>
         <ChatPane chat={chat} onSend={onSend} />
       </div>
       <div className={s.sideFoot}>
         {isHost && emptyCount > 0 ? (
-          <button type="button" className={s.btnGhostDark} onClick={onFillBot}>
+          <button type="button" className="btn-ghost" onClick={onFillBot}>
             Fill empty seat with a bot
           </button>
         ) : null}
         {seated ? (
           isHost ? (
-            <button type="button" className={s.btnAccent} onClick={ready ? onToggleReady : onStart}>
+            <button type="button" className="btn-primary" onClick={ready ? onToggleReady : onStart}>
               {ready
                 ? humanCount > 1
                   ? `Ready · ${readyCount}/${humanCount} — tap to unready`
@@ -1174,13 +1433,13 @@ function WaitingRoomPanel({
                 : 'Start game'}
             </button>
           ) : (
-            <button type="button" className={ready ? s.btnGhostDark : s.btnAccent} onClick={onToggleReady}>
+            <button type="button" className={ready ? 'btn-ghost' : 'btn-primary'} onClick={onToggleReady}>
               {ready ? 'Not ready' : 'Ready'}
             </button>
           )
         ) : null}
         {seated && onStand ? (
-          <button type="button" className={cn(s.btnGhostDark, s.btnSm)} onClick={onStand}>
+          <button type="button" className={cn('btn-ghost', s.btnSm)} onClick={onStand}>
             Stand up
           </button>
         ) : null}

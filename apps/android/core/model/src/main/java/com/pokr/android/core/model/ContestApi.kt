@@ -1,5 +1,7 @@
 package com.pokr.android.core.model
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -23,6 +25,7 @@ data class ContestPlacement(
     val name: String,
     val place: Int,
     val prizeWhuffies: Int? = null,
+    val prizeChips: Int? = null,
 )
 
 @Serializable
@@ -56,6 +59,8 @@ data class ContestView(
     val smallBlind: Int,
     val bigBlind: Int,
     val turnTimeMs: Int,
+    /** Wallet chips each entrant pays. 0 when the server omits a buy-in. */
+    val entryFee: Int = 0,
     val isPrivate: Boolean = true,
     val entrants: List<ContestEntrant> = emptyList(),
     val pendingInvites: List<ContestPendingInvite> = emptyList(),
@@ -70,6 +75,7 @@ data class ContestView(
     val completedAt: Long? = null,
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class CreateContestRequest(
     val userId: String,
@@ -86,6 +92,9 @@ data class CreateContestRequest(
     val autoStart: Boolean = false,
     val handLimit: Int? = null,
     val inviteFriendIds: List<String> = emptyList(),
+    /** Omitted unless a rematch has a real buy-in. Must equal startingStack. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val entryFee: Int? = null,
 )
 
 @Serializable

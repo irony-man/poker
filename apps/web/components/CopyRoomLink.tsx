@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { buildCourtpieceJoinLink, buildCourtpieceJoinShareText } from '@/lib/courtpieceLink';
 import { buildLudoJoinLink, buildLudoJoinShareText } from '@/lib/ludoLink';
+import { buildTeenpattiJoinLink, buildTeenpattiJoinShareText } from '@/lib/teenpattiLink';
 import { buildMemoryJoinLink, buildMemoryJoinShareText } from '@/lib/memoryLink';
 import { buildSnakesJoinLink, buildSnakesJoinShareText } from '@/lib/snakesLink';
 import { buildTableJoinLink, buildTableJoinShareText } from '@/lib/tableLink';
 
-type RoomKind = 'table' | 'ludo' | 'snakes' | 'memory' | 'courtpiece';
+type RoomKind = 'table' | 'ludo' | 'snakes' | 'memory' | 'courtpiece' | 'teenpatti';
 
 function shareText(kind: RoomKind, id: string, inviteCode: string): string {
   switch (kind) {
@@ -20,6 +21,8 @@ function shareText(kind: RoomKind, id: string, inviteCode: string): string {
       return buildMemoryJoinShareText(id, inviteCode);
     case 'courtpiece':
       return buildCourtpieceJoinShareText(id, inviteCode);
+    case 'teenpatti':
+      return buildTeenpattiJoinShareText(id, inviteCode);
     default:
       return buildTableJoinShareText(id, inviteCode);
   }
@@ -35,6 +38,8 @@ function shareLink(kind: RoomKind, id: string, inviteCode: string): string {
       return buildMemoryJoinLink(id, inviteCode);
     case 'courtpiece':
       return buildCourtpieceJoinLink(id, inviteCode);
+    case 'teenpatti':
+      return buildTeenpattiJoinLink(id, inviteCode);
     default:
       return buildTableJoinLink(id, inviteCode);
   }

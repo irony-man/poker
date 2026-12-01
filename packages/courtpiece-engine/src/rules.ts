@@ -7,9 +7,13 @@ import {
 } from './cards.js';
 import {
   CARDS_PER_HAND,
+  COURT_STAKE_MULTIPLIER,
   HOKM_PREVIEW,
   SEAT_COUNT,
+  SIR_TRICKS_TO_WIN,
+  isSirVariant,
   type CourtpieceState,
+  type TrickRecord,
   type SeatState,
   type TeamId,
   type TrickPlay,
@@ -49,6 +53,31 @@ export function cloneState(state: CourtpieceState): CourtpieceState {
         }
       : null,
     undealt: state.undealt.map((c) => ({ ...c })),
+    lastTrick: state.lastTrick
+      ? {
+          plays: state.lastTrick.plays.map((p) => ({ seat: p.seat, card: { ...p.card } })),
+          winner: state.lastTrick.winner,
+          collected: state.lastTrick.collected,
+        }
+      : null,
+    trickLog: state.trickLog.map(cloneTrick),
+    deals: state.deals.map((d) => ({
+      ...d,
+      tricks: [d.tricks[0], d.tricks[1]],
+      trickLog: d.trickLog.map(cloneTrick),
+    })),
+    courts: [state.courts[0], state.courts[1]],
+    stats: state.stats.map((x) => ({ ...x })),
+  };
+}
+
+function cloneTrick(t: TrickRecord): TrickRecord {
+  return {
+    trick: t.trick,
+    plays: t.plays.map((p) => ({ seat: p.seat, card: { ...p.card } })),
+    winner: t.winner,
+    collected: t.collected,
+    cuts: [...t.cuts],
   };
 }
 
@@ -77,6 +106,10 @@ export function clearHands(state: CourtpieceState): void {
   state.trickLeader = null;
   state.trump = null;
   state.undealt = [];
+  state.pile = 0;
+  state.streakSeat = null;
+  state.streakCount = 0;
+  state.trickLog = [];
 }
 
 /** Deal full 13 cards to each of 4 seats from a shuffled deck. */
@@ -108,9 +141,9 @@ export function dealHokmPreview(
   state.undealt = deck.slice(HOKM_PREVIEW);
 }
 
-/** After trump in Hokm: finish dealing so everyone has 13. */
+/** After trump (Hokm / Sir 5-card call): finish dealing so everyone has 13. */
 export function completeDealAfterTrump(state: CourtpieceState): void {
-  const hakem = state.hakem!;
+  const hakem = state.hakem ?? state.trumpSetter!;
   const needHakem = CARDS_PER_HAND - state.seats[hakem]!.hand.length;
   let i = 0;
   for (let n = 0; n < needHakem; n++) {
@@ -166,6 +199,14 @@ export function trickWinner(plays: TrickPlay[], trump: Suit): number {
   return best.seat;
 }
 
+/** Seats in a full trick that trumped in (void in the led suit, trump not led). */
+export function cutSeats(plays: TrickPlay[], trump: Suit): number[] {
+  if (plays.length === 0) return [];
+  const led = plays[0]!.card.suit;
+  if (led === trump) return [];
+  return plays.filter((p) => p.card.suit === trump).map((p) => p.seat);
+}
+
 export function teamTrickCounts(state: CourtpieceState): [number, number] {
   const t: [number, number] = [0, 0];
   for (const seat of state.seats) {
@@ -182,19 +223,44 @@ export function scoreHand(state: CourtpieceState): {
   winningTeam: TeamId;
   handsAwarded: number;
   tricks: [number, number];
+  court: boolean;
+  stakeMultiplier: number;
 } {
   const tricks = teamTrickCounts(state);
   const winningTeam: TeamId = tricks[0] >= tricks[1] ? 0 : 1;
   const winTricks = tricks[winningTeam];
   const loseTricks = tricks[(1 - winningTeam) as TeamId];
+  const variant = state.config.rulesVariant;
 
   let handsAwarded = 1;
-  if (state.config.rulesVariant === 'classic_full') {
-    if (winTricks === 13) handsAwarded = 2; // court
-    else if (loseTricks < 4) handsAwarded = 2; // baazi
+  let court = false;
+  if (variant === 'single_sir') {
+    court = winTricks >= SIR_TRICKS_TO_WIN && loseTricks === 0;
+  } else if (variant === 'double_sir') {
+    court = winTricks === CARDS_PER_HAND && loseTricks === 0;
+  } else {
+    court = winTricks === CARDS_PER_HAND;
+    if (variant === 'classic_full') {
+      if (court) handsAwarded = 2;
+      else if (loseTricks < 4) handsAwarded = 2; // baazi
+    }
   }
+  const stakeMultiplier =
+    state.stakesLive && state.config.stakePerDeal > 0 ? (court ? COURT_STAKE_MULTIPLIER : 1) : 0;
 
-  return { winningTeam, handsAwarded, tricks };
+  return { winningTeam, handsAwarded, tricks, court, stakeMultiplier };
+}
+
+/** Sir variants: has the deal been decided before all 13 tricks are played? */
+export function sirDealDecided(state: CourtpieceState): boolean {
+  const v = state.config.rulesVariant;
+  if (!isSirVariant(v)) return false;
+  const [a, b] = teamTrickCounts(state);
+  if (v === 'single_sir') return a >= SIR_TRICKS_TO_WIN || b >= SIR_TRICKS_TO_WIN;
+  // Double Sir: a team at 7 wins unless the other has none (then it plays on for a court).
+  if (a >= SIR_TRICKS_TO_WIN && b > 0) return true;
+  if (b >= SIR_TRICKS_TO_WIN && a > 0) return true;
+  return false;
 }
 
 export { defaultShuffle, createDeck };

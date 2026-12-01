@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isLobbyNavVisible, type LobbyNavConfig, type LobbyNavId } from '@poker/protocol';
 import { ChipsImage } from '@/components/CurrencyIcon';
 import { HomeHero } from '@/components/HomeHero';
+import { GameSwitcher } from '@/features/home/GameSwitcher';
 import { LegalLinks } from '@/components/LegalLinks';
 import { useOnlineFriends } from '@/components/OnlineFriends';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
@@ -94,9 +95,11 @@ function quickStartCards(stats: HomeStats, botGroupCount: number | null): {
     icon: 'public',
     title: 'Public tables',
     body:
-      seats != null && seats > 0
-        ? `${formatMoneyLabel(seats)} ${plural(seats, 'open seat', 'open seats')} right now.`
-        : 'Cash games at four stake levels, open 24/7.',
+      seats == null
+        ? 'Open Hold\u2019em tables.'
+        : seats > 0
+          ? `${formatMoneyLabel(seats)} ${plural(seats, 'open seat', 'open seats')} right now.`
+          : 'No open seats right now.',
     cta: 'Browse tables',
   };
   const solo: QuickCard = {
@@ -157,14 +160,16 @@ function LiveNow({
   signedIn: boolean;
   compact?: boolean;
 }) {
+  const openRows = loaded ? rows.filter((row) => (row.openTables ?? 0) > 0) : [];
+  const titleId = compact ? 'home-live-title-compact' : 'home-live-title';
   return (
-    <section className="home-card home-panel gap-1" aria-labelledby="home-live-title">
+    <section className="home-card home-panel gap-1" aria-labelledby={titleId}>
       <div className="flex items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2">
-          <h2 id="home-live-title" className="home-panel-title">
+          <h2 id={titleId} className="home-panel-title">
             Live now
           </h2>
-          {loaded ? (
+          {loaded && openRows.length > 0 ? (
             <span className="home-live-chip">
               <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden />
               Live
@@ -175,8 +180,13 @@ function LiveNow({
           {compact ? 'All tables' : 'All public tables'}
         </Link>
       </div>
+      {!loaded ? (
+        <p className="py-2 text-[13px] text-muted">Loading public tables…</p>
+      ) : openRows.length === 0 ? (
+        <p className="py-2 text-[13px] text-muted">No public tables with an open seat right now.</p>
+      ) : (
       <ul className="flex flex-col">
-        {rows.map((row) => (
+        {openRows.map((row) => (
           <li key={row.stakeId} className="home-row">
             <span className="home-stake-tile" aria-hidden>
               <ShellIcon name="cards" size={18} />
@@ -200,6 +210,7 @@ function LiveNow({
           </li>
         ))}
       </ul>
+      )}
       {signedIn ? (
         <div className="home-quick-seat">
           <ShellIcon name="zap" size={16} className="shrink-0 text-brass" />
@@ -363,7 +374,7 @@ type WayTile = { nav: LobbyNavId | null; href: string; icon: ShellIconName; titl
 
 const WAYS_SIGNED_IN: WayTile[] = [
   { nav: 'contests', href: '/contests', icon: 'contests', title: 'Contests', body: 'Knockout & rounds tournaments with friends. Win Whuffies.' },
-  { nav: 'public', href: '/public', icon: 'public', title: 'Open tables', body: 'Drop into public cash tables at four stake levels.' },
+  { nav: 'public', href: '/public', icon: 'public', title: 'Open tables', body: 'Drop into public tables at four stake levels.' },
   { nav: 'friends', href: '/friends', icon: 'friends', title: 'Community', body: 'Friends, groups, chat and emoji reactions at the table.' },
   { nav: 'friends', href: '/friends', icon: 'swords', title: 'Challenge 1v1', body: 'Heads-up duels — send a challenge from any profile.' },
   { nav: 'solo', href: '/solo', icon: 'offline', title: 'Offline arena', body: 'Bots with real personalities and themed lineups.' },
@@ -371,7 +382,7 @@ const WAYS_SIGNED_IN: WayTile[] = [
 
 const WAYS_SIGNED_OUT: WayTile[] = [
   { nav: 'host', href: '/play', icon: 'host', title: 'Private tables', body: 'Pick stakes and seats, share a 6-character code.' },
-  { nav: 'public', href: '/public', icon: 'public', title: 'Public tables', body: 'Cash games at four stake levels, open 24/7.' },
+  { nav: 'public', href: '/public', icon: 'public', title: 'Public tables', body: 'Open tables at four stake levels, any time.' },
   { nav: 'contests', href: '/contests', icon: 'contests', title: 'Contests', body: 'Knockout & rounds tournaments. Win Whuffies.' },
   { nav: 'analysis', href: '/analysis', icon: 'analysis', title: 'Hand analysis', body: 'A coach reviews every hand you play.' },
   { nav: 'solo', href: '/solo', icon: 'offline', title: 'Offline arena', body: 'Play against bots. No account needed.', tag: 'No account' },
@@ -632,6 +643,7 @@ export function HomeDashboard({ initialFeatures = {} }: { initialFeatures?: Home
         <HomeSkeleton />
       ) : (
         <>
+      {signedIn ? <GameSwitcher /> : null}
       <HomeHero
         signedIn={signedIn}
         stats={stats}

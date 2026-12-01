@@ -1,5 +1,6 @@
-import { handOpponents, type HandResultPayload, type StreetActionKind } from '@poker/engine';
+import { handOpponents, handPayouts, type HandResultPayload, type StreetActionKind } from '@poker/engine';
 import type { AnalysisTableRow, MyHandRow } from '@/lib/api';
+import { formatMoneyAmount } from '@/lib/currency';
 import { parsePlayedHand, type PlayedHandLevel } from '@/features/progress/playedHand';
 
 export type AnalysisFilter = 'all' | 'bots' | 'players';
@@ -107,3 +108,234 @@ export const STREET_LABEL = {
   turn: 'Turn',
   river: 'River',
 } as const;
+
+const STREET_ORDER = ['preflop', 'flop', 'turn', 'river'] as const;
+export type AnalysisStreetName = (typeof STREET_ORDER)[number];
+
+export const ANALYSIS_PANEL = 'rounded-2xl border border-line bg-panel shadow-elev-sm';
+
+export type ViewerMoney = {
+  net: number;
+  committed: number;
+  awarded: number;
+  returned: number;
+  won: number;
+  /** Chips put into the pot by every seat. */
+  pot: number;
+};
+
+function asRecord(raw: unknown): Record<string, unknown> | null {
+  return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+}
+
+/** Chips each seat paid, using the same action rules as the engine log. */
+export function committedBySeat(result: HandResultPayload): Map<number, number> {
+  const committed = new Map<number, number>();
+  let currentBet = 0;
+  let streetBets = new Map<number, number>();
+  const add = (seat: number, paid: number) => {
+    const amount = Math.max(0, paid);
+    const streetTotal = (streetBets.get(seat) ?? 0) + amount;
+    streetBets.set(seat, streetTotal);
+    currentBet = Math.max(currentBet, streetTotal);
+    if (amount > 0) committed.set(seat, (committed.get(seat) ?? 0) + amount);
+  };
+  for (const raw of result.actions ?? []) {
+    const a = asRecord(raw);
+    if (!a) continue;
+    if (a.type === 'street') {
+      currentBet = 0;
+      streetBets = new Map();
+      continue;
+    }
+    if (a.type === 'blinds_posted') {
+      if (typeof a.sbSeat === 'number' && typeof a.sb === 'number') add(a.sbSeat, a.sb);
+      if (typeof a.bbSeat === 'number' && typeof a.bb === 'number') add(a.bbSeat, a.bb);
+      continue;
+    }
+    if (a.type !== 'action' || typeof a.seat !== 'number') continue;
+    const amount = typeof a.amount === 'number' ? a.amount : 0;
+    const already = streetBets.get(a.seat) ?? 0;
+    const seat = a.seat;
+    switch (a.action) {
+      case 'fold':
+      case 'check':
+        add(seat, 0);
+        break;
+      case 'call':
+        add(seat, amount);
+        break;
+      case 'bet':
+      case 'raise':
+        add(seat, amount - already);
+        break;
+      case 'allin':
+      case 'all_in':
+        add(seat, amount > currentBet ? amount - already : amount);
+        break;
+      default:
+        break;
+    }
+  }
+  return committed;
+}
+
+/** Chip change for the viewer. Null when the hand stored no actions. */
+export function viewerMoney(result: HandResultPayload, userId: string): ViewerMoney | null {
+  if (!result.actions?.length) return null;
+  const viewer = (result.players ?? []).find((p) => p?.userId === userId);
+  if (!viewer || typeof viewer.seat !== 'number') return null;
+  const committedMap = committedBySeat(result);
+  const committed = committedMap.get(viewer.seat) ?? 0;
+  const payouts = handPayouts(result);
+  const mine = payouts.find((p) => p.seat === viewer.seat);
+  const awarded = mine?.awarded ?? 0;
+  const returned = mine?.returned ?? 0;
+  const won = mine?.won ?? 0;
+  let pot = 0;
+  for (const n of committedMap.values()) pot += n;
+  return { net: awarded - committed, committed, awarded, returned, won, pot };
+}
+
+export function isShowdown(result: HandResultPayload, userId: string): boolean {
+  return (result.players ?? []).some((p) => {
+    if (!p || p.userId === userId) return false;
+    return Array.isArray(p.holeCards) && p.holeCards.length >= 2;
+  });
+}
+
+export function hasAllIn(result: HandResultPayload): boolean {
+  return (result.actions ?? []).some((raw) => {
+    const a = asRecord(raw);
+    return a?.type === 'action' && (a.action === 'allin' || a.action === 'all_in');
+  });
+}
+
+export function endingStreet(result: HandResultPayload): AnalysisStreetName {
+  let street: AnalysisStreetName = 'preflop';
+  for (const raw of result.actions ?? []) {
+    const a = asRecord(raw);
+    if (!a || a.type !== 'street' || typeof a.street !== 'string') continue;
+    if ((STREET_ORDER as readonly string[]).includes(a.street)) street = a.street as AnalysisStreetName;
+  }
+  if (street === 'preflop' && Array.isArray(result.community)) {
+    const n = result.community.length;
+    if (n >= 5) return 'river';
+    if (n === 4) return 'turn';
+    if (n === 3) return 'flop';
+  }
+  return street;
+}
+
+export function handEnding(result: HandResultPayload, userId: string): { street: AnalysisStreetName; note: string } {
+  const street = endingStreet(result);
+  const label = STREET_LABEL[street];
+  const names = new Map<number, string>();
+  let viewerSeat: number | null = null;
+  for (const p of result.players ?? []) {
+    if (!p || typeof p.seat !== 'number') continue;
+    names.set(p.seat, typeof p.name === 'string' && p.name ? p.name : 'Player');
+    if (p.userId === userId) viewerSeat = p.seat;
+  }
+  let viewerFolded = false;
+  let lastFolder: number | null = null;
+  for (const raw of result.actions ?? []) {
+    const a = asRecord(raw);
+    if (a?.type === 'action' && a.action === 'fold' && typeof a.seat === 'number') {
+      lastFolder = a.seat;
+      if (a.seat === viewerSeat) viewerFolded = true;
+    }
+  }
+  if (viewerFolded) return { street, note: `${label} · you folded` };
+  if (isShowdown(result, userId)) return { street, note: `${label} · Showdown` };
+  if (lastFolder != null && lastFolder !== viewerSeat) {
+    return { street, note: `${label} · ${names.get(lastFolder) ?? 'Opponent'} folded` };
+  }
+  return { street, note: label };
+}
+
+export function opponentMatches(userId: string | null | undefined, name: string | null | undefined, vs: string): boolean {
+  const q = vs.trim().toLowerCase();
+  if (!q) return false;
+  const id = (userId ?? '').toLowerCase();
+  const label = (name ?? '').toLowerCase();
+  return id === q || label === q;
+}
+
+export function tableHasOpponent(table: AnalysisTableRow, vs: string): boolean {
+  return (table.players ?? []).some((p) => opponentMatches(p.userId, p.name, vs));
+}
+
+export function handHasOpponent(result: HandResultPayload, vs: string): boolean {
+  return (result.players ?? []).some((p) => opponentMatches(p?.userId, p?.name, vs));
+}
+
+export function isBotPlayer(userId: string | null | undefined, flagged?: boolean): boolean {
+  return flagged === true || (!!userId && userId.startsWith('bot:'));
+}
+
+export type NamedOpponent = { userId: string; name: string; isBot: boolean };
+
+export function collectOpponents(hands: AnalysisHandRow[], userId: string): NamedOpponent[] {
+  const out: NamedOpponent[] = [];
+  for (const hand of hands) {
+    for (const p of hand.result.players ?? []) {
+      if (!p || p.userId === userId) continue;
+      const id = typeof p.userId === 'string' ? p.userId : '';
+      const name = typeof p.name === 'string' && p.name ? p.name : 'Player';
+      const key = id || name;
+      if (out.some((x) => (x.userId || x.name) === key)) continue;
+      out.push({ userId: id, name, isBot: isBotPlayer(id) });
+    }
+  }
+  return out;
+}
+
+export function sinceDaysAgo(days: number): number {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+export function formatTableWhen(firstAt: number, lastAt: number): string {
+  if (!firstAt) return '';
+  const first = new Date(firstAt);
+  const last = new Date(lastAt || firstAt);
+  if (Number.isNaN(first.getTime())) return '';
+  const day = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  if (day(first) === day(last)) {
+    return time(first) === time(last) ? `${day(first)} · ${time(first)}` : `${day(first)} · ${time(first)}–${time(last)}`;
+  }
+  return `${day(first)} · ${time(first)} – ${day(last)} · ${time(last)}`;
+}
+
+export function actionVerb(action: {
+  isViewer: boolean;
+  kind: StreetActionKind;
+  amount: number;
+  streetTotal: number;
+}): string {
+  const you = action.isViewer;
+  switch (action.kind) {
+    case 'fold':
+      return you ? 'fold' : 'folds';
+    case 'check':
+      return you ? 'check' : 'checks';
+    case 'small_blind':
+      return `${you ? 'post' : 'posts'} small blind ${formatMoneyAmount(action.amount)}`;
+    case 'big_blind':
+      return `${you ? 'post' : 'posts'} big blind ${formatMoneyAmount(action.amount)}`;
+    case 'call':
+      return `${you ? 'call' : 'calls'} ${formatMoneyAmount(action.amount)}`;
+    case 'bet':
+      return `${you ? 'bet' : 'bets'} ${formatMoneyAmount(action.amount)}`;
+    case 'raise':
+      return `${you ? 'raise' : 'raises'} to ${formatMoneyAmount(action.streetTotal)}`;
+    case 'allin':
+      return `${you ? 'go' : 'goes'} all-in ${formatMoneyAmount(action.amount)}`;
+    default:
+      return action.kind;
+  }
+}

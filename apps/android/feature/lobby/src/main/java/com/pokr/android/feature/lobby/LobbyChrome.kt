@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -44,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -69,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import com.pokr.android.core.designsystem.PokrChrome
 import com.pokr.android.core.designsystem.PokrColors
 import com.pokr.android.core.designsystem.PokrFonts
+import com.pokr.android.core.designsystem.PokrPalette
 import com.pokr.android.core.designsystem.PokrLabel
 import com.pokr.android.core.designsystem.PokrPrimaryButton
 import com.pokr.android.core.designsystem.PokrRadius
@@ -88,7 +93,7 @@ enum class LobbyTab {
     Public,
     Contests,
     Friends,
-    Arcade,
+    Games,
     Offline,
 }
 
@@ -97,26 +102,40 @@ fun LobbyTopBar(
     avatarId: Int,
     avatarUrl: String?,
     onAvatarClick: () -> Unit,
+    onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(PokrColors.Sidebar)
+            .background(Brush.verticalGradient(listOf(PokrPalette.ChromeTop, PokrPalette.ChromeBottom)))
             .statusBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PokrLogo(height = 28.dp)
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(onClick = onAvatarClick)
-                .border(1.5.dp, PokrColors.OnChrome.copy(alpha = 0.45f), CircleShape)
-                .padding(2.dp),
-        ) {
-            PlayerAvatar(avatarId = avatarId, avatarUrl = avatarUrl, size = 36.dp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "More",
+                color = PokrColors.OnChrome,
+                fontFamily = PokrFonts.Display,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(PokrRadius.Button))
+                    .clickable(onClick = onMoreClick)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onAvatarClick)
+                    .border(1.5.dp, PokrColors.OnChrome.copy(alpha = 0.45f), CircleShape)
+                    .padding(2.dp),
+            ) {
+                PlayerAvatar(avatarId = avatarId, avatarUrl = avatarUrl, size = 36.dp)
+            }
         }
     }
 }
@@ -125,74 +144,143 @@ fun LobbyTopBar(
 fun LobbyBottomNav(
     selected: LobbyTab,
     onSelect: (LobbyTab) -> Unit,
-    onPlayClick: () -> Unit,
+    onProfile: () -> Unit,
     friendsBadge: Int = 0,
+    avatarId: Int = 0,
+    avatarUrl: String? = null,
+    signedIn: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val items = listOf(
         LobbyTab.Home to "Home",
-        LobbyTab.Play to "Play",
-        LobbyTab.Public to "Public",
+        LobbyTab.Games to "Games",
         LobbyTab.Contests to "Contests",
         LobbyTab.Friends to "Friends",
-        LobbyTab.Arcade to "Arcade",
-        LobbyTab.Offline to "Offline",
     )
+    val glass = LocalPokrUiTheme.current == PokrUiTheme.Glass
+    val arcade = LocalPokrUiTheme.current == PokrUiTheme.Arcade
+    val bar = if (glass) Color(0xCC1C1238) else Color.White
+    val activeColor = if (glass) Color.White else PokrColors.AccentInk
+    val idleColor = if (glass) Color(0xFFD6CCE8) else Color(0xFF6A5873)
     val navInset = maxOf(
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
         WindowInsets.mandatorySystemGestures.asPaddingValues().calculateBottomPadding(),
-        16.dp,
+        8.dp,
     )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(PokrColors.Sidebar)
-            .padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 10.dp + navInset),
+            .background(bar)
+            .border(
+                width = if (arcade) 3.dp else 1.dp,
+                color = if (arcade) PokrPalette.Ink else if (glass) Color.White.copy(alpha = 0.14f) else PokrColors.Line,
+            )
+            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp + navInset),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEach { (tab, label) ->
-            val active = selected == tab
-            val color = if (active) PokrColors.OnChrome else PokrColors.OnChrome.copy(alpha = 0.82f)
-            Column(
+            LobbyTabItem(
+                label = label,
+                active = selected == tab,
+                activeColor = activeColor,
+                idleColor = idleColor,
+                glass = glass,
+                badge = if (tab == LobbyTab.Friends) friendsBadge else 0,
+                onClick = { onSelect(tab) },
+                icon = { color, active -> LobbyNavIcon(tab = tab, active = active, color = color) },
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onProfile)
+                .padding(vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable {
-                        if (tab == LobbyTab.Play) onPlayClick() else onSelect(tab)
-                    }
-                    .padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .clip(CircleShape)
+                    .background(if (glass) Color.White.copy(alpha = 0.12f) else PokrColors.BrandSoft)
+                    .padding(2.dp),
             ) {
-                Box {
-                    LobbyNavIcon(tab = tab, active = active, color = color)
-                    if (tab == LobbyTab.Friends && friendsBadge > 0) {
-                        Text(
-                            text = if (friendsBadge > 9) "9+" else friendsBadge.toString(),
-                            color = PokrColors.Sidebar,
-                            fontFamily = PokrFonts.Display,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 8.sp,
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .clip(CircleShape)
-                                .background(PokrColors.Gold)
-                                .padding(horizontal = 4.dp, vertical = 1.dp),
-                        )
-                    }
+                if (signedIn) {
+                    PlayerAvatar(avatarId = avatarId, avatarUrl = avatarUrl, size = 26.dp)
+                } else {
+                    LobbyNavIcon(tab = LobbyTab.Friends, active = false, color = idleColor)
                 }
+            }
+            Text(
+                text = if (signedIn) "Profile" else "Sign in",
+                color = idleColor,
+                fontFamily = PokrFonts.Display,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowScope.LobbyTabItem(
+    label: String,
+    active: Boolean,
+    activeColor: Color,
+    idleColor: Color,
+    glass: Boolean,
+    badge: Int,
+    onClick: () -> Unit,
+    icon: @Composable (Color, Boolean) -> Unit,
+) {
+    val color = if (active) activeColor else idleColor
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(
+                    if (active) {
+                        if (glass) Color.White.copy(alpha = 0.16f) else PokrColors.BrandSoft
+                    } else {
+                        Color.Transparent
+                    },
+                )
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            icon(color, active)
+            if (badge > 0) {
                 Text(
-                    text = label.uppercase(),
-                    color = color,
+                    text = if (badge > 9) "9+" else badge.toString(),
+                    color = Color.White,
                     fontFamily = PokrFonts.Display,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
-                    fontSize = 8.sp,
-                    letterSpacing = 0.2.sp,
-                    maxLines = 1,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .clip(CircleShape)
+                        .background(PokrColors.Notify)
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
                 )
             }
         }
+        Text(
+            text = label,
+            color = color,
+            fontFamily = PokrFonts.Display,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = 12.sp,
+            maxLines = 1,
+        )
     }
 }
 
@@ -305,7 +393,7 @@ private fun LobbyNavIcon(tab: LobbyTab, active: Boolean, color: Color) {
                 }
                 drawPath(body, color, style = stroke)
             }
-            LobbyTab.Arcade -> {
+            LobbyTab.Games -> {
                 drawRoundRect(
                     color = color,
                     topLeft = androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.18f),
@@ -356,15 +444,15 @@ fun LobbyPageHeader(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = title,
-            color = PokrColors.Sidebar,
+            color = if (LocalPokrUiTheme.current == PokrUiTheme.Glass) Color.White else PokrColors.AccentInk,
             fontFamily = PokrFonts.Display,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 28.sp,
-            lineHeight = 32.sp,
+            fontWeight = FontWeight.Bold,
+            fontSize = 30.sp,
+            lineHeight = 36.sp,
         )
         Text(
             text = subtitle,
-            color = PokrColors.InkStrongMuted,
+            color = if (LocalPokrUiTheme.current == PokrUiTheme.Glass) Color(0xFFD6CCE8) else PokrColors.TextMuted,
             fontSize = 15.sp,
             lineHeight = 22.sp,
         )
@@ -446,6 +534,105 @@ fun SignInGate(
                 text = "Sign in",
                 onClick = onGoHome,
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+fun LobbyMoreSheet(
+    signedIn: Boolean,
+    onClose: () -> Unit,
+    onHost: () -> Unit,
+    onJoin: () -> Unit,
+    onPublic: () -> Unit,
+    onOffline: () -> Unit,
+    onAnalysis: () -> Unit,
+    onLearn: () -> Unit,
+    onSignOut: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.45f))
+            .clickable(onClick = onClose),
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(PokrColors.LobbyPanel)
+                .clickable(onClick = {})
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(PokrColors.LineStrong.copy(alpha = 0.45f)),
+            )
+            Text(
+                text = "More",
+                color = PokrColors.AccentInk,
+                fontFamily = PokrFonts.Display,
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+            MoreRow("Host a table", badge = "NEW", onClick = onHost)
+            MoreRow("Join with a code", onClick = onJoin)
+            MoreRow("Public tables", onClick = onPublic)
+            MoreRow("Offline arena", onClick = onOffline)
+            MoreRow("Analysis", onClick = onAnalysis)
+            MoreRow("Learn poker", onClick = onLearn)
+            if (signedIn) {
+                MoreRow("Sign out", danger = true, onClick = onSignOut)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun MoreRow(
+    label: String,
+    onClick: () -> Unit,
+    badge: String? = null,
+    danger: Boolean = false,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(PokrRadius.Md))
+            .background(PokrColors.LobbyCard)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = label,
+            color = if (danger) PokrColors.Danger else PokrColors.AccentInk,
+            fontFamily = PokrFonts.Display,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
+        )
+        if (badge != null) {
+            Text(
+                text = badge,
+                color = Color.White,
+                fontFamily = PokrFonts.Display,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(PokrColors.Notify)
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
             )
         }
     }

@@ -24,6 +24,8 @@
     "@nestjs/typeorm": "^11.0.0",
     "@nestjs/websockets": "^11.0.12",
     "@poker/courtpiece-engine": "*",
+    "@poker/gadha-engine": "*",
+    "@poker/teenpatti-engine": "*",
     "@poker/db": "*",
     "@poker/engine": "*",
     "@poker/ludo-engine": "*",

@@ -4,7 +4,8 @@ export type NewFeatureId =
   | 'profile-theme'
   | 'solo-bot-groups'
   | 'host-bot-groups'
-  | 'friends-link-invite';
+  | 'friends-link-invite'
+  | 'learn';
 
 /** Bump to badge every feature again for a new release. */
 const NEW_FEATURES_VERSION = 1;

@@ -16,6 +16,10 @@ function AnalysisHome() {
     if (searchParams.get('coach') === '1') params.set('coach', '1');
     const since = searchParams.get('since');
     if (since) params.set('since', since);
+    const hand = searchParams.get('hand');
+    if (hand) params.set('hand', hand);
+    const vs = searchParams.get('vs');
+    if (vs) params.set('vs', vs);
     const qs = params.toString();
     router.replace(`/analysis/${encodeURIComponent(tableId)}${qs ? `?${qs}` : ''}`);
   }, [router, searchParams, tableId]);

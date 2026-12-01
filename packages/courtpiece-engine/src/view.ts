@@ -1,6 +1,15 @@
 import { cardToString, type Card, type Suit } from './cards.js';
 import { legalCards, partnerOf, teamOf } from './rules.js';
-import type { CourtpieceState, MatchPhase, RulesVariant, TeamId } from './types.js';
+import type {
+  BotDifficulty,
+  CourtpieceState,
+  DealRecord,
+  MatchLength,
+  MatchPhase,
+  RulesVariant,
+  SeatMatchStats,
+  TeamId,
+} from './types.js';
 
 export interface PublicSeatView {
   seat: number;
@@ -12,6 +21,7 @@ export interface PublicSeatView {
   cardCount: number;
   tricksThisHand: number;
   team: TeamId;
+  botDifficulty?: BotDifficulty;
 }
 
 export interface PublicTrickPlayView {
@@ -43,6 +53,42 @@ export interface PublicCourtpieceView {
   actionSeq: number;
   version: number;
   turnTimeMs: number;
+  matchLength: MatchLength | null;
+  stakePerDeal: number;
+  stakesLive: boolean;
+  botDifficulty: BotDifficulty;
+  pile: number;
+  streakSeat: number | null;
+  streakCount: number;
+  lastTrick: { plays: PublicTrickPlayView[]; winner: number; collected: number } | null;
+  deals: PublicDealView[];
+  courts: [number, number];
+  stats: SeatMatchStats[];
+}
+
+/** Deal summary for the scoreboard (trick-by-trick logs stay server-side for replays). */
+export interface PublicDealView {
+  handNumber: number;
+  callerSeat: number | null;
+  trump: Suit | null;
+  tricks: [number, number];
+  winningTeam: TeamId;
+  court: boolean;
+  handsAwarded: number;
+  stakeMultiplier: number;
+}
+
+export function toPublicDeal(d: DealRecord): PublicDealView {
+  return {
+    handNumber: d.handNumber,
+    callerSeat: d.callerSeat,
+    trump: d.trump,
+    tricks: [d.tricks[0], d.tricks[1]],
+    winningTeam: d.winningTeam,
+    court: d.court,
+    handsAwarded: d.handsAwarded,
+    stakeMultiplier: d.stakeMultiplier,
+  };
 }
 
 export interface PrivateCourtpieceView {
@@ -68,6 +114,7 @@ export function toPublicView(state: CourtpieceState): PublicCourtpieceView {
       cardCount: s.hand.length,
       tricksThisHand: s.tricksThisHand,
       team: teamOf(s.seat),
+      ...(s.isBot && s.botDifficulty ? { botDifficulty: s.botDifficulty } : {}),
     })),
     dealer: state.dealer,
     hakem: state.hakem,
@@ -93,6 +140,23 @@ export function toPublicView(state: CourtpieceState): PublicCourtpieceView {
     actionSeq: state.actionSeq,
     version: state.version,
     turnTimeMs: state.config.turnTimeMs,
+    matchLength: state.config.matchLength,
+    stakePerDeal: state.config.stakePerDeal,
+    stakesLive: state.stakesLive,
+    botDifficulty: state.config.botDifficulty,
+    pile: state.pile,
+    streakSeat: state.streakSeat,
+    streakCount: state.streakCount,
+    lastTrick: state.lastTrick
+      ? {
+          plays: state.lastTrick.plays.map((p) => ({ seat: p.seat, card: cardToString(p.card) })),
+          winner: state.lastTrick.winner,
+          collected: state.lastTrick.collected,
+        }
+      : null,
+    deals: state.deals.map(toPublicDeal),
+    courts: [state.courts[0], state.courts[1]],
+    stats: state.stats.map((x) => ({ ...x })),
   };
 }
 

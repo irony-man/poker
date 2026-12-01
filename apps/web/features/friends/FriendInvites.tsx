@@ -68,13 +68,13 @@ export function FriendInvites({
         {incoming.length === 0 ? (
           <p className="mt-2 text-sm text-muted">No friend requests</p>
         ) : (
-          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+          <ul className="mt-2 divide-y divide-line">
             {incoming.map((req) => {
               const handle = req.from.username ?? req.from.name;
               return (
                 <li
                   key={req.id}
-                  className="surface-row flex flex-wrap items-center gap-2 bg-page/50"
+                  className="flex flex-wrap items-center gap-2 border-b border-line py-2.5"
                 >
                   <Link
                     href={publicProfileHref(handle)}
@@ -125,7 +125,7 @@ export function FriendInvites({
         {challenges.length === 0 ? (
           <p className="mt-2 text-sm text-muted">No invites</p>
         ) : (
-          <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+          <ul className="mt-2 divide-y divide-line">
             {challenges.map((c) => {
               const actionBusy = busy === `join-${c.id}` || busy === `decline-${c.id}`;
               const handle = c.challenger.username ?? c.challenger.name;
@@ -135,7 +135,7 @@ export function FriendInvites({
               return (
                 <li
                   key={c.id}
-                  className="flex items-center gap-2 rounded-xl border border-sidebar/15 bg-gradient-to-b from-mushroom/70 to-mushroom/40 px-3 py-2.5"
+                  className="flex items-center gap-2 border-b border-line py-2.5"
                 >
                   <Link
                     href={publicProfileHref(handle)}
@@ -194,13 +194,13 @@ export function FriendInvites({
           {!hasOutgoing ? (
             <p className="mt-2 text-sm text-muted">Nothing waiting</p>
           ) : (
-            <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+            <ul className="mt-2 divide-y divide-line">
               {outgoing.map((req) => {
                 const handle = req.to.username ?? req.to.name;
                 return (
                   <li
                     key={req.id}
-                    className="surface-row flex flex-wrap items-center gap-2 bg-page/50"
+                    className="flex flex-wrap items-center gap-2 border-b border-line py-2.5"
                   >
                     <Link
                       href={publicProfileHref(handle)}
@@ -246,7 +246,7 @@ export function FriendInvites({
                 return (
                   <li
                     key={c.id}
-                    className="flex items-center gap-2 rounded-xl border border-sidebar/15 bg-page/40 px-3 py-2.5"
+                    className="flex items-center gap-2 border-b border-line py-2.5"
                   >
                     <Link
                       href={publicProfileHref(handle)}

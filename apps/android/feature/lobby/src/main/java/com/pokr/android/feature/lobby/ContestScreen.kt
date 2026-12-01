@@ -1,24 +1,35 @@
 package com.pokr.android.feature.lobby
 
+import android.content.Intent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,6 +41,14 @@ import com.pokr.android.core.designsystem.PokrPrimaryButton
 import com.pokr.android.core.designsystem.HudPanel
 import com.pokr.android.core.designsystem.LockPortraitOrientation
 import com.pokr.android.core.designsystem.StatusChip
+import com.pokr.android.core.model.ContestHandSummaryDto
+import com.pokr.android.core.model.formatHandWhen
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
 
 @Composable
 fun ContestScreen(
@@ -42,12 +61,17 @@ fun ContestScreen(
     val state by viewModel.uiState.collectAsState()
     val contest = state.contest
     val userId = state.userId
+    val context = LocalContext.current
+    var confirmRematch by remember { mutableStateOf(false) }
 
     LaunchedEffect(contest, userId) {
         val tableId = viewModel.assignedTableId()
         if (tableId != null && contest?.status == "running") {
             onOpenTable(tableId)
         }
+    }
+    LaunchedEffect(contest?.id, contest?.status) {
+        if (contest?.status == "completed") viewModel.loadHands()
     }
 
     Column(
@@ -226,10 +250,13 @@ fun ContestScreen(
                     Text("STANDINGS", color = PokrColors.InkStrongMuted, fontWeight = FontWeight.Bold)
                     contest.placements.sortedBy { it.place }.forEach { p ->
                         val prize = p.prizeWhuffies ?: 0
-                        val prizeLabel = when {
-                            prize == 1 -> "  +1 Whuffie"
-                            prize > 1 -> "  +$prize Whuffies"
-                            else -> ""
+                        val chips = p.prizeChips ?: 0
+                        val prizeLabel = buildString {
+                            if (chips > 0) append("  +$chips chips")
+                            when {
+                                prize == 1 -> append("  +1 Whuffie")
+                                prize > 1 -> append("  +$prize Whuffies")
+                            }
                         }
                         Text(
                             "#${p.place}  ${p.name}$prizeLabel",
@@ -241,6 +268,187 @@ fun ContestScreen(
             }
         }
 
+        if (contest.status == "completed") {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PokrGhostButton(
+                    text = "Share",
+                    onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, contest.name)
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "${contest.name}\nCode ${contest.inviteCode}",
+                            )
+                        }
+                        context.startActivity(Intent.createChooser(send, "Share contest"))
+                    },
+                )
+                if (state.canRematch()) {
+                    PokrPrimaryButton(
+                        text = "Rematch",
+                        onClick = { confirmRematch = true },
+                        enabled = !state.busy,
+                    )
+                }
+            }
+            state.rematchNote?.let {
+                Text(it, color = PokrColors.Positive, fontSize = 14.sp)
+            }
+            val series = remember(state.hands) { chipSeries(state.hands) }
+            if (series.size >= 2) {
+                HudPanel(modifier = Modifier.fillMaxWidth(), chrome = PokrChrome.Lobby) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Chip line", color = PokrColors.InkStrong, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        ChipLine(series)
+                    }
+                }
+            }
+            HudPanel(modifier = Modifier.fillMaxWidth(), chrome = PokrChrome.Lobby) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Hands", color = PokrColors.InkStrongMuted, fontWeight = FontWeight.Bold)
+                    when {
+                        state.handsLoading && state.hands.isEmpty() -> Text(
+                            "Loading hands…",
+                            color = PokrColors.InkStrongMuted,
+                            fontSize = 14.sp,
+                        )
+                        state.handsError != null && state.hands.isEmpty() -> Text(
+                            state.handsError ?: "",
+                            color = PokrColors.Danger,
+                            fontSize = 14.sp,
+                        )
+                        state.hands.isEmpty() -> Text(
+                            "No hands saved for this contest.",
+                            color = PokrColors.InkStrongMuted,
+                            fontSize = 14.sp,
+                        )
+                        else -> state.hands.sortedBy { it.handNumber }.forEach { hand ->
+                            val winner = hand.winners.firstOrNull()
+                            val whenText = formatHandWhen(hand.startedAt ?: hand.endedAt ?: 0L)
+                            Text(
+                                text = buildString {
+                                    append("Hand ${hand.handNumber}")
+                                    if (winner != null) {
+                                        append(" · ${winner.name}")
+                                        winner.handName?.let { append(" · $it") }
+                                        if (winner.amount > 0) append(" · ${winner.amount}")
+                                    }
+                                    if (whenText.isNotBlank()) append(" · $whenText")
+                                },
+                                color = PokrColors.InkStrong,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (confirmRematch) {
+            AlertDialog(
+                onDismissRequest = { confirmRematch = false },
+                title = { Text("Rematch") },
+                text = { Text("Start a new contest with the same buy-in and format?") },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            confirmRematch = false
+                            viewModel.rematch()
+                        },
+                    ) { Text("Start rematch") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmRematch = false }) { Text("Cancel") }
+                },
+            )
+        }
+
         state.error?.let { StatusChip(text = it, accent = PokrColors.Danger) }
+    }
+}
+
+private data class StackPoint(val userId: String, val name: String, val stack: Int)
+
+private data class HandStacks(val handNumber: Int, val players: List<StackPoint>)
+
+private fun chipSeries(hands: List<ContestHandSummaryDto>): List<HandStacks> {
+    val series = mutableListOf<HandStacks>()
+    for (hand in hands.sortedBy { it.handNumber }) {
+        val root = hand.resultJson.asObject() ?: continue
+        val players = root["players"] as? JsonArray ?: continue
+        val points = players.mapNotNull { el ->
+            try {
+                val rec = el as? JsonObject ?: return@mapNotNull null
+                val id = (rec["userId"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                val stackEl = rec["stack"] as? JsonPrimitive ?: return@mapNotNull null
+                if (stackEl.isString) return@mapNotNull null
+                val stack = stackEl.intOrNull
+                    ?: stackEl.content.toDoubleOrNull()?.takeIf { it % 1.0 == 0.0 }?.toInt()
+                    ?: return@mapNotNull null
+                val name = (rec["name"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() } ?: "Player"
+                StackPoint(id, name, stack)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (points.isNotEmpty()) series += HandStacks(hand.handNumber, points)
+    }
+    return series
+}
+
+private fun kotlinx.serialization.json.JsonElement?.asObject(): JsonObject? {
+    return when (this) {
+        is JsonObject -> this
+        is JsonPrimitive -> {
+            val text = contentOrNull ?: return null
+            runCatching { com.pokr.android.core.network.PokrJson.parseToJsonElement(text).jsonObject }.getOrNull()
+        }
+        else -> null
+    }
+}
+
+@Composable
+private fun ChipLine(series: List<HandStacks>) {
+    val palette = listOf(
+        PokrColors.Sidebar,
+        PokrColors.Positive,
+        PokrColors.Danger,
+        PokrColors.Brass,
+        PokrColors.Patina,
+    )
+    val ids = series.flatMap { row -> row.players.map { it.userId to it.name } }.distinctBy { it.first }
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(140.dp),
+    ) {
+        val values = series.flatMap { row -> row.players.map { it.stack } }
+        val min = values.minOrNull() ?: 0
+        val max = values.maxOrNull() ?: 1
+        val span = (max - min).coerceAtLeast(1).toFloat()
+        val pad = 12.dp.toPx()
+        fun x(index: Int): Float {
+            if (series.size <= 1) return size.width / 2f
+            return pad + index * (size.width - pad * 2f) / (series.size - 1)
+        }
+        fun y(stack: Int): Float = pad + (max - stack) / span * (size.height - pad * 2f)
+        ids.forEachIndexed { colorIndex, (id, _) ->
+            val color = palette[colorIndex % palette.size]
+            val points = series.mapIndexedNotNull { index, row ->
+                row.players.find { it.userId == id }?.let { Offset(x(index), y(it.stack)) }
+            }
+            for (i in 0 until points.lastIndex) {
+                drawLine(color, points[i], points[i + 1], strokeWidth = 4f, cap = StrokeCap.Round)
+            }
+        }
+    }
+    ids.forEachIndexed { index, (_, name) ->
+        Text(
+            name,
+            color = palette[index % palette.size],
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }

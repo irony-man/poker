@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.pokr.android.core.datastore.SessionPreferences
 import com.pokr.android.core.model.ClientMessage
+import com.pokr.android.core.model.ContestHandSummaryDto
 import com.pokr.android.core.model.ContestView
+import com.pokr.android.core.model.CreateContestRequest
 import com.pokr.android.core.model.FriendGroupView
 import com.pokr.android.core.model.FriendProfile
 import com.pokr.android.core.model.InviteFriendsBody
@@ -14,6 +16,7 @@ import com.pokr.android.core.model.ServerMessage
 import com.pokr.android.core.network.PokrApi
 import com.pokr.android.core.network.PokerWebSocketClient
 import com.pokr.android.core.network.SessionTokenHolder
+import com.pokr.android.core.network.apiErrorMessage
 import com.pokr.android.core.network.SocialRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -32,6 +35,10 @@ data class ContestUiState(
     val inviteFriendIds: List<String> = emptyList(),
     val busy: Boolean = false,
     val error: String? = null,
+    val hands: List<ContestHandSummaryDto> = emptyList(),
+    val handsLoading: Boolean = false,
+    val handsError: String? = null,
+    val rematchNote: String? = null,
 )
 
 @HiltViewModel
@@ -181,6 +188,59 @@ class ContestViewModel @Inject constructor(
         }
     }
 
+    private var handsRequested = false
+
+    fun loadHands() {
+        if (handsRequested || _uiState.value.handsLoading) return
+        handsRequested = true
+        viewModelScope.launch {
+            _uiState.update { it.copy(handsLoading = true, handsError = null) }
+            runCatching { api.getContestHands(contestId).hands }
+                .onSuccess { hands ->
+                    _uiState.update { it.copy(handsLoading = false, hands = hands) }
+                }
+                .onFailure { err ->
+                    handsRequested = false
+                    _uiState.update {
+                        it.copy(handsLoading = false, handsError = err.apiErrorMessage("Couldn't load hands"))
+                    }
+                }
+        }
+    }
+
+    fun rematch() {
+        val state = _uiState.value
+        val contest = state.contest ?: return
+        val userId = state.userId ?: return
+        if (!state.canRematch()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(busy = true, error = null, rematchNote = null) }
+            runCatching {
+                api.createContest(
+                    CreateContestRequest(
+                        userId = userId,
+                        name = contest.name.take(64).ifBlank { "Contest" },
+                        mode = contest.mode,
+                        fieldSize = contest.fieldSize,
+                        startingStack = contest.startingStack,
+                        smallBlind = contest.smallBlind,
+                        bigBlind = contest.bigBlind,
+                        turnTimeMs = contest.turnTimeMs,
+                        isPrivate = contest.isPrivate,
+                        handLimit = if (contest.mode == "rounds") contest.handLimit else null,
+                        entryFee = contest.entryFee,
+                    ),
+                ).contest
+            }.onSuccess { created ->
+                _uiState.update {
+                    it.copy(busy = false, rematchNote = "Rematch ready. Code ${created.inviteCode}")
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(busy = false, error = err.apiErrorMessage("Rematch failed")) }
+            }
+        }
+    }
+
     fun assignedTableId(): String? {
         val state = _uiState.value
         val userId = state.userId ?: return null
@@ -194,4 +254,20 @@ class ContestViewModel @Inject constructor(
         }
         super.onCleared()
     }
+}
+
+/** Rematch needs a signed-in host, a known mode, and a buy-in that matches the starting stack. */
+fun ContestUiState.canRematch(): Boolean {
+    val contest = contest ?: return false
+    val id = userId ?: return false
+    if (id.isBlank() || contest.status != "completed") return false
+    if (contest.mode != "rounds" && contest.mode != "chips") return false
+    if (contest.fieldSize !in 2..9) return false
+    if (contest.entryFee <= 0 || contest.entryFee != contest.startingStack) return false
+    if (contest.smallBlind <= 0 || contest.bigBlind <= 0 || contest.turnTimeMs <= 0) return false
+    if (contest.mode == "rounds") {
+        val limit = contest.handLimit
+        if (limit != null && limit !in 5..100) return false
+    }
+    return true
 }

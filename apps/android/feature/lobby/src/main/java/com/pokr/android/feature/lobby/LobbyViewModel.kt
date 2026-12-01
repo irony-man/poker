@@ -7,6 +7,8 @@ import com.pokr.android.core.model.ContestView
 import com.pokr.android.core.model.CreateContestRequest
 import com.pokr.android.core.model.CreateLudoRequest
 import com.pokr.android.core.model.CreateCourtpieceRequest
+import com.pokr.android.core.model.CreateGadhaRequest
+import com.pokr.android.core.model.CreateTeenpattiRequest
 import com.pokr.android.core.model.CreateMemoryRequest
 import com.pokr.android.core.model.CreateSnakesRequest
 import com.pokr.android.core.model.CreateTableRequest
@@ -67,9 +69,12 @@ data class LobbyUiState(
     val memoryBotCount: Int = 0,
     val memoryGridSize: Int = 16,
     val memoryRoomCode: String = "",
-    val courtpieceRules: String = "classic",
+    val courtpieceRules: String = "single_sir",
     val courtpieceBotCount: Int = 0,
     val courtpieceRoomCode: String = "",
+    val gadhaBotCount: Int = 3,
+    val teenpattiBotCount: Int = 2,
+    val teenpattiBoot: Int = 10,
     val inviteFriendIds: List<String> = emptyList(),
     val friends: List<FriendProfile> = emptyList(),
     val groups: List<FriendGroupView> = emptyList(),
@@ -469,6 +474,8 @@ class LobbyViewModel @Inject constructor(
         onSnakes: ((snakesId: String, invite: String) -> Unit)? = null,
         onMemory: ((memoryId: String, invite: String) -> Unit)? = null,
         onCourtpiece: ((courtpieceId: String, invite: String) -> Unit)? = null,
+        onGadha: ((gadhaId: String, invite: String) -> Unit)? = null,
+        onTeenpatti: ((teenpattiId: String, invite: String) -> Unit)? = null,
     ) {
         viewModelScope.launch {
             _uiState.update { it.copy(busy = true, error = null) }
@@ -519,6 +526,20 @@ class LobbyViewModel @Inject constructor(
                         )
                     }
                 }
+                if (onGadha != null) {
+                    val gadha = runCatching { api.resolveGadhaInvite(code) }.getOrNull()
+                    val gadhaId = gadha?.resolvedId().orEmpty()
+                    if (gadhaId.isNotBlank()) {
+                        return@runCatching JoinTarget.Gadha(gadhaId, gadha!!.resolvedInvite().ifBlank { code })
+                    }
+                }
+                if (onTeenpatti != null) {
+                    val teen = runCatching { api.resolveTeenpattiInvite(code) }.getOrNull()
+                    val teenId = teen?.resolvedId().orEmpty()
+                    if (teenId.isNotBlank()) {
+                        return@runCatching JoinTarget.Teenpatti(teenId, teen!!.resolvedInvite().ifBlank { code })
+                    }
+                }
                 error("Invite not found")
             }.onSuccess { target ->
                 _uiState.update { it.copy(busy = false) }
@@ -529,6 +550,8 @@ class LobbyViewModel @Inject constructor(
                     is JoinTarget.Snakes -> onSnakes?.invoke(target.snakesId, target.invite)
                     is JoinTarget.Memory -> onMemory?.invoke(target.memoryId, target.invite)
                     is JoinTarget.Courtpiece -> onCourtpiece?.invoke(target.courtpieceId, target.invite)
+                    is JoinTarget.Gadha -> onGadha?.invoke(target.gadhaId, target.invite)
+                    is JoinTarget.Teenpatti -> onTeenpatti?.invoke(target.teenpattiId, target.invite)
                 }
             }.onFailure { err ->
                 _uiState.update { it.copy(busy = false, error = err.apiErrorMessage("Join failed")) }
@@ -662,6 +685,62 @@ class LobbyViewModel @Inject constructor(
         }
     }
 
+    fun onGadhaBotCountChange(count: Int) = _uiState.update { it.copy(gadhaBotCount = count.coerceIn(0, 3)) }
+
+    fun onTeenpattiBotCountChange(count: Int) = _uiState.update { it.copy(teenpattiBotCount = count.coerceIn(0, 5)) }
+
+    fun onTeenpattiBootChange(boot: Int) = _uiState.update { it.copy(teenpattiBoot = boot) }
+
+    fun hostGadha(onSuccess: (gadhaId: String, invite: String) -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busy = true, error = null) }
+            runCatching {
+                val state = _uiState.value
+                val session = requireSession()
+                val created = api.createGadha(
+                    CreateGadhaRequest(
+                        name = "${session.name}'s Gadha Ladan",
+                        botCount = state.gadhaBotCount.coerceIn(0, 3),
+                        botLevel = "mixed",
+                    ),
+                )
+                val id = created.resolvedId()
+                if (id.isBlank()) error("Could not create Gadha Ladan table")
+                id to created.resolvedInvite()
+            }.onSuccess { (id, invite) ->
+                _uiState.update { it.copy(busy = false) }
+                onSuccess(id, invite)
+            }.onFailure { err ->
+                _uiState.update { it.copy(busy = false, error = err.apiErrorMessage("Host failed")) }
+            }
+        }
+    }
+
+    fun hostTeenpatti(onSuccess: (teenpattiId: String, invite: String) -> Unit) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(busy = true, error = null) }
+            runCatching {
+                val state = _uiState.value
+                val session = requireSession()
+                val created = api.createTeenpatti(
+                    CreateTeenpattiRequest(
+                        name = "${session.name}'s Teen Patti",
+                        boot = state.teenpattiBoot,
+                        botCount = state.teenpattiBotCount.coerceIn(0, 5),
+                    ),
+                )
+                val id = created.resolvedId()
+                if (id.isBlank()) error("Could not create Teen Patti table")
+                id to created.resolvedInvite()
+            }.onSuccess { (id, invite) ->
+                _uiState.update { it.copy(busy = false) }
+                onSuccess(id, invite)
+            }.onFailure { err ->
+                _uiState.update { it.copy(busy = false, error = err.apiErrorMessage("Host failed")) }
+            }
+        }
+    }
+
     private sealed class JoinTarget {
         data class Table(val tableId: String, val invite: String) : JoinTarget()
         data class Contest(val contestId: String) : JoinTarget()
@@ -669,6 +748,8 @@ class LobbyViewModel @Inject constructor(
         data class Snakes(val snakesId: String, val invite: String) : JoinTarget()
         data class Memory(val memoryId: String, val invite: String) : JoinTarget()
         data class Courtpiece(val courtpieceId: String, val invite: String) : JoinTarget()
+        data class Gadha(val gadhaId: String, val invite: String) : JoinTarget()
+        data class Teenpatti(val teenpattiId: String, val invite: String) : JoinTarget()
     }
 
     fun offline(onNavigate: (seats: Int, bots: Int, name: String) -> Unit) {

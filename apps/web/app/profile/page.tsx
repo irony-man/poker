@@ -1,10 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccountRecoveryCard } from '@/components/AccountRecoveryCard';
-import { AvatarPicker, PlayerAvatar } from '@/components/PlayerAvatar';
+import { AvatarPicker } from '@/components/PlayerAvatar';
+import { AccountHeader } from '@/features/account/AccountHeader';
+import { AccountOverview } from '@/features/account/AccountOverview';
 import { FriendsPanel } from '@/components/FriendsPanel';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
@@ -76,7 +77,6 @@ import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { markFeatureSeen } from '@/lib/newFeatures';
 import { useNewFeature } from '@/lib/useNewFeature';
-import { cn } from '@/lib/cn';
 
 type ProfileTab =
   | 'overview'
@@ -107,15 +107,15 @@ function SettingsSection({
   children: ReactNode;
 }) {
   return (
-    <div className="mt-7 border-t border-sidebar/10 pt-7">
+    <section className="rounded-2xl border border-line bg-panel p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h3 className="font-heading-section">{title}</h3>
+          <h3 className="font-display text-base font-bold text-primary">{title}</h3>
           <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted">{description}</p>
         </div>
         {saving ? (
           <p
-            className="inline-flex items-center gap-1.5 rounded-full bg-sidebar/[0.06] px-2.5 py-1 text-xs font-medium text-muted"
+            className="inline-flex items-center gap-1.5 rounded-full bg-raised px-2.5 py-1 text-xs font-medium text-muted"
             role="status"
           >
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sidebar/60" aria-hidden />
@@ -124,7 +124,7 @@ function SettingsSection({
         ) : null}
       </div>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -343,6 +343,17 @@ function ProfilePageInner() {
       })
       .sort((a, b) => b.playedAt - a.playedAt);
   }, [contests, profile]);
+
+  const contestStats = useMemo(() => {
+    const places = contestHistory
+      .map((row) => row.place)
+      .filter((place): place is number => place != null);
+    return {
+      played: contestHistory.length,
+      best: places.length > 0 ? Math.min(...places) : null,
+      whuffies: contestHistory.reduce((sum, row) => sum + row.prizeWhuffies, 0),
+    };
+  }, [contestHistory]);
 
   const openAvatarEditor = () => {
     if (!profile) return;
@@ -631,231 +642,109 @@ function ProfilePageInner() {
 
       {profile ? (
         <div className="flex w-full flex-col gap-5 sm:gap-6">
-          <section className={cn('surface-card overflow-hidden border-sidebar/12 p-0 shadow-[0_14px_36px_rgb(29_4_50_/_0.08)]')}>
-            <div className="flex flex-col gap-6 p-5 sm:p-7 md:flex-row md:items-start md:gap-8">
-              <div className="flex shrink-0 flex-col items-center md:items-start">
-                <button
-                  type="button"
-                  onClick={openAvatarEditor}
-                  className="group relative rounded-full bg-white p-1 shadow-[0_0_0_1px_rgb(29_4_50_/_0.08)] outline-none transition focus-visible:ring-2 focus-visible:ring-sidebar/40 focus-visible:ring-offset-2"
-                  aria-label="Edit avatar"
-                >
-                  <PlayerAvatar
-                    avatarId={profile.avatarId}
-                    avatarUrl={profile.avatarUrl}
-                    userId={profile.id}
-                    size={128}
-                    title={profile.username}
-                    className="ring-1 ring-sidebar/10"
+          <AccountHeader
+            profile={profile}
+            joined={joined}
+            friendCount={friendCount}
+            onEdit={openAvatarEditor}
+            onFriends={() => selectTab('friends')}
+            onWallet={(currency) => selectTab('wallet', currency)}
+            editor={
+              editingAvatar ? (
+                <div className="rounded-2xl border border-line bg-panel p-4">
+                  <AvatarPicker
+                    value={draftAvatarId}
+                    onChange={setDraftAvatarId}
+                    onUpload={(file) => void uploadAvatar(file)}
+                    uploading={savingAvatar}
                   />
-                  <span
-                    className="pointer-events-none absolute inset-1 flex items-center justify-center rounded-full bg-sidebar/70 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                    aria-hidden
-                  >
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-on-chrome">
-                      <svg
-                        className="h-4 w-4 shrink-0"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        aria-hidden
-                      >
-                        <path
-                          d="M11.5 2.5a1.4 1.4 0 0 1 2 2L5.75 12.25 2.5 13l.75-3.25L11.5 2.5Z"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      Edit
-                    </span>
-                  </span>
-                </button>
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <div className="min-w-0">
-                  <h2 className="truncate font-display text-3xl font-bold tracking-tight text-sidebar sm:text-[2rem]">
-                    {profile.username}
-                  </h2>
-                  <p className="mt-2.5 flex flex-wrap items-center gap-x-10 gap-y-1">
-                    <button
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button
                       type="button"
-                      onClick={() => selectTab('wallet', 'chips')}
-                      className="rounded-md outline-none transition hover:opacity-80 focus-visible:ring-2 focus-visible:ring-sidebar/40"
-                      aria-label="View chip history"
-                      title="View chip history"
+                      onClick={() => void saveAvatar()}
+                      disabled={savingAvatar}
+                      className="text-xs"
                     >
-                      <MoneyAmount
-                        amount={profile.chipBalance}
-                        showChips
-                        className="font-display text-xl font-bold tracking-tight text-sidebar sm:text-2xl"
-                      />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => selectTab('wallet', 'whuffies')}
-                      className="rounded-md outline-none transition hover:opacity-80 focus-visible:ring-2 focus-visible:ring-sidebar/40"
-                      aria-label="View Whuffie history"
-                      title="View Whuffie history"
-                    >
-                      <MoneyAmount
-                        amount={profile.whuffieBalance}
-                        showWhuffies
-                        className="font-display text-lg font-semibold tracking-tight text-sidebar/80 sm:text-xl"
-                      />
-                    </button>
-                  </p>
-                  <p className="mt-3 font-prose-muted">
-                    {joined ? (
-                      <>
-                        Joined {joined}
-                        <span className="mx-1.5 text-sidebar/30" aria-hidden>
-                          ·
-                        </span>
-                      </>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => selectTab('friends')}
-                      className="link-sidebar"
-                    >
-                      {friendCount} {friendCount === 1 ? 'friend' : 'friends'}
-                    </button>
-                    <span className="mx-1.5 text-sidebar/30" aria-hidden>
-                      ·
-                    </span>
-                    <button type="button" onClick={() => selectTab('tables')} className="link-sidebar">
-                      {(profile.handsPlayed ?? 0).toLocaleString('en-US')} hands played
-                    </button>
-                  </p>
-                  <p className="mt-1 text-sm text-muted">Play money only · chips and Whuffies</p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button type="button" variant="ghost" onClick={openAvatarEditor}>
-                      Edit profile
+                      {savingAvatar ? 'Saving…' : 'Save avatar'}
                     </Button>
                     <Button
                       type="button"
                       variant="ghost"
                       onClick={() => {
-                        const url = `${window.location.origin}/u/${encodeURIComponent(profile.username)}`;
-                        void navigator.clipboard.writeText(url);
+                        setEditingAvatar(false);
+                        setDraftAvatarId(profile.avatarId);
                       }}
+                      className="text-xs"
+                      disabled={savingAvatar}
                     >
-                      Share profile
+                      Cancel
                     </Button>
                   </div>
                 </div>
+              ) : null
+            }
+          />
 
-                {editingAvatar ? (
-                  <div className="mt-5 rounded-xl border border-sidebar/12 bg-page/40 p-4">
-                    <AvatarPicker
-                      value={draftAvatarId}
-                      onChange={setDraftAvatarId}
-                      onUpload={(file) => void uploadAvatar(file)}
-                      uploading={savingAvatar}
-                    />
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        onClick={() => void saveAvatar()}
-                        disabled={savingAvatar}
-                        className="text-xs"
-                      >
-                        {savingAvatar ? 'Saving…' : 'Save avatar'}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => {
-                          setEditingAvatar(false);
-                          setDraftAvatarId(profile.avatarId);
-                        }}
-                        className="text-xs"
-                        disabled={savingAvatar}
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-
-            <Tabs
-              label="Profile sections"
-              variant="underline"
-              idPrefix="profile-tab"
-              selected={tab}
-              onSelect={selectTab}
-              className="px-5 sm:px-7"
-              options={[
-                { id: 'overview', label: 'Overview', panelId: 'profile-panel-overview' },
-                { id: 'tables', label: 'Tables', panelId: 'profile-panel-tables' },
-                { id: 'wallet', label: 'Wallet', panelId: 'profile-panel-wallet' },
-                { id: 'hands', label: 'Hands', panelId: 'profile-panel-hands' },
-                {
-                  id: 'theme',
-                  label: 'Theme',
-                  panelId: 'profile-panel-theme',
-                  badge: themeNew ? <NewBadge tone="light" /> : null,
-                },
-                { id: 'shortcuts', label: 'Shortcuts', panelId: 'profile-panel-shortcuts' },
-                { id: 'contests', label: 'Contests', panelId: 'profile-panel-contests' },
-                {
-                  id: 'friends',
-                  label: 'Friends',
-                  panelId: 'profile-panel-friends',
-                  badge:
-                    pendingCount > 0 ? (
-                      <PendingCountBadge count={pendingCount} tone="light" />
-                    ) : null,
-                },
-              ]}
-            />
-          </section>
+          <Tabs
+            label="Profile sections"
+            variant="underline"
+            idPrefix="profile-tab"
+            selected={tab}
+            onSelect={selectTab}
+            className="border-b border-line"
+            options={[
+              { id: 'overview', label: 'Overview', panelId: 'profile-panel-overview' },
+              { id: 'wallet', label: 'Wallet', panelId: 'profile-panel-wallet' },
+              { id: 'hands', label: 'Hands', panelId: 'profile-panel-hands' },
+              { id: 'tables', label: 'Tables', panelId: 'profile-panel-tables' },
+              {
+                id: 'theme',
+                label: 'Theme',
+                panelId: 'profile-panel-theme',
+                badge: themeNew ? <NewBadge tone="light" /> : null,
+              },
+              { id: 'shortcuts', label: 'Shortcuts', panelId: 'profile-panel-shortcuts' },
+              { id: 'contests', label: 'Contests', panelId: 'profile-panel-contests' },
+              {
+                id: 'friends',
+                label: 'Friends',
+                panelId: 'profile-panel-friends',
+                badge:
+                  pendingCount > 0 ? (
+                    <PendingCountBadge count={pendingCount} tone="light" />
+                  ) : null,
+              },
+            ]}
+          />
 
           {tab === 'overview' ? (
-            <>
-            <section
+            <div
               role="tabpanel"
               id="profile-panel-overview"
               aria-labelledby="profile-tab-overview"
-              className="surface-card-lg"
+              className="flex flex-col gap-5"
             >
-              <h3 className="font-heading-section">
-                Quick links
-              </h3>
-              <p className="mt-2 max-w-xl font-prose-muted">
-                Same bankroll for public, private, and contest tables — shown above.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-2.5">
-                <Link href="/play" className="btn-pill">
-                  Host a table
-                </Link>
-                <button type="button" onClick={() => selectTab('hands')} className="btn-pill">
-                  Hands map
-                </button>
-                <button type="button" onClick={() => selectTab('contests')} className="btn-pill">
-                  Contest history
-                </button>
-                <button type="button" onClick={() => selectTab('friends')} className="btn-pill">
-                  Find friends
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleSignOut()}
-                  disabled={signingOut}
-                  className="btn-pill border-danger/45 text-danger hover:border-danger hover:bg-danger hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40 disabled:hover:bg-transparent disabled:hover:text-danger sm:ml-auto"
-                >
-                  {signingOut ? 'Signing out…' : 'Sign out'}
-                </button>
-              </div>
-            </section>
-            {token ? (
-              <AccountRecoveryCard profile={profile} sessionToken={token} onProfile={setProfile} />
-            ) : null}
-            </>
+              {token ? (
+                <AccountOverview
+                  sessionToken={token}
+                  chipBalance={profile.chipBalance}
+                  handsPlayed={profile.handsPlayed ?? 0}
+                  look={draftUiTheme}
+                  tableColorId={draftTableColorId}
+                  shortcuts={draftKeyboardShortcuts}
+                  onOpen={(next) => selectTab(next)}
+                />
+              ) : null}
+              {token ? (
+                <AccountRecoveryCard
+                  profile={profile}
+                  sessionToken={token}
+                  onProfile={setProfile}
+                  onSignOut={() => void handleSignOut()}
+                  signingOut={signingOut}
+                />
+              ) : null}
+            </div>
           ) : tab === 'tables' ? (
             <section
               role="tabpanel"
@@ -872,10 +761,10 @@ function ProfilePageInner() {
               role="tabpanel"
               id="profile-panel-wallet"
               aria-labelledby="profile-tab-wallet"
-              className="surface-card-lg"
+              className="rounded-2xl border border-line bg-panel p-5 sm:p-6"
             >
-              <h3 className="font-heading-section">Wallet history</h3>
-              <p className="mt-1.5 max-w-xl font-prose-muted">
+              <h3 className="font-display text-lg font-bold text-primary">Wallet</h3>
+              <p className="mt-1 max-w-xl text-sm text-muted">
                 Every change to your chips and Whuffies, newest first.
               </p>
               <WalletTrail
@@ -894,36 +783,42 @@ function ProfilePageInner() {
               />
             </section>
           ) : tab === 'hands' ? (
-            <section
+            <div
               role="tabpanel"
               id="profile-panel-hands"
               aria-labelledby="profile-tab-hands"
-              className={cn('surface-card-lg overflow-hidden bg-transparent p-0')}
+              className="flex flex-col gap-3"
             >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted">
+                  {(profile.handsPlayed ?? 0).toLocaleString()} hands played
+                </p>
+                <Button href="/analysis" variant="ghost" size="sm">
+                  Open analysis
+                </Button>
+              </div>
               {token ? (
-                <HandsMap
-                  handsPlayed={profile.handsPlayed ?? 0}
-                  onSettings={() => selectTab('theme')}
-                  sessionToken={token}
-                  userId={profile.id}
-                  tableColorId={profile.tableColorId}
-                />
+                <div className="overflow-hidden rounded-2xl border border-line">
+                  <HandsMap
+                    handsPlayed={profile.handsPlayed ?? 0}
+                    onSettings={() => selectTab('theme')}
+                    sessionToken={token}
+                    userId={profile.id}
+                    tableColorId={profile.tableColorId}
+                  />
+                </div>
               ) : null}
-            </section>
+            </div>
           ) : tab === 'theme' ? (
-            <section
+            <div
               role="tabpanel"
               id="profile-panel-theme"
               aria-labelledby="profile-tab-theme"
-              className="surface-card-lg"
+              className="flex flex-col gap-5"
             >
-              <header>
-                <p className="font-kicker">Appearance</p>
-                <p className="mt-1.5 max-w-xl font-prose-muted">
-                  Tune colors, cards, and sound to your taste. Changes save as soon as you pick
-                  them.
-                </p>
-              </header>
+              <p className="max-w-xl text-sm text-muted">
+                Tune colors, cards, and sound to your taste. Changes save as soon as you pick them.
+              </p>
 
               {uiLooks.visible.length > 1 ? (
               <SettingsSection
@@ -1370,18 +1265,18 @@ function ProfilePageInner() {
                 }
               </ThemeRadioGroup>
               </SettingsSection>
-            </section>
+            </div>
           ) : tab === 'shortcuts' ? (
             <section
               role="tabpanel"
               id="profile-panel-shortcuts"
               aria-labelledby="profile-tab-shortcuts"
-              className="surface-card-lg"
+              className="rounded-2xl border border-line bg-panel p-5 sm:p-6"
             >
               <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
                 <div className="min-w-0">
-                  <h3 className="font-heading-section">Keyboard shortcuts</h3>
-                  <p className="mt-1.5 max-w-lg font-prose-muted">
+                  <h3 className="font-display text-lg font-bold text-primary">Keyboard shortcuts</h3>
+                  <p className="mt-1 max-w-lg text-sm text-muted">
                     Remap table hotkeys for actions, voice, chat, and more.
                   </p>
                 </div>
@@ -1403,32 +1298,58 @@ function ProfilePageInner() {
               role="tabpanel"
               id="profile-panel-contests"
               aria-labelledby="profile-tab-contests"
-              className="surface-card-lg"
+              className="flex flex-col gap-5"
             >
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                <div className="min-w-0">
-                  <h3 className="font-heading-section">
-                    Contest matches
-                  </h3>
-                  <p className="mt-1.5 font-prose-muted">
-                    Completed contests you played, with place and Whuffies earned.
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="rounded-2xl border border-line bg-panel p-4">
+                  <p className="text-sm font-medium text-muted">Contests played</p>
+                  <p className="mt-1 font-display text-3xl font-bold tabular-nums text-primary">
+                    {contestStats.played}
                   </p>
+                  <p className="mt-1 text-sm text-muted">
+                    Since{' '}
+                    {new Date(profile.createdAt).toLocaleDateString(undefined, {
+                      month: 'short',
+                      year: 'numeric',
+                    })}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-line bg-panel p-4">
+                  <p className="text-sm font-medium text-muted">Best finish</p>
+                  <p className="mt-1 font-display text-3xl font-bold tabular-nums text-primary">
+                    {contestStats.best == null ? '—' : `#${contestStats.best}`}
+                  </p>
+                  <p className="mt-1 text-sm text-muted">
+                    {contestStats.best == null ? 'No placement yet' : 'Lowest place so far'}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-line bg-panel p-4">
+                  <p className="text-sm font-medium text-muted">Whuffies from contests</p>
+                  <p className="mt-1 font-display text-3xl font-bold tabular-nums text-primary">
+                    {contestStats.whuffies > 0 ? `+${contestStats.whuffies.toLocaleString()}` : '0'}
+                  </p>
+                  <p className="mt-1 text-sm text-muted">From completed contests</p>
                 </div>
               </div>
 
+              <h3 className="font-display text-base font-bold text-primary">
+                History · {contestHistory.length}
+              </h3>
+
               {contestHistory.length === 0 ? (
-                <p className="mt-5 text-sm text-muted">
-                  No completed contests yet.{' '}
-                  <Link
-                    href="/contests"
-                    className="link-sidebar"
-                  >
-                    Join or host one
-                  </Link>
-                  .
-                </p>
+                <div className="flex flex-col items-start gap-3 rounded-2xl border border-dashed border-line bg-panel p-6 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-base font-bold text-primary">
+                      No completed contests yet
+                    </p>
+                    <p className="mt-1 text-sm text-muted">Join or host one from Contests.</p>
+                  </div>
+                  <Button href="/contests" variant="primary" size="sm">
+                    Browse contests
+                  </Button>
+                </div>
               ) : (
-                <ul className="surface-list mt-5">
+                <ul className="flex flex-col gap-3">
                   {contestHistory.map((row) => {
                     const when = new Date(row.playedAt).toLocaleDateString(undefined, {
                       year: 'numeric',
@@ -1436,37 +1357,43 @@ function ProfilePageInner() {
                       day: 'numeric',
                     });
                     return (
-                      <li key={row.contest.id}>
-                        <Link
-                          href={`/contest/${row.contest.id}`}
-                          onClick={() => enterMobileFullscreen()}
-                          className="flex items-center justify-between gap-3 px-3.5 py-3 transition hover:bg-page/50 sm:px-4"
+                      <li
+                        key={row.contest.id}
+                        className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-panel p-4"
+                      >
+                        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft font-display text-xl font-bold text-primary">
+                          {placeLabel(row.place)}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-base font-bold text-primary">
+                            {row.contest.name}
+                          </span>
+                          <span className="mt-0.5 block text-sm text-muted">
+                            {when} · {contestModeLabel(row.contest.mode)} ·{' '}
+                            {row.contest.entrants.length} players
+                          </span>
+                        </span>
+                        {row.prizeWhuffies > 0 ? (
+                          <MoneyAmount
+                            amount={row.prizeWhuffies}
+                            showWhuffies
+                            prefix="+"
+                            className="text-sm font-bold text-brass"
+                          />
+                        ) : (
+                          <span className="text-sm text-muted">No prize</span>
+                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            enterMobileFullscreen();
+                            router.push(`/contest/${row.contest.id}`);
+                          }}
                         >
-                          <span className="min-w-0">
-                            <span className="block truncate font-medium text-primary">
-                              {row.contest.name}
-                            </span>
-                            <span className="mt-0.5 block text-[11px] text-muted">
-                              {when} · {contestModeLabel(row.contest.mode)} ·{' '}
-                              {row.contest.entrants.length} players
-                            </span>
-                          </span>
-                          <span className="flex shrink-0 flex-col items-end gap-0.5">
-                            <span className="font-mono text-sm font-semibold text-sidebar">
-                              {placeLabel(row.place)}
-                            </span>
-                            {row.prizeWhuffies > 0 ? (
-                              <MoneyAmount
-                                amount={row.prizeWhuffies}
-                                showWhuffies
-                                prefix="+"
-                                className="text-xs font-semibold text-brass-dim"
-                              />
-                            ) : (
-                              <span className="text-[11px] text-muted">No prize</span>
-                            )}
-                          </span>
-                        </Link>
+                          View results
+                        </Button>
                       </li>
                     );
                   })}
@@ -1478,8 +1405,17 @@ function ProfilePageInner() {
               role="tabpanel"
               id="profile-panel-friends"
               aria-labelledby="profile-tab-friends"
-              className="surface-card-lg"
+              className="flex flex-col gap-4"
             >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-display text-lg font-bold text-primary">
+                  Friends · {friendCount}
+                </h3>
+                <Button href="/friends" variant="ghost" size="sm">
+                  Manage on Friends page
+                </Button>
+              </div>
+              <div className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
               <FriendsPanel
                 variant="embedded"
                 disabled={!signedIn}
@@ -1509,6 +1445,7 @@ function ProfilePageInner() {
                   router.push(`/court-piece/${courtpieceId}?invite=${inviteCode}`);
                 }}
               />
+              </div>
             </section>
           )}
         </div>

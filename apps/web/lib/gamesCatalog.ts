@@ -1,17 +1,20 @@
+import { gadhaLadanGame } from './gadhaLadan/descriptor';
+import { teenPattiGame } from './teenpatti/descriptor';
+
 /** The Games section (formerly "Arcade"): casual, play-money-only games next to Hold'em. */
 
 export type GameCategory = 'board' | 'cards-memory';
 export type GameFilter = 'all' | GameCategory;
 
 export type GameEntry = {
-  id: 'ludo' | 'snakes-ladders' | 'memory-match' | 'court-piece';
+  id: 'ludo' | 'snakes-ladders' | 'memory-match' | 'court-piece' | 'gadha-ladan' | 'teen-patti';
   title: string;
   href: string;
   badge: 'Board' | 'Memory' | 'Cards';
   category: GameCategory;
   description: string;
-  meta: [string, string];
-  rules: string[];
+  meta: readonly [string, string];
+  rules: readonly string[];
 };
 
 export const GAMES: readonly GameEntry[] = [
@@ -75,12 +78,14 @@ export const GAMES: readonly GameEntry[] = [
       'Take 7 of 13 tricks to win the deal — all 13 is a Court!',
     ],
   },
+  gadhaLadanGame,
+  teenPattiGame,
 ] as const;
 
 export const GAME_FILTERS: { id: GameFilter; label: string }[] = [
-  { id: 'all', label: 'All games' },
+  { id: 'all', label: 'All' },
   { id: 'board', label: 'Board' },
-  { id: 'cards-memory', label: 'Cards & Memory' },
+  { id: 'cards-memory', label: 'Cards' },
 ];
 
 export function filterGames(filter: GameFilter, games: readonly GameEntry[] = GAMES): GameEntry[] {
@@ -93,7 +98,7 @@ export function filterCount(filter: GameFilter, games: readonly GameEntry[] = GA
 
 /** Routes that belong to the Games section (the landing page plus each game and its tables). */
 export function isGamesPath(pathname: string): boolean {
-  return ['/games', '/ludo', '/snakes', '/memory', '/court-piece'].some(
+  return ['/games', '/ludo', '/snakes', '/memory', '/court-piece', '/gadha-ladan', '/teen-patti'].some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
 }

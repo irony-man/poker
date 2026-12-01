@@ -2,13 +2,34 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
-import type { CourtpieceRulesVariant } from '@poker/protocol';
-import { FriendInvitePicker } from '@/components/FriendInvitePicker';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import type {
+  CourtpieceBotDifficulty,
+  CourtpieceMatchLength,
+  CourtpiecePublicTable,
+  CourtpieceRulesVariant,
+  CourtpieceStats,
+} from '@poker/protocol';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { createCourtpiece, resolveCourtpieceInvite } from '@/lib/api';
+import { createCourtpiece, fetchCourtpieceStats, fetchPublicCourtpieceTables, resolveCourtpieceInvite } from '@/lib/api/courtpiece';
+import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
-import { RULES_VARIANTS, VARIANT_META, variantLabel } from '@/lib/courtpieceUi';
+import {
+  BOT_DIFFICULTIES,
+  DIFFICULTY_LABEL,
+  HOST_VARIANTS,
+  MATCH_LENGTHS,
+  MATCH_LENGTH_LABEL,
+  MATCH_LENGTH_SHORT,
+  STAKE_OPTIONS,
+  TURN_OPTIONS,
+  VARIANT_META,
+  formatChips,
+  matchLengthText,
+  rulesSummary,
+  turnLabel,
+  variantLabel,
+} from '@/lib/courtpieceUi';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
@@ -29,6 +50,12 @@ function useNarrow(query = '(max-width: 760px)'): boolean {
 }
 
 type Gate = { title: string; next: string; summary?: string } | null;
+/** Teams diagram seats around you (seat 0): partner = 2, opponents = 1 (left) and 3 (right). */
+type SlotSeat = 1 | 2 | 3;
+type SlotFill = { kind: 'open' } | { kind: 'bot' } | { kind: 'friend'; userId: string; name: string; avatarId: number; avatarUrl?: string | null };
+type PubFilter = 'all' | 'single_sir' | 'double_sir';
+
+const CODE_LEN = 6;
 
 export function tablePath(courtpieceId: string, inviteCode?: string, extra?: Record<string, string>): string {
   const q = new URLSearchParams();
@@ -45,14 +72,27 @@ export function CourtPieceHub() {
   const userId = useSession((st) => st.userId);
   const avatarId = useSession((st) => st.avatarId);
   const avatarUrl = useSession((st) => st.avatarUrl);
+  const friends = useSession((st) => st.social?.friends ?? null);
   const narrow = useNarrow();
 
-  const [variant, setVariant] = useState<CourtpieceRulesVariant>('classic');
-  const [botCount, setBotCount] = useState(0);
-  const [roomCode, setRoomCode] = useState('');
-  const [inviteFriendIds, setInviteFriendIds] = useState<string[]>([]);
-  const [quickVariant, setQuickVariant] = useState<CourtpieceRulesVariant>('classic');
-  const [joinCode, setJoinCode] = useState('');
+  /* host form */
+  const [variant, setVariant] = useState<CourtpieceRulesVariant>('double_sir');
+  const [matchLength, setMatchLength] = useState<CourtpieceMatchLength>('best_of_7');
+  const [stake, setStake] = useState<number>(250);
+  const [turnSeconds, setTurnSeconds] = useState<number>(30);
+  const [isPublic, setIsPublic] = useState(false);
+  const [slots, setSlots] = useState<Record<SlotSeat, SlotFill>>({
+    1: { kind: 'bot' },
+    2: { kind: 'open' },
+    3: { kind: 'open' },
+  });
+  const [slotMenu, setSlotMenu] = useState<SlotSeat | null>(null);
+
+  /* quick play / join */
+  const [difficulty, setDifficulty] = useState<CourtpieceBotDifficulty>('medium');
+  const [code, setCode] = useState<string[]>(() => Array(CODE_LEN).fill(''));
+  const codeRefs = useRef<(HTMLInputElement | null)[]>([]);
+
   const [busy, setBusy] = useState<'host' | 'quick' | 'join' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -60,7 +100,12 @@ export function CourtPieceHub() {
   const [hostSheet, setHostSheet] = useState(false);
   const [gate, setGate] = useState<Gate>(null);
 
-  const maxFriendInvites = Math.max(0, 3 - botCount);
+  /* stats + public tables */
+  const [stats, setStats] = useState<CourtpieceStats | null>(null);
+  const [statsError, setStatsError] = useState(false);
+  const [pubFilter, setPubFilter] = useState<PubFilter>('all');
+  const [tables, setTables] = useState<CourtpiecePublicTable[] | null>(null);
+  const [openSeats, setOpenSeats] = useState(0);
 
   useEffect(() => {
     if (search.get('host') === '1') setHostSheet(true);
@@ -68,19 +113,62 @@ export function CourtPieceHub() {
   }, [search]);
 
   useEffect(() => {
-    if (inviteFriendIds.length > maxFriendInvites) setInviteFriendIds((ids) => ids.slice(0, maxFriendInvites));
-  }, [inviteFriendIds.length, maxFriendInvites]);
+    if (!signedIn || !sessionToken) {
+      setStats(null);
+      return;
+    }
+    let cancelled = false;
+    fetchCourtpieceStats(sessionToken)
+      .then((st) => {
+        if (!cancelled) setStats(st);
+      })
+      .catch(() => {
+        if (!cancelled) setStatsError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, sessionToken]);
 
-  const hostSummary = `${variantLabel(variant)} · first to 7 deals · ${
-    botCount === 0 ? 'no bots' : `${botCount} bot${botCount === 1 ? '' : 's'}`
-  }`;
+  const loadTables = useCallback(async () => {
+    try {
+      const res = await fetchPublicCourtpieceTables();
+      setTables(res.tables);
+      setOpenSeats(res.openSeats);
+    } catch {
+      setTables((t) => t ?? []);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTables();
+    const id = window.setInterval(() => void loadTables(), 15_000);
+    return () => window.clearInterval(id);
+  }, [loadTables]);
+
+  const shownTables = useMemo(
+    () => (tables ?? []).filter((t) => pubFilter === 'all' || t.rulesVariant === pubFilter),
+    [tables, pubFilter],
+  );
+
+  const botSeats = (Object.entries(slots) as [string, SlotFill][])
+    .filter(([, f]) => f.kind === 'bot')
+    .map(([seat]) => Number(seat));
+  const inviteFriendIds = (Object.values(slots) as SlotFill[]).flatMap((f) => (f.kind === 'friend' ? [f.userId] : []));
+  const takenFriendIds = new Set(inviteFriendIds);
+
+  const summary = rulesSummary({ variant, matchLength, stake, turnSeconds });
 
   async function create(kind: 'host' | 'quick') {
     if (!signedIn) {
       setGate(
         kind === 'host'
-          ? { title: 'Sign in to host a table', next: '/court-piece?host=1', summary: `Court Piece · ${hostSummary}` }
-          : { title: 'Sign in to play vs bots', next: '/court-piece', summary: `Court Piece · ${variantLabel(quickVariant)} vs 3 bots` },
+          ? { title: 'Sign in to host a table', next: '/court-piece?host=1', summary: `Court Piece · ${summary}` }
+          : {
+              title: 'Sign in to play vs bots',
+              next: '/court-piece',
+              summary: `Court Piece · Double Sir vs ${DIFFICULTY_LABEL[difficulty].toLowerCase()} bots`,
+            },
       );
       return;
     }
@@ -88,22 +176,28 @@ export function CourtPieceHub() {
     setBusy(kind);
     setError(null);
     try {
-      const code = roomCode.trim();
-      if (kind === 'host' && code && !/^\d{4,8}$/.test(code)) {
-        setError('Room code must be 4–8 digits');
-        setBusy(null);
-        return;
-      }
       const session = await ensureSession();
       const board = await createCourtpiece(
         kind === 'quick'
-          ? { name: `${session.name}'s Court Piece`, rulesVariant: quickVariant, botCount: 3, inviteFriendIds: [] }
+          ? {
+              name: `${session.name}'s Court Piece`,
+              rulesVariant: 'double_sir',
+              matchLength: 'best_of_5',
+              botCount: 3,
+              botDifficulty: difficulty,
+              turnSeconds: 30,
+              inviteFriendIds: [],
+            }
           : {
               name: `${session.name}'s Court Piece`,
               rulesVariant: variant,
-              botCount,
-              ...(code ? { inviteCode: code } : {}),
+              matchLength,
+              stakePerDeal: stake as 100 | 250 | 500 | 1000,
+              turnSeconds: turnSeconds as 15 | 30 | 45 | 0,
+              botCount: botSeats.length,
+              botSeats,
               inviteFriendIds,
+              visibility: isPublic ? 'public' : 'private',
             },
         session.sessionToken,
       );
@@ -116,25 +210,171 @@ export function CourtPieceHub() {
 
   async function onJoin(e: FormEvent) {
     e.preventDefault();
-    const code = joinCode.trim();
+    const value = code.join('');
     if (!signedIn) {
-      setGate({ title: 'Sign in to join', next: '/court-piece', summary: code ? `Join table ${code}` : undefined });
+      setGate({ title: 'Sign in to join', next: '/court-piece', summary: value ? `Join table ${value}` : undefined });
       return;
     }
-    if (!/^\d{4,8}$/.test(code)) {
-      setJoinError('Enter the 4–8 digit room code');
+    if (!/^\d{4,8}$/.test(value)) {
+      setJoinError('Enter the 6-digit room code');
       return;
     }
     setBusy('join');
     setJoinError(null);
     try {
-      const board = await resolveCourtpieceInvite(code);
+      const board = await resolveCourtpieceInvite(value);
       router.push(tablePath(board.courtpieceId, board.inviteCode));
     } catch {
       setJoinError('No Court Piece table with that code');
       setBusy(null);
     }
   }
+
+  const setCodeAt = (i: number, raw: string) => {
+    const digits = raw.replace(/\D/g, '');
+    setCode((prev) => {
+      const next = [...prev];
+      if (digits.length > 1) {
+        for (let k = 0; k < CODE_LEN; k++) next[k] = digits[k] ?? '';
+        return next;
+      }
+      next[i] = digits;
+      return next;
+    });
+    setJoinError(null);
+    if (digits.length > 1) codeRefs.current[Math.min(CODE_LEN - 1, digits.length - 1)]?.focus();
+    else if (digits && i < CODE_LEN - 1) codeRefs.current[i + 1]?.focus();
+  };
+  const onCodeKey = (i: number, e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !code[i] && i > 0) codeRefs.current[i - 1]?.focus();
+    if (e.key === 'ArrowLeft' && i > 0) codeRefs.current[i - 1]?.focus();
+    if (e.key === 'ArrowRight' && i < CODE_LEN - 1) codeRefs.current[i + 1]?.focus();
+  };
+
+  function openTable(t: CourtpiecePublicTable, watch: boolean) {
+    if (!signedIn && !watch) {
+      setGate({ title: 'Sign in to sit', next: '/court-piece', summary: `${t.name} · ${variantLabel(t.rulesVariant)}` });
+      return;
+    }
+    router.push(tablePath(t.courtpieceId, t.inviteCode, watch ? { mode: 'spectate' } : undefined));
+  }
+
+  /* —— teams diagram —— */
+  const slotLabel = (seat: SlotSeat): { name: string; sub: string } => {
+    const fill = slots[seat];
+    const team = seat === 2 ? 'Gold' : 'Teal';
+    const role = seat === 2 ? 'Partner' : 'Opponent';
+    if (fill.kind === 'friend') return { name: fill.name, sub: `${seat === 2 ? 'Partner' : 'Invited'} · ${team}` };
+    if (fill.kind === 'bot') return { name: 'Bot', sub: `${role} · ${team}` };
+    return { name: 'Invite', sub: 'or add a bot' };
+  };
+
+  const renderSlot = (seat: SlotSeat) => {
+    const fill = slots[seat];
+    const { name, sub } = slotLabel(seat);
+    const team = seat === 2 ? 'gold' : 'teal';
+    return (
+      <span className={s.slotWrap}>
+        <button
+          type="button"
+          className={s.miniSeatBtn}
+          aria-haspopup="menu"
+          aria-expanded={slotMenu === seat}
+          aria-label={`${seat === 2 ? 'Partner' : 'Opponent'} seat: ${name}`}
+          onClick={() => setSlotMenu((m) => (m === seat ? null : seat))}
+        >
+          <span
+            className={fill.kind === 'open' ? s.miniAvatarOpen : team === 'gold' ? s.miniAvatarGold : s.miniAvatarTeal}
+            aria-hidden
+          >
+            {fill.kind === 'open' ? (
+              '+'
+            ) : fill.kind === 'bot' ? (
+              <BotIcon />
+            ) : (
+              <PlayerAvatar avatarId={fill.avatarId} avatarUrl={fill.avatarUrl ?? null} userId={fill.userId} size={44} />
+            )}
+          </span>
+          <span className={s.miniSeatName}>{name}</span>
+          <span className={s.miniSeatSub}>{sub}</span>
+        </button>
+        {slotMenu === seat ? (
+          <SlotMenu
+            friends={(friends ?? []).filter((f) => !takenFriendIds.has(f.userId) || (fill.kind === 'friend' && fill.userId === f.userId))}
+            signedIn={signedIn}
+            loading={signedIn && friends === null}
+            current={fill}
+            onPick={(next) => {
+              setSlots((prev) => ({ ...prev, [seat]: next }));
+              setSlotMenu(null);
+            }}
+            onClose={() => setSlotMenu(null)}
+          />
+        ) : null}
+      </span>
+    );
+  };
+
+  const teamsDiagram = (
+    <div>
+      <p className={s.fieldLabel} style={{ marginTop: 0, textAlign: 'center' }}>
+        Teams · partners sit opposite
+      </p>
+      <div className={s.teamsDiagram}>
+        <span />
+        {renderSlot(2)}
+        <span />
+        {renderSlot(1)}
+        <span className={s.miniTable} aria-hidden />
+        {renderSlot(3)}
+        <span />
+        <span className={s.miniSeat}>
+          <span className={s.miniAvatarGold}>
+            <PlayerAvatar avatarId={avatarId} avatarUrl={avatarUrl} userId={userId} size={44} />
+          </span>
+          <span className={s.miniSeatName}>You</span>
+          <span className={s.miniSeatSub}>Gold</span>
+        </span>
+        <span />
+      </div>
+      <div className={s.legendRow}>
+        <span className={s.teamGold}>
+          <span className={s.dotGold} /> Team Gold
+        </span>
+        <span className={s.teamTeal}>
+          <span className={s.dotTeal} /> Team Teal
+        </span>
+      </div>
+    </div>
+  );
+
+  const variantPicker = (
+    <div>
+      <p className={s.fieldLabel} style={{ marginTop: 0 }}>
+        Variant
+      </p>
+      <div className={s.variantList} role="radiogroup" aria-label="Variant">
+        {HOST_VARIANTS.map((v) => (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={variant === v}
+            className={s.variantCard}
+            onClick={() => setVariant(v)}
+          >
+            {VARIANT_META[v].badge ? <span className={s.badgeGold}>{VARIANT_META[v].badge}</span> : null}
+            <span className={s.variantName} style={{ marginTop: VARIANT_META[v].badge ? 6 : 0 }}>
+              {VARIANT_META[v].label}
+            </span>
+            <span className={s.variantBlurb} style={{ display: 'block' }}>
+              {VARIANT_META[v].blurb}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   const hostForm = (
     <form
@@ -144,98 +384,44 @@ export function CourtPieceHub() {
       }}
     >
       <div className={s.hostBody}>
+        {teamsDiagram}
+        {variantPicker}
+      </div>
+
+      <p className={s.fieldLabel}>Match length</p>
+      <div className={cn(s.seg, narrow && s.segScroll)} role="radiogroup" aria-label="Match length">
+        {MATCH_LENGTHS.map((ml) => (
+          <button key={ml} type="button" role="radio" aria-checked={matchLength === ml} className={s.segItem} onClick={() => setMatchLength(ml)}>
+            {narrow ? MATCH_LENGTH_SHORT[ml] : MATCH_LENGTH_LABEL[ml]}
+          </button>
+        ))}
+      </div>
+
+      <div className={s.hostRow2}>
         <div>
-          <p className={s.fieldLabel} style={{ marginTop: 0, textAlign: 'center' }}>
-            Teams · partners sit opposite
-          </p>
-          <div className={s.teamsDiagram}>
-            <span />
-            <MiniSeat label={botCount >= 2 ? 'Bot' : 'Partner'} sub={botCount >= 2 ? 'Gold · bot' : 'Invite · Gold'} team="gold" open={botCount < 2} />
-            <span />
-            <MiniSeat label={botCount >= 1 ? 'Bot' : 'Opponent'} sub={botCount >= 1 ? 'Teal · bot' : 'Invite · Teal'} team="teal" open={botCount < 1} />
-            <span className={s.miniTable} aria-hidden />
-            <MiniSeat label={botCount >= 3 ? 'Bot' : 'Opponent'} sub={botCount >= 3 ? 'Teal · bot' : 'Invite · Teal'} team="teal" open={botCount < 3} />
-            <span />
-            <span className={s.miniSeat}>
-              <span className={s.miniAvatarGold}>
-                <PlayerAvatar avatarId={avatarId} avatarUrl={avatarUrl} userId={userId} size={44} />
-              </span>
-              <span className={s.miniSeatName}>You</span>
-              <span className={s.miniSeatSub}>Gold</span>
-            </span>
-            <span />
-          </div>
-          <div className={s.legendRow}>
-            <span className={s.teamGold}>
-              <span className={s.dotGold} /> Team Gold
-            </span>
-            <span className={s.teamTeal}>
-              <span className={s.dotTeal} /> Team Teal
-            </span>
+          <p className={s.fieldLabel}>Stake per deal (chips)</p>
+          <div className={s.seg} role="radiogroup" aria-label="Stake per deal">
+            {STAKE_OPTIONS.map((n) => (
+              <button key={n} type="button" role="radio" aria-checked={stake === n} className={s.segItem} onClick={() => setStake(n)}>
+                {formatChips(n)}
+              </button>
+            ))}
           </div>
         </div>
         <div>
-          <p className={s.fieldLabel} style={{ marginTop: 0 }}>
-            Variant
-          </p>
-          <div className={s.variantList} role="radiogroup" aria-label="Variant">
-            {RULES_VARIANTS.map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={variant === v}
-                className={s.variantCard}
-                onClick={() => setVariant(v)}
-              >
-                {VARIANT_META[v].badge ? <span className={s.badgeGold}>{VARIANT_META[v].badge}</span> : null}
-                <span className={s.variantName} style={{ marginTop: VARIANT_META[v].badge ? 6 : 0 }}>
-                  {VARIANT_META[v].label}
-                </span>
-                <span className={s.variantBlurb} style={{ display: 'block' }}>
-                  {VARIANT_META[v].blurb}
-                </span>
+          <p className={s.fieldLabel}>Turn timer</p>
+          <div className={s.seg} role="radiogroup" aria-label="Turn timer">
+            {TURN_OPTIONS.map((n) => (
+              <button key={n} type="button" role="radio" aria-checked={turnSeconds === n} className={s.segItem} onClick={() => setTurnSeconds(n)}>
+                {turnLabel(n)}
               </button>
             ))}
           </div>
         </div>
       </div>
-
-      <p className={s.fieldLabel}>Starting bots</p>
-      <div className={s.seg} role="radiogroup" aria-label="Starting bots">
-        {[0, 1, 2, 3].map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={botCount === n} className={s.segItem} onClick={() => setBotCount(n)}>
-            {n === 0 ? 'No bots' : `${n} bot${n === 1 ? '' : 's'}`}
-          </button>
-        ))}
-      </div>
-
-      {signedIn ? (
-        <details className={s.details}>
-          <summary>Room code &amp; invite friends</summary>
-          <p className={s.fieldLabel}>Room code (optional)</p>
-          <input
-            className={s.codeInput}
-            value={roomCode}
-            onChange={(e) => setRoomCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-            inputMode="numeric"
-            placeholder="Auto · or 4–8 digits"
-            aria-label="Room code (optional)"
-            autoComplete="off"
-          />
-          <div style={{ marginTop: 12 }}>
-            <FriendInvitePicker
-              sessionToken={sessionToken}
-              selectedIds={inviteFriendIds}
-              onChange={setInviteFriendIds}
-              disabled={busy !== null}
-              maxSelect={maxFriendInvites}
-              title="Invite friends"
-              help={maxFriendInvites === 0 ? 'Free a seat (fewer bots) to invite friends.' : 'They get a Court Piece invite in Friends.'}
-            />
-          </div>
-        </details>
-      ) : null}
+      <p className={s.fineprint}>
+        Chips only move when four people play — any bot at the table makes it a practice match.
+      </p>
 
       {error ? (
         <p className={s.errorText} role="alert">
@@ -244,23 +430,40 @@ export function CourtPieceHub() {
       ) : null}
       <div className={s.hostFoot}>
         <span className={s.summary}>
-          <b>{variantLabel(variant)}</b> · first to 7 deals · no stakes
+          <ChipIcon /> {variantLabel(variant)} · {matchLengthText(matchLength, 4)} · <b>{formatChips(stake)}</b> chips a deal ·{' '}
+          {turnSeconds > 0 ? `${turnSeconds}s turns` : 'no timer'}
         </span>
-        <button type="submit" className={s.btnPrimary} disabled={busy !== null}>
-          {busy === 'host'
-            ? 'Creating…'
-            : !signedIn
-              ? 'Sign in to create table'
-              : inviteFriendIds.length > 0
-                ? `Create table · invite ${inviteFriendIds.length}`
-                : 'Create table'}
+        <button type="submit" className="btn-ink" disabled={busy !== null}>
+          {busy === 'host' ? (
+            'Creating…'
+          ) : !signedIn ? (
+            <>
+              <LockIcon /> Sign in to create table
+            </>
+          ) : (
+            <>
+              <PlusCircleIcon /> {inviteFriendIds.length > 0 ? `Create table · invite ${inviteFriendIds.length}` : 'Create table'}
+            </>
+          )}
         </button>
       </div>
     </form>
   );
 
+  const visibilityPill = (
+    <button
+      type="button"
+      className={s.pillBtn}
+      aria-pressed={isPublic}
+      onClick={() => setIsPublic((v) => !v)}
+      title={isPublic ? 'Listed in Public tables — tap to make private' : 'Only people with the code can join — tap to list publicly'}
+    >
+      {isPublic ? <GlobeIcon /> : <LockIcon />} {isPublic ? 'Public · listed below' : 'Private · code on create'}
+    </button>
+  );
+
   const quick = (
-    <section className={s.quick} aria-labelledby="cp-quick-title">
+    <section className={cn(s.quick, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')} aria-labelledby="cp-quick-title">
       <span className={s.quickFan} aria-hidden>
         <span style={{ transform: 'rotate(-12deg)' }}>
           <CpCard code="Kh" size="sm" />
@@ -272,19 +475,21 @@ export function CourtPieceHub() {
           <CpCard code="Qd" size="sm" />
         </span>
       </span>
-      <span className={s.quickChip}>No chips at risk</span>
+      <span className={s.quickChip}>
+        <ChipIcon /> No chips at risk
+      </span>
       <h2 id="cp-quick-title" className={s.quickTitle}>
         Quick play vs bots
       </h2>
-      <p className={s.quickSub}>A bot partner and two bot opponents. First to 7 deals.</p>
-      <div className={s.segDark} role="radiogroup" aria-label="Quick play variant" style={{ margin: '16px 0 12px' }}>
-        {RULES_VARIANTS.map((v) => (
-          <button key={v} type="button" role="radio" aria-checked={quickVariant === v} className={s.segItem} onClick={() => setQuickVariant(v)}>
-            {VARIANT_META[v].short}
+      <p className={s.quickSub}>A bot partner and two bot opponents. Double Sir, best of 5.</p>
+      <div className={s.segDark} role="radiogroup" aria-label="Bot difficulty" style={{ margin: '16px 0 12px' }}>
+        {BOT_DIFFICULTIES.map((d) => (
+          <button key={d} type="button" role="radio" aria-checked={difficulty === d} className={s.segItem} onClick={() => setDifficulty(d)}>
+            {DIFFICULTY_LABEL[d]}
           </button>
         ))}
       </div>
-      <button type="button" className={cn(s.btnAccent, s.btnBlock)} onClick={() => void create('quick')} disabled={busy !== null}>
+      <button type="button" className={cn('btn-primary', s.btnBlock)} onClick={() => void create('quick')} disabled={busy !== null}>
         <PlayIcon /> {busy === 'quick' ? 'Dealing…' : 'Play now'}
       </button>
     </section>
@@ -296,60 +501,200 @@ export function CourtPieceHub() {
         <h2 id="cp-join-title" className={s.cardTitle} style={{ fontSize: 17 }}>
           Join with code
         </h2>
-        <span className={s.cardSub}>4–8 digits</span>
+        <span className={s.cardSub}>{CODE_LEN} characters</span>
       </div>
       <form onSubmit={onJoin} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <input
-          className={s.codeInput}
-          value={joinCode}
-          onChange={(e) => setJoinCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-          inputMode="numeric"
-          placeholder="Room code"
-          aria-label="Room code"
-          autoComplete="off"
-        />
+        <div className={s.codeBoxes} role="group" aria-label="Room code">
+          {code.map((ch, i) => (
+            <input
+              key={i}
+              ref={(el) => {
+                codeRefs.current[i] = el;
+              }}
+              className={s.codeBox}
+              value={ch}
+              onChange={(e) => setCodeAt(i, e.target.value)}
+              onKeyDown={(e) => onCodeKey(i, e)}
+              onFocus={(e) => e.currentTarget.select()}
+              inputMode="numeric"
+              autoComplete={i === 0 ? 'one-time-code' : 'off'}
+              maxLength={i === 0 ? CODE_LEN : 1}
+              aria-label={`Digit ${i + 1} of ${CODE_LEN}`}
+            />
+          ))}
+        </div>
         {joinError ? (
           <p className={s.errorText} role="alert" style={{ margin: 0 }}>
             {joinError}
           </p>
         ) : null}
-        <button type="submit" className={cn(s.btnSecondary, s.btnBlock)} disabled={busy !== null}>
+        <button type="submit" className={cn('btn-ghost', s.btnBlock)} disabled={busy !== null}>
           {busy === 'join' ? 'Finding table…' : signedIn ? 'Join table' : 'Sign in to join'}
         </button>
       </form>
     </section>
   );
 
-  const basics = (
-    <section className={s.card} aria-labelledby="cp-basics-title">
-      <div className={s.cardHead} style={{ marginBottom: 12 }}>
-        <h2 id="cp-basics-title" className={s.cardTitle} style={{ fontSize: 17 }}>
-          The basics
-        </h2>
-        <button type="button" className={cn(s.btnSecondary, s.btnSm)} onClick={() => setHowOpen(true)}>
-          Full rules
-        </button>
+  const statTiles = (st: CourtpieceStats | null) => (
+    <div className={s.statsGrid}>
+      <div className={s.statTile}>
+        <span className={s.statLabel}>Matches</span>
+        <span className={s.statValue}>{st ? st.matches : '—'}</span>
       </div>
-      <ol className={s.rulesList}>
-        <li>
-          <span className={s.stepNum}>1</span>
-          <span>One player calls trump (rang) after seeing their cards.</span>
-        </li>
-        <li>
-          <span className={s.stepNum}>2</span>
-          <span>Follow the suit led if you can; otherwise cut with trump.</span>
-        </li>
-        <li>
-          <span className={s.stepNum}>3</span>
-          <span>7 of 13 tricks takes the deal. All 13 is a Court!</span>
-        </li>
-      </ol>
+      <div className={s.statTile}>
+        <span className={s.statLabel}>Win rate</span>
+        <span className={cn(s.statValue, s.statGood)}>{st ? (st.matches ? `${Math.round(st.winRate * 100)}%` : '—') : '—'}</span>
+      </div>
+      <div className={s.statTile}>
+        <span className={s.statLabel}>Courts</span>
+        <span className={cn(s.statValue, s.statGold)}>{st ? st.courts : '—'}</span>
+      </div>
+      <div className={s.statTile}>
+        <span className={s.statLabel}>Tricks / deal</span>
+        <span className={s.statValue}>{st ? (st.deals ? st.tricksPerDeal.toFixed(1) : '—') : '—'}</span>
+      </div>
+    </div>
+  );
+
+  const statsCard = (
+    <section className={s.card} aria-labelledby="cp-stats-title">
+      <div className={s.cardHead} style={{ marginBottom: 12 }}>
+        <h2 id="cp-stats-title" className={s.cardTitle} style={{ fontSize: 17 }}>
+          Your stats
+        </h2>
+        {signedIn ? (
+          <Link href="/analysis/court-piece" className={s.textLink}>
+            {narrow ? 'History' : 'Match history'}
+          </Link>
+        ) : null}
+      </div>
+      {signedIn ? (
+        <>
+          {statTiles(stats)}
+          {stats?.bestPartner ? (
+            <p className={s.bestPartner}>
+              Best partner: <b>{stats.bestPartner.name}</b>
+              {stats.bestPartner.isBot ? ' (bot)' : ''} · {Math.round(stats.bestPartner.winRate * 100)}% together
+            </p>
+          ) : stats && stats.matches === 0 ? (
+            <p className={s.bestPartner}>Finish a match to start your record.</p>
+          ) : statsError ? (
+            <p className={s.bestPartner}>Stats are unavailable right now.</p>
+          ) : null}
+        </>
+      ) : (
+        <div className={s.statsLocked}>
+          <div aria-hidden className={s.statsBlur}>
+            {statTiles({ matches: 48, wins: 28, winRate: 0.58, courts: 6, deals: 300, tricks: 1920, tricksPerDeal: 6.4, bestPartner: null })}
+          </div>
+          <a className={s.statsLockPill} href={authHref('sign-in', '/court-piece')}>
+            <LockIcon /> Sign in to track matches &amp; courts
+          </a>
+        </div>
+      )}
+    </section>
+  );
+
+  const publicTables = (
+    <section className={cn(s.card, s.pubCard)} aria-labelledby="cp-pub-title">
+      <div className={s.cardHead} style={{ marginBottom: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <h2 id="cp-pub-title" className={s.cardTitle} style={{ fontSize: narrow ? 17 : 19 }}>
+            {narrow ? 'Public tables' : 'Public Court Piece tables'}
+          </h2>
+          <span className={s.openSeatsPill}>
+            <span className={s.dotTeal} /> {openSeats} open seat{openSeats === 1 ? '' : 's'}
+          </span>
+        </div>
+        {!narrow ? (
+          <div className={cn(s.seg, s.segSm)} role="radiogroup" aria-label="Filter public tables">
+            {(['all', 'single_sir', 'double_sir'] as const).map((f) => (
+              <button key={f} type="button" role="radio" aria-checked={pubFilter === f} className={s.segItem} onClick={() => setPubFilter(f)}>
+                {f === 'all' ? 'All' : variantLabel(f)}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {narrow ? (
+        <div className={cn(s.seg, s.segSm)} role="radiogroup" aria-label="Filter public tables" style={{ marginBottom: 6 }}>
+          {(['all', 'single_sir', 'double_sir'] as const).map((f) => (
+            <button key={f} type="button" role="radio" aria-checked={pubFilter === f} className={s.segItem} onClick={() => setPubFilter(f)}>
+              {f === 'all' ? 'All' : variantLabel(f)}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {tables === null ? (
+        <ul className={s.pubList} aria-busy="true">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className={cn(s.pubRow, s.pubSkeleton)} />
+          ))}
+        </ul>
+      ) : shownTables.length === 0 ? (
+        <div className={s.pubEmpty}>
+          <b>No public tables right now.</b>
+          <span>Host one and switch it to Public, or play bots while you wait.</span>
+        </div>
+      ) : (
+        <ul className={s.pubList}>
+          {shownTables.map((t) => {
+            const full = t.seated >= 4 || t.status !== 'waiting';
+            return (
+              <li key={t.courtpieceId} className={s.pubRow}>
+                <span className={s.pubIcon} aria-hidden>
+                  <CardsIcon />
+                </span>
+                <span className={s.pubMain}>
+                  <span className={s.pubName}>
+                    {t.name}
+                    {!narrow ? (
+                      <span className={t.rulesVariant === 'double_sir' ? s.badgeGold : s.badgeLilac}>{variantLabel(t.rulesVariant)}</span>
+                    ) : null}
+                  </span>
+                  <span className={s.pubMeta}>
+                    {narrow ? `${variantLabel(t.rulesVariant)} · ${t.stakePerDeal > 0 ? formatChips(t.stakePerDeal) : 'no chips'} · ${t.seated}/4` : `${t.stakePerDeal > 0 ? `${formatChips(t.stakePerDeal)} chips a deal` : 'No chips'} · ${t.seated}/4 seated${t.status === 'playing' ? ' · playing' : ''}`}
+                  </span>
+                </span>
+                {!narrow ? (
+                  <span className={s.avatarStack} aria-label={`${t.seated} of 4 seated`}>
+                    {t.seats.map((seat) =>
+                      seat.name ? (
+                        <span key={seat.seat} className={seat.team === 0 ? s.stackGold : s.stackTeal} title={seat.name}>
+                          <PlayerAvatar avatarId={seat.avatarId ?? 0} avatarUrl={seat.avatarUrl ?? null} userId={null} size={26} />
+                        </span>
+                      ) : (
+                        <span key={seat.seat} className={s.stackOpen} />
+                      ),
+                    )}
+                  </span>
+                ) : null}
+                {full ? (
+                  <button type="button" className={cn('btn-ghost', s.btnSm, s.pubBtn)} onClick={() => openTable(t, true)}>
+                    <EyeIcon /> Watch
+                  </button>
+                ) : (
+                  <button type="button" className={cn('btn-ink', s.btnSm, s.pubBtn)} onClick={() => openTable(t, false)}>
+                    {signedIn ? (
+                      'Sit'
+                    ) : (
+                      <>
+                        <LockIcon /> Sign in
+                      </>
+                    )}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 
   if (!authReady) {
     return (
-      <div className={cn(s.root, s.hub)} aria-busy="true">
+      <div className={cn(s.root, s.hub, 'text-primary')} aria-busy="true">
         <div className={s.hubHead}>
           <h1 className={s.hubTitle}>Court Piece</h1>
         </div>
@@ -357,98 +702,93 @@ export function CourtPieceHub() {
     );
   }
 
+  const switcher = (
+    <nav className={cn(s.seg, s.gameSwitch)} aria-label="Card games">
+      <Link href="/" className={s.segItem}>
+        <ChipIcon /> Hold&apos;em
+      </Link>
+      <span className={s.segItem} aria-current="page" aria-pressed="true">
+        <CardsIcon /> Court Piece
+      </span>
+    </nav>
+  );
+
   return (
-    <div className={cn(s.root, s.hub)}>
+    <div className={cn(s.root, s.hub, 'text-primary')}>
+      {narrow ? switcher : null}
       <header className={s.hubHead}>
         <div>
           <h1 className={s.hubTitle}>Court Piece</h1>
-          <p className={s.hubSub}>Rang · 4 players in 2 teams — partners sit opposite. Win 7 of 13 tricks to take the deal.</p>
+          <p className={s.hubSub}>
+            {narrow
+              ? 'Rang · 2 teams of 2 · partners sit opposite'
+              : 'Rang · 4 players in 2 teams — partners sit opposite. Win 7 of 13 tricks to take the deal.'}
+          </p>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button type="button" className={s.btnSecondary} onClick={() => setHowOpen(true)}>
-            <HelpIcon /> How to play
+          <button
+            type="button"
+            className={narrow ? s.iconBtnLight : 'btn-ghost'}
+            onClick={() => setHowOpen(true)}
+            aria-label="How to play"
+          >
+            <HelpIcon /> {narrow ? null : 'How to play'}
           </button>
-          {!narrow ? (
-            <nav className={s.seg} aria-label="Games">
-              <Link href="/" className={s.segItem} style={{ display: 'inline-flex', alignItems: 'center' }}>
-                Hold&apos;em
-              </Link>
-              <span className={s.segItem} aria-current="page" aria-pressed="true" style={{ display: 'inline-flex', alignItems: 'center' }}>
-                Court Piece
-              </span>
-              <Link href="/games" className={s.segItem} style={{ display: 'inline-flex', alignItems: 'center' }}>
-                All games
-              </Link>
-            </nav>
-          ) : null}
+          {!narrow ? switcher : null}
         </div>
       </header>
-
-      {!signedIn ? (
-        <div className={s.card} style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', background: '#f3d98f', borderColor: '#e8c15a' }}>
-          <span style={{ fontSize: 14 }}>
-            <b>Sign in to sit down.</b> Court Piece tables are free — play money only.
-          </span>
-          <span style={{ display: 'flex', gap: 8 }}>
-            <a className={cn(s.btnPrimary, s.btnSm)} href={`/sign-up?next=${encodeURIComponent('/court-piece')}`}>
-              Create free account
-            </a>
-            <a className={cn(s.btnSecondary, s.btnSm)} href={`/sign-in?next=${encodeURIComponent('/court-piece')}`}>
-              Sign in
-            </a>
-          </span>
-        </div>
-      ) : null}
 
       {narrow ? (
         <div className={s.hubCol}>
           {quick}
-          <section className={s.card} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span className={s.gateIcon} style={{ background: 'var(--cp-subtle)', color: 'var(--cp-ink)' }} aria-hidden>
-              +
+          <section className={cn(s.card, s.hostRow)}>
+            <span className={s.hostRowIcon} aria-hidden>
+              <PlusCircleIcon />
             </span>
             <span style={{ flex: 1 }}>
               <b style={{ display: 'block' }}>Host a private table</b>
-              <span className={s.cardSub}>Pick a variant, add bots, invite friends</span>
+              <span className={s.cardSub}>Pick a partner, set variant &amp; stakes</span>
             </span>
-            <button type="button" className={cn(s.btnPrimary, s.btnSm)} onClick={() => setHostSheet(true)}>
+            <button type="button" className={cn('btn-ink', s.btnSm)} onClick={() => setHostSheet(true)}>
               Host
             </button>
           </section>
           {join}
-          {basics}
+          {publicTables}
+          {statsCard}
         </div>
       ) : (
-        <div className={s.hubGrid}>
-          <section className={s.card} aria-labelledby="cp-host-title">
-            <div className={s.cardHead}>
-              <div>
-                <h2 id="cp-host-title" className={s.cardTitle}>
-                  Host a private table
-                </h2>
-                <p className={s.cardSub}>Pick a variant, invite friends (or add bots) and share the code.</p>
+        <>
+          <div className={s.hubGrid}>
+            <section className={s.card} aria-labelledby="cp-host-title">
+              <div className={s.cardHead}>
+                <div>
+                  <h2 id="cp-host-title" className={s.cardTitle}>
+                    Host a private table
+                  </h2>
+                  <p className={s.cardSub}>Pick your partner, invite two opponents (or bots) and set the rules.</p>
+                </div>
+                {visibilityPill}
               </div>
-              <span className={s.pill}>
-                <LockIcon /> Private · code on create
-              </span>
+              {hostForm}
+            </section>
+            <div className={s.hubCol}>
+              {quick}
+              {join}
+              {statsCard}
             </div>
-            {hostForm}
-          </section>
-          <div className={s.hubCol}>
-            {quick}
-            {join}
-            {basics}
           </div>
-        </div>
+          {publicTables}
+        </>
       )}
 
       <CpDialog open={narrow && hostSheet} onClose={() => setHostSheet(false)} labelledBy="cp-host-sheet-title">
-        <h2 id="cp-host-sheet-title" className={s.dialogTitle} style={{ fontSize: 20 }}>
-          Host a private table
-        </h2>
-        <p className={s.dialogSub} style={{ marginBottom: 14 }}>
-          Partners sit opposite. Bots fill any seat you leave open.
-        </p>
+        <div className={s.sheetHead}>
+          <h2 id="cp-host-sheet-title" className={s.dialogTitle} style={{ fontSize: 20 }}>
+            Host Court Piece
+          </h2>
+          {visibilityPill}
+        </div>
         {hostForm}
       </CpDialog>
       <HowToPlayDialog open={howOpen} onClose={() => setHowOpen(false)} />
@@ -463,21 +803,96 @@ export function CourtPieceHub() {
   );
 }
 
-function MiniSeat({ label, sub, team, open }: { label: string; sub: string; team: 'gold' | 'teal'; open: boolean }) {
+/* ———————————————————— slot menu ———————————————————— */
+
+type FriendLite = { userId: string; name: string; avatarId: number; avatarUrl?: string | null; online?: boolean };
+
+function SlotMenu({
+  friends,
+  signedIn,
+  loading,
+  current,
+  onPick,
+  onClose,
+}: {
+  friends: FriendLite[];
+  signedIn: boolean;
+  loading: boolean;
+  current: SlotFill;
+  onPick: (fill: SlotFill) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+  const list = friends
+    .filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => Number(Boolean(b.online)) - Number(Boolean(a.online)) || a.name.localeCompare(b.name))
+    .slice(0, 8);
   return (
-    <span className={s.miniSeat}>
-      <span className={open ? s.miniAvatarOpen : team === 'gold' ? s.miniAvatarGold : s.miniAvatarTeal} aria-hidden>
-        {open ? '+' : <BotIcon />}
-      </span>
-      <span className={s.miniSeatName}>{label}</span>
-      <span className={s.miniSeatSub}>{sub}</span>
-    </span>
+    <div ref={ref} className={s.slotMenu} role="menu">
+      <button type="button" role="menuitemradio" aria-checked={current.kind === 'bot'} className={s.slotItem} onClick={() => onPick({ kind: 'bot' })}>
+        <span className={s.slotItemIcon}>
+          <BotIcon />
+        </span>
+        Add a bot
+      </button>
+      <button type="button" role="menuitemradio" aria-checked={current.kind === 'open'} className={s.slotItem} onClick={() => onPick({ kind: 'open' })}>
+        <span className={s.slotItemIcon}>+</span>
+        Leave open (anyone with the code)
+      </button>
+      <div className={s.slotDivider}>Invite a friend</div>
+      {!signedIn ? (
+        <p className={s.slotNote}>Sign in to invite friends.</p>
+      ) : loading ? (
+        <p className={s.slotNote}>Loading friends…</p>
+      ) : friends.length === 0 ? (
+        <p className={s.slotNote}>
+          No friends yet — <Link href="/friends">add some</Link> or share the code after you create the table.
+        </p>
+      ) : (
+        <>
+          {friends.length > 6 ? (
+            <input className={s.slotSearch} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search friends" aria-label="Search friends" />
+          ) : null}
+          {list.map((f) => (
+            <button
+              key={f.userId}
+              type="button"
+              role="menuitemradio"
+              aria-checked={current.kind === 'friend' && current.userId === f.userId}
+              className={s.slotItem}
+              onClick={() => onPick({ kind: 'friend', userId: f.userId, name: f.name, avatarId: f.avatarId, avatarUrl: f.avatarUrl ?? null })}
+            >
+              <PlayerAvatar avatarId={f.avatarId} avatarUrl={f.avatarUrl ?? null} userId={f.userId} size={24} />
+              <span style={{ flex: 1, textAlign: 'left' }}>{f.name}</span>
+              {f.online ? <span className={s.onlineDot} aria-label="online" /> : null}
+            </button>
+          ))}
+        </>
+      )}
+    </div>
   );
 }
 
+/* ———————————————————— icons ———————————————————— */
+
 function BotIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1e0536" strokeWidth="2" aria-hidden>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
       <rect x="4" y="8" width="16" height="12" rx="3" />
       <path d="M12 4v4M9 13h.01M15 13h.01M9 17h6" strokeLinecap="round" />
     </svg>
@@ -506,6 +921,53 @@ function LockIcon() {
     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
       <rect x="4" y="11" width="16" height="10" rx="2" />
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
+function GlobeIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+    </svg>
+  );
+}
+
+function PlusCircleIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 8v8M8 12h8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+export function ChipIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
+      <circle cx="12" cy="12" r="10" fill="#c8102e" />
+      <circle cx="12" cy="12" r="6" fill="none" stroke="#fff" strokeWidth="2" strokeDasharray="3 2.3" />
+      <circle cx="12" cy="12" r="3" fill="#fff" />
+    </svg>
+  );
+}
+
+function CardsIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <rect x="3" y="6" width="12" height="16" rx="2" transform="rotate(-8 9 14)" />
+      <rect x="9" y="3" width="12" height="16" rx="2" />
+      <path d="M15 9.5c-1.2-1.6-3 .2-1.5 1.7L15 12.6l1.5-1.4c1.5-1.5-.3-3.3-1.5-1.7Z" fill="currentColor" stroke="none" />
     </svg>
   );
 }

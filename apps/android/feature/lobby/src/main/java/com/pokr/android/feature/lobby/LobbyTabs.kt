@@ -3,6 +3,8 @@ package com.pokr.android.feature.lobby
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -23,6 +29,7 @@ import com.pokr.android.core.designsystem.PokrFonts
 import com.pokr.android.core.designsystem.PokrGhostButton
 import com.pokr.android.core.designsystem.PokrLabel
 import com.pokr.android.core.designsystem.PokrPrimaryButton
+import com.pokr.android.core.designsystem.StatusChip
 import com.pokr.android.core.designsystem.HudPanel
 import com.pokr.android.core.designsystem.LocalPokrUiTheme
 import com.pokr.android.core.designsystem.PokrUiTheme
@@ -36,6 +43,7 @@ fun HomeTab(
     state: LobbyUiState,
     viewModel: LobbyViewModel,
     onOffline: (seats: Int, bots: Int, name: String) -> Unit,
+    onLearn: () -> Unit = {},
 ) {
     LobbyScrollColumn {
         if (!state.signedIn && state.googlePendingToken != null) {
@@ -126,6 +134,7 @@ fun HomeTab(
                 title = "Ready to play?",
                 subtitle = "Host a private table, sit at public stakes, or train offline.",
             )
+            LearnEntryCard(onLearn = onLearn)
             LobbySplitCard(
                 imageRes = LobbyIllustrations.host,
                 imageAlt = "Host a private table",
@@ -253,12 +262,14 @@ fun JoinTab(
     onSnakes: (snakesId: String, invite: String, spectate: Boolean) -> Unit,
     onMemory: (memoryId: String, invite: String, spectate: Boolean) -> Unit,
     onCourtpiece: (courtpieceId: String, invite: String, spectate: Boolean) -> Unit,
+    onGadha: (gadhaId: String, invite: String, spectate: Boolean) -> Unit = { _, _, _ -> },
+    onTeenpatti: (teenpattiId: String, invite: String, spectate: Boolean) -> Unit = { _, _, _ -> },
 ) {
     LobbyScrollColumn {
         PlayModeSelect(playMode = playMode, onPlayMode = onPlayMode)
         LobbyPageHeader(
             title = "Join a Table",
-            subtitle = "Enter the invite code you were sent to take a seat or watch — a private table, a contest, or an Arcade board.",
+            subtitle = "Enter the invite code you were sent to take a seat or watch — a private table, a contest, or a Games board.",
         )
         LobbySplitCard(imageRes = LobbyIllustrations.join, imageAlt = "Enter a table with an invite code") {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -284,6 +295,8 @@ fun JoinTab(
                             onSnakes = { id, invite -> onSnakes(id, invite, false) },
                             onMemory = { id, invite -> onMemory(id, invite, false) },
                             onCourtpiece = { id, invite -> onCourtpiece(id, invite, false) },
+                            onGadha = { id, invite -> onGadha(id, invite, false) },
+                            onTeenpatti = { id, invite -> onTeenpatti(id, invite, false) },
                         )
                     },
                     enabled = !state.busy && state.inviteCode.isNotBlank(),
@@ -298,6 +311,8 @@ fun JoinTab(
                             onSnakes = { id, invite -> onSnakes(id, invite, true) },
                             onMemory = { id, invite -> onMemory(id, invite, true) },
                             onCourtpiece = { id, invite -> onCourtpiece(id, invite, true) },
+                            onGadha = { id, invite -> onGadha(id, invite, true) },
+                            onTeenpatti = { id, invite -> onTeenpatti(id, invite, true) },
                         )
                     },
                     enabled = !state.busy && state.inviteCode.isNotBlank(),
@@ -318,6 +333,8 @@ fun ArcadeTab(
     onSnakes: (snakesId: String, invite: String) -> Unit,
     onMemory: (memoryId: String, invite: String) -> Unit,
     onCourtpiece: (courtpieceId: String, invite: String) -> Unit,
+    onGadha: (gadhaId: String, invite: String) -> Unit = { _, _ -> },
+    onTeenpatti: (teenpattiId: String, invite: String) -> Unit = { _, _ -> },
 ) {
     when (selectedGame) {
         "ludo" -> LudoHostForm(
@@ -344,54 +361,185 @@ fun ArcadeTab(
             onBack = { onSelectGame(null) },
             onCourtpiece = onCourtpiece,
         )
-        else -> LobbyScrollColumn {
-            LobbyPageHeader(
-                title = "Arcade",
-                subtitle = "Side quests with no stakes. Pick a board game, add bots, invite friends, and share a 4–8 digit code.",
+        "gadha" -> GadhaHostForm(
+            state = state,
+            viewModel = viewModel,
+            onBack = { onSelectGame(null) },
+            onGadha = onGadha,
+        )
+        "teenpatti" -> TeenpattiHostForm(
+            state = state,
+            viewModel = viewModel,
+            onBack = { onSelectGame(null) },
+            onTeenpatti = onTeenpatti,
+        )
+        else -> GamesLanding(
+            onLudo = { onSelectGame("ludo") },
+            onSnakes = { onSelectGame("snakes") },
+            onMemory = { onSelectGame("memory") },
+            onCourtpiece = { onSelectGame("courtpiece") },
+            onGadha = { onSelectGame("gadha") },
+            onTeenpatti = { onSelectGame("teenpatti") },
+        )
+    }
+}
+
+private data class GameLandingEntry(
+    val title: String,
+    val badge: String,
+    val group: String,
+    val description: String,
+    val meta: List<String>,
+    val onPlay: () -> Unit,
+)
+
+@Composable
+private fun GamesLanding(
+    onLudo: () -> Unit,
+    onSnakes: () -> Unit,
+    onMemory: () -> Unit,
+    onCourtpiece: () -> Unit,
+    onGadha: () -> Unit,
+    onTeenpatti: () -> Unit,
+) {
+    var filter by remember { mutableStateOf("all") }
+    val games = listOf(
+        GameLandingEntry(
+            title = "Ludo",
+            badge = "Board",
+            group = "board",
+            description = "Roll sixes, race all four tokens home, and knock rivals back to base.",
+            meta = listOf("2–4 players", "vs Bots & Friends"),
+            onPlay = onLudo,
+        ),
+        GameLandingEntry(
+            title = "Snakes & Ladders",
+            badge = "Board",
+            group = "board",
+            description = "Climb ladders, dodge snakes, and sprint to square 100 in fast rounds.",
+            meta = listOf("2–4 players", "Quick Board"),
+            onPlay = onSnakes,
+        ),
+        GameLandingEntry(
+            title = "Memory Match",
+            badge = "Memory",
+            group = "cards",
+            description = "Flip cards to spot matching pairs in the fewest turns and beat your streak.",
+            meta = listOf("1–2 players", "Solo & Pass & Play"),
+            onPlay = onMemory,
+        ),
+        GameLandingEntry(
+            title = "Court Piece",
+            badge = "Cards",
+            group = "cards",
+            description = "Partner up opposite your teammate, call trump, and win 7 of 13 tricks.",
+            meta = listOf("4 players · 2v2", "Classic & Hokm"),
+            onPlay = onCourtpiece,
+        ),
+        GameLandingEntry(
+            title = "Gadha Ladan",
+            badge = "Cards",
+            group = "cards",
+            description = "Bhabhi / Thulla. Four players, the ace of spades leads, and the last player holding cards is the Gadha.",
+            meta = listOf("4 players", "Free play"),
+            onPlay = onGadha,
+        ),
+        GameLandingEntry(
+            title = "Teen Patti",
+            badge = "Cards",
+            group = "cards",
+            description = "3 cards, 3–6 players, play blind or seen. Play money only.",
+            meta = listOf("3–6 players", "Play money"),
+            onPlay = onTeenpatti,
+        ),
+    )
+    val visible = if (filter == "all") games else games.filter { it.group == filter }
+    LobbyScrollColumn {
+        LobbyPageHeader(
+            title = "Games",
+            subtitle = "Board games, card classics, and quick challenges. Play solo, vs bots, or with friends.",
+        )
+        SegmentedChoice(
+            selected = filter,
+            options = listOf("all", "board", "cards"),
+            onSelect = { filter = it },
+            style = ChoiceStyle.Chip,
+        ) {
+            when (it) {
+                "board" -> "Board"
+                "cards" -> "Cards"
+                else -> "All"
+            }
+        }
+        visible.forEach { game ->
+            GameLandingCard(game = game)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GameLandingCard(game: GameLandingEntry) {
+    HudPanel(modifier = Modifier.fillMaxWidth(), chrome = PokrChrome.Lobby) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    game.title,
+                    color = PokrColors.Sidebar,
+                    fontFamily = PokrFonts.Display,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                StatusChip(text = game.badge)
+            }
+            Text(
+                game.description,
+                color = PokrColors.InkStrongMuted,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
             )
-            ArcadeGameCard(
-                title = "Ludo",
-                blurb = "2–4 players · race four tokens home",
-                onClick = { onSelectGame("ludo") },
-            )
-            ArcadeGameCard(
-                title = "Snakes & Ladders",
-                blurb = "2–4 players · first to 100 wins",
-                onClick = { onSelectGame("snakes") },
-            )
-            ArcadeGameCard(
-                title = "Memory Match",
-                blurb = "2–4 players · 16 or 36 card grids",
-                onClick = { onSelectGame("memory") },
-            )
-            ArcadeGameCard(
-                title = "Court Piece",
-                blurb = "4 players · partnerships, trump, first to 7 hands",
-                onClick = { onSelectGame("courtpiece") },
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                game.meta.forEach { label ->
+                    StatusChip(text = label)
+                }
+            }
+            PokrPrimaryButton(
+                text = "Play",
+                onClick = game.onPlay,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
 }
 
 @Composable
-private fun ArcadeGameCard(
-    title: String,
-    blurb: String,
-    onClick: () -> Unit,
-) {
+private fun LearnEntryCard(onLearn: () -> Unit) {
     HudPanel(modifier = Modifier.fillMaxWidth(), chrome = PokrChrome.Lobby) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                title,
+                "New to poker?",
                 color = PokrColors.Sidebar,
                 fontFamily = PokrFonts.Display,
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontSize = 20.sp,
             )
-            Text(blurb, color = PokrColors.InkStrongMuted, fontSize = 14.sp, lineHeight = 20.sp)
+            Text(
+                "Learn in about 10 min",
+                color = PokrColors.InkStrongMuted,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+            )
             PokrPrimaryButton(
-                text = "Host $title",
-                onClick = onClick,
+                text = "Start learning",
+                onClick = onLearn,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -407,7 +555,7 @@ private fun LudoHostForm(
 ) {
     val maxBots = (state.ludoMaxSeats - 1).coerceAtLeast(0)
     LobbyScrollColumn {
-        PokrGhostButton(text = "← Arcade", onClick = onBack)
+        PokrGhostButton(text = "← Games", onClick = onBack)
         LobbyPageHeader(
             title = "Ludo",
             subtitle = "Host a 2–4 player board, add bots, and share a 4–8 digit code.",
@@ -463,7 +611,7 @@ private fun SnakesHostForm(
 ) {
     val maxBots = (state.snakesMaxSeats - 1).coerceAtLeast(0)
     LobbyScrollColumn {
-        PokrGhostButton(text = "← Arcade", onClick = onBack)
+        PokrGhostButton(text = "← Games", onClick = onBack)
         LobbyPageHeader(
             title = "Snakes & Ladders",
             subtitle = "Climb ladders, slide down snakes. First to square 100 wins.",
@@ -519,7 +667,7 @@ private fun MemoryHostForm(
 ) {
     val maxBots = (state.memoryMaxSeats - 1).coerceAtLeast(0)
     LobbyScrollColumn {
-        PokrGhostButton(text = "← Arcade", onClick = onBack)
+        PokrGhostButton(text = "← Games", onClick = onBack)
         LobbyPageHeader(
             title = "Memory Match",
             subtitle = "Flip cards, find pairs. Most matches when the grid clears wins.",
@@ -580,7 +728,7 @@ private fun CourtpieceHostForm(
     onCourtpiece: (courtpieceId: String, invite: String) -> Unit,
 ) {
     LobbyScrollColumn {
-        PokrGhostButton(text = "← Arcade", onClick = onBack)
+        PokrGhostButton(text = "← Games", onClick = onBack)
         LobbyPageHeader(
             title = "Court Piece",
             subtitle = "Four seats, partners opposite. Pick a rules variant, add bots, and deal.",
@@ -589,15 +737,9 @@ private fun CourtpieceHostForm(
             ChoiceRowString(
                 label = "Rules",
                 selected = state.courtpieceRules,
-                options = listOf("classic", "classic_full", "hokm"),
+                options = courtpieceRuleOptions(state.courtpieceRules),
                 onSelect = viewModel::onCourtpieceRulesChange,
-            ) {
-                when (it) {
-                    "classic_full" -> "Classic Full"
-                    "hokm" -> "Hokm"
-                    else -> "Classic"
-                }
-            }
+            ) { courtpieceRuleLabel(it) }
             ChoiceRow(
                 label = "Starting bots",
                 selected = state.courtpieceBotCount.coerceIn(0, 3),
@@ -631,6 +773,20 @@ private fun CourtpieceHostForm(
             FieldHelp("Always 4 seats. Partners are 0↔2 and 1↔3.")
         }
     }
+}
+
+private fun courtpieceRuleOptions(current: String): List<String> {
+    val base = listOf("single_sir", "double_sir", "classic")
+    return if (current in base) base else base + current
+}
+
+private fun courtpieceRuleLabel(value: String): String = when (value) {
+    "single_sir" -> "Single Sir"
+    "double_sir" -> "Double Sir"
+    "classic" -> "Classic"
+    "classic_full" -> "Classic Full"
+    "hokm" -> "Hokm"
+    else -> value
 }
 
 @Composable
@@ -791,5 +947,69 @@ private fun OfflineSetupCard(
             modifier = Modifier.fillMaxWidth(),
         )
         FieldHelp("Opens instantly · progress stays on this device")
+    }
+}
+
+@Composable
+private fun GadhaHostForm(
+    state: LobbyUiState,
+    viewModel: LobbyViewModel,
+    onBack: () -> Unit,
+    onGadha: (gadhaId: String, invite: String) -> Unit,
+) {
+    LobbyScrollColumn {
+        PokrGhostButton(text = "← Games", onClick = onBack)
+        LobbyPageHeader(
+            title = "Gadha Ladan",
+            subtitle = "Four players. The ace of spades leads. Last player holding cards is the Gadha. Free play.",
+        )
+        ChoiceRow(
+            label = "Starting bots",
+            selected = state.gadhaBotCount.coerceIn(0, 3),
+            options = (0..3).toList(),
+            onSelect = viewModel::onGadhaBotCountChange,
+        ) { if (it == 0) "None" else "$it" }
+        FieldHelp("Follow suit. A card off suit is a thulla and ends the round. Safe players earn +1 Whuffie.")
+        PokrPrimaryButton(
+            text = "Create Gadha Ladan table",
+            onClick = { viewModel.hostGadha(onGadha) },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun TeenpattiHostForm(
+    state: LobbyUiState,
+    viewModel: LobbyViewModel,
+    onBack: () -> Unit,
+    onTeenpatti: (teenpattiId: String, invite: String) -> Unit,
+) {
+    LobbyScrollColumn {
+        PokrGhostButton(text = "← Games", onClick = onBack)
+        LobbyPageHeader(
+            title = "Teen Patti",
+            subtitle = "Three cards. Play blind or seen. Play money, no rake.",
+        )
+        ChoiceRow(
+            label = "Boot",
+            selected = state.teenpattiBoot,
+            options = listOf(10, 20, 50, 100),
+            onSelect = viewModel::onTeenpattiBootChange,
+        ) { "$it" }
+        ChoiceRow(
+            label = "Starting bots",
+            selected = state.teenpattiBotCount.coerceIn(0, 5),
+            options = (0..5).toList(),
+            onSelect = viewModel::onTeenpattiBotCountChange,
+        ) { if (it == 0) "None" else "$it" }
+        FieldHelp("A seen player bets twice a blind player. Show when two remain.")
+        PokrPrimaryButton(
+            text = "Create Teen Patti table",
+            onClick = { viewModel.hostTeenpatti(onTeenpatti) },
+            enabled = !state.busy,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }

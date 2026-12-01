@@ -1,14 +1,11 @@
 'use client';
 
-import { PotBanner } from './PotBanner';
+import { ChipDisc, formatChips } from './ChipStack';
 
-/** Reserved top-of-table zone: dealer button and center pot. */
+/** Center pot pill. The dealer button lives on the dealer seat. */
 export function DealerPotZone({
   amount,
   sidePotCount = 0,
-  dealerName,
-  showDealer = false,
-  landscape = false,
 }: {
   amount: number;
   sidePotCount?: number;
@@ -16,21 +13,19 @@ export function DealerPotZone({
   showDealer?: boolean;
   landscape?: boolean;
 }) {
+  const value = Math.max(0, amount);
   return (
-    <div className="pointer-events-none flex flex-col items-center gap-1.5">
-      {showDealer && !landscape && (
-        <div className="flex flex-col items-center gap-0.5">
-          <span className="table-chrome-disc table-chrome-disc-ring flex h-7 w-7 items-center justify-center rounded-full text-xs font-black ring-2">
-            D
-          </span>
-          {dealerName ? (
-            <span className="table-label-on-felt max-w-[6.5rem] truncate text-[9px] font-semibold uppercase tracking-wide">
-              {dealerName}
-            </span>
-          ) : null}
-        </div>
-      )}
-      <PotBanner amount={amount} sidePotCount={sidePotCount} landscape={landscape} />
+    <div className="pointer-events-none flex flex-col items-center gap-1">
+      <div className="inline-flex h-8 items-center gap-1.5 rounded-full bg-black/40 px-3 text-sm font-semibold text-white">
+        <ChipDisc amount={Math.max(value, 1)} size={18} />
+        <span>Pot</span>
+        <b className="font-display font-bold text-brass">{formatChips(value)}</b>
+      </div>
+      {sidePotCount > 1 ? (
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-white/70">
+          {sidePotCount} pots
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -229,7 +229,7 @@ export const GAMES_NAV_ITEM: MobileBottomNavItem = {
   icon: 'games',
 };
 
-const GAMES_SECTION_PREFIXES = ['/games', '/ludo', '/snakes', '/memory', '/court-piece', '/courtpiece'] as const;
+const GAMES_SECTION_PREFIXES = ['/games', '/ludo', '/snakes', '/memory', '/court-piece', '/courtpiece', '/gadha-ladan', '/teen-patti'] as const;
 
 /** The Games landing page plus every game hub and table. */
 export function isGamesSectionPath(pathname: string): boolean {
@@ -239,6 +239,13 @@ export function isGamesSectionPath(pathname: string): boolean {
 /** Desktop sidebar Games item: the landing page only (each game has its own entry or lives on the page). */
 export function isGamesNavActive(pathname: string): boolean {
   return pathname === '/games' || pathname.startsWith('/games/');
+}
+
+/** Fixed Learn entry under Improve. Not part of Admin → Sidebar config. */
+export const LEARN_HREF = '/learn' as const;
+
+export function isLearnNavActive(pathname: string): boolean {
+  return pathname === LEARN_HREF || pathname.startsWith(`${LEARN_HREF}/`);
 }
 
 /** Sidebar Court Piece item (old /courtpiece links redirect but still count). */

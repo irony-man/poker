@@ -35,6 +35,9 @@ class PokerWebSocketClient(
     private val _messages = MutableSharedFlow<ServerMessage>(extraBufferCapacity = 64)
     val messages: SharedFlow<ServerMessage> = _messages.asSharedFlow()
 
+    private val _rawMessages = MutableSharedFlow<String>(extraBufferCapacity = 64)
+    val rawMessages: SharedFlow<String> = _rawMessages.asSharedFlow()
+
     private val _opened = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val opened: SharedFlow<Unit> = _opened.asSharedFlow()
 
@@ -121,6 +124,7 @@ class PokerWebSocketClient(
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
+            scope.launch { _rawMessages.emit(text) }
             runCatching {
                 json.decodeFromString(ServerMessage.serializer(), text)
             }.onSuccess { message ->

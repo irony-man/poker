@@ -23,6 +23,7 @@ import {
   isCourtPieceNavActive,
   isGamesNavActive,
   isHotOfflineNavActive,
+  isLearnNavActive,
   isLobbyNavActive,
 } from '@/lib/lobbyNav';
 import { GamepadIcon } from '@/components/games/GamepadIcon';
@@ -113,6 +114,9 @@ export function LobbySidebar({
   const homeActive = isLobbyNavActive(pathname, '/');
   const courtPieceActive = isCourtPieceNavActive(pathname);
   const gamesActive = isGamesNavActive(pathname);
+  const learnActive = isLearnNavActive(pathname);
+  const learnNew = useNewFeature('learn');
+  const navGroups = groupedLobbyNav(lobbyNav);
 
   return (
     <aside className="lobby-sidebar sidebar-rail" aria-label="Sidebar">
@@ -133,7 +137,7 @@ export function LobbySidebar({
         className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-2"
         aria-label="Lobby"
       >
-        {groupedLobbyNav(lobbyNav).map((group) => (
+        {navGroups.map((group) => (
           <div key={group.id} className="flex flex-col gap-0.5 pt-3">
             <p className="sidebar-nav-kicker" id={`sidebar-group-${group.id}`}>
               {group.label}
@@ -257,9 +261,37 @@ export function LobbySidebar({
                   </Link>
                 </li>
               ) : null}
+              {group.id === 'improve' ? (
+                <li>
+                  <Link
+                    href="/learn"
+                    aria-current={learnActive ? 'page' : undefined}
+                    className={navItemClass(learnActive)}
+                  >
+                    <ShellIcon name="help" />
+                    <span className="flex-1">Learn</span>
+                    {learnNew ? <NewBadge /> : null}
+                  </Link>
+                </li>
+              ) : null}
             </ul>
           </div>
         ))}
+
+        {navGroups.some((group) => group.id === 'improve') ? null : (
+          <div className="flex flex-col gap-0.5 pt-3">
+            <p className="sidebar-nav-kicker">Improve</p>
+            <Link
+              href="/learn"
+              aria-current={learnActive ? 'page' : undefined}
+              className={navItemClass(learnActive)}
+            >
+              <ShellIcon name="help" />
+              <span className="flex-1">Learn</span>
+              {learnNew ? <NewBadge /> : null}
+            </Link>
+          </div>
+        )}
 
         {signedIn && isAdmin ? (
           <div className="flex flex-col gap-0.5 pt-3">

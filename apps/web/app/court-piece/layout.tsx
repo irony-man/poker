@@ -3,7 +3,7 @@ import { pageJsonLd, publicPageMetadata } from '@/lib/site';
 
 const title = 'Court Piece';
 const description =
-  'Play Court Piece (Rang) on POKR: 4 players in 2 teams, call trump, win 7 of 13 tricks. Classic, Classic Full or Hokm with friends or bots. Play money only.';
+  'Play Court Piece (Rang) on POKR: 4 players in 2 teams, call trump, win 7 of 13 tricks. Single Sir or Double Sir with friends or bots. Play money only.';
 const path = '/court-piece';
 
 export const metadata: Metadata = publicPageMetadata({ title, description, path });

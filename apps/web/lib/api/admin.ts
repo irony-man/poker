@@ -1,5 +1,6 @@
 import type {
   ContestView,
+  GameCatalogConfig,
   LegalDocs,
   LobbyNavConfig,
   UiLooksConfig,
@@ -255,18 +256,20 @@ export async function patchAdminUiLooks(
 export async function fetchAdminLobbyNav(sessionToken: string) {
   return authedFetch('/api/admin/lobby-nav', { sessionToken }) as Promise<{
     items: LobbyNavConfig;
+    games: GameCatalogConfig;
   }>;
 }
 
 export async function patchAdminLobbyNav(
   sessionToken: string,
   items: LobbyNavConfig,
-): Promise<{ items: LobbyNavConfig }> {
+  games: GameCatalogConfig,
+): Promise<{ items: LobbyNavConfig; games: GameCatalogConfig }> {
   return authedFetch('/api/admin/lobby-nav', {
     sessionToken,
     method: 'PATCH',
-    body: { items },
-  }) as Promise<{ items: LobbyNavConfig }>;
+    body: { items, games },
+  }) as Promise<{ items: LobbyNavConfig; games: GameCatalogConfig }>;
 }
 
 export async function fetchAdminEconomy(sessionToken: string) {

@@ -42,7 +42,7 @@ export function pickBusiestSeat(
   return { stakeId: best.stakeId, line: labelOf(best) };
 }
 
-function useQuickMatch(onFound: (tableId: string) => void) {
+export function useQuickMatch(onFound: (tableId: string) => void) {
   const connection = useSession((s) => s.connection);
   const [searchingStake, setSearchingStake] = useState<string | null>(null);
   const [status, setStatus] = useState<SearchStatus | null>(null);
@@ -139,16 +139,16 @@ export function FindSeatBar({
   balance,
   signedIn,
   onStart,
-  onFound,
+  match,
 }: {
   tables: readonly PublicTableSummary[] | null;
   loaded: boolean;
   balance: number | null;
   signedIn: boolean;
   onStart: () => Promise<unknown>;
-  onFound: (tableId: string) => void;
+  match: ReturnType<typeof useQuickMatch>;
 }) {
-  const { connection, searchingStake, secondsLeft, error, sitDown, cancel } = useQuickMatch(onFound);
+  const { connection, searchingStake, secondsLeft, error, sitDown, cancel } = match;
   const pick = useMemo(() => pickBusiestSeat(tables, balance), [tables, balance]);
   const fetchError = connection === 'closed' ? "Can't reach the server" : null;
 

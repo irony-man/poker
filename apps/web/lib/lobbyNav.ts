@@ -12,7 +12,8 @@ export type LobbyHref =
   | '/friends'
   | '/chat'
   | '/analysis'
-  | '/games';
+  | '/games'
+  | '/learn';
 
 export type LobbyNavEntry = { id: LobbyNavId; href: LobbyHref; label: string };
 
@@ -24,7 +25,9 @@ export const LOBBY_NAV_ITEMS: Record<LobbyNavId, LobbyNavEntry> = {
   friends: { id: 'friends', href: '/friends', label: 'Friends' },
   chat: { id: 'chat', href: '/chat', label: 'Chat' },
   solo: { id: 'solo', href: '/solo', label: 'Offline' },
+  games: { id: 'games', href: '/games', label: 'Games' },
   analysis: { id: 'analysis', href: '/analysis', label: 'Analysis' },
+  learn: { id: 'learn', href: '/learn', label: 'Learn' },
 };
 
 /** Visible sidebar items in admin order (Admin → Sidebar). */
@@ -41,7 +44,8 @@ export type MobileBottomIcon =
   | 'friends'
   | 'chat'
   | 'offline'
-  | 'analysis';
+  | 'analysis'
+  | 'learn';
 
 export type MobileBottomNavItem = {
   id: MobileBottomIcon;
@@ -57,6 +61,7 @@ const MOBILE_SLOTS: Record<Exclude<LobbyNavId, 'host' | 'join'>, MobileBottomNav
   friends: { id: 'friends', href: '/friends', label: 'Friends', shortLabel: 'Friends', icon: 'friends' },
   chat: { id: 'chat', href: '/chat', label: 'Chat', shortLabel: 'Chat', icon: 'chat' },
   solo: { id: 'offline', href: '/solo', label: 'Offline', shortLabel: 'Offline', icon: 'offline' },
+  games: { id: 'games', href: '/games', label: 'Games', shortLabel: 'Games', icon: 'games' },
   analysis: {
     id: 'analysis',
     href: '/analysis',
@@ -64,6 +69,7 @@ const MOBILE_SLOTS: Record<Exclude<LobbyNavId, 'host' | 'join'>, MobileBottomNav
     shortLabel: 'Analysis',
     icon: 'analysis',
   },
+  learn: { id: 'learn', href: '/learn', label: 'Learn poker', shortLabel: 'Learn', icon: 'learn' },
 };
 
 /** Home, then visible items in admin order; Host and Join share one Play slot. */
@@ -186,10 +192,12 @@ const LOBBY_NAV_GROUP_OF: Record<LobbyNavId, LobbyNavGroupId> = {
   join: 'play',
   public: 'play',
   solo: 'play',
+  games: 'play',
   contests: 'compete',
   friends: 'social',
   chat: 'social',
   analysis: 'improve',
+  learn: 'improve',
 };
 
 const LOBBY_NAV_GROUP_ORDER: readonly LobbyNavGroupId[] = ['play', 'compete', 'social', 'improve'];
@@ -220,7 +228,7 @@ export function groupedLobbyNav(config: LobbyNavConfig): LobbyNavGroup[] {
 
 /* —— Games section (formerly "Arcade") —— */
 
-/** Fixed Games entry: not part of Admin → Sidebar config, always shown. */
+/** Games tab. Shown only when Admin → Sidebar leaves the Games item visible. */
 export const GAMES_NAV_ITEM: MobileBottomNavItem = {
   id: 'games',
   href: '/games',
@@ -241,7 +249,7 @@ export function isGamesNavActive(pathname: string): boolean {
   return pathname === '/games' || pathname.startsWith('/games/');
 }
 
-/** Fixed Learn entry under Improve. Not part of Admin → Sidebar config. */
+/** Learn lives under Improve and follows Admin → Sidebar visibility. */
 export const LEARN_HREF = '/learn' as const;
 
 export function isLearnNavActive(pathname: string): boolean {
@@ -256,12 +264,15 @@ export function isCourtPieceNavActive(pathname: string): boolean {
 /** Slots that live in the mobile tab bar; Profile is appended by the tab bar itself. */
 const MOBILE_TAB_IDS: readonly MobileBottomIcon[] = ['home', 'games', 'contests', 'friends'];
 
-/** Mobile tab bar: Home, Games, Contests, Friends (Contests / Friends only when visible). */
+/** Mobile tab bar: Home, then Games when visible, then Contests and Friends when visible. */
 export function mobileTabBar(config: LobbyNavConfig): MobileBottomNavItem[] {
   const all = mobileBottomNav(config);
   const home = all.filter((item) => item.id === 'home');
-  const rest = all.filter((item) => item.id !== 'home' && MOBILE_TAB_IDS.includes(item.id));
-  return [...home, GAMES_NAV_ITEM, ...rest];
+  const games = all.filter((item) => item.id === 'games');
+  const rest = all.filter(
+    (item) => item.id !== 'home' && item.id !== 'games' && MOBILE_TAB_IDS.includes(item.id),
+  );
+  return [...home, ...games, ...rest];
 }
 
 /** Visible lobby items that don't fit the tab bar (incl. Hold'em Play) — listed in the mobile More sheet. */

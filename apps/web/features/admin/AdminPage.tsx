@@ -9,14 +9,19 @@ import { adminBasePath } from '@/lib/adminHost';
 import { authHref } from '@/lib/authRedirect';
 import { BOT_PERSONALITY_IDS, type BotPersonalityId } from '@poker/engine';
 import {
+  cloneGameCatalog,
   cloneLegalDocs,
   cloneLobbyNavConfig,
   cloneUiLooks,
+  DEFAULT_GAME_CATALOG,
   DEFAULT_LEGAL_DOCS,
   DEFAULT_LOBBY_NAV,
   DEFAULT_UI_LOOKS,
+  normalizeGameCatalog,
   normalizeLobbyNavConfig,
   normalizeUiLooks,
+  type GameCatalogConfig,
+  type GameCatalogId,
   type LegalDoc,
   type LegalDocKey,
   type LegalDocs,
@@ -207,6 +212,9 @@ function AdminPageInner() {
   const [lobbyNav, setLobbyNav] = useState<LobbyNavConfig>(() =>
     cloneLobbyNavConfig(DEFAULT_LOBBY_NAV),
   );
+  const [gameCatalog, setGameCatalog] = useState<GameCatalogConfig>(() =>
+    cloneGameCatalog(DEFAULT_GAME_CATALOG),
+  );
   const [uiLooks, setUiLooks] = useState<UiLooksConfig>(() => cloneUiLooks(DEFAULT_UI_LOOKS));
   const [economy, setEconomy] = useState<SiteEconomy>({
     startingChipGrant: 25000,
@@ -339,6 +347,7 @@ function AdminPageInner() {
       setAnnouncement(overview.announcement);
       setLegalDocs(cloneLegalDocs(legal));
       setLobbyNav(normalizeLobbyNavConfig(nav.items));
+      setGameCatalog(normalizeGameCatalog(nav.games));
       setUiLooks(normalizeUiLooks(looks));
       setBotChatStarters(
         chatStarters.starters?.length ? chatStarters.starters : [...BOT_CHAT_STARTER_PROMPTS],
@@ -473,8 +482,9 @@ function AdminPageInner() {
     e.preventDefault();
     if (!token) return;
     await withBusy('lobby-nav', async () => {
-      const next = await patchAdminLobbyNav(token, lobbyNav);
+      const next = await patchAdminLobbyNav(token, lobbyNav, gameCatalog);
       setLobbyNav(normalizeLobbyNavConfig(next.items));
+      setGameCatalog(normalizeGameCatalog(next.games));
       flash('Sidebar saved');
     });
   }
@@ -1383,13 +1393,20 @@ function AdminPageInner() {
         {tab === 'sidebar' ? (
           <SidebarSection
             items={lobbyNav}
+            games={gameCatalog}
             busy={busy}
             busyKey={busyKey}
             onMove={moveLobbyNavItem}
             onToggle={(id, visible) =>
               setLobbyNav((items) => items.map((i) => (i.id === id ? { ...i, visible } : i)))
             }
-            onReset={() => setLobbyNav(cloneLobbyNavConfig(DEFAULT_LOBBY_NAV))}
+            onToggleGame={(id: GameCatalogId, visible) =>
+              setGameCatalog((items) => items.map((g) => (g.id === id ? { ...g, visible } : g)))
+            }
+            onReset={() => {
+              setLobbyNav(cloneLobbyNavConfig(DEFAULT_LOBBY_NAV));
+              setGameCatalog(cloneGameCatalog(DEFAULT_GAME_CATALOG));
+            }}
             onSave={(e) => void saveLobbyNav(e)}
           />
         ) : null}

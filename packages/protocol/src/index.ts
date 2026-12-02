@@ -11,5 +11,6 @@ export * from './gadha.js';
 export * from './teenpatti.js';
 export * from './legal.js';
 export * from './lobby-nav.js';
+export * from './game-catalog.js';
 export * from './ui-looks.js';
 export * from './wallet.js';

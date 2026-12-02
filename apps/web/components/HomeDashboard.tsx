@@ -372,14 +372,6 @@ function FriendsOnline() {
 
 type WayTile = { nav: LobbyNavId | null; href: string; icon: ShellIconName; title: string; body: string; tag?: string };
 
-const WAYS_SIGNED_IN: WayTile[] = [
-  { nav: 'contests', href: '/contests', icon: 'contests', title: 'Contests', body: 'Knockout & rounds tournaments with friends. Win Whuffies.' },
-  { nav: 'public', href: '/public', icon: 'public', title: 'Open tables', body: 'Drop into public tables at four stake levels.' },
-  { nav: 'friends', href: '/friends', icon: 'friends', title: 'Community', body: 'Friends, groups, chat and emoji reactions at the table.' },
-  { nav: 'friends', href: '/friends', icon: 'swords', title: 'Challenge 1v1', body: 'Heads-up duels — send a challenge from any profile.' },
-  { nav: 'solo', href: '/solo', icon: 'offline', title: 'Offline arena', body: 'Bots with real personalities and themed lineups.' },
-];
-
 const WAYS_SIGNED_OUT: WayTile[] = [
   { nav: 'host', href: '/play', icon: 'host', title: 'Private tables', body: 'Pick stakes and seats, share a 6-character code.' },
   { nav: 'public', href: '/public', icon: 'public', title: 'Public tables', body: 'Open tables at four stake levels, any time.' },
@@ -697,9 +689,6 @@ export function HomeDashboard({ initialFeatures = {} }: { initialFeatures?: Home
             </div>
           </div>
 
-          <div className="hidden md:block">
-            <WaysToPlay tiles={WAYS_SIGNED_IN} nav={nav} />
-          </div>
           <HomeFeatureCards features={features} />
         </>
       ) : (

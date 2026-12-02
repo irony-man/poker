@@ -14,10 +14,11 @@ import { HowToPlayHelp } from '@/components/HowToPlayHelp';
 import { imageAssetUrl } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
 import { loadSavedAvatarId } from '@/lib/avatars';
+import { isGameVisible } from '@poker/protocol';
 import { mobileOverflowNav, type MobileBottomIcon } from '@/lib/lobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
-import { useLobbyNav } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 
 /** More-sheet rows for lobby items that don't fit the tab bar (descriptions are generic, not data). */
@@ -27,6 +28,7 @@ const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; tit
   offline: { icon: 'offline', title: 'Offline arena', sub: 'Practise against bots · no chips at risk' },
   analysis: { icon: 'analysis', title: 'Hand analysis', sub: 'Review your tables and hands' },
   chat: { icon: 'chat', title: 'Chat', sub: 'Ask the Pokr assistant' },
+  learn: { icon: 'help', title: 'Learn poker', sub: 'Rankings, quiz and a coached hand' },
 };
 
 /** Chips | Whuffies pill for the mobile app bar. Hidden until /api/me has loaded balances. */
@@ -106,6 +108,8 @@ function MoreSheet({
 }) {
   const pathname = usePathname();
   const lobbyNav = useLobbyNav();
+  const gameCatalog = useGameCatalog();
+  const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
   const userId = useSession((s) => s.userId);
   const username = useSession((s) => s.username);
   const sessionAvatarId = useSession((s) => s.avatarId);
@@ -216,15 +220,18 @@ function MoreSheet({
                 icon={meta.icon}
                 title={meta.title}
                 sub={meta.sub}
+                badge={item.id === 'learn' && learnNew ? <NewBadge tone="light" /> : null}
               />
             );
           })}
-          <SheetRow
-            href="/court-piece"
-            icon="cards"
-            title="Court Piece"
-            sub="4-player team trick-taking · Rang"
-          />
+          {courtPieceVisible ? (
+            <SheetRow
+              href="/court-piece"
+              icon="cards"
+              title="Court Piece"
+              sub="4-player team trick-taking · Rang"
+            />
+          ) : null}
           {signedIn ? (
             <SheetRow
               href="/profile?tab=theme"
@@ -236,13 +243,6 @@ function MoreSheet({
         </div>
 
         <div className="sheet-card mb-3 overflow-hidden">
-          <SheetRow
-            href="/learn"
-            icon="help"
-            title="Learn poker"
-            sub="Rankings, quiz and a coached hand"
-            badge={learnNew ? <NewBadge tone="light" /> : null}
-          />
           <button type="button" className="sheet-row w-full text-left" onClick={onHowToPlay}>
             <span className="sheet-icon-tile">
               <ShellIcon name="help" size={22} />

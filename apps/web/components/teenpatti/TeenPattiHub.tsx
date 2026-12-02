@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { chaalLimitFor } from '@poker/teenpatti-engine';
 import { PlayingCard } from '@/components/PlayingCard';
+import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import { createTeenpatti, resolveTeenpattiInvite } from '@/lib/api/teenpatti';
 import { authHref, currentPathWithQuery } from '@/lib/authRedirect';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
@@ -204,24 +205,18 @@ export function TeenPattiHub() {
       <section className="rounded-[28px] border border-line bg-page p-5">
         <h2 className="font-display text-xl font-bold text-primary">Join with a room code</h2>
         {authReady && signedIn ? (
-          <form onSubmit={(e) => void onJoin(e)} className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="block flex-1 text-sm text-muted">
-              4–8 digits from the host
-              <input
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={8}
-                pattern="\d{4,8}"
-                aria-label="Room code"
-                className="mt-1 min-h-11 w-full rounded-xl border border-line bg-page px-3 font-mono tracking-[0.2em] text-sm text-primary"
-              />
-            </label>
+          <form onSubmit={(e) => void onJoin(e)} className="mt-3 flex flex-col gap-3">
+            <RoomCodeInput
+              label="Room code"
+              value={code}
+              onChange={setCode}
+              disabled={Boolean(busy)}
+              help="4–8 digits from the host"
+            />
             <button
               type="submit"
-              disabled={Boolean(busy)}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brass px-5 text-sm font-bold text-sidebar disabled:opacity-60"
+              disabled={Boolean(busy) || !/^\d{4,8}$/.test(code)}
+              className="inline-flex min-h-11 w-fit items-center justify-center rounded-xl bg-brass px-5 text-sm font-bold text-sidebar disabled:opacity-60"
             >
               {busy === 'join' ? 'Joining…' : 'Join table'}
             </button>

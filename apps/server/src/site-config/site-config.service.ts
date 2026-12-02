@@ -12,6 +12,7 @@ import type {
   BotSeatingConfig,
   CopyTheme,
   HomeFeaturesByTheme,
+  GameCatalogConfig,
   HomeLandingFeature,
   LegalDocs,
   LobbyNavConfig,
@@ -189,6 +190,14 @@ export class SiteConfigService implements OnModuleInit {
 
   setLobbyNav(next: LobbyNavConfig): Promise<LobbyNavConfig> {
     return this.store.setLobbyNav(next);
+  }
+
+  getGameCatalog(): GameCatalogConfig {
+    return this.store.getGameCatalog();
+  }
+
+  setGameCatalog(next: GameCatalogConfig): Promise<GameCatalogConfig> {
+    return this.store.setGameCatalog(next);
   }
 
   getUiLooks(): UiLooksConfig {

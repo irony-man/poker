@@ -15,10 +15,10 @@ describe('groupedLobbyNav', () => {
   it('groups the default sidebar into Play / Compete / Social / Improve', () => {
     const groups = groupedLobbyNav(DEFAULT_LOBBY_NAV);
     expect(groups.map((g) => g.label)).toEqual(['Play', 'Compete', 'Social', 'Improve']);
-    expect(groups[0].items.map((i) => i.id)).toEqual(['host', 'join', 'public', 'solo']);
+    expect(groups[0].items.map((i) => i.id)).toEqual(['host', 'join', 'public', 'solo', 'games']);
     expect(groups[1].items.map((i) => i.id)).toEqual(['contests']);
     expect(groups[2].items.map((i) => i.id)).toEqual(['friends']);
-    expect(groups[3].items.map((i) => i.id)).toEqual(['analysis']);
+    expect(groups[3].items.map((i) => i.id)).toEqual(['analysis', 'learn']);
   });
 
   it('keeps admin order inside a group and drops empty groups except Play', () => {
@@ -52,19 +52,31 @@ describe('mobileTabBar / mobileOverflowNav', () => {
       'public',
       'offline',
       'analysis',
+      'learn',
     ]);
   });
 
-  it('always shows Games even when every admin item is hidden', () => {
+  it('hides Games from the tab bar when the admin turns it off', () => {
     const config: LobbyNavConfig = DEFAULT_LOBBY_NAV.map((c) => ({ ...c, visible: false }));
-    expect(mobileTabBar(config).map((i) => i.id)).toEqual(['home', 'games']);
+    expect(mobileTabBar(config).map((i) => i.id)).toEqual(['home']);
     expect(mobileOverflowNav(config)).toEqual([]);
   });
 
   it('never loses a visible item between the two lists', () => {
     const config: LobbyNavConfig = DEFAULT_LOBBY_NAV.map((c) => ({ ...c, visible: true }));
     const all = [...mobileTabBar(config), ...mobileOverflowNav(config)].map((i) => i.id).sort();
-    expect(all).toEqual(['analysis', 'chat', 'contests', 'friends', 'games', 'home', 'offline', 'play', 'public']);
+    expect(all).toEqual([
+      'analysis',
+      'chat',
+      'contests',
+      'friends',
+      'games',
+      'home',
+      'learn',
+      'offline',
+      'play',
+      'public',
+    ]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { isGameVisible, type GameCatalogConfig, type GameCatalogId } from '@poker/protocol';
 import { gadhaLadanGame } from './gadhaLadan/descriptor';
 import { teenPattiGame } from './teenpatti/descriptor';
 
@@ -7,7 +8,7 @@ export type GameCategory = 'board' | 'cards-memory';
 export type GameFilter = 'all' | GameCategory;
 
 export type GameEntry = {
-  id: 'ludo' | 'snakes-ladders' | 'memory-match' | 'court-piece' | 'gadha-ladan' | 'teen-patti';
+  id: GameCatalogId;
   title: string;
   href: string;
   badge: 'Board' | 'Memory' | 'Cards';
@@ -87,6 +88,13 @@ export const GAME_FILTERS: { id: GameFilter; label: string }[] = [
   { id: 'board', label: 'Board' },
   { id: 'cards-memory', label: 'Cards' },
 ];
+
+export function visibleGames(
+  config: GameCatalogConfig,
+  games: readonly GameEntry[] = GAMES,
+): GameEntry[] {
+  return games.filter((g) => isGameVisible(config, g.id));
+}
 
 export function filterGames(filter: GameFilter, games: readonly GameEntry[] = GAMES): GameEntry[] {
   return filter === 'all' ? [...games] : games.filter((g) => g.category === filter);

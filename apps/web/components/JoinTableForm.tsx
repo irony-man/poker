@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
+import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import {
   resolveContestInvite,
   resolveCourtpieceInvite,
@@ -18,8 +19,6 @@ import { formatMoneyLabel } from '@/lib/currency';
 import { homeStats, plural } from '@/lib/homeData';
 import { useHomeLiveData } from '@/lib/useHomeData';
 
-const BOXES = 6;
-
 export function JoinTableForm({
   ensureSession,
   disabled,
@@ -30,20 +29,13 @@ export function JoinTableForm({
   onError: (message: string | null) => void;
 }) {
   const router = useRouter();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
-  const [focused, setFocused] = useState(false);
   const { tables } = useHomeLiveData();
   const openSeats = useMemo(() => homeStats(tables, null).openSeats, [tables]);
 
   const code = invite.replace(/\D/g, '').slice(0, 8);
   const ready = /^\d{4,8}$/.test(code);
-  const boxCount = Math.max(BOXES, code.length);
-
-  function setCode(raw: string) {
-    setInvite(raw.replace(/\D/g, '').slice(0, 8));
-  }
 
   async function paste() {
     try {
@@ -55,7 +47,6 @@ export function JoinTableForm({
       }
       onError(null);
       setInvite(digits);
-      inputRef.current?.focus();
     } catch {
       onError('Clipboard is unavailable. Type the code instead.');
     }
@@ -136,37 +127,14 @@ export function JoinTableForm({
           <h2 className="font-display text-2xl font-bold text-primary">Enter room code</h2>
           <p className="mt-1 text-sm text-muted">Digits only. Most room codes are 6 digits.</p>
         </div>
-        <div className="relative">
-          <div className="flex flex-wrap justify-center gap-2" aria-hidden>
-            {Array.from({ length: boxCount }, (_, i) => {
-              const char = code[i] ?? '';
-              const active = focused && i === code.length && i < 8;
-              return (
-                <span
-                  key={i}
-                  className={`flex h-[72px] w-12 items-center justify-center rounded-[14px] border-2 bg-panel font-display text-3xl font-bold text-primary sm:w-14 ${
-                    char ? 'border-sidebar' : active ? 'border-sidebar shadow-elev-sm' : 'border-line-strong'
-                  }`}
-                >
-                  {char || (active ? <span className="h-8 w-0.5 bg-sidebar" /> : null)}
-                </span>
-              );
-            })}
-          </div>
-          <input
-            ref={inputRef}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={8}
-            aria-label="Room code"
-            disabled={disabled || busy}
-            className="absolute inset-0 cursor-text opacity-0"
-          />
-        </div>
+        <RoomCodeInput
+          value={code}
+          onChange={setInvite}
+          size="hero"
+          align="center"
+          disabled={disabled || busy}
+          aria-label="Room code"
+        />
         <button
           type="button"
           onClick={() => void paste()}

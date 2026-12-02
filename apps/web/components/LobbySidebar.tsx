@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import type { LobbyNavId } from '@poker/protocol';
+import { isGameVisible, type LobbyNavId } from '@poker/protocol';
 import { adminHomeHref, taskTrackerHref } from '@/lib/adminHost';
 import { imageAssetUrl } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
@@ -21,13 +21,11 @@ import {
   groupedLobbyNav,
   hotOfflineSoloHref,
   isCourtPieceNavActive,
-  isGamesNavActive,
   isHotOfflineNavActive,
-  isLearnNavActive,
   isLobbyNavActive,
 } from '@/lib/lobbyNav';
 import { GamepadIcon } from '@/components/games/GamepadIcon';
-import { useLobbyNav } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
@@ -41,7 +39,9 @@ export const SIDEBAR_NAV_META: Record<LobbyNavId, { label: string; icon: ShellIc
   contests: { label: 'Contests', icon: 'contests' },
   friends: { label: 'Friends', icon: 'friends' },
   chat: { label: 'Chat', icon: 'chat' },
+  games: { label: 'Games', icon: 'cards' },
   analysis: { label: 'Analysis', icon: 'analysis' },
+  learn: { label: 'Learn', icon: 'help' },
 };
 
 function navItemClass(active: boolean, extra?: string) {
@@ -73,6 +73,8 @@ export function LobbySidebar({
   // Friends badge = incoming friend requests only (real social data); hidden at 0.
   const { incomingCount } = useOnlineFriends();
   const lobbyNav = useLobbyNav();
+  const gameCatalog = useGameCatalog();
+  const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
   // Only "Host a table" carries a NEW pill in the shell (designer review, v2).
   const hostBotGroupsNew = useNewFeature('host-bot-groups');
   const [savedAvatarId, setSavedAvatarId] = useState(0);
@@ -113,8 +115,6 @@ export function LobbySidebar({
   const adminActive = pathname === '/admin' || pathname.startsWith('/admin/');
   const homeActive = isLobbyNavActive(pathname, '/');
   const courtPieceActive = isCourtPieceNavActive(pathname);
-  const gamesActive = isGamesNavActive(pathname);
-  const learnActive = isLearnNavActive(pathname);
   const learnNew = useNewFeature('learn');
   const navGroups = groupedLobbyNav(lobbyNav);
 
@@ -159,7 +159,7 @@ export function LobbySidebar({
                 const meta = SIDEBAR_NAV_META[t.id];
                 const active = isLobbyNavActive(pathname, t.href, search);
                 const isFriends = signedIn && t.id === 'friends';
-                const isNew = t.id === 'host' && hostBotGroupsNew;
+                const isNew = (t.id === 'host' && hostBotGroupsNew) || (t.id === 'learn' && learnNew);
 
                 if (t.id === 'solo' && hotOfflineGroups.length > 0) {
                   return (
@@ -220,7 +220,7 @@ export function LobbySidebar({
                       aria-current={active ? 'page' : undefined}
                       className={navItemClass(active)}
                     >
-                      <ShellIcon name={meta.icon} />
+                      {t.id === 'games' ? <GamepadIcon /> : <ShellIcon name={meta.icon} />}
                       <span className="flex-1">{meta.label}</span>
                       {isNew ? <NewBadge /> : null}
                       {isFriends && incomingCount > 0 ? (
@@ -235,22 +235,8 @@ export function LobbySidebar({
                   </li>
                 );
               })}
-              {group.id === 'play' ? (
+              {group.id === 'play' && courtPieceVisible ? (
                 <li>
-                  {/* Games (formerly Arcade) is a fixed section entry (not part of Admin → Sidebar config). */}
-                  <Link
-                    href="/games"
-                    aria-current={gamesActive ? 'page' : undefined}
-                    className={navItemClass(gamesActive)}
-                  >
-                    <GamepadIcon />
-                    <span className="flex-1">Games</span>
-                  </Link>
-                </li>
-              ) : null}
-              {group.id === 'play' ? (
-                <li>
-                  {/* Court Piece is a fixed game entry (not part of Admin → Sidebar config). */}
                   <Link
                     href="/court-piece"
                     aria-current={courtPieceActive ? 'page' : undefined}
@@ -261,37 +247,9 @@ export function LobbySidebar({
                   </Link>
                 </li>
               ) : null}
-              {group.id === 'improve' ? (
-                <li>
-                  <Link
-                    href="/learn"
-                    aria-current={learnActive ? 'page' : undefined}
-                    className={navItemClass(learnActive)}
-                  >
-                    <ShellIcon name="help" />
-                    <span className="flex-1">Learn</span>
-                    {learnNew ? <NewBadge /> : null}
-                  </Link>
-                </li>
-              ) : null}
             </ul>
           </div>
         ))}
-
-        {navGroups.some((group) => group.id === 'improve') ? null : (
-          <div className="flex flex-col gap-0.5 pt-3">
-            <p className="sidebar-nav-kicker">Improve</p>
-            <Link
-              href="/learn"
-              aria-current={learnActive ? 'page' : undefined}
-              className={navItemClass(learnActive)}
-            >
-              <ShellIcon name="help" />
-              <span className="flex-1">Learn</span>
-              {learnNew ? <NewBadge /> : null}
-            </Link>
-          </div>
-        )}
 
         {signedIn && isAdmin ? (
           <div className="flex flex-col gap-0.5 pt-3">

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_LOBBY_NAV } from '@poker/protocol';
+import { DEFAULT_GAME_CATALOG, DEFAULT_LOBBY_NAV } from '@poker/protocol';
 import { AdminController } from '../admin/admin.controller.js';
 import { BotChatController } from '../bot/bot-chat.controller.js';
 import { SiteConfigStore } from './site-config.store.js';
@@ -68,10 +68,30 @@ describe('lobby nav site config', () => {
     await reloaded.init();
     expect(reloaded.isLobbyNavVisible('chat')).toBe(true);
     expect(reloaded.isLobbyNavVisible('contests')).toBe(false);
+    expect(reloaded.getGameCatalog()).toEqual(DEFAULT_GAME_CATALOG);
     expect(adminController(reloaded).getLobbyNav().items[1]).toEqual({
       id: 'contests',
       visible: false,
     });
+  });
+
+  it('admin PATCH hides a game and the Games sidebar item', async () => {
+    const controller = adminController(site);
+    const res = await controller.patchLobbyNav({
+      items: [{ id: 'games', visible: false }],
+      games: [{ id: 'ludo', visible: false }, { id: 'court-piece', visible: false }],
+    });
+    expect(res.items.find((item) => item.id === 'games')).toEqual({ id: 'games', visible: false });
+    expect(res.games.find((game) => game.id === 'ludo')?.visible).toBe(false);
+    expect(res.games.find((game) => game.id === 'court-piece')?.visible).toBe(false);
+    expect(res.games.find((game) => game.id === 'teen-patti')?.visible).toBe(true);
+    expect(res.games).toHaveLength(DEFAULT_GAME_CATALOG.length);
+
+    const reloaded = new SiteConfigStore(dir);
+    await reloaded.init();
+    expect(reloaded.isLobbyNavVisible('games')).toBe(false);
+    expect(reloaded.isGameVisible('ludo')).toBe(false);
+    expect(reloaded.isGameVisible('teen-patti')).toBe(true);
   });
 
   it('admin PATCH rejects unknown ids and duplicates', async () => {

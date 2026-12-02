@@ -7,6 +7,7 @@ import { FriendInvitePicker } from '@/components/FriendInvitePicker';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
+import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import { createContest, listContestBrowse, listFriends, listMyContests, type FriendProfile } from '@/lib/api';
@@ -365,27 +366,20 @@ export function ContestHub({
           )}
 
           <form
-            className="surface-card flex flex-col gap-3 p-4 sm:flex-row sm:items-end"
+            className="surface-card flex flex-col items-start gap-3 p-4"
             onSubmit={(event) => {
               event.preventDefault();
+              const roomCode = code.trim();
+              if (!/^\d{4,8}$/.test(roomCode)) return;
               if (!signedIn) {
                 setGate('Sign in to join with a code');
                 return;
               }
-              void onJoinCode(code.trim());
+              void onJoinCode(roomCode);
             }}
           >
-            <label className="flex-1 text-xs font-bold uppercase tracking-wide text-caption">
-              Contest code
-              <input
-                value={code}
-                onChange={(event) => setCode(event.target.value)}
-                inputMode="numeric"
-                className="mt-1 h-11 w-full rounded-xl border border-line-strong bg-panel px-3 text-sm font-semibold tracking-widest text-primary"
-                placeholder="4–8 digits"
-              />
-            </label>
-            <Button type="submit" disabled={!code.trim()}>Join with code</Button>
+            <RoomCodeInput label="Contest code" value={code} onChange={setCode} />
+            <Button type="submit" disabled={!/^\d{4,8}$/.test(code)}>Join with code</Button>
           </form>
         </div>
 

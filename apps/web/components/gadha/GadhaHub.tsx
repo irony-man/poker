@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
+import { isGameVisible } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
+import { useGameCatalog } from '@/lib/useLobbyNav';
 import { Button } from '@/components/ui/Button';
-import { TextField } from '@/components/ui/TextField';
+import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import { GadhaRules } from '@/components/gadha/GadhaRules';
 import { createGadha, resolveGadhaInvite } from '@/lib/api/gadha';
 import { gadhaLadanGame } from '@/lib/gadhaLadan/descriptor';
@@ -26,6 +28,7 @@ const BOT_COUNTS = [0, 1, 2, 3] as const;
 
 export function GadhaHub() {
   const router = useRouter();
+  const courtPieceVisible = isGameVisible(useGameCatalog(), 'court-piece');
   const { authReady, signedIn, ensureSession } = useLobbySession();
   const [level, setLevel] = useState<BotLevel>('mixed');
   const [botCount, setBotCount] = useState(0);
@@ -107,10 +110,12 @@ export function GadhaHub() {
             <ShellIcon name="cards" size={16} />
             Hold&apos;em
           </Link>
-          <Link href="/court-piece" className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold text-primary">
-            <ShellIcon name="cards" size={16} />
-            Court Piece
-          </Link>
+          {courtPieceVisible ? (
+            <Link href="/court-piece" className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold text-primary">
+              <ShellIcon name="cards" size={16} />
+              Court Piece
+            </Link>
+          ) : null}
           <span className="inline-flex items-center gap-2 rounded-full bg-sidebar px-3.5 py-2 text-sm font-semibold text-on-chrome">
             <ShellIcon name="cards" size={16} />
             Gadha Ladan
@@ -191,17 +196,14 @@ export function GadhaHub() {
       </section>
       {authReady && signedIn ? (
         <form className="mt-4 max-w-md rounded-2xl border border-line bg-panel p-4" onSubmit={(event) => void joinWithCode(event)}>
-          <TextField
+          <RoomCodeInput
             label="Room code"
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={8}
-            placeholder="4–8 digits"
+            onChange={setCode}
+            disabled={busy !== null}
             help="Join a table a friend already opened."
           />
-          <Button type="submit" className="mt-3" disabled={busy !== null || !code.trim()}>
+          <Button type="submit" className="mt-3" disabled={busy !== null || !/^\d{4,8}$/.test(code)}>
             {busy === 'join' ? 'Joining…' : 'Join with code'}
           </Button>
         </form>

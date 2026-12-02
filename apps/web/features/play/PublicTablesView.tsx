@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { STAKE_PRESETS } from '@poker/protocol';
+import { STAKE_PRESETS, type StakePreset } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
-import { FindSeatBar } from '@/components/QuickMatchPanel';
+import { FindSeatBar, useQuickMatch } from '@/components/QuickMatchPanel';
 import { buttonClass } from '@/components/ui/Button';
 import { SeatRing, type SeatMark } from '@/features/play/SeatRing';
 import type { PublicTableSummary } from '@/lib/api';
@@ -168,6 +168,7 @@ export function PublicTablesView({
   const [sort, setSort] = useState<SortId>('players');
   const [sortOpen, setSortOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const match = useQuickMatch(onFound);
 
   const list = tables ?? [];
   const seatedSum = list.reduce((n, t) => n + Math.max(0, t.seatedCount), 0);
@@ -325,13 +326,25 @@ export function PublicTablesView({
         </p>
       ) : null}
 
-      {!loaded ? (
+      <StakePresets
+        presets={
+          stake === 'all'
+            ? [...STAKE_PRESETS]
+            : STAKE_PRESETS.some((s) => s.id === stake)
+              ? STAKE_PRESETS.filter((s) => s.id === stake)
+              : [...STAKE_PRESETS]
+        }
+        signedIn={signedIn}
+        balance={balance}
+        searchingStake={match.searchingStake}
+        onSit={(stakeId) => void match.sitDown(stakeId, onStartMatch)}
+      />
+
+      {!loaded && !error ? (
         <p className="text-sm text-muted">Loading public tables…</p>
       ) : visible.length === 0 ? (
         <div className="surface-empty-lg text-sm text-muted">
-          {list.length === 0
-            ? 'No public tables are open right now.'
-            : 'No tables match these filters.'}
+          {list.length === 0 ? 'No public tables are open right now.' : 'No tables match these filters.'}
         </div>
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
@@ -353,8 +366,60 @@ export function PublicTablesView({
         balance={balance}
         signedIn={signedIn}
         onStart={onStartMatch}
-        onFound={onFound}
+        match={match}
       />
+    </div>
+  );
+}
+
+function StakePresets({
+  presets,
+  signedIn,
+  balance,
+  searchingStake,
+  onSit,
+}: {
+  presets: StakePreset[];
+  signedIn: boolean;
+  balance: number | null;
+  searchingStake: string | null;
+  onSit: (stakeId: string) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {presets.map((preset) => {
+          const short = balance != null && balance < preset.buyIn;
+          const finding = searchingStake === preset.id;
+          const label = finding ? 'Finding a seat…' : short ? 'Not enough chips' : 'Sit down';
+          return (
+            <article key={preset.id} className="surface-card flex flex-col gap-3 p-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted">{preset.label} stakes</p>
+                <p className="font-display text-[28px] font-bold leading-none text-primary">
+                  {preset.smallBlind}/{preset.bigBlind}
+                </p>
+                <p className="mt-2 text-sm text-muted">Buy-in {formatMoneyLabel(preset.buyIn)}</p>
+              </div>
+              {signedIn ? (
+                <button
+                  type="button"
+                  disabled={short || searchingStake != null}
+                  onClick={() => onSit(preset.id)}
+                  className={buttonClass('primary', 'md', 'min-h-11 w-full')}
+                >
+                  {label}
+                </button>
+              ) : (
+                <Link
+                  href={authHref('sign-in', `/public?stake=${encodeURIComponent(preset.id)}`)}
+                  className={buttonClass('primary', 'md', 'min-h-11 w-full')}
+                >
+                  Sign in to sit
+                </Link>
+              )}
+            </article>
+          );
+        })}
     </div>
   );
 }

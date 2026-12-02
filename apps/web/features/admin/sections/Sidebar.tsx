@@ -1,40 +1,49 @@
 import Link from 'next/link';
-import type { LobbyNavConfig, LobbyNavId } from '@poker/protocol';
+import type { GameCatalogConfig, GameCatalogId, LobbyNavConfig, LobbyNavId } from '@poker/protocol';
 import { Button } from '@/components/ui/Button';
+import { GAMES } from '@/lib/gamesCatalog';
 import { LOBBY_NAV_ITEMS } from '@/lib/lobbyNav';
-import { ADMIN_SAVE_BTN, AdminList, AdminListRow, SaveBar, Section } from '../ui';
+import { ADMIN_SAVE_BTN, AdminList, AdminListRow, SaveBar, Section, Subhead } from '../ui';
 
 const ROW_HINTS: Partial<Record<LobbyNavId, string>> = {
   host: '/play',
   join: '/play?mode=join',
   chat: '/chat — also the floating chat button and the bot chat API',
   solo: '/solo and /offline',
+  games: '/games — the Games page and the Games tab',
   analysis: '/analysis — per-street win chances for finished hands',
+  learn: '/learn',
 };
 
 export function SidebarSection({
   items,
+  games,
   busy,
   busyKey,
   onMove,
   onToggle,
+  onToggleGame,
   onReset,
   onSave,
 }: {
   items: LobbyNavConfig;
+  games: GameCatalogConfig;
   busy: boolean;
   busyKey: string | null;
   onMove: (index: number, delta: -1 | 1) => void;
   onToggle: (id: LobbyNavId, visible: boolean) => void;
+  onToggleGame: (id: GameCatalogId, visible: boolean) => void;
   onReset: () => void;
   onSave: (e: React.FormEvent) => void;
 }) {
   return (
     <Section
       title="Sidebar"
-      description="Order and visibility of lobby links in the sidebar and mobile tab bar. Hidden sections return a 404 page, and changes reach the site within about a minute."
+      description="Show or hide lobby links and individual games. Hidden links and games return a 404 page. Changes reach the site within about a minute."
     >
-      <form onSubmit={onSave} className="space-y-4">
+      <form onSubmit={onSave} className="space-y-6">
+        <div className="space-y-3">
+          <Subhead>Sidebar</Subhead>
         <AdminList>
           {items.map((item, index) => {
             const entry = LOBBY_NAV_ITEMS[item.id];
@@ -87,6 +96,37 @@ export function SidebarSection({
             );
           })}
         </AdminList>
+        </div>
+
+        <div className="space-y-3">
+          <Subhead>Games</Subhead>
+          <AdminList>
+            {GAMES.map((game) => {
+              const item = games.find((g) => g.id === game.id);
+              const visible = item?.visible !== false;
+              return (
+                <AdminListRow key={game.id} className="flex-wrap gap-3 py-3">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm text-primary">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-sidebar"
+                      checked={visible}
+                      onChange={(e) => onToggleGame(game.id, e.target.checked)}
+                      aria-label={`Show ${game.title}`}
+                    />
+                    <span className="min-w-0">
+                      <span className="font-medium">{game.title}</span>
+                      <span className="mt-0.5 block text-xs text-muted">{game.href}</span>
+                    </span>
+                  </label>
+                  <span className={`text-xs font-medium ${visible ? 'text-positive' : 'text-muted'}`}>
+                    {visible ? 'Visible' : 'Hidden (404)'}
+                  </span>
+                </AdminListRow>
+              );
+            })}
+          </AdminList>
+        </div>
 
         <SaveBar
           hint={

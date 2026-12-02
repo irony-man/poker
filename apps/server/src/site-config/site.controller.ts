@@ -37,14 +37,15 @@ export class SiteController {
       cardThemes: this.site.getCardThemes(),
       botChatStarters: this.site.getBotChatStarters(),
       lobbyNav: this.site.getLobbyNav(),
+      gameCatalog: this.site.getGameCatalog(),
       uiLooks: this.site.getUiLooks(),
     };
   }
 
-  /** Sidebar order + visibility; polled by the web middleware to 404 hidden routes. */
+  /** Sidebar order + visibility and game catalog; polled to 404 hidden routes. */
   @Get('nav')
   getNav() {
-    return { items: this.site.getLobbyNav() };
+    return { items: this.site.getLobbyNav(), games: this.site.getGameCatalog() };
   }
 
   /** Privacy Policy and Terms & Conditions for /privacy and /terms. */

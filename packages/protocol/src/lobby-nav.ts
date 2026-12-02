@@ -7,7 +7,9 @@ export type LobbyNavId =
   | 'friends'
   | 'chat'
   | 'solo'
-  | 'analysis';
+  | 'games'
+  | 'analysis'
+  | 'learn';
 
 export interface LobbyNavItemConfig {
   id: LobbyNavId;
@@ -24,7 +26,9 @@ export const LOBBY_NAV_IDS: readonly LobbyNavId[] = [
   'friends',
   'chat',
   'solo',
+  'games',
   'analysis',
+  'learn',
 ] as const;
 
 export const DEFAULT_LOBBY_NAV: LobbyNavConfig = [
@@ -35,7 +39,9 @@ export const DEFAULT_LOBBY_NAV: LobbyNavConfig = [
   { id: 'friends', visible: true },
   { id: 'chat', visible: false },
   { id: 'solo', visible: true },
+  { id: 'games', visible: true },
   { id: 'analysis', visible: true },
+  { id: 'learn', visible: true },
 ];
 
 export function isLobbyNavId(value: unknown): value is LobbyNavId {
@@ -91,7 +97,9 @@ export function lobbyNavIdForPath(pathname: string, search = ''): LobbyNavId | n
   if (underPath(path, '/friends')) return 'friends';
   if (underPath(path, '/chat')) return 'chat';
   if (underPath(path, '/solo') || underPath(path, '/offline')) return 'solo';
+  if (underPath(path, '/games')) return 'games';
   if (underPath(path, '/analysis')) return 'analysis';
+  if (underPath(path, '/learn')) return 'learn';
   return null;
 }
 

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
-import { isHrefHiddenByLobbyNav } from '@poker/protocol';
-import { fetchLobbyNav } from '@/lib/lobbyNavServer';
+import { gameIdForPath, isGameVisible, isHrefHiddenByLobbyNav } from '@poker/protocol';
+import { fetchSiteNav } from '@/lib/lobbyNavServer';
 import { SITE_URL, SITEMAP_LAST_MODIFIED } from '@/lib/site';
 
 const routes: {
@@ -26,9 +26,13 @@ const routes: {
 export const revalidate = 300;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const lobbyNav = await fetchLobbyNav(revalidate);
+  const { lobbyNav, games } = await fetchSiteNav(revalidate);
   return routes
-    .filter(({ path }) => !isHrefHiddenByLobbyNav(lobbyNav, path))
+    .filter(({ path }) => {
+      if (isHrefHiddenByLobbyNav(lobbyNav, path)) return false;
+      const gameId = gameIdForPath(path);
+      return gameId == null || isGameVisible(games, gameId);
+    })
     .map(({ path, changeFrequency, priority }) => ({
       url: path === '/' ? SITE_URL : `${SITE_URL}${path}`,
       lastModified: SITEMAP_LAST_MODIFIED,

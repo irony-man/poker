@@ -5,7 +5,8 @@ import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
-import { GAME_FILTERS, GAMES, filterCount, filterGames, type GameEntry, type GameFilter } from '@/lib/gamesCatalog';
+import { GAME_FILTERS, filterCount, filterGames, visibleGames, type GameEntry, type GameFilter } from '@/lib/gamesCatalog';
+import { useGameCatalog } from '@/lib/useLobbyNav';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { useModalFocus } from '@/lib/useModalFocus';
 import { GamepadIcon } from './GamepadIcon';
@@ -16,7 +17,9 @@ export function GamesLanding() {
   const { authReady, signedIn } = useLobbySession();
   const [filter, setFilter] = useState<GameFilter>('all');
   const [rulesFor, setRulesFor] = useState<GameEntry | null>(null);
-  const games = filterGames(filter);
+  const catalog = useGameCatalog();
+  const available = visibleGames(catalog);
+  const games = filterGames(filter, available);
 
   return (
     <div className="flex flex-col gap-5 pb-6 text-primary sm:gap-6">
@@ -51,12 +54,13 @@ export function GamesLanding() {
           <span className="inline-flex h-7 items-center rounded-full bg-brand-soft px-3 text-xs font-semibold text-primary">
             Free · Play money only
           </span>
-          <FilterGroup filter={filter} onSelect={setFilter} className="rounded-2xl border border-line bg-raised p-1" />
+          <FilterGroup filter={filter} games={available} onSelect={setFilter} className="rounded-2xl border border-line bg-raised p-1" />
         </div>
       </header>
 
       <FilterGroup
         filter={filter}
+        games={available}
         onSelect={setFilter}
         className="flex gap-2 overflow-x-auto md:hidden"
         chipClass="rounded-full border border-line"
@@ -64,14 +68,18 @@ export function GamesLanding() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6" aria-busy={!authReady}>
         {!authReady ? (
-          GAMES.map((g) => <SkeletonCard key={g.id} />)
+          available.map((g) => <SkeletonCard key={g.id} />)
         ) : games.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-[20px] border border-line bg-panel px-5 py-10 text-center shadow-elev-sm md:col-span-2">
             <GamepadIcon size={32} />
-            <p className="font-semibold">No games in this category yet.</p>
-            <Button type="button" variant="ghost" onClick={() => setFilter('all')}>
-              Show all games
-            </Button>
+            <p className="font-semibold">
+              {available.length === 0 ? 'No games are available right now.' : 'No games in this category yet.'}
+            </p>
+            {available.length > 0 ? (
+              <Button type="button" variant="ghost" onClick={() => setFilter('all')}>
+                Show all games
+              </Button>
+            ) : null}
           </div>
         ) : (
           games.map((g) => <GameCard key={g.id} game={g} signedIn={signedIn} onRules={() => setRulesFor(g)} />)
@@ -110,11 +118,13 @@ export function GamesLanding() {
 
 function FilterGroup({
   filter,
+  games,
   onSelect,
   className,
   chipClass,
 }: {
   filter: GameFilter;
+  games: readonly GameEntry[];
   onSelect: (id: GameFilter) => void;
   className?: string;
   chipClass?: string;
@@ -137,7 +147,7 @@ function FilterGroup({
                 : 'bg-panel text-muted',
             )}
           >
-            {f.label} · {filterCount(f.id)}
+            {f.label} · {filterCount(f.id, games)}
           </button>
         );
       })}

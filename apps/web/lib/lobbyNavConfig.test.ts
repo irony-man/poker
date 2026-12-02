@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LOBBY_NAV,
+  gameIdForPath,
+  isGameVisible,
   isHrefHiddenByLobbyNav,
   isLobbyNavVisible,
   lobbyNavIdForPath,
+  normalizeGameCatalog,
   normalizeLobbyNavConfig,
 } from '@poker/protocol';
 
@@ -30,7 +33,9 @@ describe('normalizeLobbyNavConfig', () => {
       'public',
       'contests',
       'friends',
+      'games',
       'analysis',
+      'learn',
     ]);
     expect(out[0]).toEqual({ id: 'solo', visible: false });
     expect(out[1]).toEqual({ id: 'chat', visible: true });
@@ -61,6 +66,20 @@ describe('lobbyNavIdForPath', () => {
     expect(lobbyNavIdForPath('/offline')).toBe('solo');
     expect(lobbyNavIdForPath('/analysis')).toBe('analysis');
     expect(lobbyNavIdForPath('/analysis/table-1')).toBe('analysis');
+    expect(lobbyNavIdForPath('/games')).toBe('games');
+    expect(lobbyNavIdForPath('/learn/rankings')).toBe('learn');
+    expect(lobbyNavIdForPath('/ludo')).toBeNull();
+  });
+
+  it('maps game routes without treating the Games page as a game', () => {
+    expect(gameIdForPath('/games')).toBeNull();
+    expect(gameIdForPath('/ludo/table')).toBe('ludo');
+    expect(gameIdForPath('/snakes')).toBe('snakes-ladders');
+    expect(gameIdForPath('/courtpiece/old')).toBe('court-piece');
+    expect(gameIdForPath('/teen-patti')).toBe('teen-patti');
+    const hidden = normalizeGameCatalog([{ id: 'ludo', visible: false }]);
+    expect(isGameVisible(hidden, 'ludo')).toBe(false);
+    expect(isGameVisible(hidden, 'memory-match')).toBe(true);
   });
 
   it('ignores unrelated routes', () => {

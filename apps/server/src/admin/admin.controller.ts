@@ -14,6 +14,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  GAME_CATALOG_IDS,
   LEGAL_DATE_RE,
   LOBBY_NAV_IDS,
   MAX_LEGAL_BODY_CHARS,
@@ -22,6 +23,7 @@ import {
   SiteImageUploadUrlBodySchema,
   UI_LOOK_IDS,
   UiThemeSchema,
+  type GameCatalogId,
   type LobbyNavId,
 } from '@poker/protocol';
 import { z } from 'zod';
@@ -80,6 +82,18 @@ const LobbyNavBody = z.object({
     .refine((items) => new Set(items.map((i) => i.id)).size === items.length, {
       message: 'Duplicate sidebar item',
     }),
+  games: z
+    .array(
+      z.object({
+        id: z.enum(GAME_CATALOG_IDS as unknown as [GameCatalogId, ...GameCatalogId[]]),
+        visible: z.boolean(),
+      }),
+    )
+    .max(GAME_CATALOG_IDS.length)
+    .refine((items) => new Set(items.map((i) => i.id)).size === items.length, {
+      message: 'Duplicate game',
+    })
+    .optional(),
 });
 
 const UiLooksBody = z
@@ -393,7 +407,7 @@ export class AdminController {
 
   @Get('lobby-nav')
   getLobbyNav() {
-    return { items: this.site.getLobbyNav() };
+    return { items: this.site.getLobbyNav(), games: this.site.getGameCatalog() };
   }
 
   @Patch('lobby-nav')
@@ -403,7 +417,10 @@ export class AdminController {
       throw new BadRequestException({ error: parsed.error.message });
     }
     const items = await this.site.setLobbyNav(parsed.data.items);
-    return { items };
+    const games = parsed.data.games
+      ? await this.site.setGameCatalog(parsed.data.games)
+      : this.site.getGameCatalog();
+    return { items, games };
   }
 
   @Get('economy')

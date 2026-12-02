@@ -17,7 +17,9 @@ describe('orderedLobbyNav', () => {
       'Contests',
       'Friends',
       'Offline',
+      'Games',
       'Analysis',
+      'Learn',
     ]);
   });
 
@@ -34,7 +36,9 @@ describe('orderedLobbyNav', () => {
       '/play?mode=join',
       '/public',
       '/friends',
+      '/games',
       '/analysis',
+      '/learn',
     ]);
   });
 });
@@ -48,7 +52,9 @@ describe('mobileBottomNav', () => {
       'contests',
       'friends',
       'offline',
+      'games',
       'analysis',
+      'learn',
     ]);
   });
 
@@ -67,7 +73,9 @@ describe('mobileBottomNav', () => {
       'public',
       'contests',
       'offline',
+      'games',
       'analysis',
+      'learn',
     ]);
   });
 

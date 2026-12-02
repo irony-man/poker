@@ -14,6 +14,7 @@ import {
   type StakeSelection,
 } from '@/components/StakeChoiceRow';
 import { Button } from '@/components/ui/Button';
+import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import { TextField } from '@/components/ui/TextField';
 import { SeatRing, type SeatMark } from '@/features/play/SeatRing';
 import { StakeCards } from '@/features/play/StakeCards';
@@ -290,16 +291,11 @@ export function HostTableForm({
                   disabled={locked}
                 />
               ) : null}
-              <TextField
+              <RoomCodeInput
                 variant="hud"
                 label="Room code (optional)"
                 value={customRoomCode}
-                onChange={(e) => setCustomRoomCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                className="font-mono tracking-[0.2em]"
-                inputMode="numeric"
-                pattern="\d{4,8}"
-                maxLength={8}
-                autoComplete="off"
+                onChange={setCustomRoomCode}
                 help="Leave blank to auto-generate, or enter 4–8 digits"
                 disabled={locked}
               />

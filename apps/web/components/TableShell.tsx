@@ -22,6 +22,7 @@ import { OnlineFriendsOverlay } from './OnlineFriends';
 import { useSeatActionAutoClear, useTableNoticeToasts } from './TableActionToast';
 import { useSession } from '@/lib/store';
 import { useIsLandscapePhone, useIsNarrow } from '@/lib/tableLayout';
+import { useSheetSwipe } from '@/lib/useSheetSwipe';
 
 const STORAGE_KEY = 'felt-chat-open';
 const CHAT_WIDTH_KEY = 'felt-chat-width';
@@ -129,6 +130,11 @@ export function TableShell({
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
   const mobileOpen = chatOpen ?? internalMobileOpen;
   const setMobileOpen = onChatOpenChange ?? setInternalMobileOpen;
+  const chatSwipe = useSheetSwipe({
+    enabled: narrow && mobileOpen,
+    onClose: () => setMobileOpen(false),
+    maxSheetWidth: 1101,
+  });
   useSeatActionAutoClear();
   useTableNoticeToasts();
 
@@ -398,8 +404,18 @@ export function TableShell({
             className="absolute inset-0 bg-black/55"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="play-chat-column relative z-10 flex max-h-[min(78dvh,36rem)] w-full flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-chrome text-on-chrome shadow-[0_-16px_40px_rgb(0_0_0/0.45)] [--on-chrome:255_255_255] pb-[env(safe-area-inset-bottom)]">
-            <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-white/30" aria-hidden />
+          <aside
+            {...chatSwipe.panelProps}
+            style={chatSwipe.sheetStyle}
+            className="play-chat-column relative z-10 flex max-h-[min(78dvh,36rem)] w-full flex-col overflow-hidden rounded-t-[22px] border border-white/10 bg-chrome text-on-chrome shadow-[0_-16px_40px_rgb(0_0_0/0.45)] [--on-chrome:255_255_255] pb-[env(safe-area-inset-bottom)]"
+          >
+            <div
+              {...chatSwipe.handleProps}
+              className="mx-auto flex w-full shrink-0 cursor-grab touch-none justify-center pb-1 pt-2 active:cursor-grabbing"
+              aria-hidden
+            >
+              <span className="h-1 w-10 rounded-full bg-white/30" />
+            </div>
             <ChatPanel
               onSend={onSend}
               onEmoji={onEmoji}

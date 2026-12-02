@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { fetchCoachQuota, type AnalysisTableRow, type CoachQuota } from '@/lib/api';
-import { useModalFocus } from '@/lib/useModalFocus';
 import { playersHeading, ANALYSIS_PANEL } from './analysisHand';
 import { requestTableCoachOnce } from './TableCoach';
 
@@ -27,11 +27,9 @@ export function AnalyseConfirm({
   onDone: () => void;
 }) {
   const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
   const [quota, setQuota] = useState<CoachQuota | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useModalFocus({ open, containerRef: dialogRef, onClose });
 
   useEffect(() => {
     if (!open) return;
@@ -75,14 +73,15 @@ export function AnalyseConfirm({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/80 p-0 sm:items-center sm:p-6">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className={`${ANALYSIS_PANEL} w-full max-w-md rounded-t-[28px] p-5 sm:rounded-3xl sm:p-6`}
-      >
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy={titleId}
+      size="md"
+      overlayClassName="lobby-paper"
+      panelClassName={ANALYSIS_PANEL}
+      contentClassName="p-5 sm:p-6"
+    >
         <div className="flex items-start justify-between gap-3">
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-primary">
             <ShellIcon name="sparkles" size={20} />
@@ -146,7 +145,6 @@ export function AnalyseConfirm({
             {busy ? 'Analysing…' : 'Analyse'}
           </Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

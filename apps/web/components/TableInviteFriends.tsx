@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Button } from '@/components/ui/Button';
 import { inviteTableFriends } from '@/lib/api';
 import { useSession } from '@/lib/store';
-import { useModalFocus } from '@/lib/useModalFocus';
+import { Modal } from '@/components/ui/Modal';
 
 export const MAX_TABLE_SEATS = 9;
 
@@ -152,46 +152,37 @@ export function TableInviteSheet({
   seatedUserIds: string[];
   seatedCount: number;
 }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => onClose(), [onClose]);
-  useModalFocus({ open, containerRef: dialogRef, onClose: close });
   if (!open) return null;
   return (
-    <div
-      className="lobby-paper fixed inset-0 z-[60] flex items-end justify-center bg-overlay/55 p-3 backdrop-blur-[3px] sm:items-center sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy="table-invite-title"
+      size="md"
+      bare
+      overlayClassName="lobby-paper bg-overlay/55 backdrop-blur-[3px]"
+      panelClassName="surface-modal"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="table-invite-title"
-        tabIndex={-1}
-        className="surface-modal flex max-h-[min(80dvh,40rem)] w-full max-w-md flex-col"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sidebar/10 px-4 py-3">
-          <h2 id="table-invite-title" className="font-display text-lg font-bold text-sidebar">
-            Invite friends
-          </h2>
-          <Button type="button" variant="ghost" size="sm" onClick={close}>
-            Close
-          </Button>
-        </div>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
-          <p className="text-xs text-muted">
-            Seats are added for invited friends (max {MAX_TABLE_SEATS}). During a hand, new seats
-            open when the hand ends.
-          </p>
-          <PendingTableInvites tableId={tableId} />
-          <TableInviteFriends
-            tableId={tableId}
-            seatedUserIds={seatedUserIds}
-            seatedCount={seatedCount}
-          />
-        </div>
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sidebar/10 px-4 py-3">
+        <h2 id="table-invite-title" className="font-display text-lg font-bold text-sidebar">
+          Invite friends
+        </h2>
+        <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          Close
+        </Button>
       </div>
-    </div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
+        <p className="text-xs text-muted">
+          Seats are added for invited friends (max {MAX_TABLE_SEATS}). During a hand, new seats
+          open when the hand ends.
+        </p>
+        <PendingTableInvites tableId={tableId} />
+        <TableInviteFriends
+          tableId={tableId}
+          seatedUserIds={seatedUserIds}
+          seatedCount={seatedCount}
+        />
+      </div>
+    </Modal>
   );
 }

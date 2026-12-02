@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ChallengeDialog } from '@/features/profile/ChallengeDialog';
 import {
@@ -189,6 +190,7 @@ function TableLine({
   onAnalyse: (table: AnalysisTableRow) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const playersTitleId = useId();
   const names = table.players?.map((p) => p.name) ?? [];
   const heading = playersHeadingParts(names, 3);
   const href = analysisTableHref(table.tableId);
@@ -250,10 +252,17 @@ function TableLine({
         </Link>
       </div>
       {open ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/80 p-3 sm:items-center">
-          <div role="dialog" aria-modal="true" className={`${ANALYSIS_PANEL} w-full max-w-sm p-5`}>
+        <Modal
+          open={open}
+          onClose={() => setOpen(false)}
+          labelledBy={playersTitleId}
+          size="sm"
+          overlayClassName="lobby-paper"
+          panelClassName={ANALYSIS_PANEL}
+          contentClassName="p-5"
+        >
             <div className="flex items-start justify-between gap-3">
-              <h3 className="font-display text-lg font-bold text-primary">Players at this table</h3>
+              <h3 id={playersTitleId} className="font-display text-lg font-bold text-primary">Players at this table</h3>
               <button type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={() => setOpen(false)}>
                 <ShellIcon name="close" size={18} />
               </button>
@@ -269,8 +278,7 @@ function TableLine({
                 </li>
               ))}
             </ul>
-          </div>
-        </div>
+        </Modal>
       ) : null}
     </>
   );

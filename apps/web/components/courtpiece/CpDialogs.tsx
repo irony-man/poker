@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { CourtpieceMatchLength, CourtpiecePlayerView, CourtpieceSeatStats, CourtpieceSuit } from '@poker/protocol';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { authHref } from '@/lib/authRedirect';
@@ -19,6 +20,7 @@ import {
   type DealRecord,
 } from '@/lib/courtpieceUi';
 import { useModalFocus } from '@/lib/useModalFocus';
+import { useSheetSwipe } from '@/lib/useSheetSwipe';
 import s from './courtpiece.module.css';
 
 /** Centered dialog on desktop; bottom sheet under 760px (CSS). */
@@ -39,8 +41,11 @@ export function CpDialog({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useModalFocus({ open, containerRef: ref, onClose: dismissible ? onClose : () => {} });
-  if (!open) return null;
-  return (
+  const swipe = useSheetSwipe({ enabled: open && dismissible, onClose, maxSheetWidth: 761 });
+  if (!open || typeof document === 'undefined') return null;
+  // Portal to <body>: a transformed/animated ancestor would otherwise trap
+  // the fixed scrim inside the content column.
+  return createPortal(
     <div
       className={cn(s.root, s.scrim)}
       onMouseDown={(e) => {
@@ -52,6 +57,8 @@ export function CpDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
+        {...swipe.panelProps}
+        style={swipe.sheetStyle}
         className={cn(wide ? s.dialogWide : s.dialog, 'lobby-paper border-line bg-panel text-primary')}
       >
         {dismissible ? (
@@ -61,7 +68,8 @@ export function CpDialog({
         ) : null}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

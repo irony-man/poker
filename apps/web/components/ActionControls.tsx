@@ -7,6 +7,7 @@ import { ReadyPlayersRoster, type ReadyRosterPlayer } from './WinHandModal';
 import { useSession, type PrivateView, type PublicTable } from '@/lib/store';
 import { formatMoneyAmount } from '@/lib/currency';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
 import { NextHandCountdown } from '@/components/NextHandCountdown';
 import { formatTurnSeconds, useIsLandscapePhone, useIsNarrow, useTurnRemainingMs } from '@/lib/tableLayout';
@@ -719,19 +720,16 @@ export function ActionControls({
 
   const raiseSheetNode =
     raiseSheet && canBet ? (
-      <div className="fixed inset-0 z-[70] flex items-end justify-center">
-        <button
-          type="button"
-          aria-label="Close raise"
-          className="absolute inset-0 bg-black/55"
-          onClick={() => setRaiseSheet(false)}
-        />
-        <div
-          role="dialog"
-          aria-label="Raise"
-          className="relative z-10 w-full max-w-lg rounded-t-[22px] bg-page px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 text-primary shadow-[0_-16px_40px_rgb(0_0_0/0.35)]"
-        >
-          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-sidebar/20" aria-hidden />
+      <Modal
+        open={raiseSheet}
+        onClose={() => setRaiseSheet(false)}
+        label="Raise"
+        size="lg"
+        zClass="z-[70]"
+        overlayClassName="bg-black/55"
+        panelClassName="bg-page text-primary shadow-[0_-16px_40px_rgb(0_0_0/0.35)]"
+        contentClassName="px-4 pb-4 pt-1"
+      >
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-xl font-bold text-sidebar">Raise</h2>
@@ -777,8 +775,7 @@ export function ActionControls({
               All-in
             </Button>
           ) : null}
-        </div>
-      </div>
+      </Modal>
     ) : null;
 
   /* Landscape phone: stacked actions in the side column. */

@@ -1,6 +1,7 @@
 'use client';
 
 import type { BotLevel } from '@poker/gadha-engine';
+import { Modal } from '@/components/ui/Modal';
 import { gadhaLadanGame } from '@/lib/gadhaLadan/descriptor';
 
 const STEPS = [
@@ -37,12 +38,14 @@ export function GadhaRules({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/70 p-3 sm:items-center" role="presentation">
-      <div
-        className="lobby-paper max-h-[min(90vh,720px)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-line bg-panel p-5 text-primary shadow-xl"
-        role="dialog"
-        aria-labelledby="gadha-rules-title"
-      >
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy="gadha-rules-title"
+      size="xl"
+      panelClassName="lobby-paper border border-line bg-panel text-primary shadow-xl"
+      contentClassName="p-5"
+    >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="gadha-rules-title" className="font-title-page text-xl">
@@ -74,7 +77,6 @@ export function GadhaRules({
           <li>Easy plays a legal card at random. Medium sheds high cards. Hard counts what is still out. Mixed gives the three bots one of each.</li>
           {botLevel ? <li>This table is set to {botLevel}.</li> : null}
         </ul>
-      </div>
-    </div>
+    </Modal>
   );
 }

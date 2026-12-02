@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PlayingCard } from '@/components/PlayingCard';
 import { Button } from '@/components/ui/Button';
 import { GadhaRules } from '@/components/gadha/GadhaRules';
+import { Modal } from '@/components/ui/Modal';
 import { loadGadhaGame, saveGadhaGame } from '@/lib/gadhaLadan/localGame';
 import { readGadhaStats, recordGadhaFinish, type GadhaStats } from '@/lib/gadhaLadan/stats';
 import { cn } from '@/lib/cn';
@@ -277,8 +278,16 @@ export function GadhaTable({ id }: { id: string }) {
       </div>
 
       {finished ? (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-overlay/70 p-3 sm:items-center">
-          <div className="lobby-paper w-full max-w-md rounded-2xl border border-line bg-panel p-5 text-primary" role="dialog" aria-labelledby="gadha-result-title">
+        <Modal
+          open={finished}
+          onClose={() => {}}
+          dismissible={false}
+          labelledBy="gadha-result-title"
+          size="md"
+          zClass="z-40"
+          panelClassName="lobby-paper border border-line bg-panel text-primary"
+          contentClassName="p-5"
+        >
             <p className="text-xs font-semibold uppercase tracking-wide text-brass">Result</p>
             <h2 id="gadha-result-title" className="mt-1 text-2xl font-semibold">
               {state.noGadha ? 'No Gadha' : `${seatLabel(state, state.gadhaSeat ?? 0)} is the Gadha`}
@@ -319,8 +328,7 @@ export function GadhaTable({ id }: { id: string }) {
                 Back to lobby
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       ) : null}
       <GadhaRules open={rulesOpen} onClose={() => setRulesOpen(false)} botLevel={botLevel} />
       {logOpen ? (

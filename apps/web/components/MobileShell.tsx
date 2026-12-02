@@ -20,6 +20,7 @@ import { useNewFeature } from '@/lib/useNewFeature';
 import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
 import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
+import { useSheetSwipe } from '@/lib/useSheetSwipe';
 
 /** More-sheet rows for lobby items that don't fit the tab bar (descriptions are generic, not data). */
 const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; title: string; sub: string }>> = {
@@ -133,6 +134,8 @@ function MoreSheet({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose, signedIn]);
 
+  const swipe = useSheetSwipe({ enabled: open, onClose, maxSheetWidth: 768 });
+
   if (!open) return null;
 
   const overflow = mobileOverflowNav(lobbyNav);
@@ -150,10 +153,17 @@ function MoreSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="more-sheet-title"
+        {...swipe.panelProps}
         className="lobby-sheet relative flex max-h-[92dvh] flex-col overflow-y-auto overscroll-contain rounded-t-[28px] px-4 pb-6 pt-2"
-        style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+        style={{ ...swipe.sheetStyle, paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong/50" aria-hidden />
+        <div
+          {...swipe.handleProps}
+          className="mx-auto mb-3 flex w-full shrink-0 cursor-grab touch-none justify-center py-1.5 active:cursor-grabbing"
+          aria-hidden
+        >
+          <span className="h-1 w-10 rounded-full bg-line-strong/50" />
+        </div>
         <div className="mb-4 flex items-center justify-between">
           <h2 id="more-sheet-title" className="font-display text-xl font-bold">
             More

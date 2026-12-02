@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useId } from 'react';
+import { useId } from 'react';
 import { useRouter } from 'next/navigation';
 import type { AuthSession } from '@poker/protocol';
 import { GoogleAuthPanel } from '@/components/GoogleAuthPanel';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { authHref } from '@/lib/authRedirect';
 import { saveAvatarId } from '@/lib/avatars';
 import { writeStoredSession } from '@/lib/session';
@@ -28,15 +29,6 @@ export function ProfileSignInGate({
   const router = useRouter();
   const setSession = useSession((s) => s.setSession);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
   if (!open) return null;
 
   const finish = (session: AuthSession) => {
@@ -51,13 +43,15 @@ export function ProfileSignInGate({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/80 p-3 sm:items-center">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="surface-card w-full max-w-md p-6"
-      >
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy={titleId}
+      size="md"
+      overlayClassName="lobby-paper"
+      panelClassName="surface-card"
+      contentClassName="p-6"
+    >
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-caption">Sign in to continue</p>
@@ -81,7 +75,6 @@ export function ProfileSignInGate({
           </Button>
         </div>
         <p className="mt-4 text-xs text-muted">Free. Play money only. 18+.</p>
-      </div>
-    </div>
+    </Modal>
   );
 }

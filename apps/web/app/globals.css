@@ -3842,7 +3842,7 @@ html[data-ui-theme='v2'] .tl-mobile-footer {
 .tl-modal {
   width: 100%;
   max-width: 520px;
-  max-height: 90vh;
+  max-height: min(92dvh, calc(100dvh - 32px));
   overflow-y: auto;
   border-radius: 24px;
   padding: 24px;

@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { ReadyPlayersRoster, type ReadyRosterPlayer } from '@/components/WinHandModal';
 import { ludoColorForSeat, ludoHexForSeat } from '@/lib/ludoBoard';
 import { cn } from '@/lib/cn';
@@ -29,14 +30,17 @@ export function MemoryWinModal({
   const tied = winners.length > 1;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-overlay/55 p-3 backdrop-blur-[3px] sm:items-center sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="flex w-full max-w-lg flex-col items-stretch gap-3 sm:gap-4">
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="memory-win-title"
-          className="surface-modal flex max-h-[min(78dvh,36rem)] w-full flex-col"
-        >
+    <Modal
+      open
+      onClose={onDismiss}
+      labelledBy="memory-win-title"
+      size="lg"
+      bare
+      overlayClassName="bg-overlay/55 backdrop-blur-[3px]"
+      panelClassName="bg-transparent shadow-none"
+    >
+      <div className="flex min-h-0 flex-1 flex-col items-stretch gap-3 overflow-y-auto overscroll-contain sm:gap-4">
+        <div className="surface-modal flex max-h-[min(78dvh,36rem)] w-full shrink-0 flex-col">
           <div className="shrink-0 border-b border-sidebar/10 bg-white px-4 py-3 text-center sm:px-5 sm:py-5">
             <p className="text-[9px] font-display uppercase tracking-[0.28em] text-muted sm:text-[10px]">
               Match complete
@@ -121,6 +125,6 @@ export function MemoryWinModal({
           />
         ) : null}
       </div>
-    </div>
+    </Modal>
   );
 }

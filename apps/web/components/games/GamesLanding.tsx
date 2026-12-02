@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
 import { GAME_FILTERS, filterCount, filterGames, visibleGames, type GameEntry, type GameFilter } from '@/lib/gamesCatalog';
 import { useGameCatalog } from '@/lib/useLobbyNav';
 import { useLobbySession } from '@/lib/useLobbySession';
-import { useModalFocus } from '@/lib/useModalFocus';
 import { GamepadIcon } from './GamepadIcon';
 import { GAME_ICON, SVG_ART } from './gameArtSvg';
 
@@ -204,17 +204,17 @@ function SkeletonCard() {
 }
 
 function RulesDialog({ game, onClose, signedIn }: { game: GameEntry | null; onClose: () => void; signedIn: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useModalFocus({ open: game !== null, containerRef: ref, onClose });
   if (!game) return null;
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-end bg-overlay/70 p-0 sm:place-items-center sm:p-4"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Modal
+      open
+      onClose={onClose}
+      labelledBy="game-rules-title"
+      size="md"
+      overlayClassName="lobby-paper"
+      panelClassName="border border-line bg-panel text-primary shadow-elev-md"
+      contentClassName="relative flex flex-col gap-3.5 p-5"
     >
-      <div ref={ref} className="relative flex w-full max-w-md flex-col gap-3.5 rounded-t-3xl border border-line bg-panel p-5 text-primary shadow-elev-md sm:rounded-3xl" role="dialog" aria-modal="true" aria-labelledby="game-rules-title">
         <button type="button" className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl bg-raised text-primary" onClick={onClose} aria-label="Close">
           ×
         </button>
@@ -246,8 +246,7 @@ function RulesDialog({ game, onClose, signedIn }: { game: GameEntry | null; onCl
             Got it
           </Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

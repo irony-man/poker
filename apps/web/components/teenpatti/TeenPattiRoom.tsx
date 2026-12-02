@@ -10,6 +10,7 @@ import { PlayingCard } from '@/components/PlayingCard';
 import { TableOverflowMenu, type OverflowItem } from '@/components/TableOverflowMenu';
 import { TableShell } from '@/components/TableShell';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { MoveTimerStrip } from '@/components/TurnTimer';
 import { fetchTeenpattiChat } from '@/lib/api/teenpatti';
@@ -561,13 +562,15 @@ export function TeenPattiRoom({
       </div>
 
       {legal.answerSideshow ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="tp-sideshow-title"
-          className="fixed inset-0 z-50 grid place-items-center bg-overlay/70 p-4"
+        <Modal
+          open
+          onClose={() => {}}
+          dismissible={false}
+          labelledBy="tp-sideshow-title"
+          size="md"
+          panelClassName="border border-line bg-page text-primary"
+          contentClassName="p-5"
         >
-          <div className="w-full max-w-md rounded-3xl border border-line bg-page p-5 text-primary">
             <p className="text-xs font-bold uppercase tracking-wide text-brass">Side-show request</p>
             <h2 id="tp-sideshow-title" className="mt-1 font-display text-2xl font-bold">
               {asker?.name ?? 'A player'} wants to compare cards
@@ -602,8 +605,7 @@ export function TeenPattiRoom({
                 />
               </div>
             ) : null}
-          </div>
-        </div>
+        </Modal>
       ) : null}
     </TableShell>
   );

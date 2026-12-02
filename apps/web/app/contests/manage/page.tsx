@@ -7,6 +7,7 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { HostDialog, type HostPreset } from '@/features/contests/ContestHub';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import { cancelContest, listMyContests } from '@/lib/api';
@@ -144,8 +145,15 @@ export default function ManageContestsPage() {
       ) : null}
 
       {pending && token ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay/70 p-4" role="presentation" onClick={() => setPending(null)}>
-          <div role="dialog" aria-labelledby="cancel-contest-title" className="surface-card w-full max-w-md p-5" onClick={(event) => event.stopPropagation()}>
+        <Modal
+          open={Boolean(pending)}
+          onClose={() => setPending(null)}
+          labelledBy="cancel-contest-title"
+          size="md"
+          overlayClassName="lobby-paper"
+          panelClassName="surface-card"
+          contentClassName="p-5"
+        >
             <h2 id="cancel-contest-title" className="font-display text-xl font-bold text-primary">Cancel {pending.name}?</h2>
             <p className="mt-2 text-sm text-muted">
               Registration closes. {pending.entryFee > 0 ? 'Paid entries are refunded.' : 'No entry was charged.'} This cannot be undone.
@@ -170,8 +178,7 @@ export default function ManageContestsPage() {
                 {busy ? 'Cancelling…' : 'Cancel contest'}
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       ) : null}
       {preset && token ? (
         <HostDialog

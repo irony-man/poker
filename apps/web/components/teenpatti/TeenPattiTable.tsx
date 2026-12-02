@@ -16,6 +16,7 @@ import {
   type Seat,
 } from '@poker/teenpatti-engine';
 import { PlayingCard } from '@/components/PlayingCard';
+import { Modal } from '@/components/ui/Modal';
 import { readStoredSession } from '@/lib/session';
 
 const BOOTS = [10, 20, 50, 100];
@@ -270,8 +271,16 @@ export function TeenPattiTable() {
       </div>
 
       {state.phase === 'side-show-offer' && state.offer && state.offer.targetId === 'human' ? (
-        <div role="dialog" aria-modal="true" aria-labelledby="tp-sideshow-title" className="fixed inset-0 z-30 grid place-items-center bg-overlay/70 p-4">
-          <div className="w-full max-w-md rounded-3xl border border-line bg-page p-5 text-primary">
+        <Modal
+          open
+          onClose={() => {}}
+          dismissible={false}
+          labelledBy="tp-sideshow-title"
+          size="md"
+          zClass="z-30"
+          panelClassName="border border-line bg-page text-primary"
+          contentClassName="p-5"
+        >
             <p className="text-xs font-bold uppercase tracking-wide text-brass">Side-show request · {seconds}s</p>
             <h2 id="tp-sideshow-title" className="mt-1 font-display text-2xl font-bold">{state.offer.askerName} wants to compare cards</h2>
             <p className="mt-2 text-sm text-muted">
@@ -289,17 +298,24 @@ export function TeenPattiTable() {
               <ActionButton label="Decline" hint="play on" onClick={() => act({ type: 'respond-side-show', accept: false })} />
               <ActionButton label="Accept side-show" hint="compare" onClick={() => act({ type: 'respond-side-show', accept: true })} />
             </div>
-          </div>
-        </div>
+        </Modal>
       ) : null}
 
       {state.phase === 'side-show-result' &&
       state.sideResult &&
       (state.sideResult.askerId === 'human' || state.sideResult.targetId === 'human') ? (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-30 grid place-items-center bg-overlay/70 p-4">
-          <div className="w-full max-w-md rounded-3xl border border-line bg-page p-5 text-primary">
+        <Modal
+          open
+          onClose={() => {}}
+          dismissible={false}
+          labelledBy="tp-sideshow-result-title"
+          size="md"
+          zClass="z-30"
+          panelClassName="border border-line bg-page text-primary"
+          contentClassName="p-5"
+        >
             <p className="text-xs font-bold uppercase tracking-wide text-brass">Side-show result · private</p>
-            <h2 className="mt-1 font-display text-2xl font-bold">{state.sideResult.headline}</h2>
+            <h2 id="tp-sideshow-result-title" className="mt-1 font-display text-2xl font-bold">{state.sideResult.headline}</h2>
             <p className="mt-2 text-sm text-muted">{state.sideResult.detail}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <HandColumn
@@ -321,17 +337,24 @@ export function TeenPattiTable() {
             <div className="mt-4">
               <ActionButton label="Continue" hint="4s" onClick={() => act({ type: 'dismiss-side-show' })} />
             </div>
-          </div>
-        </div>
+        </Modal>
       ) : null}
 
       {state.phase === 'showdown' && state.showdown ? (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 z-30 grid place-items-center bg-overlay/70 p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-chrome p-5 text-on-chrome [--on-chrome:255_255_255]">
+        <Modal
+          open
+          onClose={() => {}}
+          dismissible={false}
+          labelledBy="tp-showdown-title"
+          size="lg"
+          zClass="z-30"
+          panelClassName="bg-chrome text-on-chrome [--on-chrome:255_255_255]"
+          contentClassName="p-5"
+        >
             <p className="text-xs font-bold uppercase tracking-wide text-brass">
               {state.showdown.kind === 'show' ? `Show · hand #${state.handNumber}` : `Hand #${state.handNumber}`}
             </p>
-            <h2 className="mt-1 font-display text-3xl font-bold">
+            <h2 id="tp-showdown-title" className="mt-1 font-display text-3xl font-bold">
               {state.showdown.winnerId === 'human' ? 'You win!' : `${state.showdown.winnerName} wins`}
             </h2>
             <p className="mt-2 text-sm text-on-chrome/80">{state.showdown.detail}</p>
@@ -365,8 +388,7 @@ export function TeenPattiTable() {
                 Next hand
               </button>
             </div>
-          </div>
-        </div>
+        </Modal>
       ) : null}
     </div>
   );

@@ -15,6 +15,7 @@ import { PlayingCard } from '@/components/PlayingCard';
 import { GadhaRules } from '@/components/gadha/GadhaRules';
 import { MoveTimerStrip } from '@/components/TurnTimer';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { fetchGadhaChat, type GadhaChatLine } from '@/lib/api/gadha';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
@@ -379,8 +380,16 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
       </div>
 
       {finished ? (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-overlay/70 p-3 sm:items-center">
-          <div className="lobby-paper w-full max-w-md rounded-2xl border border-line bg-panel p-5 text-primary" role="dialog" aria-labelledby="gadha-room-result">
+        <Modal
+          open={finished}
+          onClose={() => {}}
+          dismissible={false}
+          labelledBy="gadha-room-result"
+          size="md"
+          zClass="z-40"
+          panelClassName="lobby-paper border border-line bg-panel text-primary"
+          contentClassName="p-5"
+        >
             <p className="text-xs font-semibold uppercase tracking-wide text-brass">Result</p>
             <h2 id="gadha-room-result" className="mt-1 text-2xl font-semibold">
               {view.noGadha ? 'No Gadha' : `${seatName(seats[view.gadhaSeat ?? 0] ?? emptySeat(0), userId)} is the Gadha`}
@@ -432,8 +441,7 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
                 Back to lobby
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       ) : null}
       <GadhaRules open={rulesOpen} onClose={() => setRulesOpen(false)} botLevel={view.botLevel} />
       {logOpen ? (

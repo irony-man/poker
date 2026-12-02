@@ -7,6 +7,7 @@ import { FriendInvitePicker } from '@/components/FriendInvitePicker';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
@@ -644,12 +645,17 @@ export function HostDialog({
   const stake = STAKE_PRESETS.find((item) => item.id === stakeId) ?? STAKE_PRESETS[0]!;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/70 p-3 sm:items-center" role="presentation" onClick={onClose}>
+    <Modal
+      open
+      onClose={onClose}
+      labelledBy="host-contest-title"
+      size="lg"
+      overlayClassName="lobby-paper"
+      panelClassName="surface-card"
+      bare
+    >
       <form
-        role="dialog"
-        aria-labelledby="host-contest-title"
-        className="surface-card max-h-[90vh] w-full max-w-lg overflow-y-auto p-5"
-        onClick={(event) => event.stopPropagation()}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5"
         onSubmit={(event) => {
           event.preventDefault();
           if (!access) {
@@ -764,6 +770,6 @@ export function HostDialog({
           <Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create contest'}</Button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }

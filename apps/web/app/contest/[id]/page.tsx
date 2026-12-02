@@ -21,6 +21,7 @@ import { ContestResults } from '@/features/contests/ContestResults';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { contestModeLabel } from '@/lib/contestLabels';
@@ -492,8 +493,15 @@ export default function ContestPage() {
       )}
 
       {registerOpen ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/70 p-3 sm:items-center" role="presentation" onClick={() => setRegisterOpen(false)}>
-          <div role="dialog" aria-labelledby="register-title" className="surface-card w-full max-w-md p-5" onClick={(event) => event.stopPropagation()}>
+        <Modal
+          open={registerOpen}
+          onClose={() => setRegisterOpen(false)}
+          labelledBy="register-title"
+          size="md"
+          overlayClassName="lobby-paper"
+          panelClassName="surface-card"
+          contentClassName="p-5"
+        >
             <h2 id="register-title" className="font-display text-xl font-bold text-primary">Register for {contest.name}</h2>
             <p className="mt-2 text-sm text-muted">
               {paid
@@ -513,8 +521,7 @@ export default function ContestPage() {
                 {busy ? 'Registering…' : 'Confirm'}
               </Button>
             </div>
-          </div>
-        </div>
+        </Modal>
       ) : null}
       <ProfileSignInGate
         open={gateOpen}

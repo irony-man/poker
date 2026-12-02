@@ -4,15 +4,13 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useId,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
-import { useModalFocus } from '@/lib/useModalFocus';
+import { Modal } from '@/components/ui/Modal';
 
 export type ConfirmOptions = {
   title: string;
@@ -62,81 +60,56 @@ export function ConfirmPopover({
 }) {
   const titleId = useId();
   const descId = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const [mounted, setMounted] = useState(false);
   const initialFocusRef = tone === 'danger' ? cancelRef : confirmRef;
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  if (!open) return null;
 
-  useModalFocus({
-    open,
-    containerRef: panelRef,
-    initialFocusRef,
-    onClose: onCancel,
-  });
-
-  if (!mounted || !open) return null;
-
-  return createPortal(
-    <div
-      className="lobby-shell fixed inset-0 z-[80] flex items-end justify-center p-3 backdrop-blur-[3px] sm:items-center sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-      style={{ backgroundColor: 'rgb(var(--ink-overlay) / 0.55)' }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onCancel();
-      }}
+  return (
+    <Modal
+      open={open}
+      onClose={onCancel}
+      role="alertdialog"
+      labelledBy={titleId}
+      describedBy={description ? descId : undefined}
+      size="sm"
+      zClass="z-[80]"
+      initialFocusRef={initialFocusRef}
+      overlayClassName="lobby-shell bg-overlay/55 backdrop-blur-[3px]"
+      panelClassName="surface-modal shadow-[0_18px_48px_rgb(29_4_50_/_0.2)]"
     >
-      <div
-        ref={panelRef}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descId : undefined}
-        className="surface-modal w-full max-w-sm shadow-[0_18px_48px_rgb(29_4_50_/_0.2)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="border-b border-sidebar/10 bg-page/40 px-4 py-3.5 sm:px-5 sm:py-4">
-          <h2
-            id={titleId}
-            className="font-heading-section sm:text-xl"
-          >
-            {title}
-          </h2>
-          {description ? (
-            <p
-              id={descId}
-              className="font-prose-muted mt-1.5"
-            >
-              {description}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-col-reverse gap-2 p-4 sm:flex-row sm:justify-end sm:p-5">
-          <Button
-            ref={cancelRef}
-            type="button"
-            variant="ghost"
-            className="min-h-10 flex-1 px-4 py-2.5 text-xs sm:flex-none sm:min-w-[6.5rem]"
-            onClick={onCancel}
-          >
-            {cancelLabel}
-          </Button>
-          <Button
-            ref={confirmRef}
-            type="button"
-            variant={tone === 'danger' ? 'danger' : 'primary'}
-            className="min-h-10 flex-1 px-4 py-2.5 text-xs sm:flex-none sm:min-w-[7.5rem]"
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </Button>
-        </div>
+      <div className="border-b border-sidebar/10 bg-page/40 px-4 py-3.5 sm:px-5 sm:py-4">
+        <h2 id={titleId} className="font-heading-section sm:text-xl">
+          {title}
+        </h2>
+        {description ? (
+          <p id={descId} className="font-prose-muted mt-1.5">
+            {description}
+          </p>
+        ) : null}
       </div>
-    </div>,
-    document.body,
+      <div className="flex flex-col-reverse gap-2 p-4 sm:flex-row sm:justify-end sm:p-5">
+        <Button
+          ref={cancelRef}
+          type="button"
+          variant="ghost"
+          className="min-h-10 flex-1 px-4 py-2.5 text-xs sm:flex-none sm:min-w-[6.5rem]"
+          onClick={onCancel}
+        >
+          {cancelLabel}
+        </Button>
+        <Button
+          ref={confirmRef}
+          type="button"
+          variant={tone === 'danger' ? 'danger' : 'primary'}
+          className="min-h-10 flex-1 px-4 py-2.5 text-xs sm:flex-none sm:min-w-[7.5rem]"
+          onClick={onConfirm}
+        >
+          {confirmLabel}
+        </Button>
+      </div>
+    </Modal>
   );
 }
 

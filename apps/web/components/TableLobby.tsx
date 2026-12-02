@@ -32,6 +32,7 @@ import {
   type BotDifficulty,
 } from '@/lib/tableLobbyData';
 import { useModalFocus } from '@/lib/useModalFocus';
+import { useSheetSwipe } from '@/lib/useSheetSwipe';
 
 export function TableLobby({
   table,
@@ -173,6 +174,9 @@ export function TableLobby({
 
   useModalFocus({ open: shareOpen, containerRef: shareModalRef, onClose: () => setShareOpen(false) });
   useModalFocus({ open: botsModalOpen, containerRef: botsModalRef, onClose: () => setBotsModalOpen(false) });
+  const shareSwipe = useSheetSwipe({ enabled: shareOpen && narrow, onClose: () => setShareOpen(false), maxSheetWidth: 1101 });
+  const botsSwipe = useSheetSwipe({ enabled: botsModalOpen && narrow, onClose: () => setBotsModalOpen(false), maxSheetWidth: 1101 });
+  const countSwipe = useSheetSwipe({ enabled: countSheetOpen && narrow, onClose: () => setCountSheetOpen(false), maxSheetWidth: 1101 });
 
   useEffect(() => {
     if (!copiedWhat) return;
@@ -1172,7 +1176,7 @@ export function TableLobby({
             if (e.target === e.currentTarget) setCountSheetOpen(false);
           }}
         >
-          <div className="tl-modal is-sheet tl-count-sheet" role="dialog" aria-modal="true" aria-labelledby="tl-count-title">
+          <div className="tl-modal is-sheet tl-count-sheet" role="dialog" aria-modal="true" aria-labelledby="tl-count-title" {...countSwipe.panelProps} style={countSwipe.sheetStyle}>
             <div className="flex items-start justify-between">
               <div className="text-left">
                 <h2 id="tl-count-title" className="text-xl font-bold">
@@ -1220,6 +1224,8 @@ export function TableLobby({
             role="dialog"
             aria-modal="true"
             aria-labelledby="tl-share-modal-title"
+            {...shareSwipe.panelProps}
+            style={shareSwipe.sheetStyle}
             className={`tl-modal ${narrow ? 'is-sheet' : ''}`}
           >
             <div className="flex items-start justify-between gap-3">
@@ -1335,6 +1341,8 @@ export function TableLobby({
             role="dialog"
             aria-modal="true"
             aria-labelledby="tl-bots-modal-title"
+            {...botsSwipe.panelProps}
+            style={botsSwipe.sheetStyle}
             className={`tl-modal tl-bots-modal ${narrow ? 'is-sheet' : ''}`}
           >
             <div className="flex items-start justify-between gap-3">

@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { STAKE_PRESETS, validateStakes, type StakePreset } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { challengeFriend } from '@/lib/api';
 
 const TURN_MS = [15_000, 20_000, 30_000] as const;
@@ -33,15 +34,6 @@ export function ChallengeDialog({
   const [turnTimeMs, setTurnTimeMs] = useState<number>(20_000);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -75,13 +67,15 @@ export function ChallengeDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-overlay/80 p-3 sm:items-center sm:p-6">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="surface-card w-full max-w-lg p-6 sm:p-7"
-      >
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy={titleId}
+      size="lg"
+      overlayClassName="lobby-paper"
+      panelClassName="surface-card"
+      contentClassName="p-6 sm:p-7"
+    >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id={titleId} className="font-display text-2xl font-bold text-primary">
@@ -167,8 +161,7 @@ export function ChallengeDialog({
             {busy ? 'Sending…' : 'Send challenge'}
           </Button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 

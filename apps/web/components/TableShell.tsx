@@ -10,13 +10,7 @@ import {
 } from 'react';
 import { AppleEmoji } from './AppleEmoji';
 import { ChatPanel } from './ChatPanel';
-import {
-  ChatActionDock,
-  FloatingActionDock,
-  loadActionPlacement,
-  saveActionPlacement,
-  type ActionPlacement,
-} from './FloatingActionDock';
+import { FloatingActionDock } from './FloatingActionDock';
 import { MobileQuickReactions } from './MobileQuickReactions';
 import { OnlineFriendsOverlay } from './OnlineFriends';
 import { useSeatActionAutoClear, useTableNoticeToasts } from './TableActionToast';
@@ -99,7 +93,7 @@ export function TableShell({
   /** Controlled mobile chat drawer (optional). */
   chatOpen?: boolean;
   onChatOpenChange?: (open: boolean) => void;
-  /** Action controls (ActionControls). Placed bottom on mobile; float or chat on laptop. */
+  /** Action controls (ActionControls). Always floated over the table — never docked in chat. */
   actions?: ReactNode;
   actionsExpanded?: boolean;
   /** Viewer table theme preset (0–8). Scopes `.table-theme` CSS tokens. */
@@ -124,7 +118,6 @@ export function TableShell({
   const signedIn = !!sessionToken;
   const [internalMobileOpen, setInternalMobileOpen] = useState(false);
   const [desktopOpen, setDesktopOpen] = useState(true);
-  const [actionPlacement, setActionPlacement] = useState<ActionPlacement>('float');
   const [chatWidth, setChatWidth] = useState(DEFAULT_CHAT_WIDTH);
   const [resizing, setResizing] = useState(false);
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -146,7 +139,13 @@ export function TableShell({
     } catch {
       /* ignore */
     }
-    setActionPlacement(loadActionPlacement());
+    // Actions used to be dockable inside chat; that placement is gone, so
+    // drop the stale preference instead of resurrecting the squeezed dock.
+    try {
+      localStorage.removeItem('felt-action-placement');
+    } catch {
+      /* ignore */
+    }
     setChatWidth(loadChatWidth());
   }, []);
 
@@ -165,11 +164,6 @@ export function TableShell({
     } catch {
       /* ignore */
     }
-    // Hiding chat while actions are docked → float so controls stay reachable.
-    if (!visible && actionPlacement === 'chat') {
-      setActionPlacement('float');
-      saveActionPlacement('float');
-    }
   }
 
   useEffect(() => {
@@ -179,22 +173,8 @@ export function TableShell({
     } else {
       setChatVisible(true);
     }
-    // setChatVisible closes over actionPlacement; intentional for open-only.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open chat on hotkey bump
   }, [chatFocusRequestId, narrow, setMobileOpen]);
-
-  function placeActions(next: ActionPlacement) {
-    setActionPlacement(next);
-    saveActionPlacement(next);
-    if (next === 'chat') {
-      setDesktopOpen(true);
-      try {
-        localStorage.setItem(STORAGE_KEY, '1');
-      } catch {
-        /* ignore */
-      }
-    }
-  }
 
   const onResizePointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -230,9 +210,29 @@ export function TableShell({
     });
   }, []);
 
-  const showFloat = dockActions && !!actions && (narrow || actionPlacement === 'float');
-  const showChatDock = dockActions && !!actions && !narrow && actionPlacement === 'chat' && desktopOpen;
+  /** Actions always float over the table; the chat column is chat-only. */
+  const showFloat = dockActions && !!actions;
   const chatVisible = narrow ? mobileOpen : desktopOpen;
+  const [dockHeight, setDockHeight] = useState(0);
+  const onDockHeight = useCallback((h: number) => {
+    setDockHeight((prev) => (Math.abs(prev - h) < 1 ? prev : Math.ceil(h)));
+  }, []);
+  /**
+   * Safe area under the felt for the floating dock, so the hero seat (bottom
+   * centre) is never covered. The dock measures itself (idle, sizing and
+   * roster states are all different heights); the class is only the
+   * first-paint fallback before that measurement lands.
+   */
+  const floatSafeArea =
+    showFloat && !landscape
+      ? actionsExpanded
+        ? 'pb-[9.25rem] sm:pb-[8.75rem]'
+        : 'pb-[5.25rem] sm:pb-[4.75rem]'
+      : '';
+  const floatSafeStyle =
+    showFloat && !landscape && dockHeight > 0
+      ? { paddingBottom: dockHeight + 16 }
+      : undefined;
   const unreadChat = Math.max(0, playerChatCount - seenChat);
 
   useEffect(() => {
@@ -257,7 +257,10 @@ export function TableShell({
             'radial-gradient(ellipse at 42% 40%, rgb(var(--felt-mid) / 0.55), rgb(var(--bg-chrome)) 68%)',
         }}
       >
-        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${floatSafeArea}`}
+          style={floatSafeStyle}
+        >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
           {narrow && !lobbyMode && !mobileOpen ? (
             <div className="flex shrink-0 items-center gap-2 px-3 pb-1.5">
@@ -289,11 +292,7 @@ export function TableShell({
           {!lobbyMode ? <OnlineFriendsOverlay signedIn={signedIn} /> : null}
         </div>
         {showFloat ? (
-          <FloatingActionDock
-            expanded={actionsExpanded}
-            label="Actions"
-            onDockToChat={!narrow ? () => placeActions('chat') : undefined}
-          >
+          <FloatingActionDock expanded={actionsExpanded} label="Actions" onHeightChange={onDockHeight}>
             {actions}
           </FloatingActionDock>
         ) : null}
@@ -365,11 +364,6 @@ export function TableShell({
               focusRequestId={chatFocusRequestId}
             />
           </div>
-          {showChatDock ? (
-            <ChatActionDock expanded={actionsExpanded} onFloat={() => placeActions('float')}>
-              {actions}
-            </ChatActionDock>
-          ) : null}
         </aside>
       ) : null}
 

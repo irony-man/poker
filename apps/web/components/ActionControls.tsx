@@ -111,7 +111,7 @@ function TableToolsPanel({
   copy: string;
 }) {
   const shell = bare
-    ? 'flex w-full min-h-0 flex-1 flex-col gap-2 px-3 py-2.5'
+    ? 'flex w-full min-h-0 flex-1 flex-col justify-center gap-2 px-4 py-3'
     : 'hud-panel flex min-h-[180px] flex-col gap-2 px-3 py-3';
 
   const primaryLabel = tools.canReady
@@ -168,7 +168,7 @@ function TableToolsPanel({
 
   return (
     <div className={shell} role="status" aria-live="polite">
-      <p className={`px-1 text-center text-[10px] font-medium leading-snug ${bare ? 'text-on-chrome/80' : 'text-sidebar/75'}`}>
+      <p className={`px-1 text-center text-xs font-medium leading-snug ${bare ? 'text-on-chrome/85' : 'text-sidebar/75'}`}>
         {copy}
       </p>
       {tools.nextHandAt != null ? <NextHandCountdown at={tools.nextHandAt} /> : null}
@@ -187,7 +187,7 @@ function TableToolsPanel({
             type="button"
             onClick={primaryOnClick}
             variant={primaryIsReady ? 'ghost' : 'primary'}
-            className="min-h-9 px-4 text-[11px] font-display font-bold uppercase tracking-wide"
+            className="min-h-10 px-5 text-xs font-display font-bold uppercase tracking-wide"
           >
             {primaryLabel}
             {showReadyCount ? (
@@ -497,7 +497,7 @@ export function ActionControls({
       <div
         className={
           bare
-            ? 'flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-2.5 px-3 py-2 text-center'
+            ? 'flex h-full min-h-0 flex-1 flex-row flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-3 text-center'
             : 'hud-panel flex min-h-[180px] flex-col items-center justify-center gap-2.5 px-3 py-3 text-center'
         }
         role="status"
@@ -513,7 +513,7 @@ export function ActionControls({
           <Button
             type="button"
             onClick={onViewContest}
-            className="min-h-10 w-full max-w-[16rem] px-4 text-xs font-display font-bold uppercase tracking-wide"
+            className={`min-h-10 px-4 text-xs font-display font-bold uppercase tracking-wide ${bare ? '' : 'w-full max-w-[16rem]'}`}
           >
             View contest results
           </Button>
@@ -541,7 +541,7 @@ export function ActionControls({
       <div
         className={
           bare
-            ? 'flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-1.5 px-3 py-2 text-center'
+            ? 'flex h-full min-h-0 flex-1 flex-row items-center justify-center gap-2.5 px-4 py-3 text-center'
             : 'hud-panel flex min-h-[180px] flex-col items-center justify-center gap-1.5 px-3 py-3 text-center'
         }
         role="status"
@@ -553,11 +553,11 @@ export function ActionControls({
           alt=""
           width={64}
           height={64}
-          className="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11"
+          className={`shrink-0 object-contain ${bare ? 'h-8 w-8' : 'h-10 w-10 sm:h-11 sm:w-11'}`}
           aria-hidden
           decoding="async"
         />
-        <p className={`max-w-[16rem] text-xs font-medium leading-snug tracking-wide sm:text-sm ${bare ? 'text-on-chrome/80' : 'text-muted'}`}>
+        <p className={`text-xs font-medium leading-snug tracking-wide sm:text-sm ${bare ? 'text-on-chrome/85' : 'max-w-[16rem] text-muted'}`}>
           {copy}
         </p>
       </div>
@@ -632,16 +632,23 @@ export function ActionControls({
     );
 
   const presetButtons = (fill: boolean) => (
-    <div className="flex gap-1.5">
+    <div
+      className="flex gap-1 rounded-[11px] bg-white/[0.07] p-1 ring-1 ring-inset ring-white/10"
+      role="group"
+      aria-label="Bet sizing"
+    >
       {sizes.map(([label, val]) => {
         const on = amount === val;
         return (
           <button
             key={label}
             type="button"
+            aria-pressed={on}
             onClick={() => setBet(val)}
-            className={`${fill ? 'flex-1' : ''} inline-flex h-8 items-center justify-center rounded-[9px] px-3 text-[13px] font-bold ${
-              on ? 'bg-brass text-[rgb(var(--accent-ink))]' : 'bg-white/10 text-on-chrome'
+            className={`${fill ? 'flex-1' : ''} inline-flex h-8 min-w-0 items-center justify-center whitespace-nowrap rounded-[8px] px-2.5 text-xs font-bold transition ${
+              on
+                ? 'bg-brass text-[rgb(var(--accent-ink))] shadow-[0_1px_6px_rgb(0_0_0/0.35)]'
+                : 'text-white/70 hover:bg-white/10 hover:text-white'
             }`}
           >
             {label}
@@ -669,7 +676,7 @@ export function ActionControls({
     <Button
       type="button"
       variant="ghost"
-      className="fold min-h-11 flex-1 px-3"
+      className="fold min-h-11 flex-1 whitespace-nowrap px-4"
       onClick={() => commit('fold', undefined, 'Fold')}
     >
       Fold
@@ -678,12 +685,12 @@ export function ActionControls({
   ) : null;
 
   const midBtn = legal.types.includes('check') ? (
-    <Button type="button" variant="ghost" className="min-h-11 flex-1 px-3" onClick={() => commit('check')}>
+    <Button type="button" variant="ghost" className="min-h-11 flex-1 whitespace-nowrap px-4" onClick={() => commit('check')}>
       Check
       {kbd('check')}
     </Button>
   ) : legal.types.includes('call') ? (
-    <Button type="button" variant="ghost" className="min-h-11 flex-1 px-3" onClick={() => commit('call')}>
+    <Button type="button" variant="ghost" className="min-h-11 flex-1 whitespace-nowrap px-4" onClick={() => commit('call')}>
       Call {formatMoneyAmount(callAmount)}
       {kbd('call')}
     </Button>
@@ -692,7 +699,7 @@ export function ActionControls({
   const raiseBtn = canBet ? (
     <Button
       type="button"
-      className="min-h-11 flex-[1.4] px-3"
+      className="min-h-11 flex-[1.4] whitespace-nowrap px-4 shadow-[0_4px_14px_rgb(var(--brass)/0.3)]"
       onClick={() => (narrow && !landscape ? setRaiseSheet(true) : submitBet(amount))}
     >
       {betLabel} {formatMoneyAmount(amount)}
@@ -710,7 +717,7 @@ export function ActionControls({
     <Button
       type="button"
       variant="danger"
-      className="min-h-11 flex-1 px-3"
+      className="min-h-11 flex-1 whitespace-nowrap px-4"
       onClick={() => commit('allin', undefined, 'All-in')}
     >
       All-in
@@ -789,7 +796,10 @@ export function ActionControls({
         </div>
         {secsLeft ? (
           <div className="h-1.5 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full rounded-full bg-brass" style={{ width: `${timerPct}%` }} />
+            <div
+              className={`h-full rounded-full transition-[width] duration-100 ${timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
+              style={{ width: `${timerPct}%` }}
+            />
           </div>
         ) : null}
         {canBet ? presetButtons(true) : null}
@@ -807,13 +817,18 @@ export function ActionControls({
   /* Portrait: compact bar. Raise opens the sizing sheet. */
   if (narrow) {
     return (
-      <div className="flex flex-col gap-2.5 p-3 text-on-chrome" role="group" aria-label="Table actions">
+      <div className="flex flex-col gap-2 px-3.5 py-3 text-on-chrome" role="group" aria-label="Table actions">
         <div className="flex items-center gap-2">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-brass" />
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${timerPct > 0 && timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
+          />
           <span className="font-display text-[17px] font-bold">Your turn</span>
           {secsLeft ? (
             <div className="h-1.5 min-w-[3rem] flex-1 overflow-hidden rounded-full bg-white/15">
-              <div className="h-full rounded-full bg-brass" style={{ width: `${timerPct}%` }} />
+              <div
+                className={`h-full rounded-full transition-[width] duration-100 ${timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
+                style={{ width: `${timerPct}%` }}
+              />
             </div>
           ) : (
             <span className="flex-1" />
@@ -831,42 +846,67 @@ export function ActionControls({
     );
   }
 
-  /* Desktop bar: clock, sizes, then Fold / Call / Raise / All-in. */
+  /*
+   * Desktop / tablet float bar: header (turn + timer + price), then a
+   * sizing stack beside the actions. Two wrapping rows instead of one
+   * wide row, so the bar fits the table width at any chat width and
+   * nothing truncates (the old single row needed ~900px).
+   */
   return (
-    <div className="flex items-center gap-4 px-4 py-3 text-on-chrome" role="group" aria-label="Table actions">
-      <div className="flex w-[9.5rem] shrink-0 flex-col gap-2">
-        <div className="flex items-center gap-2 whitespace-nowrap">
-          <span className="h-2.5 w-2.5 rounded-full bg-brass" />
-          <span className="font-display text-[22px] font-bold leading-none">Your turn</span>
-        </div>
+    <div className="flex flex-col gap-3 px-4 py-3.5 text-on-chrome" role="group" aria-label="Table actions">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span
+          className={`h-2.5 w-2.5 shrink-0 rounded-full shadow-[0_0_0_4px_rgb(255_255_255/0.08)] ${
+            timerPct > 0 && timerPct <= 25 ? 'bg-red-400' : 'bg-brass'
+          }`}
+        />
+        <span className="whitespace-nowrap font-display text-xl font-bold leading-none">Your turn</span>
         {secsLeft ? (
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full rounded-full bg-brass" style={{ width: `${timerPct}%` }} />
+          <div
+            className="h-1.5 min-w-[3rem] max-w-[10rem] flex-1 overflow-hidden rounded-full bg-white/15"
+            role="progressbar"
+            aria-label="Time remaining"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(timerPct)}
+          >
+            <div
+              className={`h-full rounded-full transition-[width] duration-100 ${timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
+              style={{ width: `${timerPct}%` }}
+            />
           </div>
         ) : null}
-        {clockLine ? <p className="text-[13px] text-white/70">{clockLine}</p> : null}
+        {clockLine ? (
+          <span className="whitespace-nowrap text-xs font-medium text-white/65">{clockLine}</span>
+        ) : null}
+        {canBet ? (
+          <span className="ml-auto shrink-0 rounded-full border border-brass/40 bg-brass/15 px-3 py-1 font-display text-base font-bold tabular-nums text-brass-light">
+            {formatMoneyAmount(amount)}
+          </span>
+        ) : null}
       </div>
-      {canBet ? (
-        <>
-          <div className="w-px self-stretch bg-white/10" aria-hidden />
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-3">
-              {presetButtons(false)}
-              <span className="rounded-lg border border-white/20 bg-white/10 px-3 py-0.5 font-display text-xl font-bold tabular-nums">
-                {formatMoneyAmount(amount)}
+
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        {canBet ? (
+          <div className="flex min-w-[14rem] flex-1 flex-col gap-2">
+            {presetButtons(true)}
+            <div className="flex items-center gap-2.5">
+              <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
+                {formatMoneyAmount(min)}
+              </span>
+              <div className="min-w-0 flex-1">{slider}</div>
+              <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
+                {formatMoneyAmount(max)}
               </span>
             </div>
-            {slider}
           </div>
-        </>
-      ) : (
-        <div className="flex-1" />
-      )}
-      <div className="flex shrink-0 gap-2">
-        {foldBtn}
-        {midBtn}
-        {raiseBtn}
-        {allInBtn}
+        ) : null}
+        <div className={`flex flex-wrap gap-2 ${canBet ? 'min-w-[16rem] flex-[1.15]' : 'ml-auto'}`}>
+          {foldBtn}
+          {midBtn}
+          {raiseBtn}
+          {allInBtn}
+        </div>
       </div>
       {shortcutHint ? <span className="sr-only">{shortcutHint}</span> : null}
     </div>

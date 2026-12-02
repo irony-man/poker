@@ -76,7 +76,7 @@ export function ReadyPlayersRoster({
       aria-label={heading}
       className={
         compact
-          ? `mx-auto w-full max-w-sm rounded-lg border border-sidebar/10 bg-page/40 px-2.5 py-2 ${className}`.trim()
+          ? `mx-auto w-full max-w-sm rounded-lg border border-white/12 bg-white/[0.06] px-2.5 py-2 ${className}`.trim()
           : `rounded-2xl border border-sidebar/12 bg-white/95 px-3 py-3 shadow-[0_12px_32px_rgb(29_4_50_/_0.12)] sm:px-4 sm:py-3.5 ${className}`.trim()
       }
     >
@@ -84,15 +84,15 @@ export function ReadyPlayersRoster({
         className={`flex items-center justify-between gap-2 ${compact ? 'mb-1.5' : 'mb-2.5'}`}
       >
         <h3
-          className={`font-display font-bold uppercase tracking-[0.16em] text-sidebar ${
-            compact ? 'text-[11px]' : 'text-xs'
+          className={`font-display font-bold uppercase tracking-[0.16em] ${
+            compact ? 'text-[11px] text-white/75' : 'text-xs text-sidebar'
           }`}
         >
           {heading}
         </h3>
         <p
-          className={`font-display font-semibold tabular-nums tracking-wide text-sidebar ${
-            compact ? 'text-[11px]' : 'text-xs'
+          className={`font-display font-semibold tabular-nums tracking-wide ${
+            compact ? 'text-[11px] text-white/75' : 'text-xs text-sidebar'
           }`}
           aria-label={`${rCount} of ${rTotal} ready`}
         >
@@ -120,8 +120,12 @@ export function ReadyPlayersRoster({
               <div
                 className={`relative rounded-full p-[2px] transition ${
                   p.ready && !p.sittingOut
-                    ? 'bg-gradient-to-b from-sidebar to-sidebar/80 shadow-[0_0_0_2px_rgb(29_4_50_/_0.12),0_4px_12px_rgb(29_4_50_/_0.14)]'
-                    : 'bg-sidebar/10'
+                    ? compact
+                      ? 'bg-gradient-to-b from-brass to-brass-dim shadow-[0_4px_12px_rgb(0_0_0/0.35)]'
+                      : 'bg-gradient-to-b from-sidebar to-sidebar/80 shadow-[0_0_0_2px_rgb(29_4_50_/_0.12),0_4px_12px_rgb(29_4_50_/_0.14)]'
+                    : compact
+                      ? 'bg-white/10'
+                      : 'bg-sidebar/10'
                 }`}
               >
                 <PlayerAvatar
@@ -170,11 +174,17 @@ export function ReadyPlayersRoster({
                 className={`w-full truncate text-center font-display font-semibold leading-tight ${
                   compact ? 'text-[11px]' : 'text-[11px] sm:text-xs'
                 } ${
-                  p.sittingOut
-                    ? 'text-amber-800'
-                    : p.ready
-                      ? 'text-sidebar'
-                      : 'text-sidebar/80'
+                  compact
+                    ? p.sittingOut
+                      ? 'text-amber-200'
+                      : p.ready
+                        ? 'text-white'
+                        : 'text-white/60'
+                    : p.sittingOut
+                      ? 'text-amber-800'
+                      : p.ready
+                        ? 'text-sidebar'
+                        : 'text-sidebar/80'
                 }`}
                 title={label}
               >
@@ -188,7 +198,9 @@ export function ReadyPlayersRoster({
                 )}
               </span>
               {p.sittingOut ? (
-                <span className="text-[11px] font-bold uppercase tracking-wide text-amber-900">
+                <span
+                  className={`text-[11px] font-bold uppercase tracking-wide ${compact ? 'text-amber-200' : 'text-amber-900'}`}
+                >
                   Out
                 </span>
               ) : null}

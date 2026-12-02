@@ -14,6 +14,7 @@ import {
   listFriends,
   type AnalysisHandsQuery,
   type AnalysisTableRow,
+  type AnalysisTablesSummary,
 } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import {
@@ -23,6 +24,7 @@ import {
   mergeTables,
   playersHeadingParts,
   sinceDaysAgo,
+  summarizeTables,
   tableHasOpponent,
   tableLabel,
 } from './analysisHand';
@@ -37,6 +39,7 @@ const PAGE = 20;
 
 function usePagedTables(sessionToken: string, opponents: OpponentFilter, range: RangeFilter) {
   const [items, setItems] = useState<AnalysisTableRow[]>([]);
+  const [summary, setSummary] = useState<AnalysisTablesSummary | null>(null);
   const [nextBefore, setNextBefore] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +67,7 @@ function usePagedTables(sessionToken: string, opponents: OpponentFilter, range: 
         );
         if (id !== requestId.current) return;
         setItems((prev) => (before === undefined ? res.tables : mergeTables(prev, res.tables)));
+        setSummary(res.summary ?? null);
         setNextBefore(res.nextBefore);
       } catch (err) {
         if (id !== requestId.current) return;
@@ -81,6 +85,7 @@ function usePagedTables(sessionToken: string, opponents: OpponentFilter, range: 
 
   return {
     items,
+    summary,
     nextBefore,
     loading,
     error,
@@ -296,7 +301,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
   const [rematchOpen, setRematchOpen] = useState(false);
   const [friendIds, setFriendIds] = useState<Set<string> | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const { items, nextBefore, loading, error, loadMore } = usePagedTables(sessionToken, filter, range);
+  const { items, summary: allSummary, nextBefore, loading, error, loadMore } = usePagedTables(sessionToken, filter, range);
 
   useEffect(() => {
     if (!menu) return;
@@ -354,11 +359,33 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
     };
   }, [rematch, sessionToken]);
 
-  const hands = visible.reduce((sum, t) => sum + t.hands, 0);
-  const won = visible.reduce((sum, t) => sum + t.handsWon, 0);
-  const analysed = visible.filter((t) => t.coached).length;
+  // Search/status/opponent filters only exist on this page, so while one is on
+  // the summary covers the matching tables loaded so far. Otherwise it is the
+  // server total over every table, including ones not loaded yet.
+  const clientFiltered = Boolean(search.trim() || status !== 'any' || vs);
+  const summary = !clientFiltered && allSummary ? allSummary : summarizeTables(visible);
+  const hands = summary.hands;
+  const won = summary.handsWon;
+  const lost = hands - won;
+  const analysed = summary.analyzedTables;
   const wonPct = hands > 0 ? Math.round((won / hands) * 100) : 0;
-  const rangeHint = range === '7' ? 'last 7 days' : range === '30' ? 'last 30 days' : nextBefore ? 'loaded so far' : 'saved tables';
+  const lostPct = hands > 0 ? Math.round((lost / hands) * 100) : 0;
+  const analysedPct = summary.tables > 0 ? Math.round((analysed / summary.tables) * 100) : 0;
+  const botsWonPct = summary.vsBots.hands > 0 ? Math.round((summary.vsBots.handsWon / summary.vsBots.hands) * 100) : 0;
+  const playersWonPct =
+    summary.vsPlayers.hands > 0 ? Math.round((summary.vsPlayers.handsWon / summary.vsPlayers.hands) * 100) : 0;
+  const opponentsFaced = summary.opponents.players + summary.opponents.bots;
+  const scopeHint = clientFiltered
+    ? nextBefore
+      ? 'matching · loaded so far'
+      : 'matching tables'
+    : range === '7'
+      ? 'last 7 days · all tables'
+      : range === '30'
+        ? 'last 30 days · all tables'
+        : summary.complete
+          ? 'all saved tables'
+          : 'most recent tables';
   const showSkeleton = loading && items.length === 0;
   const serverEmpty = !loading && items.length === 0 && !error;
   const filteredEmpty = !showSkeleton && !error && !serverEmpty && visible.length === 0;
@@ -380,20 +407,37 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
       </header>
 
       {showSkeleton ? (
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-hidden>
-          {Array.from({ length: 4 }).map((_, i) => (
+        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" aria-hidden>
+          {Array.from({ length: 9 }).map((_, i) => (
             <div key={i} className={`${ANALYSIS_PANEL} h-24 animate-pulse`} />
           ))}
         </div>
       ) : null}
 
       {!showSkeleton && !serverEmpty && !error ? (
-        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Tables" value={String(visible.length)} hint={rangeHint} />
-          <Stat label="Hands played" value={String(hands)} hint="across these tables" />
+        <section aria-label="Summary" className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          <Stat label="Tables" value={String(summary.tables)} hint={scopeHint} />
+          <Stat label="Hands played" value={String(hands)} hint={`across ${summary.tables} tables`} />
           <Stat label="Hands won" value={`${wonPct}%`} hint={`${won} of ${hands}`} />
-          <Stat label="Analyzed" value={String(analysed)} hint={`of ${visible.length} tables`} />
-        </div>
+          <Stat label="Hands lost" value={String(lost)} hint={`${lostPct}% of ${hands}`} />
+          <Stat label="Analyzed" value={String(analysed)} hint={`${analysedPct}% of ${summary.tables} tables`} />
+          <Stat label="Not analyzed" value={String(summary.tables - analysed)} hint="ready for the coach" />
+          <Stat
+            label="Vs bots"
+            value={String(summary.vsBots.tables)}
+            hint={`${summary.vsBots.hands} hands · ${botsWonPct}% won`}
+          />
+          <Stat
+            label="Vs players"
+            value={String(summary.vsPlayers.tables)}
+            hint={`${summary.vsPlayers.hands} hands · ${playersWonPct}% won`}
+          />
+          <Stat
+            label="Opponents"
+            value={String(opponentsFaced)}
+            hint={`${summary.opponents.players} players · ${summary.opponents.bots} bots`}
+          />
+        </section>
       ) : null}
 
       <div ref={menuRef} className="mb-3 flex flex-col gap-2">

@@ -108,7 +108,13 @@ export function useSheetSwipe({
       const target = e.target as HTMLElement;
       if (isInteractive(target) || scrolledFromTop(target, e.currentTarget)) return;
       if (!start(e.clientY)) return;
-      e.currentTarget.setPointerCapture?.(e.pointerId);
+      // Never capture a touch pointer: capturing suppresses the browser's
+      // native touch scrolling of the sheet's content. For touch, the
+      // browser owns the gesture — if it scrolls, it fires pointercancel
+      // (resetting the drag); sheet dismissal on touch goes via the handle.
+      if (e.pointerType !== 'touch') {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      }
     },
     onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
       if (gesture.current) move(e.clientY);

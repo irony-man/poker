@@ -60,6 +60,7 @@ export type PublicSitePayload = {
   avatarPresets?: AvatarPresetsConfig;
   cardThemes?: import('@/lib/cardFaceTheme').CardFaceTheme[];
   lobbyNav?: import('@poker/protocol').LobbyNavConfig;
+  mobileTabBar?: import('@poker/protocol').MobileTabBarConfig;
   gameCatalog?: import('@poker/protocol').GameCatalogConfig;
   uiLooks?: import('@poker/protocol').UiLooksConfig;
 };

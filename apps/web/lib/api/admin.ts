@@ -3,6 +3,7 @@ import type {
   GameCatalogConfig,
   LegalDocs,
   LobbyNavConfig,
+  MobileTabBarConfig,
   UiLooksConfig,
   WalletTrailPage,
 } from '@poker/protocol';
@@ -257,6 +258,7 @@ export async function fetchAdminLobbyNav(sessionToken: string) {
   return authedFetch('/api/admin/lobby-nav', { sessionToken }) as Promise<{
     items: LobbyNavConfig;
     games: GameCatalogConfig;
+    mobileTabBar: MobileTabBarConfig;
   }>;
 }
 
@@ -264,12 +266,13 @@ export async function patchAdminLobbyNav(
   sessionToken: string,
   items: LobbyNavConfig,
   games: GameCatalogConfig,
-): Promise<{ items: LobbyNavConfig; games: GameCatalogConfig }> {
+  mobileTabBar: MobileTabBarConfig,
+): Promise<{ items: LobbyNavConfig; games: GameCatalogConfig; mobileTabBar: MobileTabBarConfig }> {
   return authedFetch('/api/admin/lobby-nav', {
     sessionToken,
     method: 'PATCH',
-    body: { items, games },
-  }) as Promise<{ items: LobbyNavConfig; games: GameCatalogConfig }>;
+    body: { items, games, mobileTabBar },
+  }) as Promise<{ items: LobbyNavConfig; games: GameCatalogConfig; mobileTabBar: MobileTabBarConfig }>;
 }
 
 export async function fetchAdminEconomy(sessionToken: string) {

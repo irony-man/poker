@@ -14,6 +14,7 @@ import {
 } from './courtpiece.js';
 import { SnakesPublicViewSchema, SnakesSeatSchema, SnakesYouSchema } from './snakes.js';
 import { GadhaChatMessageSchema, GadhaClientMessageSchema, GadhaStateSyncSchema } from './gadha.js';
+import { NotificationCreatedMessageSchema, NotificationsSyncMessageSchema } from './notifications.js';
 import { TeenpattiChatServerSchema, TeenpattiClientMessageSchema, TeenpattiStateSyncSchema } from './teenpatti.js';
 
 export const ActionTypeSchema = z.enum(['fold', 'check', 'call', 'bet', 'raise', 'allin']);
@@ -492,6 +493,8 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     outgoingChallenges: z.array(z.unknown()).optional(),
     groups: z.array(z.unknown()),
   }),
+  NotificationCreatedMessageSchema,
+  NotificationsSyncMessageSchema,
   z.object({
     type: z.literal('ludo_state_sync'),
     ludo: LudoPublicViewSchema,

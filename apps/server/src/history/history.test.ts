@@ -217,8 +217,22 @@ describe('FileHistoryStore hand counts', () => {
       [{ userId: 'bob', name: 'Bob', isBot: false }],
     ]);
 
+    expect(tables.summary).toEqual({
+      tables: 2,
+      hands: 263,
+      handsWon: 0,
+      analyzedTables: 0,
+      vsBots: { tables: 1, hands: 260, handsWon: 0 },
+      vsPlayers: { tables: 1, hands: 3, handsWon: 0 },
+      opponents: { players: 1, bots: 1 },
+      complete: true,
+    });
+
     const firstPage = await service.listAnalysisTables('alice', { limit: 1 });
     expect(firstPage.tables.map((t) => t.tableId)).toEqual(['bots']);
+    // The summary covers every table, not just the page that came back.
+    expect(firstPage.summary.tables).toBe(2);
+    expect(firstPage.summary.hands).toBe(263);
     const secondPage = await service.listAnalysisTables('alice', {
       limit: 1,
       before: firstPage.nextBefore!,
@@ -246,8 +260,9 @@ describe('FileHistoryStore hand counts', () => {
     }
     const service = new HistoryService({} as never, {} as never, {} as never);
     (service as unknown as { store: FileHistoryStore }).store = store;
-    const { tables } = await service.listAnalysisTables('alice', {});
+    const { tables, summary } = await service.listAnalysisTables('alice', {});
     expect(tables[0]).toMatchObject({ tableId: 't', hands: 4, handsWon: 2, firstAt: 100, lastAt: 103 });
+    expect(summary).toMatchObject({ tables: 1, hands: 4, handsWon: 2, vsBots: { tables: 1, hands: 4, handsWon: 2 } });
   });
 
   it('stores chat and lists by table', async () => {

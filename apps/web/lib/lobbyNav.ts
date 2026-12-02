@@ -1,4 +1,10 @@
-import type { LobbyNavConfig, LobbyNavId } from '@poker/protocol';
+import {
+  DEFAULT_MOBILE_TAB_BAR,
+  type LobbyNavConfig,
+  type LobbyNavId,
+  type MobileTabBarConfig,
+  type MobileTabId,
+} from '@poker/protocol';
 
 /** Lobby routes shown in the sidebar. Offline play starts at /solo; /offline is the game. */
 
@@ -261,21 +267,43 @@ export function isCourtPieceNavActive(pathname: string): boolean {
   return ['/court-piece', '/courtpiece'].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** Slots that live in the mobile tab bar; Profile is appended by the tab bar itself. */
-const MOBILE_TAB_IDS: readonly MobileBottomIcon[] = ['home', 'games', 'contests', 'friends'];
+/** Every shortcut an admin can put in the mobile tab bar (Admin → Sidebar). */
+export const MOBILE_TAB_CANDIDATES: readonly { id: MobileTabId; label: string; href: LobbyHref }[] = [
+  { id: 'play', label: 'Host or join', href: '/play' },
+  { id: 'public', label: MOBILE_SLOTS.public.label, href: MOBILE_SLOTS.public.href },
+  { id: 'contests', label: MOBILE_SLOTS.contests.label, href: MOBILE_SLOTS.contests.href },
+  { id: 'friends', label: MOBILE_SLOTS.friends.label, href: MOBILE_SLOTS.friends.href },
+  { id: 'chat', label: MOBILE_SLOTS.chat.label, href: MOBILE_SLOTS.chat.href },
+  { id: 'offline', label: MOBILE_SLOTS.solo.label, href: MOBILE_SLOTS.solo.href },
+  { id: 'games', label: MOBILE_SLOTS.games.label, href: MOBILE_SLOTS.games.href },
+  { id: 'analysis', label: MOBILE_SLOTS.analysis.label, href: MOBILE_SLOTS.analysis.href },
+  { id: 'learn', label: MOBILE_SLOTS.learn.label, href: MOBILE_SLOTS.learn.href },
+];
 
-/** Mobile tab bar: Home, then Games when visible, then Contests and Friends when visible. */
-export function mobileTabBar(config: LobbyNavConfig): MobileBottomNavItem[] {
+/**
+ * Mobile tab bar: Home, then the admin-picked shortcuts (Admin → Sidebar →
+ * Mobile bottom bar) in their saved order; Profile is appended by the tab
+ * bar itself. Picks whose sidebar item is hidden are skipped — hidden pages
+ * 404, so they can't be tab destinations.
+ */
+export function mobileTabBar(
+  config: LobbyNavConfig,
+  tabs: MobileTabBarConfig = DEFAULT_MOBILE_TAB_BAR,
+): MobileBottomNavItem[] {
   const all = mobileBottomNav(config);
   const home = all.filter((item) => item.id === 'home');
-  const games = all.filter((item) => item.id === 'games');
-  const rest = all.filter(
-    (item) => item.id !== 'home' && item.id !== 'games' && MOBILE_TAB_IDS.includes(item.id),
-  );
-  return [...home, ...games, ...rest];
+  const byId = new Map(all.map((item) => [item.id, item]));
+  const picked = tabs
+    .map((id) => byId.get(id))
+    .filter((item): item is MobileBottomNavItem => item != null);
+  return [...home, ...picked];
 }
 
-/** Visible lobby items that don't fit the tab bar (incl. Hold'em Play) — listed in the mobile More sheet. */
-export function mobileOverflowNav(config: LobbyNavConfig): MobileBottomNavItem[] {
-  return mobileBottomNav(config).filter((item) => !MOBILE_TAB_IDS.includes(item.id));
+/** Visible lobby items not in the tab bar — listed in the mobile More sheet. */
+export function mobileOverflowNav(
+  config: LobbyNavConfig,
+  tabs: MobileTabBarConfig = DEFAULT_MOBILE_TAB_BAR,
+): MobileBottomNavItem[] {
+  const inBar = new Set<MobileBottomIcon>(['home', ...tabs]);
+  return mobileBottomNav(config).filter((item) => !inBar.has(item.id));
 }

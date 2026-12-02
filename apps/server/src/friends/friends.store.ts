@@ -1029,7 +1029,10 @@ export class FriendsStore {
   async markChallengeJoined(
     challengeId: string,
     userId: string,
-  ): Promise<{ ok: true } | { ok: false; error: string }> {
+  ): Promise<
+    | { ok: true; challengerId: string; challengedId: string }
+    | { ok: false; error: string }
+  > {
     await this.ensureLoaded();
     await this.expireStaleChallenges();
     const c = this.challenges.find((x) => x.id === challengeId);
@@ -1041,14 +1044,17 @@ export class FriendsStore {
     }
     c.status = 'joined';
     await this.persist();
-    return { ok: true };
+    return { ok: true, challengerId: c.challengerId, challengedId: c.challengedId };
   }
 
   /** Challenged player declines a pending table/contest invite. */
   async declineChallenge(
     challengeId: string,
     userId: string,
-  ): Promise<{ ok: true } | { ok: false; error: string }> {
+  ): Promise<
+    | { ok: true; challengerId: string; challengedId: string }
+    | { ok: false; error: string }
+  > {
     await this.ensureLoaded();
     await this.expireStaleChallenges();
     const c = this.challenges.find((x) => x.id === challengeId);
@@ -1060,7 +1066,7 @@ export class FriendsStore {
     }
     c.status = 'declined';
     await this.persist();
-    return { ok: true };
+    return { ok: true, challengerId: c.challengerId, challengedId: c.challengedId };
   }
 
   private groupView(auth: AuthStore, group: FriendGroup, viewerId: string): FriendGroupView {

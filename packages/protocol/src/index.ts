@@ -14,3 +14,4 @@ export * from './lobby-nav.js';
 export * from './game-catalog.js';
 export * from './ui-looks.js';
 export * from './wallet.js';
+export * from './notifications.js';

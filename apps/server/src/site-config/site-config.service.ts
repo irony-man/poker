@@ -17,6 +17,7 @@ import type {
   LegalDocs,
   LobbyNavConfig,
   LobbyNavId,
+  MobileTabBarConfig,
   PagesByTheme,
   PagesCopy,
   PublicTableTimingsMs,
@@ -190,6 +191,14 @@ export class SiteConfigService implements OnModuleInit {
 
   setLobbyNav(next: LobbyNavConfig): Promise<LobbyNavConfig> {
     return this.store.setLobbyNav(next);
+  }
+
+  getMobileTabBar(): MobileTabBarConfig {
+    return this.store.getMobileTabBar();
+  }
+
+  setMobileTabBar(next: MobileTabBarConfig): Promise<MobileTabBarConfig> {
+    return this.store.setMobileTabBar(next);
   }
 
   getGameCatalog(): GameCatalogConfig {

@@ -4,17 +4,21 @@ import { useEffect, useState } from 'react';
 import {
   DEFAULT_GAME_CATALOG,
   DEFAULT_LOBBY_NAV,
+  DEFAULT_MOBILE_TAB_BAR,
   isLobbyNavVisible,
   normalizeGameCatalog,
   normalizeLobbyNavConfig,
+  normalizeMobileTabBarConfig,
   type GameCatalogConfig,
   type LobbyNavConfig,
   type LobbyNavId,
+  type MobileTabBarConfig,
 } from '@poker/protocol';
 import { fetchPublicSite } from '@/lib/api';
 
 let lastLoaded: LobbyNavConfig | null = null;
 let lastGames: GameCatalogConfig | null = null;
+let lastMobileTabs: MobileTabBarConfig | null = null;
 
 /** Sidebar order + visibility from /api/site (Admin → Sidebar); defaults until it loads. */
 export function useLobbyNav(): LobbyNavConfig {
@@ -41,6 +45,31 @@ export function useLobbyNav(): LobbyNavConfig {
 
 export function useLobbyNavVisible(id: LobbyNavId): boolean {
   return isLobbyNavVisible(useLobbyNav(), id);
+}
+
+/** Mobile tab-bar shortcuts from /api/site (Admin → Sidebar); defaults until it loads. */
+export function useMobileTabBar(): MobileTabBarConfig {
+  const [config, setConfig] = useState<MobileTabBarConfig>(
+    () => lastMobileTabs ?? DEFAULT_MOBILE_TAB_BAR,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPublicSite()
+      .then((data) => {
+        const next = normalizeMobileTabBarConfig(data.mobileTabBar);
+        lastMobileTabs = next;
+        if (!cancelled) setConfig(next);
+      })
+      .catch(() => {
+        /* keep defaults */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return config;
 }
 
 /** Game catalog visibility from /api/site (Admin → Sidebar). All visible until it loads. */

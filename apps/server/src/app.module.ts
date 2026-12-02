@@ -28,6 +28,7 @@ import { StorageModule } from './storage/storage.module.js';
 import { TablesModule } from './tables/tables.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { WalletModule } from './wallet/wallet.module.js';
     SiteConfigModule,
     PresenceModule,
     RealtimeModule,
+    NotificationsModule,
     HealthModule,
     HistoryModule,
     AuthModule,

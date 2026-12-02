@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LOBBY_NAV,
+  DEFAULT_MOBILE_TAB_BAR,
   gameIdForPath,
   isGameVisible,
   isHrefHiddenByLobbyNav,
@@ -8,6 +9,7 @@ import {
   lobbyNavIdForPath,
   normalizeGameCatalog,
   normalizeLobbyNavConfig,
+  normalizeMobileTabBarConfig,
 } from '@poker/protocol';
 
 describe('normalizeLobbyNavConfig', () => {
@@ -45,6 +47,24 @@ describe('normalizeLobbyNavConfig', () => {
     const out = normalizeLobbyNavConfig([{ id: 'chat' }, { id: 'host' }]);
     expect(isLobbyNavVisible(out, 'chat')).toBe(false);
     expect(isLobbyNavVisible(out, 'host')).toBe(true);
+  });
+});
+
+describe('normalizeMobileTabBarConfig', () => {
+  it('falls back to the default bar for missing or invalid input', () => {
+    expect(normalizeMobileTabBarConfig(undefined)).toEqual(DEFAULT_MOBILE_TAB_BAR);
+    expect(normalizeMobileTabBarConfig('games')).toEqual(DEFAULT_MOBILE_TAB_BAR);
+    expect(DEFAULT_MOBILE_TAB_BAR).toEqual(['games', 'contests', 'friends']);
+  });
+
+  it('keeps the given order, drops unknown ids and duplicates, and caps at 3', () => {
+    expect(
+      normalizeMobileTabBarConfig(['learn', 'nope', 'play', 'learn', 'chat', 'friends']),
+    ).toEqual(['learn', 'play', 'chat']);
+  });
+
+  it('honours a saved empty bar', () => {
+    expect(normalizeMobileTabBarConfig([])).toEqual([]);
   });
 });
 

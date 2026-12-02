@@ -34,6 +34,8 @@ import {
   type TeenpattiTableView,
   type TeenpattiYouView,
 } from './store';
+import { useNotifications } from './notifications';
+import type { NotificationDto } from '@poker/protocol';
 
 const RECONNECT_DELAY_MS = 2_000;
 const PING_MS = 20_000;
@@ -108,6 +110,27 @@ function dispatchMessage(msg: { type?: string; [key: string]: unknown }): void {
           ((msg as { outgoingChallenges?: OutgoingChallenge[] }).outgoingChallenges) ?? [],
         groups: (msg.groups as FriendGroup[]) ?? [],
       });
+      break;
+    }
+    case 'notifications_sync': {
+      useNotifications.getState().applySync(
+        (msg.notifications as NotificationDto[]) ?? [],
+        typeof msg.unreadCount === 'number' ? msg.unreadCount : 0,
+      );
+      break;
+    }
+    case 'notification_created': {
+      const notification = msg.notification as NotificationDto | undefined;
+      if (notification?.id) {
+        useNotifications
+          .getState()
+          .applyCreated(
+            notification,
+            typeof msg.unreadCount === 'number'
+              ? msg.unreadCount
+              : useNotifications.getState().unreadCount + (notification.readAt ? 0 : 1),
+          );
+      }
       break;
     }
     case 'state_sync': {

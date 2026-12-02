@@ -80,6 +80,26 @@ export type AnalysisTableRow = {
   coached?: boolean;
 };
 
+export type AnalysisOpponentSplit = {
+  tables: number;
+  hands: number;
+  handsWon: number;
+};
+
+/** Totals over every analysable table matching the filters, not just the returned page. */
+export type AnalysisTablesSummary = {
+  tables: number;
+  hands: number;
+  handsWon: number;
+  analyzedTables: number;
+  vsBots: AnalysisOpponentSplit;
+  vsPlayers: AnalysisOpponentSplit;
+  /** Distinct opponents dealt in across those tables. */
+  opponents: { players: number; bots: number };
+  /** False when the server scan budget ran out before the oldest table. */
+  complete: boolean;
+};
+
 export async function fetchAnalysisTables(
   sessionToken: string,
   query: Omit<AnalysisHandsQuery, 'tableId' | 'since'> = {},
@@ -87,6 +107,7 @@ export async function fetchAnalysisTables(
   return authedFetch(`/api/me/analysis/tables${analysisSearch(query)}`, { sessionToken }) as Promise<{
     tables: AnalysisTableRow[];
     nextBefore: number | null;
+    summary?: AnalysisTablesSummary;
   }>;
 }
 

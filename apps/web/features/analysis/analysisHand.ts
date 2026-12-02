@@ -1,5 +1,5 @@
 import { handOpponents, handPayouts, type HandResultPayload, type StreetActionKind } from '@poker/engine';
-import type { AnalysisTableRow, MyHandRow } from '@/lib/api';
+import type { AnalysisTableRow, AnalysisTablesSummary, MyHandRow } from '@/lib/api';
 import { formatMoneyAmount } from '@/lib/currency';
 import { parsePlayedHand, type PlayedHandLevel } from '@/features/progress/playedHand';
 
@@ -50,6 +50,34 @@ export function mergeTables(prev: AnalysisTableRow[], next: AnalysisTableRow[]):
     if (t.coached) existing.coached = true;
   }
   return out;
+}
+
+/** Every summary data point for a set of tables, in the shape the server summary uses. */
+export function summarizeTables(tables: AnalysisTableRow[]): AnalysisTablesSummary {
+  const summary: AnalysisTablesSummary = {
+    tables: tables.length,
+    hands: 0,
+    handsWon: 0,
+    analyzedTables: 0,
+    vsBots: { tables: 0, hands: 0, handsWon: 0 },
+    vsPlayers: { tables: 0, hands: 0, handsWon: 0 },
+    opponents: { players: 0, bots: 0 },
+    complete: true,
+  };
+  const playerIds = new Set<string>();
+  const botIds = new Set<string>();
+  for (const table of tables) {
+    summary.hands += table.hands;
+    summary.handsWon += table.handsWon;
+    if (table.coached) summary.analyzedTables += 1;
+    const split = table.opponents === 'bots' ? summary.vsBots : summary.vsPlayers;
+    split.tables += 1;
+    split.hands += table.hands;
+    split.handsWon += table.handsWon;
+    for (const p of table.players ?? []) (p.isBot ? botIds : playerIds).add(p.userId);
+  }
+  summary.opponents = { players: playerIds.size, bots: botIds.size };
+  return summary;
 }
 
 /** "You vs Ana, Ben & Cat", or the first `max` names plus a count of the rest. */

@@ -139,6 +139,8 @@ const DEFAULT_TABLE_GAME_RULES: TableGameRules = {
 export type TournamentHandEndedHook = (room: Room) => void;
 /** Fired after a contest seat's stack changes outside a hand (top-up). */
 export type TournamentStacksChangedHook = (room: Room) => void;
+/** Fired when it becomes a human player's turn (for closed-tab push alerts). */
+export type TurnHook = (info: { userId: string; tableId: string; handId: string; tableName: string }) => void;
 
 export interface ConnectionContext {
   userId: string;
@@ -208,6 +210,9 @@ export class Room {
   private handStartedAt = 0;
   private tournamentHook: TournamentHandEndedHook | null = null;
   private tournamentStacksHook: TournamentStacksChangedHook | null = null;
+  private turnHook: TurnHook | null = null;
+  /** Last handId for which the turn hook fired per user (edge detection). */
+  private lastTurnNotified = new Map<string, string>();
   private autoStartTimer: NodeJS.Timeout | null = null;
   /** Matchmade tables: deal timer between hands (no Ready gate). */
   private autoDealTimer: NodeJS.Timeout | null = null;
@@ -749,6 +754,10 @@ export class Room {
 
   setTournamentStacksHook(hook: TournamentStacksChangedHook | null): void {
     this.tournamentStacksHook = hook;
+  }
+
+  setTurnHook(hook: TurnHook | null): void {
+    this.turnHook = hook;
   }
 
   isTournament(): boolean {
@@ -1510,6 +1519,28 @@ export class Room {
   broadcast(): void {
     for (const userId of this.connections.keys()) {
       this.pushTo(userId);
+    }
+    // Edge-detect "your turn" once per action sequence for closed-tab push alerts.
+    // Runs even when the acting player has no live connection (that's the point).
+    if (this.turnHook && this.state.toAct !== null && this.state.handId) {
+      const player = this.state.players[this.state.toAct];
+      const userId = player?.userId;
+      if (userId && !isBotUserId(userId)) {
+        const key = `${this.state.handId}:${this.state.actionSeq}`;
+        if (this.lastTurnNotified.get(userId) !== key) {
+          this.lastTurnNotified.set(userId, key);
+          try {
+            this.turnHook({
+              userId,
+              tableId: this.meta.id,
+              handId: this.state.handId,
+              tableName: this.meta.name,
+            });
+          } catch {
+            /* hook must never break broadcast */
+          }
+        }
+      }
     }
   }
 
@@ -2465,6 +2496,7 @@ export class RoomManager {
   private tableGameRules: () => TableGameRules = () => DEFAULT_TABLE_GAME_RULES;
   private tournamentHook: TournamentHandEndedHook | null = null;
   private tournamentStacksHook: TournamentStacksChangedHook | null = null;
+  private turnHook: TurnHook | null = null;
   private onPublicLobbyChange: (() => void) | null = null;
   private banterLlm: BotBanterLlmService | null = null;
   private exploitLlm: PlayerExploitLlmService | null = null;
@@ -2508,6 +2540,13 @@ export class RoomManager {
     this.tournamentStacksHook = hook;
     for (const room of this.rooms.values()) {
       room.setTournamentStacksHook(hook);
+    }
+  }
+
+  setTurnHook(hook: TurnHook | null): void {
+    this.turnHook = hook;
+    for (const room of this.rooms.values()) {
+      room.setTurnHook(hook);
     }
   }
 
@@ -2593,6 +2632,7 @@ export class RoomManager {
       this.exploitLlm,
     );
     room.setTournamentStacksHook(this.tournamentStacksHook);
+    room.setTurnHook(this.turnHook);
     room.setTableGameRules(this.tableGameRules);
     room.setStakeStore(this.stakes);
     this.rooms.set(id, room);

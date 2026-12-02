@@ -118,6 +118,26 @@ export interface AnalysisTablePlayer {
   isBot: boolean;
 }
 
+export interface AnalysisOpponentSplit {
+  tables: number;
+  hands: number;
+  handsWon: number;
+}
+
+/** Totals over every analysable table matching the filters, not just the returned page. */
+export interface AnalysisTablesSummary {
+  tables: number;
+  hands: number;
+  handsWon: number;
+  analyzedTables: number;
+  vsBots: AnalysisOpponentSplit;
+  vsPlayers: AnalysisOpponentSplit;
+  /** Distinct opponents dealt in across those tables. */
+  opponents: { players: number; bots: number };
+  /** False when the history scan budget ran out before the oldest table. */
+  complete: boolean;
+}
+
 const MAX_TABLE_PLAYERS = 50;
 
 function addTablePlayers(
@@ -293,11 +313,11 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     return { hands, nextBefore };
   }
 
-  /** Tables with analysable hands, most recently played first. */
+  /** Tables with analysable hands, most recently played first, plus totals over all of them. */
   async listAnalysisTables(
     userId: string,
     query: AnalysisQuery,
-  ): Promise<{ tables: AnalysisTableSummary[]; nextBefore: number | null }> {
+  ): Promise<{ tables: AnalysisTableSummary[]; nextBefore: number | null; summary: AnalysisTablesSummary }> {
     const limit = Math.min(50, Math.max(1, Math.floor(query.limit ?? 20)));
     const byTable = new Map<string, AnalysisTableSummary>();
     const scan = await this.scanAnalysable(userId, query, (row, result) => {
@@ -335,7 +355,60 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
       tables.map((t) => t.tableId),
     );
     for (const table of tables) table.coached = coached.has(table.tableId);
-    return { tables, nextBefore };
+    const summary = await this.summarizeAnalysisTables(userId, query);
+    return { tables, nextBefore, summary };
+  }
+
+  /**
+   * Totals over every table matching the opponent/range filters. The page
+   * cursor is ignored so loading more tables never shrinks the summary.
+   */
+  private async summarizeAnalysisTables(
+    userId: string,
+    query: AnalysisQuery,
+  ): Promise<AnalysisTablesSummary> {
+    const byTable = new Map<string, { hands: number; handsWon: number; opponents: HandOpponents }>();
+    const playerIds = new Set<string>();
+    const botIds = new Set<string>();
+    const scan = await this.scanAnalysable(
+      userId,
+      { opponents: query.opponents, since: query.since },
+      (row, result) => {
+        let table = byTable.get(row.tableId);
+        if (!table) {
+          table = { hands: 0, handsWon: 0, opponents: handOpponents(result, userId, row.source) };
+          byTable.set(row.tableId, table);
+        }
+        table.hands += 1;
+        if (handOpponents(result, userId, row.source) === 'players') table.opponents = 'players';
+        if (viewerWon(result, userId)) table.handsWon += 1;
+        for (const p of result.players ?? []) {
+          if (!p?.userId || p.userId === userId) continue;
+          (isBotUserId(p.userId) ? botIds : playerIds).add(p.userId);
+        }
+        return 'continue';
+      },
+    );
+    const summary: AnalysisTablesSummary = {
+      tables: byTable.size,
+      hands: 0,
+      handsWon: 0,
+      analyzedTables: 0,
+      vsBots: { tables: 0, hands: 0, handsWon: 0 },
+      vsPlayers: { tables: 0, hands: 0, handsWon: 0 },
+      opponents: { players: playerIds.size, bots: botIds.size },
+      complete: scan.exhausted,
+    };
+    for (const table of byTable.values()) {
+      summary.hands += table.hands;
+      summary.handsWon += table.handsWon;
+      const split = table.opponents === 'bots' ? summary.vsBots : summary.vsPlayers;
+      split.tables += 1;
+      split.hands += table.hands;
+      split.handsWon += table.handsWon;
+    }
+    summary.analyzedTables = (await this.coachedTableIds(userId, [...byTable.keys()])).size;
+    return summary;
   }
 
   /** Tables that already have a saved coaching review, on any day. */

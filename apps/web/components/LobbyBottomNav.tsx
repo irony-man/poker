@@ -9,7 +9,7 @@ import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
 import { authHref } from '@/lib/authRedirect';
 import { loadSavedAvatarId } from '@/lib/avatars';
 import { isMobileNavActive, mobileTabBar, type MobileBottomIcon } from '@/lib/lobbyNav';
-import { useLobbyNav } from '@/lib/useLobbyNav';
+import { useLobbyNav, useMobileTabBar } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { GamepadIcon } from '@/components/games/GamepadIcon';
@@ -17,11 +17,16 @@ import { GamepadIcon } from '@/components/games/GamepadIcon';
 const TAB_ICON: Partial<Record<MobileBottomIcon, ShellIconName>> = {
   home: 'home',
   play: 'play',
+  public: 'public',
   contests: 'contests',
   friends: 'friends',
+  chat: 'chat',
+  offline: 'offline',
+  analysis: 'analysis',
+  learn: 'help',
 };
 
-/** Mobile tab bar: Home · Games · Contests · Friends · Profile. Everything else (incl. Hold'em Play) lives in More. */
+/** Mobile tab bar: Home · admin-picked shortcuts (Admin → Sidebar) · Profile. The rest lives in More. */
 export function LobbyBottomNav() {
   const pathname = usePathname();
   const signedIn = !!useSession((s) => s.sessionToken);
@@ -31,6 +36,7 @@ export function LobbyBottomNav() {
   // Only Friends carries a badge on the tab bar: the real incoming-request count, hidden at 0.
   const { incomingCount } = useOnlineFriends();
   const lobbyNav = useLobbyNav();
+  const mobileTabs = useMobileTabBar();
   const [savedAvatarId, setSavedAvatarId] = useState(0);
   const avatarId = sessionAvatarId ?? savedAvatarId;
   const profileActive = pathname === '/profile' || pathname.startsWith('/profile/');
@@ -47,7 +53,7 @@ export function LobbyBottomNav() {
       style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }}
     >
       <ul className="flex items-stretch px-1.5 pt-1.5">
-        {mobileTabBar(lobbyNav).map((item) => {
+        {mobileTabBar(lobbyNav, mobileTabs).map((item) => {
           const active = isMobileNavActive(pathname, item);
           const isFriends = signedIn && item.id === 'friends';
           return (

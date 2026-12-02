@@ -70,6 +70,7 @@ import { NewBadge } from '@/components/NewBadge';
 import { choiceCardClass } from '@/components/ui/choiceStyles';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { Tabs } from '@/components/ui/Tabs';
+import { NotificationSettings } from '@/components/NotificationBell';
 import { useRadioGroupKeyboard } from '@/lib/useRadioGroupKeyboard';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { clearStoredSession, readStoredSession, writeStoredSession } from '@/lib/session';
@@ -86,7 +87,8 @@ type ProfileTab =
   | 'theme'
   | 'shortcuts'
   | 'contests'
-  | 'friends';
+  | 'friends'
+  | 'notifications';
 
 type ContestMatchRow = {
   contest: ContestView;
@@ -174,7 +176,8 @@ function parseProfileTab(raw: string | null): ProfileTab {
     raw === 'theme' ||
     raw === 'shortcuts' ||
     raw === 'hands' ||
-    raw === 'tables'
+    raw === 'tables' ||
+    raw === 'notifications'
   ) {
     return raw;
   }
@@ -704,6 +707,7 @@ function ProfilePageInner() {
                 badge: themeNew ? <NewBadge tone="light" /> : null,
               },
               { id: 'shortcuts', label: 'Shortcuts', panelId: 'profile-panel-shortcuts' },
+              { id: 'notifications', label: 'Notifications', panelId: 'profile-panel-notifications' },
               { id: 'contests', label: 'Contests', panelId: 'profile-panel-contests' },
               {
                 id: 'friends',
@@ -1292,6 +1296,21 @@ function ProfilePageInner() {
                 disabled={savingKeyboardShortcuts}
                 onChange={(next) => void saveKeyboardShortcutsPref(next)}
               />
+            </section>
+          ) : tab === 'notifications' ? (
+            <section
+              role="tabpanel"
+              id="profile-panel-notifications"
+              aria-labelledby="profile-tab-notifications"
+              className="rounded-2xl border border-line bg-panel p-5 sm:p-6"
+            >
+              <h3 className="font-display text-lg font-bold text-primary">Notifications</h3>
+              <p className="mt-1 max-w-xl text-sm text-muted">
+                Choose what lands in your notification center and what arrives as a browser push on this device.
+              </p>
+              <div className="mt-3">
+                <NotificationSettings />
+              </div>
             </section>
           ) : tab === 'contests' ? (
             <section

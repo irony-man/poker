@@ -139,12 +139,27 @@ export {
   fetchCoachQuota,
   requestTableCoach,
   type AnalysisHandsQuery,
+  type AnalysisTablesSummary,
   type CoachQuota,
   type AnalysisTableRow,
   type UploadHandPayload,
   type MyHandRow,
 } from './history';
 export { fetchWalletTrail, type WalletTrailQuery } from './wallet';
+export {
+  listNotifications,
+  fetchUnreadCount,
+  markNotificationRead,
+  markAllNotificationsRead,
+  deleteNotification,
+  fetchNotificationPreferences,
+  updateNotificationPreferences,
+  fetchVapidPublicKey,
+  subscribePush,
+  unsubscribePush,
+  type NotificationDto,
+  type NotificationPreferences,
+} from './notifications';
 export { fetchBotBanterLine } from './botBanter';
 export {
   streamBotChat,

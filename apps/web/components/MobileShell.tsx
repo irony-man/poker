@@ -18,9 +18,10 @@ import { isGameVisible } from '@poker/protocol';
 import { mobileOverflowNav, type MobileBottomIcon } from '@/lib/lobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
-import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav, useMobileTabBar } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { useSheetSwipe } from '@/lib/useSheetSwipe';
+import { NotificationBell } from '@/components/NotificationBell';
 
 /** More-sheet rows for lobby items that don't fit the tab bar (descriptions are generic, not data). */
 const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; title: string; sub: string }>> = {
@@ -109,6 +110,7 @@ function MoreSheet({
 }) {
   const pathname = usePathname();
   const lobbyNav = useLobbyNav();
+  const mobileTabs = useMobileTabBar();
   const gameCatalog = useGameCatalog();
   const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
   const userId = useSession((s) => s.userId);
@@ -138,7 +140,7 @@ function MoreSheet({
 
   if (!open) return null;
 
-  const overflow = mobileOverflowNav(lobbyNav);
+  const overflow = mobileOverflowNav(lobbyNav, mobileTabs);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end md:hidden">
@@ -154,7 +156,7 @@ function MoreSheet({
         aria-modal="true"
         aria-labelledby="more-sheet-title"
         {...swipe.panelProps}
-        className="lobby-sheet relative flex max-h-[92dvh] flex-col overflow-y-auto overscroll-contain rounded-t-[28px] px-4 pb-6 pt-2"
+        className="lobby-sheet relative flex max-h-[92dvh] flex-col overflow-y-auto overscroll-contain rounded-t-[28px] px-4 pb-6 pt-2 [&>*]:shrink-0"
         style={{ ...swipe.sheetStyle, paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
       >
         <div
@@ -333,7 +335,10 @@ export function MobileAppBar({
           />
         </Link>
         {signedIn ? (
-          <WalletPill />
+          <>
+            <NotificationBell />
+            <WalletPill />
+          </>
         ) : (
           <Link href={authHref('sign-in', pathname)} className="wallet-pill">
             <ShellIcon name="login" size={16} />

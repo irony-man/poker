@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import type { AnalysisTableRow } from '@/lib/api';
+import { summarizeTables } from './analysisHand';
+
+function table(partial: Partial<AnalysisTableRow>): AnalysisTableRow {
+  return {
+    tableId: 't',
+    source: 'online',
+    opponents: 'bots',
+    firstAt: 0,
+    lastAt: 0,
+    hands: 0,
+    handsWon: 0,
+    players: [],
+    ...partial,
+  };
+}
+
+describe('summarizeTables', () => {
+  it('totals every summary data point across tables', () => {
+    const summary = summarizeTables([
+      table({
+        tableId: 'a',
+        opponents: 'bots',
+        hands: 10,
+        handsWon: 6,
+        coached: true,
+        players: [{ userId: 'bot:1', name: 'Bot One', isBot: true }],
+      }),
+      table({
+        tableId: 'b',
+        opponents: 'players',
+        hands: 4,
+        handsWon: 1,
+        players: [
+          { userId: 'u2', name: 'Ana', isBot: false },
+          { userId: 'bot:1', name: 'Bot One', isBot: true },
+        ],
+      }),
+      table({ tableId: 'c', opponents: 'players', hands: 6, handsWon: 3, coached: true, players: [] }),
+    ]);
+
+    expect(summary).toEqual({
+      tables: 3,
+      hands: 20,
+      handsWon: 10,
+      analyzedTables: 2,
+      vsBots: { tables: 1, hands: 10, handsWon: 6 },
+      vsPlayers: { tables: 2, hands: 10, handsWon: 4 },
+      opponents: { players: 1, bots: 1 },
+      complete: true,
+    });
+  });
+
+  it('is all zero for no tables', () => {
+    const summary = summarizeTables([]);
+    expect(summary.tables).toBe(0);
+    expect(summary.hands).toBe(0);
+    expect(summary.opponents).toEqual({ players: 0, bots: 0 });
+  });
+});

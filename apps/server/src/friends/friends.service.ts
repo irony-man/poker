@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -12,7 +12,8 @@ import { HistoryService } from '../history/history.service.js';
 import { PresenceService } from '../presence/presence.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { normalizeInviteEmails, splitInviteTargets } from './email-invites.js';
-import { FriendsStore, type FriendProfile } from './friends.store.js';
+import { FriendsStore, type Challenge, type FriendProfile } from './friends.store.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { rankSuggestions, type SuggestionReason } from './suggestions.js';
 
 /** Recent hands scanned for "played together" suggestions. */
@@ -50,6 +51,7 @@ export class FriendsService implements OnModuleInit {
     private readonly history: HistoryService,
     private readonly mail: MailService,
     @InjectDataSource() private readonly dataSource: DataSource,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {
     const dataDir = this.config.get<string>('DATA_DIR') ?? `${process.cwd()}/data`;
     this.store = new FriendsStore(dataDir, dataSourceAsQueryable(this.dataSource));
@@ -95,6 +97,39 @@ export class FriendsService implements OnModuleInit {
   private async notifyUsers(...userIds: Array<string | null | undefined>): Promise<void> {
     const unique = new Set(userIds.filter((id): id is string => Boolean(id)));
     await Promise.all([...unique].map((id) => this.realtime.pushSocial(id)));
+  }
+
+  private nameOf(userId: string): string {
+    return this.auth.getUser(userId)?.name ?? 'A player';
+  }
+
+  /** Deep link mirroring `challengeInvitePath` on the web. */
+  private challengeHref(c: Challenge): string {
+    const q = c.inviteCode ? `?invite=${encodeURIComponent(c.inviteCode)}` : '';
+    if ((c.kind === 'contest' || c.contestId) && c.contestId) return `/contest/${c.contestId}`;
+    if ((c.kind === 'ludo' || c.ludoId) && c.ludoId) return `/ludo/${c.ludoId}${q}`;
+    if ((c.kind === 'snakes' || c.snakesId) && c.snakesId) return `/snakes/${c.snakesId}${q}`;
+    if ((c.kind === 'memory' || c.memoryId) && c.memoryId) return `/memory/${c.memoryId}${q}`;
+    if ((c.kind === 'courtpiece' || c.courtpieceId) && c.courtpieceId) return `/court-piece/${c.courtpieceId}${q}`;
+    if (c.tableId) return `/table/${c.tableId}${q}`;
+    return '/friends?tab=pending';
+  }
+
+  private async notifyChallengeInvite(challenge: Challenge): Promise<void> {
+    if (!this.notifications) return;
+    const host = this.nameOf(challenge.challengerId);
+    await this.notifications.notify(challenge.challengedId, {
+      type:
+        !challenge.kind || challenge.kind === 'table'
+          ? 'table_invite'
+          : 'challenge_invite',
+      title: challenge.groupName ?? 'Game invite',
+      body: `${host} invited you to play`,
+      href: this.challengeHref(challenge),
+      actorUserId: challenge.challengerId,
+      payload: { challengeId: challenge.id, kind: challenge.kind ?? 'table' },
+      dedupeKey: `challenge:${challenge.id}`,
+    });
   }
 
   countFriends(userId: string): Promise<number> {
@@ -228,6 +263,16 @@ export class FriendsService implements OnModuleInit {
     const result = await this.store.redeemFriendLink(visitor.id, code);
     if (result.ok && result.result === 'friends') {
       await this.notifyUsers(result.ownerId, visitor.id);
+      if (this.notifications && result.ownerId) {
+        await this.notifications.notify(result.ownerId, {
+          type: 'friend_accepted',
+          title: 'New friend',
+          body: `${visitor.name} joined via your friend link and is now your friend`,
+          href: '/friends',
+          actorUserId: visitor.id,
+          dedupeKey: `friend_link:${result.ownerId}:${visitor.id}`,
+        });
+      }
     }
     return result;
   }
@@ -291,6 +336,17 @@ export class FriendsService implements OnModuleInit {
   async sendRequest(fromUserId: string, toUserId: string) {
     const request = await this.store.sendRequest(fromUserId, toUserId);
     await this.notifyUsers(fromUserId, toUserId);
+    if (this.notifications) {
+      await this.notifications.notify(toUserId, {
+        type: 'friend_request',
+        title: 'Friend request',
+        body: `${this.nameOf(fromUserId)} wants to add you`,
+        href: '/friends?tab=pending',
+        actorUserId: fromUserId,
+        payload: { requestId: request.id },
+        dedupeKey: `friend_request:${request.id}`,
+      });
+    }
     return request;
   }
 
@@ -298,6 +354,17 @@ export class FriendsService implements OnModuleInit {
     const result = await this.store.respondRequest(userId, requestId, accept);
     if (result.ok) {
       await this.notifyUsers(result.fromUserId, result.toUserId);
+      if (accept && this.notifications) {
+        await this.notifications.notify(result.fromUserId, {
+          type: 'friend_accepted',
+          title: 'Friend request accepted',
+          body: `${this.nameOf(result.toUserId)} is now your friend`,
+          href: '/friends',
+          actorUserId: result.toUserId,
+          payload: { requestId },
+          dedupeKey: `friend_accepted:${requestId}`,
+        });
+      }
     }
     return result;
   }
@@ -339,6 +406,7 @@ export class FriendsService implements OnModuleInit {
       extra,
     );
     await this.notifyUsers(challengerId, challengedId);
+    await this.notifyChallengeInvite(challenge);
     return challenge;
   }
 
@@ -355,13 +423,25 @@ export class FriendsService implements OnModuleInit {
   ) {
     const result = await this.store.createFriendInvites(hostUserId, friendUserIds, target);
     await this.notifyUsers(hostUserId, ...friendUserIds);
+    for (const challenge of result) await this.notifyChallengeInvite(challenge);
     return result;
   }
 
   async markChallengeJoined(challengeId: string, userId: string) {
     const result = await this.store.markChallengeJoined(challengeId, userId);
     if (result.ok) {
-      await this.notifyUsers(userId);
+      await this.notifyUsers(userId, result.challengerId);
+      if (this.notifications && result.challengerId !== userId) {
+        await this.notifications.notify(result.challengerId, {
+          type: 'challenge_accepted',
+          title: 'Invite accepted',
+          body: `${this.nameOf(userId)} joined your game`,
+          href: '/friends',
+          actorUserId: userId,
+          payload: { challengeId },
+          dedupeKey: `challenge_accepted:${challengeId}`,
+        });
+      }
     }
     return result;
   }
@@ -369,7 +449,18 @@ export class FriendsService implements OnModuleInit {
   async declineChallenge(challengeId: string, userId: string) {
     const result = await this.store.declineChallenge(challengeId, userId);
     if (result.ok) {
-      await this.notifyUsers(userId);
+      await this.notifyUsers(userId, result.challengerId);
+      if (this.notifications && result.challengerId !== userId) {
+        await this.notifications.notify(result.challengerId, {
+          type: 'challenge_invite',
+          title: 'Invite declined',
+          body: `${this.nameOf(userId)} declined your game invite`,
+          href: '/friends',
+          actorUserId: userId,
+          payload: { challengeId },
+          dedupeKey: `challenge_declined:${challengeId}`,
+        });
+      }
     }
     return result;
   }
@@ -378,6 +469,17 @@ export class FriendsService implements OnModuleInit {
     const result = await this.store.cancelChallenge(challengeId, userId);
     if (result.ok) {
       await this.notifyUsers(result.challengerId, result.challengedId);
+      if (this.notifications && result.challengedId !== userId) {
+        await this.notifications.notify(result.challengedId, {
+          type: 'challenge_invite',
+          title: 'Invite cancelled',
+          body: `${this.nameOf(userId)} cancelled the game invite`,
+          href: '/friends',
+          actorUserId: userId,
+          payload: { challengeId },
+          dedupeKey: `challenge_cancelled:${challengeId}`,
+        });
+      }
     }
     return result;
   }
@@ -438,6 +540,7 @@ export class FriendsService implements OnModuleInit {
       inviteCode,
     );
     await this.notifyUsers(hostUserId, ...inviteeIds);
+    for (const challenge of challenges) await this.notifyChallengeInvite(challenge);
     return challenges;
   }
 }

@@ -37,6 +37,7 @@ export class SiteController {
       cardThemes: this.site.getCardThemes(),
       botChatStarters: this.site.getBotChatStarters(),
       lobbyNav: this.site.getLobbyNav(),
+      mobileTabBar: this.site.getMobileTabBar(),
       gameCatalog: this.site.getGameCatalog(),
       uiLooks: this.site.getUiLooks(),
     };
@@ -45,7 +46,11 @@ export class SiteController {
   /** Sidebar order + visibility and game catalog; polled to 404 hidden routes. */
   @Get('nav')
   getNav() {
-    return { items: this.site.getLobbyNav(), games: this.site.getGameCatalog() };
+    return {
+      items: this.site.getLobbyNav(),
+      games: this.site.getGameCatalog(),
+      mobileTabBar: this.site.getMobileTabBar(),
+    };
   }
 
   /** Privacy Policy and Terms & Conditions for /privacy and /terms. */

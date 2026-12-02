@@ -12,18 +12,22 @@ import {
   cloneGameCatalog,
   cloneLegalDocs,
   cloneLobbyNavConfig,
+  cloneMobileTabBarConfig,
   cloneUiLooks,
   DEFAULT_GAME_CATALOG,
   DEFAULT_LEGAL_DOCS,
   DEFAULT_LOBBY_NAV,
+  DEFAULT_MOBILE_TAB_BAR,
   DEFAULT_UI_LOOKS,
   normalizeGameCatalog,
   normalizeLegalDocs,
   normalizeLobbyNavConfig,
+  normalizeMobileTabBarConfig,
   normalizeUiLooks,
   type GameCatalogConfig,
   type LegalDocs,
   type LobbyNavConfig,
+  type MobileTabBarConfig,
   type UiLooksConfig,
 } from '@poker/protocol';
 import {
@@ -59,6 +63,12 @@ export type { LegalDoc, LegalDocKey, LegalDocs } from '@poker/protocol';
 export { cloneLegalDocs, normalizeLegalDocs } from '@poker/protocol';
 export type { LobbyNavConfig, LobbyNavId, LobbyNavItemConfig } from '@poker/protocol';
 export { cloneLobbyNavConfig, isLobbyNavVisible, normalizeLobbyNavConfig } from '@poker/protocol';
+export type { MobileTabBarConfig, MobileTabId } from '@poker/protocol';
+export {
+  cloneMobileTabBarConfig,
+  isMobileTabId,
+  normalizeMobileTabBarConfig,
+} from '@poker/protocol';
 export type { GameCatalogConfig, GameCatalogId, GameCatalogItemConfig } from '@poker/protocol';
 export { cloneGameCatalog, isGameVisible, normalizeGameCatalog } from '@poker/protocol';
 export type { UiLooksConfig } from '@poker/protocol';
@@ -435,6 +445,8 @@ export interface SiteConfigPayload {
   legal: LegalDocs;
   /** Lobby sidebar order + visibility; hidden items' pages 404. */
   lobbyNav: LobbyNavConfig;
+  /** Shortcuts in the mobile tab bar, between fixed Home and Profile slots. */
+  mobileTabBar: MobileTabBarConfig;
   /** Games catalog visibility. Hidden games leave /games and their routes 404. */
   gameCatalog: GameCatalogConfig;
   /** App looks players can pick + the default for new players and hidden choices. */
@@ -774,6 +786,7 @@ export function defaultSiteConfig(): SiteConfigPayload {
     botChatStarters: [...DEFAULT_BOT_CHAT_STARTERS],
     legal: cloneLegalDocs(DEFAULT_LEGAL_DOCS),
     lobbyNav: cloneLobbyNavConfig(DEFAULT_LOBBY_NAV),
+    mobileTabBar: cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR),
     gameCatalog: cloneGameCatalog(DEFAULT_GAME_CATALOG),
     uiLooks: cloneUiLooks(DEFAULT_UI_LOOKS),
   };
@@ -1258,6 +1271,7 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
   const legal = o.legal !== undefined ? normalizeLegalDocs(o.legal) : defaults.legal;
 
   const lobbyNav = normalizeLobbyNavConfig(o.lobbyNav);
+  const mobileTabBar = normalizeMobileTabBarConfig(o.mobileTabBar);
   const gameCatalog = normalizeGameCatalog(o.gameCatalog);
 
   const uiLooks = normalizeUiLooks(o.uiLooks);
@@ -1278,6 +1292,7 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
     botChatStarters,
     legal,
     lobbyNav,
+    mobileTabBar,
     gameCatalog,
     uiLooks,
   };

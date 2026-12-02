@@ -29,6 +29,8 @@ import { BotChatFab } from '@/components/BotChatFab';
 import { ApiLoadingOverlay } from '@/components/ApiLoadingOverlay';
 import { ToastViewport } from '@/components/ToastViewport';
 import { useSessionSocket } from '@/lib/ws';
+import { useNotifications } from '@/lib/notifications';
+import { getPushState, registerServiceWorker } from '@/lib/push';
 
 /** App shell: lobby sidebar + main, or immersive play with no chrome. */
 export function AppChrome({ children }: { children: ReactNode }) {
@@ -78,6 +80,18 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
 
   useSessionSocket();
+
+  // Notifications: register SW (no permission prompt here), load history + push state.
+  useEffect(() => {
+    if (!sessionToken) {
+      useNotifications.getState().reset();
+      return;
+    }
+    void registerServiceWorker();
+    void useNotifications.getState().fetchInitial(sessionToken);
+    void useNotifications.getState().loadPreferences(sessionToken);
+    void getPushState().then((s) => useNotifications.getState().setPushState(s));
+  }, [sessionToken]);
 
   useEffect(() => {
     const stored = readStoredSession();

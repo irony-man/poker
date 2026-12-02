@@ -62,6 +62,31 @@ describe('mobileTabBar / mobileOverflowNav', () => {
     expect(mobileOverflowNav(config)).toEqual([]);
   });
 
+  it('follows the admin-picked mobile tabs and their order', () => {
+    expect(mobileTabBar(DEFAULT_LOBBY_NAV, ['friends', 'play', 'analysis']).map((i) => i.id)).toEqual([
+      'home',
+      'friends',
+      'play',
+      'analysis',
+    ]);
+    expect(mobileOverflowNav(DEFAULT_LOBBY_NAV, ['friends', 'play', 'analysis']).map((i) => i.id)).toEqual([
+      'public',
+      'contests',
+      'offline',
+      'games',
+      'learn',
+    ]);
+  });
+
+  it('skips picked tabs whose sidebar item is hidden, and allows an empty bar', () => {
+    const config: LobbyNavConfig = DEFAULT_LOBBY_NAV.map((c) =>
+      c.id === 'games' ? { ...c, visible: false } : c,
+    );
+    expect(mobileTabBar(config, ['games', 'contests']).map((i) => i.id)).toEqual(['home', 'contests']);
+    expect(mobileTabBar(DEFAULT_LOBBY_NAV, []).map((i) => i.id)).toEqual(['home']);
+    expect(mobileOverflowNav(DEFAULT_LOBBY_NAV, []).map((i) => i.id)).toContain('games');
+  });
+
   it('never loses a visible item between the two lists', () => {
     const config: LobbyNavConfig = DEFAULT_LOBBY_NAV.map((c) => ({ ...c, visible: true }));
     const all = [...mobileTabBar(config), ...mobileOverflowNav(config)].map((i) => i.id).sort();

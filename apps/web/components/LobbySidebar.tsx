@@ -29,6 +29,7 @@ import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
+import { NotificationBell } from '@/components/NotificationBell';
 
 /** Sidebar copy + icon per lobby item (labels are sentence case in the redesign). */
 export const SIDEBAR_NAV_META: Record<LobbyNavId, { label: string; icon: ShellIconName }> = {
@@ -131,6 +132,7 @@ export function LobbySidebar({
             priority
           />
         </Link>
+        {signedIn ? <NotificationBell panelAlign="left" /> : null}
       </div>
 
       <nav

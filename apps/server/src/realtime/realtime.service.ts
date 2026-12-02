@@ -16,6 +16,7 @@ export class RealtimeService {
   private publicTables: unknown[] = [];
   private publicContests: unknown[] = [];
   private socialLoader: ((userId: string) => Promise<unknown>) | null = null;
+  private notificationsLoader: ((userId: string) => Promise<unknown>) | null = null;
   private myContestsLoader: ((userId: string) => unknown[]) | null = null;
   private friendIdsLoader: ((userId: string) => Promise<string[]>) | null = null;
 
@@ -32,6 +33,10 @@ export class RealtimeService {
 
   setSocialLoader(loader: (userId: string) => Promise<unknown>): void {
     this.socialLoader = loader;
+  }
+
+  setNotificationsLoader(loader: (userId: string) => Promise<unknown>): void {
+    this.notificationsLoader = loader;
   }
 
   setMyContestsLoader(loader: (userId: string) => unknown[]): void {
@@ -125,6 +130,13 @@ export class RealtimeService {
         });
       } catch (err) {
         this.logger.error(`Contests snapshot failed for ${userId}: ${errorText(err)}`);
+      }
+    }
+    if (this.notificationsLoader) {
+      try {
+        send(await this.notificationsLoader(userId));
+      } catch (err) {
+        this.logger.error(`Notifications snapshot failed for ${userId}: ${errorText(err)}`);
       }
     }
   }

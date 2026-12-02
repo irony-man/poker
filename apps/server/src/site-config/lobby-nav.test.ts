@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_GAME_CATALOG, DEFAULT_LOBBY_NAV } from '@poker/protocol';
+import { DEFAULT_GAME_CATALOG, DEFAULT_LOBBY_NAV, DEFAULT_MOBILE_TAB_BAR } from '@poker/protocol';
 import { AdminController } from '../admin/admin.controller.js';
 import { BotChatController } from '../bot/bot-chat.controller.js';
 import { SiteConfigStore } from './site-config.store.js';
@@ -44,7 +44,50 @@ describe('lobby nav site config', () => {
     expect(normalizeSiteConfig({ announcement: { enabled: false, text: '' } }).lobbyNav).toEqual(
       DEFAULT_LOBBY_NAV,
     );
+    expect(normalizeSiteConfig({ announcement: { enabled: false, text: '' } }).mobileTabBar).toEqual(
+      DEFAULT_MOBILE_TAB_BAR,
+    );
     expect(site.isLobbyNavVisible('chat')).toBe(false);
+    expect(site.getMobileTabBar()).toEqual(DEFAULT_MOBILE_TAB_BAR);
+  });
+
+  it('admin PATCH persists the mobile bottom bar', async () => {
+    const controller = adminController(site);
+    const res = await controller.patchLobbyNav({
+      items: [{ id: 'chat', visible: true }],
+      mobileTabBar: ['play', 'chat'],
+    });
+    expect(res.mobileTabBar).toEqual(['play', 'chat']);
+
+    const raw = JSON.parse(await readFile(path.join(dir, 'site-config.json'), 'utf8'));
+    expect(raw.mobileTabBar).toEqual(['play', 'chat']);
+
+    const reloaded = new SiteConfigStore(dir);
+    await reloaded.init();
+    expect(reloaded.getMobileTabBar()).toEqual(['play', 'chat']);
+    expect(adminController(reloaded).getLobbyNav().mobileTabBar).toEqual(['play', 'chat']);
+  });
+
+  it('admin PATCH rejects bad mobile bottom bars', async () => {
+    const controller = adminController(site);
+    await expect(
+      controller.patchLobbyNav({
+        items: [{ id: 'chat', visible: true }],
+        mobileTabBar: ['casino'],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      controller.patchLobbyNav({
+        items: [{ id: 'chat', visible: true }],
+        mobileTabBar: ['play', 'play'],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      controller.patchLobbyNav({
+        items: [{ id: 'chat', visible: true }],
+        mobileTabBar: ['play', 'chat', 'learn', 'friends'],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('admin PATCH persists order and visibility', async () => {

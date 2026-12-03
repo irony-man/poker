@@ -2305,9 +2305,20 @@ html[data-ui-theme='v3'] .table-felt::after {
   opacity: 0.35;
 }
 
-/* Toast + social popup card: paper in Classic / Arcade, dark frost in Glass (white glyphs). */
+/* Toast + social popup card: paper in Classic / Arcade, dark frost in Glass (white glyphs).
+ * The card owns its text tokens: the bell mounts inside .lobby-sidebar / .lobby-appbar,
+ * which re-bind --text-* to white-on-purple — inherited, that left white text on this
+ * near-white card. Re-binding here keeps glyphs readable wherever the card is mounted. */
 .notify-card {
   background-color: rgb(255 252 250 / 0.97);
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --text-subtle: 106 88 115;
+  --border-subtle: 30 5 54;
+  --border-strong: 30 5 54;
+  --sidebar: 30 5 54;
+  --brand-soft: 239 230 246;
+  color: rgb(var(--text-primary));
 }
 
 /* Secondary action inside the card = outline (Glass / Arcade button rules still win). */
@@ -2322,6 +2333,15 @@ html[data-ui-theme='v3'] .notify-card {
   border-color: rgb(255 255 255 / 0.18);
   /* Kicker labels use text-sidebar/70: lift to the Glass lavender on dark frost. */
   --sidebar: 216 196 255;
+  /* Dark frost card: light glyphs + a dark soft wash (the light --brand-soft
+     would put lavender links on a lavender hover fill). */
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  --text-subtle: 222 212 238;
+  --border-subtle: 255 255 255;
+  --border-strong: 255 255 255;
+  --brand-soft: 76 46 108;
+  color: rgb(var(--text-primary));
 }
 
 /* ============================================================
@@ -2611,15 +2631,6 @@ html[data-ui-theme='v2'] .home-hero .btn-ghost {
   color: rgb(var(--on-chrome));
   border: 2px solid rgb(var(--on-chrome) / 0.6);
   box-shadow: none;
-}
-
-/* —— Home features (Admin → Home) in card style —— */
-.home-feature {
-  @apply flex-row items-center gap-4;
-}
-
-.home-feature-art {
-  @apply relative h-20 w-20 shrink-0 md:h-24 md:w-24;
 }
 
 /* —— Skeleton while the local session is read —— */

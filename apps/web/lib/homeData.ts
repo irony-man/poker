@@ -9,6 +9,8 @@ export type LiveStakeRow = {
   label: string;
   smallBlind: number;
   bigBlind: number;
+  /** Fixed buy-in of the stake preset. */
+  buyIn: number;
   /** Seats taken at the fullest open table of this stake (what Sit down joins); null if unknown. */
   seated: number | null;
   maxSeats: number;
@@ -24,6 +26,7 @@ export function liveStakeRows(tables: readonly PublicTableSummary[] | null): Liv
         label: stake.label,
         smallBlind: stake.smallBlind,
         bigBlind: stake.bigBlind,
+        buyIn: stake.buyIn,
         seated: null,
         maxSeats: DEFAULT_PUBLIC_MAX_SEATS,
         openTables: null,
@@ -41,6 +44,7 @@ export function liveStakeRows(tables: readonly PublicTableSummary[] | null): Liv
       label: stake.label,
       smallBlind: stake.smallBlind,
       bigBlind: stake.bigBlind,
+      buyIn: stake.buyIn,
       seated: best?.seated ?? 0,
       maxSeats: best?.max ?? DEFAULT_PUBLIC_MAX_SEATS,
       openTables: open,

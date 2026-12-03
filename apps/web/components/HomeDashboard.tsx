@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isLobbyNavVisible, type LobbyNavConfig, type LobbyNavId } from '@poker/protocol';
 import { ChipsImage } from '@/components/CurrencyIcon';
@@ -13,14 +12,8 @@ import { useOnlineFriends } from '@/components/OnlineFriends';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
 import { buttonClass } from '@/components/ui/Button';
-import { challengeFriend, fetchPublicSite } from '@/lib/api';
-import type { HomeFeaturesByTheme, HomeLandingFeature } from '@/lib/api';
-import { resolvePublicImage } from '@/lib/assets';
-import { DEFAULT_HOME_FEATURES } from '@/lib/homeFeaturesDefaults';
-import { filterHomeFeaturesByLobbyNav } from '@/lib/homeFeatures';
+import { challengeFriend } from '@/lib/api';
 import { readStoredSession } from '@/lib/session';
-import { pickHomeFeaturesForTheme } from '@/lib/themeCopy';
-import { useUiTheme } from '@/lib/useUiTheme';
 import { authHref } from '@/lib/authRedirect';
 import { formatMoneyLabel } from '@/lib/currency';
 import {
@@ -160,16 +153,16 @@ function LiveNow({
   signedIn: boolean;
   compact?: boolean;
 }) {
-  const openRows = loaded ? rows.filter((row) => (row.openTables ?? 0) > 0) : [];
+  const anyOpen = loaded && rows.some((row) => (row.openTables ?? 0) > 0);
   const titleId = compact ? 'home-live-title-compact' : 'home-live-title';
   return (
     <section className="home-card home-panel gap-1" aria-labelledby={titleId}>
       <div className="flex items-center justify-between gap-2 pb-2">
         <div className="flex items-center gap-2">
           <h2 id={titleId} className="home-panel-title">
-            Live now
+            Public table presets
           </h2>
-          {loaded && openRows.length > 0 ? (
+          {anyOpen ? (
             <span className="home-live-chip">
               <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden />
               Live
@@ -182,11 +175,17 @@ function LiveNow({
       </div>
       {!loaded ? (
         <p className="py-2 text-[13px] text-muted">Loading public tables…</p>
-      ) : openRows.length === 0 ? (
-        <p className="py-2 text-[13px] text-muted">No public tables with an open seat right now.</p>
       ) : (
       <ul className="flex flex-col">
-        {openRows.map((row) => (
+        {rows.map((row) => {
+          const open = row.openTables ?? 0;
+          const availability =
+            row.openTables == null
+              ? ''
+              : open > 0
+                ? ` · ${open} open ${plural(open, 'table', 'tables')}${row.seated != null ? ` · ${row.seated}/${row.maxSeats} seated` : ''}`
+                : ' · No open table yet';
+          return (
           <li key={row.stakeId} className="home-row">
             <span className="home-stake-tile" aria-hidden>
               <ShellIcon name="cards" size={18} />
@@ -197,8 +196,8 @@ function LiveNow({
               </span>
               <span className="block truncate text-xs text-muted">
                 {compact ? '' : 'Blinds '}
-                {row.smallBlind}/{row.bigBlind}
-                {row.seated != null ? ` · ${row.seated}/${row.maxSeats} seated` : ''}
+                {row.smallBlind}/{row.bigBlind} · Buy-in {formatMoneyLabel(row.buyIn)}
+                {availability}
               </span>
             </span>
             <Link
@@ -208,7 +207,8 @@ function LiveNow({
               Sit down
             </Link>
           </li>
-        ))}
+          );
+        })}
       </ul>
       )}
       {signedIn ? (
@@ -455,10 +455,10 @@ function Questions() {
   return (
     <section className="home-card home-panel gap-1" aria-labelledby="home-faq-title">
       <h2 id="home-faq-title" className="home-panel-title pb-1">
-        Questions
+        FAQs
       </h2>
-      {HOME_FAQ_ITEMS.slice(0, 4).map((item, i) => (
-        <details key={item.question} className="home-faq" open={i < 2}>
+      {HOME_FAQ_ITEMS.map((item, i) => (
+        <details key={item.question} className="home-faq" open={i === 0}>
           <summary>
             <span>{item.question}</span>
             <ShellIcon name="chevron-down" size={16} className="home-faq-chevron" />
@@ -487,67 +487,6 @@ function ReadyToDeal() {
           Sign in
         </Link>
       </p>
-    </section>
-  );
-}
-
-/* —— Admin-managed Home features (Admin → Home), in the new card style —— */
-
-function useHomeFeatures(initial: HomeFeaturesInitial): HomeLandingFeature[] {
-  const uiTheme = useUiTheme();
-  const lobbyNav = useLobbyNav();
-  const [homeFeatures, setHomeFeatures] = useState(initial.homeFeatures);
-  const [byTheme, setByTheme] = useState(initial.homeFeaturesByTheme);
-  useEffect(() => {
-    let cancelled = false;
-    void fetchPublicSite()
-      .then((data) => {
-        if (cancelled) return;
-        setHomeFeatures(data.homeFeatures);
-        setByTheme(data.homeFeaturesByTheme);
-      })
-      .catch(() => {
-        /* keep server-provided features or defaults */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return useMemo(() => {
-    const picked =
-      pickHomeFeaturesForTheme(byTheme, homeFeatures, uiTheme) ?? initial.features ?? DEFAULT_HOME_FEATURES;
-    return filterHomeFeaturesByLobbyNav(picked, lobbyNav);
-  }, [byTheme, homeFeatures, uiTheme, lobbyNav, initial.features]);
-}
-
-function HomeFeatureCards({ features }: { features: HomeLandingFeature[] }) {
-  if (features.length === 0) return null;
-  return (
-    <section className="flex flex-col gap-3" aria-label="Featured">
-      <div className="grid gap-3 md:grid-cols-2">
-        {features.map((f, i) => (
-          <Link key={`${f.title}-${i}`} href={f.href} className="home-card home-card-link home-feature">
-            <span className="home-feature-art">
-              <Image
-                src={resolvePublicImage(f.image)}
-                alt={f.imageAlt}
-                fill
-                unoptimized={f.image.endsWith('.svg')}
-                className="object-contain"
-                sizes="96px"
-              />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="home-card-title">{f.title}</span>
-              <span className="home-card-body">{f.body}</span>
-              <span className="home-card-cta">
-                {f.cta}
-                <ShellIcon name="arrow-right" size={14} />
-              </span>
-            </span>
-          </Link>
-        ))}
-      </div>
     </section>
   );
 }
@@ -598,12 +537,6 @@ function useHomeAuth(): 'pending' | 'in' | 'out' {
   return stored ? 'in' : 'out';
 }
 
-type HomeFeaturesInitial = {
-  features?: HomeLandingFeature[];
-  homeFeatures?: HomeLandingFeature[];
-  homeFeaturesByTheme?: Partial<HomeFeaturesByTheme>;
-};
-
 function HomeFooter() {
   return (
     <footer className="flex flex-col items-center justify-between gap-2 pt-2 text-xs text-muted sm:flex-row">
@@ -614,13 +547,12 @@ function HomeFooter() {
 }
 
 /** Redesigned Home (signed-in dashboard and signed-out landing), all from live data. */
-export function HomeDashboard({ initialFeatures = {} }: { initialFeatures?: HomeFeaturesInitial } = {}) {
+export function HomeDashboard() {
   const sessionToken = useSession((s) => s.sessionToken);
   const name = useSession((s) => s.username ?? s.name);
   const balance = useSession((s) => s.chipBalance);
   const auth = useHomeAuth();
   const signedIn = auth === 'in';
-  const features = useHomeFeatures(initialFeatures);
   const nav = useLobbyNav();
   const { tables, contests, botGroupCount } = useHomeLiveData();
   const stats = useMemo(() => homeStats(tables, contests), [tables, contests]);
@@ -689,7 +621,7 @@ export function HomeDashboard({ initialFeatures = {} }: { initialFeatures?: Home
             </div>
           </div>
 
-          <HomeFeatureCards features={features} />
+          <Questions />
         </>
       ) : (
         <>
@@ -701,14 +633,13 @@ export function HomeDashboard({ initialFeatures = {} }: { initialFeatures?: Home
                   <LiveNow rows={rows} loaded={tables != null} signedIn={false} />
                 </div>
                 <div className="md:hidden">
-                  <LiveNow rows={rows.slice(0, 3)} loaded={tables != null} signedIn={false} compact />
+                  <LiveNow rows={rows} loaded={tables != null} signedIn={false} compact />
                 </div>
               </>
             ) : null}
             <NewPlayersCard />
           </div>
           <WaysToPlay tiles={WAYS_SIGNED_OUT} nav={nav} />
-          <HomeFeatureCards features={features} />
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <Questions />
             <div className="hidden lg:block">

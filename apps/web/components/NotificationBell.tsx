@@ -14,7 +14,8 @@ import { useSession } from '@/lib/store';
 const CATEGORY_DOT: Record<NotificationDto['category'], string> = {
   social: 'bg-sidebar',
   game: 'bg-brass',
-  system: 'bg-mushroom',
+  // patina (not mushroom/rose-200): visible on the light Classic card and the dark Glass card.
+  system: 'bg-patina',
 };
 
 export function NotificationList({
@@ -64,7 +65,7 @@ export function NotificationList({
             >
               <span className="block truncate text-sm font-semibold leading-snug text-primary">{n.title}</span>
               <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted">{n.body}</span>
-              <span className="mt-0.5 block text-[11px] text-muted/80">{formatRelativeTime(n.createdAt)}</span>
+              <span className="mt-0.5 block text-[11px] text-muted">{formatRelativeTime(n.createdAt)}</span>
             </button>
             <button
               type="button"

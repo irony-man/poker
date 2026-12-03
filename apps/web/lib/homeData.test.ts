@@ -26,6 +26,7 @@ describe('liveStakeRows', () => {
   it('leaves seat counts unknown until tables load', () => {
     const rows = liveStakeRows(null);
     expect(rows.map((r) => r.stakeId)).toEqual(['micro', 'low', 'mid', 'high']);
+    expect(rows.map((r) => r.buyIn)).toEqual([500, 1000, 2500, 5000]);
     expect(rows.every((r) => r.seated === null && r.openTables === null)).toBe(true);
   });
   it('uses the fullest open table per stake and skips full tables', () => {

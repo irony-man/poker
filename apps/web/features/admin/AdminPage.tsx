@@ -9,18 +9,29 @@ import { adminBasePath } from '@/lib/adminHost';
 import { authHref } from '@/lib/authRedirect';
 import { BOT_PERSONALITY_IDS, type BotPersonalityId } from '@poker/engine';
 import {
+  cloneGameCatalog,
   cloneLegalDocs,
   cloneLobbyNavConfig,
+  cloneMobileTabBarConfig,
   cloneUiLooks,
+  DEFAULT_GAME_CATALOG,
   DEFAULT_LEGAL_DOCS,
   DEFAULT_LOBBY_NAV,
+  DEFAULT_MOBILE_TAB_BAR,
   DEFAULT_UI_LOOKS,
+  MAX_MOBILE_TABS,
+  normalizeGameCatalog,
   normalizeLobbyNavConfig,
+  normalizeMobileTabBarConfig,
   normalizeUiLooks,
+  type GameCatalogConfig,
+  type GameCatalogId,
   type LegalDoc,
   type LegalDocKey,
   type LegalDocs,
   type LobbyNavConfig,
+  type MobileTabBarConfig,
+  type MobileTabId,
   type UiLooksConfig,
 } from '@poker/protocol';
 import {
@@ -207,6 +218,12 @@ function AdminPageInner() {
   const [lobbyNav, setLobbyNav] = useState<LobbyNavConfig>(() =>
     cloneLobbyNavConfig(DEFAULT_LOBBY_NAV),
   );
+  const [mobileTabs, setMobileTabs] = useState<MobileTabBarConfig>(() =>
+    cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR),
+  );
+  const [gameCatalog, setGameCatalog] = useState<GameCatalogConfig>(() =>
+    cloneGameCatalog(DEFAULT_GAME_CATALOG),
+  );
   const [uiLooks, setUiLooks] = useState<UiLooksConfig>(() => cloneUiLooks(DEFAULT_UI_LOOKS));
   const [economy, setEconomy] = useState<SiteEconomy>({
     startingChipGrant: 25000,
@@ -218,6 +235,7 @@ function AdminPageInner() {
   });
   const [roomSettings, setRoomSettings] = useState<AdminRoomSettings>({
     inactivityMinutes: 15,
+    analysisDailyLimit: 30,
     publicTable: {
       botFillSeconds: 15,
       nextHandSeconds: 10,
@@ -338,6 +356,8 @@ function AdminPageInner() {
       setAnnouncement(overview.announcement);
       setLegalDocs(cloneLegalDocs(legal));
       setLobbyNav(normalizeLobbyNavConfig(nav.items));
+      setMobileTabs(normalizeMobileTabBarConfig(nav.mobileTabBar));
+      setGameCatalog(normalizeGameCatalog(nav.games));
       setUiLooks(normalizeUiLooks(looks));
       setBotChatStarters(
         chatStarters.starters?.length ? chatStarters.starters : [...BOT_CHAT_STARTER_PROMPTS],
@@ -468,13 +488,34 @@ function AdminPageInner() {
     });
   }
 
+  function toggleMobileTab(id: MobileTabId, inBar: boolean) {
+    setMobileTabs((tabs) => {
+      if (!inBar) return tabs.filter((t) => t !== id);
+      if (tabs.includes(id) || tabs.length >= MAX_MOBILE_TABS) return tabs;
+      return [...tabs, id];
+    });
+  }
+
+  function moveMobileTab(id: MobileTabId, delta: -1 | 1) {
+    setMobileTabs((tabs) => {
+      const index = tabs.indexOf(id);
+      const target = index + delta;
+      if (index < 0 || target < 0 || target >= tabs.length) return tabs;
+      const next = [...tabs];
+      [next[index], next[target]] = [next[target]!, next[index]!];
+      return next;
+    });
+  }
+
   async function saveLobbyNav(e: React.FormEvent) {
     e.preventDefault();
     if (!token) return;
     await withBusy('lobby-nav', async () => {
-      const next = await patchAdminLobbyNav(token, lobbyNav);
+      const next = await patchAdminLobbyNav(token, lobbyNav, gameCatalog, mobileTabs);
       setLobbyNav(normalizeLobbyNavConfig(next.items));
-      flash('Sidebar saved');
+      setMobileTabs(normalizeMobileTabBarConfig(next.mobileTabBar));
+      setGameCatalog(normalizeGameCatalog(next.games));
+      flash('Sidebar & mobile bottom bar saved');
     });
   }
 
@@ -513,6 +554,7 @@ function AdminPageInner() {
         }),
         patchAdminRoomSettings(token, {
           inactivityMinutes: Math.floor(Number(roomSettings.inactivityMinutes)),
+          analysisDailyLimit: Math.floor(Number(roomSettings.analysisDailyLimit)),
           publicTable: {
             botFillSeconds: Math.floor(Number(roomSettings.publicTable.botFillSeconds)),
             nextHandSeconds: Math.floor(Number(roomSettings.publicTable.nextHandSeconds)),
@@ -1381,13 +1423,24 @@ function AdminPageInner() {
         {tab === 'sidebar' ? (
           <SidebarSection
             items={lobbyNav}
+            games={gameCatalog}
+            mobileTabs={mobileTabs}
             busy={busy}
             busyKey={busyKey}
             onMove={moveLobbyNavItem}
             onToggle={(id, visible) =>
               setLobbyNav((items) => items.map((i) => (i.id === id ? { ...i, visible } : i)))
             }
-            onReset={() => setLobbyNav(cloneLobbyNavConfig(DEFAULT_LOBBY_NAV))}
+            onToggleGame={(id: GameCatalogId, visible) =>
+              setGameCatalog((items) => items.map((g) => (g.id === id ? { ...g, visible } : g)))
+            }
+            onToggleMobileTab={toggleMobileTab}
+            onMoveMobileTab={moveMobileTab}
+            onReset={() => {
+              setLobbyNav(cloneLobbyNavConfig(DEFAULT_LOBBY_NAV));
+              setMobileTabs(cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR));
+              setGameCatalog(cloneGameCatalog(DEFAULT_GAME_CATALOG));
+            }}
             onSave={(e) => void saveLobbyNav(e)}
           />
         ) : null}

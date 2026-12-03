@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { WalletCurrency, WalletTrailPage } from '@poker/protocol';
 import { DataSource } from 'typeorm';
@@ -12,6 +12,7 @@ import {
   type WhuffieReason,
 } from './wallet.constants.js';
 import { AuthWalletStore } from './wallet.store.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 @Injectable()
 export class WalletService implements WalletStore, OnModuleInit {
@@ -21,6 +22,7 @@ export class WalletService implements WalletStore, OnModuleInit {
     private readonly auth: AuthService,
     private readonly siteConfig: SiteConfigService,
     @InjectDataSource() private readonly dataSource: DataSource,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {
     this.store = new AuthWalletStore(this.auth);
     this.store.setEconomyProvider(() => this.siteConfig.getEconomy());
@@ -60,22 +62,45 @@ export class WalletService implements WalletStore, OnModuleInit {
     return this.store.debit(userId, amount, reason, tableId);
   }
 
-  credit(
+  async credit(
     userId: string,
     amount: number,
     reason: WalletReason,
     tableId?: string,
   ): Promise<WalletMutationResult> {
-    return this.store.credit(userId, amount, reason, tableId);
+    const result = await this.store.credit(userId, amount, reason, tableId);
+    if (
+      this.notifications &&
+      (reason === 'contest_payout' || reason === 'admin_credit' || reason === 'free_refill')
+    ) {
+      await this.notifications.notify(userId, {
+        type: 'wallet_credit',
+        title: 'Chips credited',
+        body: `+${amount.toLocaleString()} chips (${reason.replace(/_/g, ' ')}) — new balance ${result.balance.toLocaleString()}`,
+        href: '/profile?tab=wallet',
+        payload: { amount, reason, balance: result.balance, tableId: tableId ?? null },
+      });
+    }
+    return result;
   }
 
-  creditWhuffies(
+  async creditWhuffies(
     userId: string,
     amount: number,
     reason: WhuffieReason,
     tableId?: string,
   ): Promise<WalletMutationResult> {
-    return this.store.creditWhuffies(userId, amount, reason, tableId);
+    const result = await this.store.creditWhuffies(userId, amount, reason, tableId);
+    if (this.notifications && (reason === 'contest_prize' || reason === 'admin_credit')) {
+      await this.notifications.notify(userId, {
+        type: 'wallet_credit',
+        title: 'Whuffies credited',
+        body: `+${amount} Whuffies (${reason.replace(/_/g, ' ')})`,
+        href: '/profile?tab=wallet',
+        payload: { amount, reason, currency: 'whuffies', tableId: tableId ?? null },
+      });
+    }
+    return result;
   }
 
   debitWhuffies(
@@ -87,8 +112,18 @@ export class WalletService implements WalletStore, OnModuleInit {
     return this.store.debitWhuffies(userId, amount, reason, tableId);
   }
 
-  claimRefill(userId: string): Promise<WalletMutationResult> {
-    return this.store.claimRefill(userId);
+  async claimRefill(userId: string): Promise<WalletMutationResult> {
+    const result = await this.store.claimRefill(userId);
+    if (this.notifications) {
+      await this.notifications.notify(userId, {
+        type: 'wallet_credit',
+        title: 'Free refill claimed',
+        body: `Your free chips are in — new balance ${result.balance.toLocaleString()}`,
+        href: '/profile?tab=wallet',
+        payload: { reason: 'free_refill', balance: result.balance },
+      });
+    }
+    return result;
   }
 
   refillInfo(userId: string) {

@@ -1,7 +1,9 @@
 import type {
   ContestView,
+  GameCatalogConfig,
   LegalDocs,
   LobbyNavConfig,
+  MobileTabBarConfig,
   UiLooksConfig,
   WalletTrailPage,
 } from '@poker/protocol';
@@ -63,6 +65,8 @@ export interface AdminPublicTableTimings {
 
 export interface AdminRoomSettings {
   inactivityMinutes: number;
+  /** Tables one player may analyse per day. */
+  analysisDailyLimit: number;
   publicTable: AdminPublicTableTimings;
 }
 
@@ -253,18 +257,22 @@ export async function patchAdminUiLooks(
 export async function fetchAdminLobbyNav(sessionToken: string) {
   return authedFetch('/api/admin/lobby-nav', { sessionToken }) as Promise<{
     items: LobbyNavConfig;
+    games: GameCatalogConfig;
+    mobileTabBar: MobileTabBarConfig;
   }>;
 }
 
 export async function patchAdminLobbyNav(
   sessionToken: string,
   items: LobbyNavConfig,
-): Promise<{ items: LobbyNavConfig }> {
+  games: GameCatalogConfig,
+  mobileTabBar: MobileTabBarConfig,
+): Promise<{ items: LobbyNavConfig; games: GameCatalogConfig; mobileTabBar: MobileTabBarConfig }> {
   return authedFetch('/api/admin/lobby-nav', {
     sessionToken,
     method: 'PATCH',
-    body: { items },
-  }) as Promise<{ items: LobbyNavConfig }>;
+    body: { items, games, mobileTabBar },
+  }) as Promise<{ items: LobbyNavConfig; games: GameCatalogConfig; mobileTabBar: MobileTabBarConfig }>;
 }
 
 export async function fetchAdminEconomy(sessionToken: string) {

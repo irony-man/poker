@@ -247,10 +247,10 @@ export function OnlineFriendsStrip({
       className={`flex items-center gap-2 overflow-x-auto overscroll-contain py-1 ${className}`.trim()}
       aria-label={`${online.length} online friend${online.length === 1 ? '' : 's'}`}
     >
-      <span className="shrink-0 text-[10px] font-display font-bold uppercase tracking-[0.14em] text-on-chrome/80">
-        Online
+      <span className="shrink-0 text-xs font-semibold text-on-chrome/70">
+        Online · {online.length}
       </span>
-      <ul className="flex items-center gap-1.5">
+      <ul className="flex items-center gap-1">
         {online.map((f) => (
           <li key={f.userId} className="shrink-0">
             <Link
@@ -262,7 +262,7 @@ export function OnlineFriendsStrip({
                 userId={f.userId}
                 avatarId={f.avatarId}
                 avatarUrl={f.avatarUrl}
-                size={28}
+                size={26}
                 title={f.name}
               />
               <span
@@ -281,7 +281,14 @@ export function OnlineFriendsStrip({
  * Floating compact panel for immersive table / offline play.
  * Only when friends are online — pinned to the bottom-right of the table column.
  */
-export function OnlineFriendsOverlay({ signedIn }: { signedIn: boolean }) {
+export function OnlineFriendsOverlay({
+  signedIn,
+  lobbyMode = false,
+}: {
+  signedIn: boolean;
+  /** Waiting lobby has a shorter footer than the in-hand action strip. */
+  lobbyMode?: boolean;
+}) {
   const { online, loaded, pendingCount } = useOnlineFriends();
   const [open, setOpen] = useState(false);
   const narrow = useIsNarrow();
@@ -295,8 +302,12 @@ export function OnlineFriendsOverlay({ signedIn }: { signedIn: boolean }) {
       : '';
 
   // Mobile docks actions in-flow (~160px); lift the chip above that strip.
+  // In the waiting lobby the start footer is shorter, so sit just above it
+  // and clear the Room details accordion chevron.
   const positionClass = narrow
-    ? 'bottom-[calc(10.5rem+env(safe-area-inset-bottom,0px))] right-2'
+    ? lobbyMode
+      ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-2'
+      : 'bottom-[calc(10.5rem+env(safe-area-inset-bottom,0px))] right-2'
     : 'bottom-3 right-3';
 
   return (

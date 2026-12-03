@@ -161,6 +161,11 @@ export class ContestsController {
     return { contests: this.contests.listPublic() };
   }
 
+  @Get('browse')
+  listBrowse() {
+    return { contests: this.contests.listPublicBrowse() };
+  }
+
   @Get('mine')
   @UseGuards(SessionAuthGuard)
   listMine(@CurrentUser() user: User) {
@@ -264,6 +269,14 @@ export class ContestsController {
   @UseGuards(SessionAuthGuard)
   async start(@CurrentUser() user: User, @Param('id') id: string) {
     const result = await this.contests.start(id, user.id);
+    if (!result.ok) throw new BadRequestException({ error: result.error });
+    return { contest: result.contest };
+  }
+
+  @Post(':id/cancel')
+  @UseGuards(SessionAuthGuard)
+  async cancel(@CurrentUser() user: User, @Param('id') id: string) {
+    const result = await this.contests.cancelByHost(id, user.id);
     if (!result.ok) throw new BadRequestException({ error: result.error });
     return { contest: result.contest };
   }

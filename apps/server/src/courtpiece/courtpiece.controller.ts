@@ -4,13 +4,21 @@ import {
   ConflictException,
   Controller,
   Get,
+  ForbiddenException,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { CreateCourtpieceBodySchema } from '@poker/protocol';
+import {
+  CourtpieceAddBotBodySchema,
+  CourtpieceRulesPatchSchema,
+  CourtpieceRulesVariantSchema,
+  CreateCourtpieceBodySchema,
+} from '@poker/protocol';
+import { SiteConfigService } from '../site-config/site-config.service.js';
 import type { User } from '../auth/auth.types.js';
 import { CurrentUser, SessionAuthGuard } from '../common/session-auth.guard.js';
 import { FriendsService } from '../friends/friends.service.js';
@@ -22,6 +30,7 @@ export class CourtpieceController {
   constructor(
     private readonly courtpiece: CourtpieceRoomsService,
     private readonly friends: FriendsService,
+    private readonly site: SiteConfigService,
   ) {}
 
   @Post()
@@ -32,7 +41,7 @@ export class CourtpieceController {
       throw new BadRequestException({ error: parsed.error.message });
     }
     const d = parsed.data;
-    const bots = Math.min(d.botCount, 3);
+    const bots = d.botSeats ? d.botSeats.length : Math.min(d.botCount, 3);
     let meta;
     try {
       meta = this.courtpiece.create({
@@ -41,6 +50,12 @@ export class CourtpieceController {
         rulesVariant: d.rulesVariant,
         inviteCode: d.inviteCode,
         botCount: bots,
+        matchLength: d.matchLength,
+        stakePerDeal: d.stakePerDeal,
+        turnTimeMs: d.turnSeconds === undefined ? undefined : d.turnSeconds * 1000,
+        botDifficulty: d.botDifficulty,
+        visibility: d.visibility,
+        botSeats: d.botSeats,
       });
     } catch (err) {
       const message = publicErrorMessage(err, 'Failed to create board');
@@ -69,6 +84,90 @@ export class CourtpieceController {
       botsAdded: bots,
       inviteCount,
     };
+  }
+
+  /** Open public tables for the hub list (?variant=single_sir|double_sir|…). */
+  @Get('public')
+  listPublic(@Query('variant') variant?: string) {
+    const v = variant ? CourtpieceRulesVariantSchema.safeParse(variant) : null;
+    return this.courtpiece.listPublic(v?.success ? v.data : undefined);
+  }
+
+  @Get('stats/me')
+  @UseGuards(SessionAuthGuard)
+  stats(@CurrentUser() user: User) {
+    return this.courtpiece.stats(user.id);
+  }
+
+  @Get('history')
+  @UseGuards(SessionAuthGuard)
+  async history(@CurrentUser() user: User, @Query('limit') limit?: string) {
+    const n = limit ? Number(limit) : 30;
+    return { matches: await this.courtpiece.listHistory(user.id, Number.isFinite(n) ? n : 30) };
+  }
+
+  @Get('history/:matchId')
+  @UseGuards(SessionAuthGuard)
+  async historyMatch(@Param('matchId') matchId: string) {
+    const match = await this.courtpiece.getHistory(matchId);
+    if (!match) throw new NotFoundException({ error: 'Match not found' });
+    return { match };
+  }
+
+  /** Host: change variant / match length / stake / timer / visibility between matches. */
+  @Patch(':id/rules')
+  @UseGuards(SessionAuthGuard)
+  rules(@CurrentUser() user: User, @Param('id') id: string, @Body() body: unknown) {
+    const room = this.courtpiece.get(id);
+    if (!room) throw new NotFoundException({ error: 'Board not found' });
+    const parsed = CourtpieceRulesPatchSchema.safeParse(body);
+    if (!parsed.success) throw new BadRequestException({ error: parsed.error.message });
+    const { turnSeconds, ...rest } = parsed.data;
+    const result = room.configure(user.id, {
+      ...rest,
+      ...(turnSeconds !== undefined ? { turnTimeMs: turnSeconds * 1000 } : {}),
+    });
+    if (!result.ok) {
+      if (user.id !== room.meta.hostUserId) throw new ForbiddenException({ error: result.error });
+      throw new BadRequestException({ error: result.error });
+    }
+    return { ok: true };
+  }
+
+  /** Host: rematch with new partners. */
+  @Post(':id/swap-partners')
+  @UseGuards(SessionAuthGuard)
+  swap(@CurrentUser() user: User, @Param('id') id: string) {
+    const room = this.courtpiece.get(id);
+    if (!room) throw new NotFoundException({ error: 'Board not found' });
+    const result = room.swapPartners(user.id);
+    if (!result.ok) throw new BadRequestException({ error: result.error });
+    return { ok: true };
+  }
+
+  /** Add a bot at a difficulty (the WS courtpiece_add_bot has no difficulty yet). */
+  @Post(':id/bots')
+  @UseGuards(SessionAuthGuard)
+  addBot(@CurrentUser() user: User, @Param('id') id: string, @Body() body: unknown) {
+    const room = this.courtpiece.get(id);
+    if (!room) throw new NotFoundException({ error: 'Board not found' });
+    const parsed = CourtpieceAddBotBodySchema.safeParse(body ?? {});
+    if (!parsed.success) throw new BadRequestException({ error: parsed.error.message });
+    const seated = room.state.seats.some((s) => s.userId === user.id);
+    if (user.id !== room.meta.hostUserId && !seated) {
+      throw new ForbiddenException({ error: 'Sit at the table to add bots' });
+    }
+    const seating = this.site.getBotSeatingConfig();
+    const result = room.addBot(
+      user.id,
+      parsed.data.seat,
+      1,
+      seating.names,
+      seating,
+      parsed.data.difficulty,
+    );
+    if (!result.ok) throw new BadRequestException({ error: result.error });
+    return { ok: true, added: result.added ?? 0 };
   }
 
   @Get('invite/:code')

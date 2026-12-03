@@ -46,4 +46,5 @@ apps/android/gradle/.tmp/
 .tmp-screenshots/
 __pycache__/
 *.pyc
-
+*.zip
+/design/

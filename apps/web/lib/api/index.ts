@@ -32,8 +32,15 @@ export {
 export {
   fetchPublicProfile,
   fetchHandsTogether,
+  fetchTablesTogether,
+  fetchMyTables,
   type PublicProfile,
   type PublicProfileRelationship,
+  type TableKind,
+  type TableSession,
+  type TablesTogetherPayload,
+  type TablesTogetherQuery,
+  type TogetherHand,
 } from './users';
 export {
   createTable,
@@ -58,6 +65,7 @@ export {
   joinFriendChallenge,
   declineFriendChallenge,
   cancelFriendChallenge,
+  resendFriendChallenge,
   listFriendSuggestions,
   dismissFriendSuggestion,
   getFriendLink,
@@ -80,6 +88,7 @@ export {
   createContest,
   inviteContestFriends,
   listPublicContests,
+  listContestBrowse,
   listMyContests,
   resolveContestInvite,
   getContest,
@@ -88,6 +97,7 @@ export {
   registerContest,
   unregisterContest,
   startContest,
+  cancelContest,
 } from './contests';
 export {
   createLudo,
@@ -121,8 +131,35 @@ export {
   type CourtpieceInviteResult,
   type CourtpieceChatLine,
 } from './courtpiece';
-export { uploadOfflineHand, fetchMyHands, type UploadHandPayload, type MyHandRow } from './history';
+export {
+  uploadOfflineHand,
+  fetchMyHands,
+  fetchAnalysisHands,
+  fetchAnalysisTables,
+  fetchCoachQuota,
+  requestTableCoach,
+  type AnalysisHandsQuery,
+  type AnalysisTablesSummary,
+  type CoachQuota,
+  type AnalysisTableRow,
+  type UploadHandPayload,
+  type MyHandRow,
+} from './history';
 export { fetchWalletTrail, type WalletTrailQuery } from './wallet';
+export {
+  listNotifications,
+  fetchUnreadCount,
+  markNotificationRead,
+  markAllNotificationsRead,
+  deleteNotification,
+  fetchNotificationPreferences,
+  updateNotificationPreferences,
+  fetchVapidPublicKey,
+  subscribePush,
+  unsubscribePush,
+  type NotificationDto,
+  type NotificationPreferences,
+} from './notifications';
 export { fetchBotBanterLine } from './botBanter';
 export {
   streamBotChat,

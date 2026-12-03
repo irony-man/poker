@@ -47,8 +47,8 @@ import { isSeatActionLabel } from '@/lib/seatAction';
 import { TableOverflowMenu, type OverflowItem } from './TableOverflowMenu';
 import { TableLiveAnnouncer } from './TableLiveAnnouncer';
 import { TableShell } from './TableShell';
-import { PlayTableLogo } from './PlayTableLogo';
-import { Button, buttonClass } from '@/components/ui/Button';
+import { FeltTopBar, streetCaption } from '@/features/table/FeltTopBar';
+import { Button } from '@/components/ui/Button';
 import { WinHandModal } from './WinHandModal';
 import { avatarIdFromUserId, loadSavedAvatarId } from '@/lib/avatars';
 import { loadSavedTableColorId } from '@/lib/tableColors';
@@ -272,6 +272,7 @@ export function OfflineTableView({
   const handActionsRef = useRef<Array<EngineEvent & { at: number }>>([]);
   const handChatRef = useRef<ChatMessage[]>([]);
   const recordedHandsRef = useRef(new Set<string>());
+  const pendingUploadsRef = useRef(new Set<Promise<void>>());
   const wasGameCompleteOnLoadRef = useRef(false);
   const capturedInitialGameCompleteRef = useRef(false);
   const pendingAnnounceRef = useRef<{
@@ -395,11 +396,13 @@ export function OfflineTableView({
         chat: handChatRef.current,
       };
       appendOfflineExploitHand(exploitHumanUserId, payload.result);
-      void submitOfflineHand(payload).then((res) => {
+      const upload = submitOfflineHand(payload).then((res) => {
         if (gameComplete && res?.whuffiesAwarded != null && res.whuffiesAwarded > 0) {
           setWhuffiesAwardedForGame(res.whuffiesAwarded);
         }
       });
+      pendingUploadsRef.current.add(upload);
+      void upload.finally(() => pendingUploadsRef.current.delete(upload));
     },
     [botGroupId, exploitHumanUserId],
   );
@@ -929,9 +932,6 @@ export function OfflineTableView({
   const potTotal =
     (publicTable.pot || 0) ||
     (publicTable.sidePots?.reduce((s, p) => s + p.amount, 0) ?? 0);
-  const dealerPlayer = publicTable.players[publicTable.dealerButton];
-  const showDealerZone = publicTable.street !== 'waiting';
-
   const eligiblePlayers = publicTable.players.filter((p) => eligibleForNextHand(p));
   const readyCount = eligiblePlayers.filter((p) => p.ready).length;
   const readyRosterPlayers = eligiblePlayers.map((p) => ({
@@ -947,6 +947,25 @@ export function OfflineTableView({
     persistSessionRef.current = false;
     clearOfflineSession();
     router.push('/solo');
+  };
+
+  /** Uploads finish (or time out) first so the analysis page sees the last hands. */
+  const openHandAnalysis = async () => {
+    const tableId = tableIdRef.current;
+    const uploads = Promise.allSettled([
+      ...pendingUploadsRef.current,
+      flushOfflineHandQueue(),
+    ]);
+    await Promise.race([uploads, new Promise((resolve) => window.setTimeout(resolve, 3000))]);
+    router.push(`/analysis/${encodeURIComponent(tableId)}`);
+  };
+
+  const leaveOfflineTable = () => {
+    if (signedIn && recordedHandsRef.current.size > 0) {
+      void openHandAnalysis();
+      return;
+    }
+    router.push('/');
   };
 
   const showDockReadyRoster =
@@ -998,6 +1017,10 @@ export function OfflineTableView({
       id: 'lobby',
       label: 'Back to lobby',
       onClick: () => {
+        if (signedIn && recordedHandsRef.current.size > 0) {
+          void openHandAnalysis();
+          return;
+        }
         window.location.href = '/';
       },
       tone: 'danger',
@@ -1069,32 +1092,28 @@ export function OfflineTableView({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <TableLiveAnnouncer table={publicTable} userId={HUMAN_ID} />
-        <header className="play-chrome-bar">
-          <div className="play-table-logo-row">
-            <PlayTableLogo />
-            <span className={buttonClass('chrome', 'md', 'cursor-default text-[10px] uppercase tracking-wider')}>
-              Offline
-            </span>
-          </div>
-          {narrow ? (
-            <div className="play-chrome-rail">
-              <TableSoundMuteButton />
-              <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
-              <TableOverflowMenu items={offlineOverflow} />
-            </div>
-          ) : (
-            <div className="play-chrome-rail">
-              <TableSoundMuteButton />
-              <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
-              <Button type="button" variant="chrome" onClick={startNewGame}>
-                New game
-              </Button>
-              <Button href="/" variant="chromeLeave" className="no-underline">
-                Leave
-              </Button>
-            </div>
-          )}
-        </header>
+        <FeltTopBar
+          mode="Offline"
+          blinds={`Blinds ${config.smallBlind} / ${config.bigBlind}`}
+          onLeave={leaveOfflineTable}
+          trailing={
+            narrow ? (
+              <>
+                <TableSoundMuteButton />
+                <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
+                <TableOverflowMenu items={offlineOverflow} />
+              </>
+            ) : (
+              <>
+                <TableSoundMuteButton />
+                <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
+                <Button type="button" variant="chrome" onClick={startNewGame}>
+                  New game
+                </Button>
+              </>
+            )
+          }
+        />
 
         <div className="play-table-stage">
           <div className="relative min-h-0 flex-1">
@@ -1123,24 +1142,14 @@ export function OfflineTableView({
           ) : null}
 
           <div
-            className={`absolute left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 ${
-              landscape ? 'top-[14%]' : narrow ? 'top-[7%] scale-90' : 'top-[10%]'
+            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 ${
+              landscape ? 'top-[40%]' : narrow ? 'top-[36%]' : 'top-[42%]'
             }`}
           >
             <DealerPotZone
               amount={Math.max(potTotal, publicTable.pot)}
               sidePotCount={publicTable.sidePots?.length ?? 0}
-              dealerName={narrow || landscape ? undefined : dealerPlayer?.name}
-              showDealer={showDealerZone}
-              landscape={landscape}
             />
-          </div>
-
-          <div
-            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center ${
-              landscape ? 'top-[40%]' : narrow ? 'top-[38%]' : 'top-[42%]'
-            }`}
-          >
             <CommunityBoard
               cards={publicTable.community}
               handId={publicTable.handId}
@@ -1151,6 +1160,11 @@ export function OfflineTableView({
               winningCards={winningCards}
               street={publicTable.street}
             />
+            {publicTable.community.length > 0 && streetCaption(publicTable.street) ? (
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
+                {streetCaption(publicTable.street)}
+              </p>
+            ) : null}
           </div>
 
           {publicTable.players.map((p) => {
@@ -1237,6 +1251,7 @@ export function OfflineTableView({
           onTopUp={doTopUp}
           onSitOut={doSitOut}
           onSitIn={doSitIn}
+          onViewAnalysis={signedIn ? () => void openHandAnalysis() : undefined}
           onDismiss={() => {
             setDismissedWinHandId(publicTable.handId);
             if (offlineGameComplete) setDismissedGameWonModal(true);

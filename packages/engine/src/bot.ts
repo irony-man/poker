@@ -1,3 +1,4 @@
+import type { BotDifficulty } from '@poker/protocol';
 import { createDeck, type Card } from './cards.js';
 import { evaluateBest } from './eval.js';
 import { legalActions } from './hand.js';
@@ -7,6 +8,7 @@ import {
   type BotDecisionContext,
 } from './player-exploit.js';
 
+export type { BotDifficulty };
 export type { BotDecisionContext, PlayerTendencySnapshot, HandResultPayload } from './player-exploit.js';
 
 const BOT_PREFIX = 'bot:';
@@ -586,13 +588,92 @@ function raiseOrBet(
  * bluffs — scaled per seat by {@link BotPersonality} (name map or userId hash).
  * The `humanoid` style adds board-texture bluffs, slowplays, and river stabs.
  */
-export function chooseBotAction(
+
+export const BOT_DIFFICULTIES = ['easy', 'medium', 'hard'] as const satisfies readonly BotDifficulty[];
+
+export function isBotDifficulty(value: string | null | undefined): value is BotDifficulty {
+  return value === 'easy' || value === 'medium' || value === 'hard';
+}
+
+/** How a table-level Easy/Medium/Hard setting bends a personality mid-hand. */
+export interface DifficultyPolicy {
+  /** Chance to take a weaker legal action instead of the planned one. */
+  mistakeRate: number;
+  /** Added to rangeOffset (positive = looser). */
+  rangeOffsetDelta: number;
+  aggressionScale: number;
+  bluffScale: number;
+  callBiasDelta: number;
+}
+
+export const BOT_DIFFICULTY_POLICY: Record<BotDifficulty, DifficultyPolicy> = {
+  easy: {
+    mistakeRate: 0.28,
+    rangeOffsetDelta: 1.6,
+    aggressionScale: 0.8,
+    bluffScale: 1.15,
+    callBiasDelta: 0.06,
+  },
+  medium: {
+    mistakeRate: 0.08,
+    rangeOffsetDelta: 0.3,
+    aggressionScale: 1,
+    bluffScale: 1,
+    callBiasDelta: 0.01,
+  },
+  hard: {
+    mistakeRate: 0,
+    rangeOffsetDelta: -0.2,
+    aggressionScale: 1.05,
+    bluffScale: 0.9,
+    callBiasDelta: -0.02,
+  },
+};
+
+export function applyDifficultyToPersonality(
+  style: BotPersonality,
+  difficulty?: BotDifficulty | null,
+): BotPersonality {
+  if (!difficulty) return style;
+  const policy = BOT_DIFFICULTY_POLICY[difficulty];
+  return {
+    ...style,
+    rangeOffset: style.rangeOffset + policy.rangeOffsetDelta,
+    aggression: Math.max(0.3, style.aggression * policy.aggressionScale),
+    bluffRate: Math.max(0, style.bluffRate * policy.bluffScale),
+    callBias: style.callBias + policy.callBiasDelta,
+  };
+}
+
+export function applyDifficultyMistake(
+  intent: ActionIntent | null,
+  legal: ReturnType<typeof legalActions>,
+  difficulty?: BotDifficulty | null,
+  random: () => number = Math.random,
+): ActionIntent | null {
+  if (!intent || !difficulty) return intent;
+  const rate = BOT_DIFFICULTY_POLICY[difficulty].mistakeRate;
+  if (rate <= 0 || random() >= rate) return intent;
+  const types = new Set(legal.types);
+  const seq = intent.seq;
+  if (intent.type === 'bet' || intent.type === 'raise' || intent.type === 'allin') {
+    if (types.has('check')) return { type: 'check', seq };
+    if (types.has('call')) return { type: 'call', seq };
+  }
+  if (intent.type === 'call' && types.has('fold')) {
+    return { type: 'fold', seq };
+  }
+  return intent;
+}
+
+function chooseBotActionCore(
   state: HandState,
   seat: number,
   config: TableConfig,
   personality?: BotPersonality,
   context?: BotDecisionContext,
   styleOptions?: BotStyleOptions | null,
+  difficulty?: BotDifficulty | null,
 ): ActionIntent | null {
   const legal = legalActions(state, seat, config);
   if (legal.types.length === 0) return null;
@@ -600,8 +681,10 @@ export function chooseBotAction(
   const types = new Set(legal.types);
   const seq = state.actionSeq;
   const player = state.players[seat]!;
-  const base =
-    personality ?? personalityForBot(player.userId, player.name, styleOptions ?? undefined);
+  const base = applyDifficultyToPersonality(
+    personality ?? personalityForBot(player.userId, player.name, styleOptions ?? undefined),
+    difficulty,
+  );
   const style = resolveBotPersonalityForDecision(base, state, seat, context);
   const humanoid = style.id === 'humanoid';
   const bb = config.bigBlind;
@@ -922,4 +1005,26 @@ export function chooseBotAction(
     amount: fallback === 'bet' || fallback === 'raise' ? legal.minRaiseTo : undefined,
     seq,
   };
+}
+
+export function chooseBotAction(
+  state: HandState,
+  seat: number,
+  config: TableConfig,
+  personality?: BotPersonality,
+  context?: BotDecisionContext,
+  styleOptions?: BotStyleOptions | null,
+  difficulty?: BotDifficulty | null,
+): ActionIntent | null {
+  const legal = legalActions(state, seat, config);
+  const intent = chooseBotActionCore(
+    state,
+    seat,
+    config,
+    personality,
+    context,
+    styleOptions,
+    difficulty,
+  );
+  return applyDifficultyMistake(intent, legal, difficulty);
 }

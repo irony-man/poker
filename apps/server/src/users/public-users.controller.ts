@@ -16,7 +16,9 @@ import { bearerToken } from '../auth/bearer.js';
 import { CurrentUser, SessionAuthGuard } from '../common/session-auth.guard.js';
 import { FriendsService } from '../friends/friends.service.js';
 import { HistoryService, toOwnerHandRows } from '../history/history.service.js';
+import { parseTogetherQuery } from '../history/tables-together.js';
 import { PresenceService } from '../presence/presence.service.js';
+import { RoomsService } from '../rooms/rooms.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
 
 @Controller('api')
@@ -27,6 +29,7 @@ export class PublicUsersController {
     private readonly friends: FriendsService,
     private readonly presence: PresenceService,
     private readonly history: HistoryService,
+    private readonly rooms: RoomsService,
   ) {}
 
   @Get('users/:username')
@@ -61,6 +64,15 @@ export class PublicUsersController {
       whuffieBalance: number;
       relationship?: 'self' | 'friends' | 'outgoing' | 'incoming' | 'none';
       incomingRequestId?: string;
+      outgoingRequestId?: string;
+      online: boolean;
+      playing: {
+        tableId: string;
+        name: string;
+        isPrivate: boolean;
+      } | null;
+      outgoingChallengeId?: string;
+      outgoingChallengeTableId?: string;
     } = {
       id: user.id,
       username: user.username,
@@ -72,7 +84,19 @@ export class PublicUsersController {
       friendCount,
       chipBalance: this.wallet.getBalance(user.id),
       whuffieBalance: this.wallet.getWhuffieBalance(user.id),
+      online: this.presence.isOnline(user.id),
+      playing: null,
     };
+
+    const seat = this.rooms.locateSeated(user.id);
+    if (seat) {
+      body.playing = {
+        tableId: seat.tableId,
+        name: seat.name,
+        isPrivate: seat.isPrivate,
+      };
+      body.online = true;
+    }
 
     const token = bearerToken(
       req.header('authorization') ?? req.header('Authorization') ?? undefined,
@@ -83,8 +107,12 @@ export class PublicUsersController {
         this.presence.touch(viewer.id);
         const rel = await this.friends.getRelationship(viewer.id, user.id);
         body.relationship = rel.relationship;
-        if (rel.incomingRequestId) {
-          body.incomingRequestId = rel.incomingRequestId;
+        if (rel.incomingRequestId) body.incomingRequestId = rel.incomingRequestId;
+        if (rel.outgoingRequestId) body.outgoingRequestId = rel.outgoingRequestId;
+        const pending = await this.friends.pendingHeadsUpChallenge(viewer.id, user.id);
+        if (pending) {
+          body.outgoingChallengeId = pending.id;
+          body.outgoingChallengeTableId = pending.tableId;
         }
       }
     }
@@ -122,5 +150,27 @@ export class PublicUsersController {
       viewer.id,
     );
     return { hands };
+  }
+
+  @Get('users/:username/tables-together')
+  @UseGuards(SessionAuthGuard)
+  async tablesTogether(
+    @Param('username') rawUsername: string,
+    @CurrentUser() viewer: User,
+    @Query() query: Record<string, unknown>,
+  ) {
+    const parsed = UsernameSchema.safeParse(rawUsername);
+    if (!parsed.success) throw new NotFoundException({ error: 'User not found' });
+    const other = this.auth.getUserByUsername(parsed.data);
+    if (!other) throw new NotFoundException({ error: 'User not found' });
+    if (other.id === viewer.id) {
+      throw new BadRequestException({ error: 'Use /api/me/tables for your own tables' });
+    }
+    return this.history.presentSharedTables({
+      viewerId: viewer.id,
+      otherId: other.id,
+      query: parseTogetherQuery(query),
+      headsUpTableIds: (ids, metas) => this.friends.headsUpTableIds(ids, metas),
+    });
   }
 }

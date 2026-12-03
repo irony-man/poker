@@ -170,10 +170,20 @@ export class TablesController {
       inviteCode: room.meta.inviteCode,
     });
     const growth = room.growSeatsForInvites(challenges.map((c) => c.challengedId));
+    const seatByUser = room.assignInviteSeats(challenges.map((c) => c.challengedId));
+    const seatsById: Record<string, number> = {};
+    for (const c of challenges) {
+      const seat = seatByUser[c.challengedId];
+      if (typeof seat === 'number') seatsById[c.id] = seat;
+    }
+    if (Object.keys(seatsById).length > 0) {
+      await this.friends.setChallengeSeats(seatsById);
+    }
     return {
       inviteCount: challenges.length,
       challengeIds: challenges.map((c) => c.id),
       seatsAdded: growth.added,
+      seats: seatsById,
     };
   }
 }

@@ -13,8 +13,12 @@ fun LobbyScreen(
     onSnakes: (snakesId: String, invite: String, spectate: Boolean) -> Unit,
     onMemory: (memoryId: String, invite: String, spectate: Boolean) -> Unit,
     onCourtpiece: (courtpieceId: String, invite: String, spectate: Boolean) -> Unit,
+    onGadha: (gadhaId: String, invite: String, spectate: Boolean) -> Unit = { _, _, _ -> },
+    onTeenpatti: (teenpattiId: String, invite: String, spectate: Boolean) -> Unit = { _, _, _ -> },
     onProfile: () -> Unit,
     onPublicProfile: (username: String) -> Unit = {},
+    onAnalysis: () -> Unit = {},
+    onLearn: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     LobbyShell(
@@ -26,8 +30,12 @@ fun LobbyScreen(
         onSnakes = onSnakes,
         onMemory = onMemory,
         onCourtpiece = onCourtpiece,
+        onGadha = onGadha,
+        onTeenpatti = onTeenpatti,
         onProfile = onProfile,
         onPublicProfile = onPublicProfile,
+        onAnalysis = onAnalysis,
+        onLearn = onLearn,
         modifier = modifier,
     )
 }

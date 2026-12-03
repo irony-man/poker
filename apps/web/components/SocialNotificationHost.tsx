@@ -64,11 +64,11 @@ export function SocialNotificationHost() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 top-0 z-[56] flex justify-end px-3 pt-[max(0.65rem,env(safe-area-inset-top))] sm:px-4 sm:pt-3"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[56] flex justify-end px-3 pt-[calc(3.5rem+max(0.65rem,env(safe-area-inset-top)))] sm:px-4 md:pt-3"
       role="status"
       aria-live="polite"
     >
-      <div className="pointer-events-auto flex max-h-[min(70vh,28rem)] w-full max-w-[20rem] flex-col gap-2 overflow-y-auto">
+      <div className="pointer-events-auto flex w-full max-w-[20rem] flex-col items-stretch gap-2 bg-transparent shadow-none">
         {visibleItems.map((row) => {
           if (row.kind === 'challenge') {
             const c = row.challenge;
@@ -110,9 +110,9 @@ export function SocialNotificationHost() {
         {extraCount > 0 ? (
           <Link
             href="/friends?tab=pending"
-            className="glass-sheet block shrink-0 rounded-xl border border-sidebar/15 px-3 py-2 text-center text-xs font-semibold text-sidebar shadow-[0_8px_24px_rgb(29_4_50/0.16)] backdrop-blur-xl hover:bg-white"
+            className="notify-card self-end shrink-0 rounded-full border border-sidebar/18 px-3 py-1 text-xs font-semibold text-primary shadow-[0_6px_18px_rgb(29_4_50/0.18)] transition hover:brightness-105"
           >
-            +{extraCount} more on Friends
+            +{extraCount} more
           </Link>
         ) : null}
         {error ? (
@@ -181,7 +181,7 @@ function InviteCard({
 }) {
   return (
     <div
-      className={`shrink-0 overflow-hidden rounded-xl border bg-[rgb(255_252_250_/0.97)] shadow-[0_10px_32px_rgb(29_4_50/0.24),0_1px_0_rgb(255_255_255/0.65)_inset] backdrop-blur-xl ${
+      className={`shrink-0 overflow-hidden rounded-xl border notify-card shadow-[0_10px_32px_rgb(29_4_50/0.24),0_1px_0_rgb(255_255_255/0.65)_inset] backdrop-blur-xl ${
         isNew ? 'border-brass/55 ring-2 ring-brass/35' : 'border-sidebar/18'
       }`}
     >

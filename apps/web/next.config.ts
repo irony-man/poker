@@ -68,7 +68,7 @@ const adminHost = (() => {
 })();
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@poker/protocol', '@poker/engine', '@letele/playing-cards'],
+  transpilePackages: ['@poker/protocol', '@poker/engine', '@poker/gadha-engine', '@poker/teenpatti-engine', '@letele/playing-cards'],
   poweredByHeader: false,
   images: {
     remotePatterns: [
@@ -86,6 +86,11 @@ const nextConfig: NextConfig = {
       {
         source: '/:path*',
         headers: securityHeaders,
+      },
+      {
+        // Service worker must never be cached so push updates ship immediately.
+        source: '/sw.js',
+        headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }],
       },
       ...(adminHost
         ? [

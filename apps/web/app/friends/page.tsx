@@ -18,12 +18,7 @@ export default function FriendsPage() {
   }
 
   return (
-    <LobbyPageShell
-      title={pageCopy.title}
-      subtitle={pageCopy.subtitle}
-      signedIn={signedIn}
-      requireAuth
-    >
+    <LobbyPageShell signedIn={signedIn} requireAuth={false}>
       <FriendsPanel
         disabled={!signedIn}
         imageSrc={pageCopy.image}
@@ -50,7 +45,7 @@ export default function FriendsPage() {
         }}
         onNavigateCourtpiece={(courtpieceId, inviteCode) => {
           enterMobileFullscreen();
-          router.push(`/courtpiece/${courtpieceId}?invite=${inviteCode}`);
+          router.push(`/court-piece/${courtpieceId}?invite=${inviteCode}`);
         }}
       />
     </LobbyPageShell>

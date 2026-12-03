@@ -22,6 +22,7 @@ import {
   InviteFriendGroupBodySchema,
   stakeById,
   UpdateFriendGroupBodySchema,
+  validateStakes,
 } from '@poker/protocol';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from '../auth/auth.service.js';
@@ -182,6 +183,13 @@ export class FriendsController {
     if (!challenger || !opponent) {
       throw new NotFoundException({ error: 'Player not found' });
     }
+    const smallBlind = parsed.data.smallBlind ?? defaultStake.smallBlind;
+    const bigBlind = parsed.data.bigBlind ?? defaultStake.bigBlind;
+    const buyIn = parsed.data.buyIn ?? defaultStake.buyIn;
+    const stakeError = validateStakes(smallBlind, bigBlind, buyIn);
+    if (stakeError) {
+      throw new BadRequestException({ error: stakeError });
+    }
     try {
       const meta = this.rooms.create({
         name: `${challenger.name} vs ${opponent.name}`,
@@ -190,10 +198,10 @@ export class FriendsController {
         lobby: parsed.data.lobby,
         config: {
           maxSeats: 2,
-          smallBlind: defaultStake.smallBlind,
-          bigBlind: defaultStake.bigBlind,
-          buyIn: defaultStake.buyIn,
-          turnTimeMs: 20000,
+          smallBlind,
+          bigBlind,
+          buyIn,
+          turnTimeMs: parsed.data.turnTimeMs ?? 20000,
         },
       });
       const challenge = await this.friends.createChallenge(
@@ -235,6 +243,15 @@ export class FriendsController {
   @Post('challenges/:id/cancel')
   async cancelChallenge(@CurrentUser() user: User, @Param('id') id: string) {
     const result = await this.friends.cancelChallenge(id, user.id);
+    if (!result.ok) {
+      throw new NotFoundException({ error: result.error });
+    }
+    return { ok: true };
+  }
+
+  @Post('challenges/:id/resend')
+  async resendChallenge(@CurrentUser() user: User, @Param('id') id: string) {
+    const result = await this.friends.resendChallenge(id, user.id);
     if (!result.ok) {
       throw new NotFoundException({ error: result.error });
     }

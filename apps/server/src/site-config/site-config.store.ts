@@ -6,18 +6,23 @@ import { normalizeCardFaceThemes } from '../card-face-theme.js';
 import type { EconomySnapshot } from '../wallet/wallet.constants.js';
 import {
   clampCopyTheme,
+  cloneGameCatalog,
   cloneHomeFeatures,
   cloneLegalDocs,
   cloneLobbyNavConfig,
+  cloneMobileTabBarConfig,
   clonePagesCopy,
   cloneUiLooks,
   defaultSiteConfig,
+  isGameVisible,
   isLobbyNavVisible,
   normalizeBotGroupLabels,
   normalizeBotGroups,
   normalizeHomeFeatures,
   normalizeLegalDocs,
+  normalizeGameCatalog,
   normalizeLobbyNavConfig,
+  normalizeMobileTabBarConfig,
   normalizePagesCopy,
   normalizeRoomSettings,
   normalizeAvatarPresets,
@@ -34,8 +39,10 @@ import {
   type HomeFeaturesByTheme,
   type HomeLandingFeature,
   type LegalDocs,
+  type GameCatalogConfig,
   type LobbyNavConfig,
   type LobbyNavId,
+  type MobileTabBarConfig,
   type PagesByTheme,
   type PagesCopy,
   type RoomSettings,
@@ -170,6 +177,8 @@ export class SiteConfigStore {
       botChatStarters: [...this.cache.botChatStarters],
       legal: cloneLegalDocs(this.cache.legal),
       lobbyNav: cloneLobbyNavConfig(this.cache.lobbyNav),
+      mobileTabBar: cloneMobileTabBarConfig(this.cache.mobileTabBar),
+      gameCatalog: cloneGameCatalog(this.cache.gameCatalog),
       uiLooks: cloneUiLooks(this.cache.uiLooks),
     };
   }
@@ -277,6 +286,18 @@ export class SiteConfigStore {
 
   isLobbyNavVisible(id: LobbyNavId): boolean {
     return isLobbyNavVisible(this.cache.lobbyNav, id);
+  }
+
+  getMobileTabBar(): MobileTabBarConfig {
+    return cloneMobileTabBarConfig(this.cache.mobileTabBar);
+  }
+
+  getGameCatalog(): GameCatalogConfig {
+    return cloneGameCatalog(this.cache.gameCatalog);
+  }
+
+  isGameVisible(id: GameCatalogConfig[number]['id']): boolean {
+    return isGameVisible(this.cache.gameCatalog, id);
   }
 
   getUiLooks(): UiLooksConfig {
@@ -446,5 +467,25 @@ export class SiteConfigStore {
     };
     await this.serialized(() => this.persist());
     return this.getLobbyNav();
+  }
+
+  async setMobileTabBar(next: MobileTabBarConfig): Promise<MobileTabBarConfig> {
+    await this.ensureLoaded();
+    this.cache = {
+      ...this.cache,
+      mobileTabBar: normalizeMobileTabBarConfig(next),
+    };
+    await this.serialized(() => this.persist());
+    return this.getMobileTabBar();
+  }
+
+  async setGameCatalog(next: GameCatalogConfig): Promise<GameCatalogConfig> {
+    await this.ensureLoaded();
+    this.cache = {
+      ...this.cache,
+      gameCatalog: normalizeGameCatalog(next),
+    };
+    await this.serialized(() => this.persist());
+    return this.getGameCatalog();
   }
 }

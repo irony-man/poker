@@ -5,6 +5,8 @@ import {
   BOT_PERSONALITIES,
   boardTexture,
   botThinkDelayMs,
+  applyDifficultyMistake,
+  applyDifficultyToPersonality,
   chooseBotAction,
   chenScore,
   estimateEquity,
@@ -351,5 +353,76 @@ describe('pro bot', () => {
     }
     expect(humanoidBets).toBeGreaterThan(nitBets);
     expect(humanoidBets).toBeGreaterThan(0);
+  });
+});
+
+describe('bot difficulty', () => {
+  it('loosens Easy personalities and tightens Hard ones relative to the base style', () => {
+    const base = BOT_PERSONALITIES.balanced;
+    const easy = applyDifficultyToPersonality(base, 'easy');
+    const hard = applyDifficultyToPersonality(base, 'hard');
+    expect(easy.rangeOffset).toBeGreaterThan(base.rangeOffset);
+    expect(hard.rangeOffset).toBeLessThan(base.rangeOffset);
+    expect(easy.callBias).toBeGreaterThan(hard.callBias);
+    expect(applyDifficultyToPersonality(base, null)).toEqual(base);
+  });
+
+  it('Easy mistakes downgrade a value-bet to check, and can fold a call', () => {
+    const legal = {
+      types: ['check', 'bet', 'fold'] as const,
+      callAmount: 0,
+      minRaiseTo: 20,
+      maxRaiseTo: 200,
+    };
+    const bet = { type: 'bet' as const, amount: 40, seq: 1 };
+    expect(applyDifficultyMistake(bet, legal as never, 'hard', () => 0)).toEqual(bet);
+    expect(applyDifficultyMistake(bet, legal as never, 'easy', () => 0)).toEqual({
+      type: 'check',
+      seq: 1,
+    });
+    const callLegal = {
+      types: ['call', 'fold'] as const,
+      callAmount: 20,
+      minRaiseTo: 40,
+      maxRaiseTo: 200,
+    };
+    const call = { type: 'call' as const, seq: 2 };
+    expect(applyDifficultyMistake(call, callLegal as never, 'easy', () => 0)).toEqual({
+      type: 'fold',
+      seq: 2,
+    });
+    expect(applyDifficultyMistake(call, callLegal as never, 'easy', () => 0.99)).toEqual(call);
+  });
+
+  it('chooseBotAction plays differently between easy and hard on the same spot', () => {
+    let table = createEmptyTable(config);
+    table = sitDown(table, 0, 'u1', 'Hero', 1000).state;
+    table = sitDown(table, 1, 'bot:1', 'Bot', 1000).state;
+    table = startHand(table, config, 'diff-h1', (n) => randomBytes(n)).state;
+    // Complete SB limp so BB has check/bet with AA (Hard bets 100%; Easy checks ~28% via mistakeRate).
+    table = applyAction(table, table.toAct!, { type: 'call', seq: table.actionSeq }, config).state;
+    const seat = table.toAct!;
+    table = forceHole(table, seat, 'As', 'Ad');
+
+    const countChecks = (difficulty: 'easy' | 'hard') => {
+      let checks = 0;
+      for (let i = 0; i < 120; i++) {
+        const intent = chooseBotAction(
+          table,
+          seat,
+          config,
+          BOT_PERSONALITIES.balanced,
+          undefined,
+          null,
+          difficulty,
+        );
+        expect(intent).not.toBeNull();
+        if (intent!.type === 'check') checks += 1;
+      }
+      return checks;
+    };
+
+    expect(countChecks('hard')).toBe(0);
+    expect(countChecks('easy')).toBeGreaterThan(0);
   });
 });

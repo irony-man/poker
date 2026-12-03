@@ -10,8 +10,10 @@ import com.pokr.android.core.model.FriendRequestBody
 import com.pokr.android.core.model.FriendRespondBody
 import com.pokr.android.core.model.PlayedHandLevel
 import com.pokr.android.core.model.PublicProfile
+import com.pokr.android.core.model.TableSessionDto
 import com.pokr.android.core.model.parsePlayedHand
 import com.pokr.android.core.network.PokrApi
+import com.pokr.android.core.network.apiErrorMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +25,9 @@ data class PublicProfileUiState(
     val username: String = "",
     val profile: PublicProfile? = null,
     val hands: List<PlayedHandLevel> = emptyList(),
+    val tables: List<TableSessionDto> = emptyList(),
+    val tablesLoaded: Boolean = false,
+    val tablesError: String? = null,
     val loading: Boolean = true,
     val error: String? = null,
     val busy: Boolean = false,
@@ -61,6 +66,20 @@ class PublicProfileViewModel @Inject constructor(
                                         hands = page.hands.map { row ->
                                             parsePlayedHand(row, meId.orEmpty())
                                         },
+                                    )
+                                }
+                            }
+                        runCatching { api.getTablesTogether(route.username) }
+                            .onSuccess { page ->
+                                _uiState.update { state ->
+                                    state.copy(tables = page.tables, tablesLoaded = true, tablesError = null)
+                                }
+                            }
+                            .onFailure { err ->
+                                _uiState.update {
+                                    it.copy(
+                                        tablesLoaded = true,
+                                        tablesError = err.apiErrorMessage("Couldn't load tables together"),
                                     )
                                 }
                             }

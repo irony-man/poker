@@ -20,6 +20,7 @@ import { TableStakesService } from '../table-chips/table-stakes.service.js';
 import { recoverTableStakes } from '../table-chips/table-stakes.store.js';
 import { tableGameRules } from '../wallet/wallet.constants.js';
 import { WalletService } from '../wallet/wallet.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   ROOM_IDLE_SWEEP_MS,
   RoomManager,
@@ -47,6 +48,7 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     @Optional() private readonly realtime?: RealtimeService,
     @Optional() private readonly banterLlm?: BotBanterLlmService,
     @Optional() private readonly exploitLlm?: PlayerExploitLlmService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   onModuleInit(): void {
@@ -61,6 +63,21 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     if (this.banterLlm) this.manager.setBanterLlm(this.banterLlm);
     if (this.exploitLlm) this.manager.setExploitLlm(this.exploitLlm);
     this.manager.setPublicLobbyChangeHandler(() => this.pushPublicTables());
+    if (this.notifications) {
+      const notifications = this.notifications;
+      this.manager.setTurnHook(({ userId, tableId, handId, tableName }) => {
+        // Service gates on prefs (yourTurn, off by default) + no live socket.
+        void notifications.notify(userId, {
+          type: 'your_turn',
+          title: 'Your turn',
+          body: `It's your turn at ${tableName}`,
+          href: `/table/${tableId}`,
+          payload: { tableId, handId },
+          dedupeKey: `turn:${tableId}:${handId}:${userId}`,
+          pushOnly: true,
+        });
+      });
+    }
     // Drop abandoned private and matchmade public tables.
     this.idleSweepTimer = setInterval(() => {
       this.manager.terminateIdleRooms(Date.now(), this.siteConfig.getRoomInactivityMs());
@@ -99,6 +116,15 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
 
   asManager(): RoomManager {
     return this.manager;
+  }
+
+  locateSeated(userId: string): {
+    tableId: string;
+    name: string;
+    isPrivate: boolean;
+    inviteCode: string;
+  } | null {
+    return this.manager?.locateSeated(userId) ?? null;
   }
 
   setTournamentHook(hook: TournamentHandEndedHook | null): void {

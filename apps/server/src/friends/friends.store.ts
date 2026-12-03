@@ -41,6 +41,10 @@ export interface Challenge {
   /** Present when this challenge was created via a group quick-invite. */
   groupId?: string;
   groupName?: string;
+  /** Intended table seat for a private-table invite (not reserved in-engine until join). */
+  seat?: number;
+  /** Heads-up challenge from the profile Challenge action. Absent on table invites. */
+  headsUp?: boolean;
 }
 
 export interface FriendGroup {
@@ -117,6 +121,8 @@ export interface PendingChallengeView {
   courtpieceId: string | null;
   inviteCode: string;
   createdAt: number;
+  expiresAt: number;
+  seat: number | null;
   groupId?: string;
   groupName?: string;
 }
@@ -134,6 +140,8 @@ export interface OutgoingChallengeView {
   courtpieceId: string | null;
   inviteCode: string;
   createdAt: number;
+  expiresAt: number;
+  seat: number | null;
   groupId?: string;
   groupName?: string;
 }
@@ -575,6 +583,7 @@ export class FriendsStore {
   ): Promise<{
     relationship: 'self' | 'friends' | 'outgoing' | 'incoming' | 'none';
     incomingRequestId?: string;
+    outgoingRequestId?: string;
   }> {
     await this.ensureLoaded();
     if (viewerId === targetId) {
@@ -591,11 +600,57 @@ export class FriendsStore {
     );
     if (pending) {
       if (pending.fromUserId === viewerId) {
-        return { relationship: 'outgoing' };
+        return { relationship: 'outgoing', outgoingRequestId: pending.id };
       }
       return { relationship: 'incoming', incomingRequestId: pending.id };
     }
     return { relationship: 'none' };
+  }
+
+  /**
+   * Table ids that are heads-up challenges. New rows set `headsUp`. Older rows
+   * are recognised when the saved table is a 2-max private game named "A vs B",
+   * which is how the challenge action names its table.
+   */
+  async headsUpTableIds(
+    tableIds: string[],
+    metas: Map<string, { name: string; maxSeats: number; isPrivate: boolean }>,
+  ): Promise<Set<string>> {
+    await this.ensureLoaded();
+    const want = new Set(tableIds);
+    const out = new Set<string>();
+    for (const c of this.challenges) {
+      if (!c.tableId || !want.has(c.tableId) || c.groupId) continue;
+      if (c.kind && c.kind !== 'table') continue;
+      if (c.headsUp) {
+        out.add(c.tableId);
+        continue;
+      }
+      const meta = metas.get(c.tableId);
+      if (meta && meta.isPrivate && meta.maxSeats === 2 && /\svs\s/i.test(meta.name)) {
+        out.add(c.tableId);
+      }
+    }
+    return out;
+  }
+
+  /** Pending heads-up challenge the viewer already sent to this player. */
+  async pendingHeadsUpChallenge(
+    fromUserId: string,
+    toUserId: string,
+    now: number = Date.now(),
+  ): Promise<{ id: string; tableId: string } | null> {
+    await this.ensureLoaded();
+    await this.expireStaleChallenges(now);
+    const found = this.challenges.find(
+      (c) =>
+        c.headsUp === true &&
+        c.status === 'pending' &&
+        c.challengerId === fromUserId &&
+        c.challengedId === toUserId &&
+        !!c.tableId,
+    );
+    return found ? { id: found.id, tableId: found.tableId } : null;
   }
 
   async listFriends(auth: AuthStore, userId: string): Promise<FriendProfile[]> {
@@ -694,6 +749,8 @@ export class FriendsStore {
       courtpieceId: c.courtpieceId ?? null,
       inviteCode: c.inviteCode,
       createdAt: c.createdAt,
+      expiresAt: c.createdAt + CHALLENGE_TTL_MS,
+      seat: typeof c.seat === 'number' ? c.seat : null,
       ...(c.groupId ? { groupId: c.groupId } : {}),
       ...(c.groupName ? { groupName: c.groupName } : {}),
     };
@@ -721,6 +778,7 @@ export class FriendsStore {
       createdAt: Date.now(),
       groupId: extra?.groupId,
       groupName: extra?.groupName,
+      headsUp: !extra?.groupId,
     };
     this.challenges.push(challenge);
     await this.persist();
@@ -919,6 +977,41 @@ export class FriendsStore {
     return { ok: true, challengerId, challengedId };
   }
 
+  /** Persist intended seats on pending table invites (backward compatible). */
+  async setChallengeSeats(seatsById: Record<string, number>): Promise<void> {
+    await this.ensureLoaded();
+    let n = 0;
+    for (const c of this.challenges) {
+      const seat = seatsById[c.id];
+      if (typeof seat !== 'number') continue;
+      c.seat = seat;
+      n += 1;
+    }
+    if (n > 0) await this.persist();
+  }
+
+  /** Reset the TTL on a still-pending invite the challenger sent. */
+  async resendChallenge(
+    challengeId: string,
+    userId: string,
+    now: number = Date.now(),
+  ): Promise<
+    { ok: true; challengerId: string; challengedId: string } | { ok: false; error: string }
+  > {
+    await this.ensureLoaded();
+    await this.expireStaleChallenges(now);
+    const c = this.challenges.find((x) => x.id === challengeId);
+    if (!c || c.challengerId !== userId) {
+      return { ok: false, error: 'Invite not found' };
+    }
+    if (c.status !== 'pending') {
+      return { ok: false, error: 'Invite is no longer pending' };
+    }
+    c.createdAt = now;
+    await this.persist();
+    return { ok: true, challengerId: c.challengerId, challengedId: c.challengedId };
+  }
+
   /** Mark pending invites older than {@link CHALLENGE_TTL_MS} as expired. */
   private async expireStaleChallenges(now: number = Date.now()): Promise<number> {
     const cutoff = now - CHALLENGE_TTL_MS;
@@ -936,7 +1029,10 @@ export class FriendsStore {
   async markChallengeJoined(
     challengeId: string,
     userId: string,
-  ): Promise<{ ok: true } | { ok: false; error: string }> {
+  ): Promise<
+    | { ok: true; challengerId: string; challengedId: string }
+    | { ok: false; error: string }
+  > {
     await this.ensureLoaded();
     await this.expireStaleChallenges();
     const c = this.challenges.find((x) => x.id === challengeId);
@@ -948,14 +1044,17 @@ export class FriendsStore {
     }
     c.status = 'joined';
     await this.persist();
-    return { ok: true };
+    return { ok: true, challengerId: c.challengerId, challengedId: c.challengedId };
   }
 
   /** Challenged player declines a pending table/contest invite. */
   async declineChallenge(
     challengeId: string,
     userId: string,
-  ): Promise<{ ok: true } | { ok: false; error: string }> {
+  ): Promise<
+    | { ok: true; challengerId: string; challengedId: string }
+    | { ok: false; error: string }
+  > {
     await this.ensureLoaded();
     await this.expireStaleChallenges();
     const c = this.challenges.find((x) => x.id === challengeId);
@@ -967,7 +1066,7 @@ export class FriendsStore {
     }
     c.status = 'declined';
     await this.persist();
-    return { ok: true };
+    return { ok: true, challengerId: c.challengerId, challengedId: c.challengedId };
   }
 
   private groupView(auth: AuthStore, group: FriendGroup, viewerId: string): FriendGroupView {

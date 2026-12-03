@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Get,
   NotFoundException,
+  Optional,
   Param,
   Patch,
   Post,
@@ -14,15 +15,20 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  GAME_CATALOG_IDS,
   LEGAL_DATE_RE,
   LOBBY_NAV_IDS,
   MAX_LEGAL_BODY_CHARS,
   MAX_LEGAL_TITLE_CHARS,
+  MAX_MOBILE_TABS,
+  MOBILE_TAB_IDS,
   SoundUploadUrlBodySchema,
   SiteImageUploadUrlBodySchema,
   UI_LOOK_IDS,
   UiThemeSchema,
+  type GameCatalogId,
   type LobbyNavId,
+  type MobileTabId,
 } from '@poker/protocol';
 import { z } from 'zod';
 import { AuthService } from '../auth/auth.service.js';
@@ -44,6 +50,7 @@ import {
   ALLOWED_SOUND_CONTENT_TYPES,
 } from '../storage/storage.constants.js';
 import { StorageService } from '../storage/storage.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { MAX_TABLE_GAME_MIN_HANDS, WalletError } from '../wallet/wallet.constants.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { listTrailFromQuery } from '../wallet/wallet-trail.query.js';
@@ -80,6 +87,25 @@ const LobbyNavBody = z.object({
     .refine((items) => new Set(items.map((i) => i.id)).size === items.length, {
       message: 'Duplicate sidebar item',
     }),
+  games: z
+    .array(
+      z.object({
+        id: z.enum(GAME_CATALOG_IDS as unknown as [GameCatalogId, ...GameCatalogId[]]),
+        visible: z.boolean(),
+      }),
+    )
+    .max(GAME_CATALOG_IDS.length)
+    .refine((items) => new Set(items.map((i) => i.id)).size === items.length, {
+      message: 'Duplicate game',
+    })
+    .optional(),
+  mobileTabBar: z
+    .array(z.enum(MOBILE_TAB_IDS as unknown as [MobileTabId, ...MobileTabId[]]))
+    .max(MAX_MOBILE_TABS)
+    .refine((tabs) => new Set(tabs).size === tabs.length, {
+      message: 'Duplicate mobile tab',
+    })
+    .optional(),
 });
 
 const UiLooksBody = z
@@ -103,6 +129,7 @@ const EconomyBody = z.object({
 /** Out-of-range public table timings are clamped by `normalizePublicTableTimings`. */
 const RoomSettingsBody = z.object({
   inactivityMinutes: z.number().int().min(1).max(24 * 60).optional(),
+  analysisDailyLimit: z.number().int().min(0).max(200).optional(),
   publicTable: z
     .object({
       botFillSeconds: z.number().int().positive().optional(),
@@ -315,6 +342,7 @@ export class AdminController {
     private readonly presence: PresenceService,
     private readonly realtime: RealtimeService,
     private readonly storage: StorageService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {}
 
   @Get('overview')
@@ -344,7 +372,22 @@ export class AdminController {
     if (!parsed.success) {
       throw new BadRequestException({ error: parsed.error.message });
     }
-    return this.site.setAnnouncement(parsed.data);
+    const result = await this.site.setAnnouncement(parsed.data);
+    if (this.notifications && result.enabled && result.text.trim()) {
+      const stamp = result.text.trim().slice(0, 80);
+      void this.notifications.notifyMany(
+        this.auth.listUsers().map((u) => u.id),
+        {
+          type: 'announcement',
+          title: 'Announcement',
+          body: result.text.trim().slice(0, 500),
+          href: '/',
+          payload: { text: result.text.trim().slice(0, 500) },
+          dedupeKey: `announcement:${stamp}`,
+        },
+      );
+    }
+    return result;
   }
 
   @Get('bot-chat-starters')
@@ -392,7 +435,11 @@ export class AdminController {
 
   @Get('lobby-nav')
   getLobbyNav() {
-    return { items: this.site.getLobbyNav() };
+    return {
+      items: this.site.getLobbyNav(),
+      games: this.site.getGameCatalog(),
+      mobileTabBar: this.site.getMobileTabBar(),
+    };
   }
 
   @Patch('lobby-nav')
@@ -402,7 +449,13 @@ export class AdminController {
       throw new BadRequestException({ error: parsed.error.message });
     }
     const items = await this.site.setLobbyNav(parsed.data.items);
-    return { items };
+    const games = parsed.data.games
+      ? await this.site.setGameCatalog(parsed.data.games)
+      : this.site.getGameCatalog();
+    const mobileTabBar = parsed.data.mobileTabBar
+      ? await this.site.setMobileTabBar(parsed.data.mobileTabBar)
+      : this.site.getMobileTabBar();
+    return { items, games, mobileTabBar };
   }
 
   @Get('economy')

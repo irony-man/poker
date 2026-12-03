@@ -8,30 +8,51 @@
 
 :root {
   /* —— Semantic API —— */
-  --bg-page: 230 217 215;
-  --bg-panel: 29 4 50;
+  /* Values follow the 2026 redesign tokens (ds_tokens: rose / aubergine / gold / ink). */
+  --bg-page: 232 218 216; /* rose-200 */
+  --bg-panel: 30 5 54;
   --bg-raised: 46 16 72;
-  --bg-overlay: 8 3 14;
-  --bg-chrome: 29 4 50;
+  --bg-overlay: 19 2 31; /* aubergine-950 */
+  --bg-chrome: 30 5 54; /* aubergine-900 */
   /* Body copy on page / light panels (Classic lobby default). */
-  --text-primary: 29 4 50;
-  --text-muted: 68 48 74;
-  --on-chrome: 230 217 215;
+  --text-primary: 30 5 54; /* ink-900 */
+  --text-muted: 78 61 90; /* ink-700 (secondary copy) */
+  --text-subtle: 106 88 115; /* ink-600 (captions, inactive tabs) */
+  --on-chrome: 255 255 255;
   /* Border pigment — use with opacity (border-subtle/18). */
-  --border-subtle: 29 4 50;
-  --border-strong: 29 4 50;
-  --focus-ring: 29 4 50;
+  --border-subtle: 30 5 54;
+  --border-strong: 30 5 54;
+  --focus-ring: 123 79 214;
+
+  /* —— Shell (redesign) —— */
+  /* Sidebar / mobile app bar gradient stops around --bg-chrome. */
+  --chrome-top: 34 6 61;
+  --chrome-bottom: 23 3 41;
+  /* Hairlines on paper (cards, tab bar) — opaque, not pigment+alpha. */
+  --line: 226 211 208;
+  --line-strong: 143 125 138;
+  /* Soft brand wash: active tab pill, icon tiles. */
+  --brand-soft: 239 230 246; /* aubergine-100 */
+  --brand-hover: 61 23 102; /* aubergine-700 */
+  /* Count / NEW badges (brighter than --danger). */
+  --notify: 217 58 58; /* red-500 */
+  /* Label + pressed edge on the gold accent CTA. */
+  --accent-ink: 30 5 54;
+  --accent-shadow: 184 144 47;
+  /* Paper fill for the mobile tab bar / sheets. */
+  --bar: 255 255 255;
+  --shell-sidebar-w: 248px;
 
   /* —— Brand primitives (deprecated for chrome; keep until call sites migrate) —— */
   --ink: 14 6 24;
-  --ink-panel: 29 4 50;
+  --ink-panel: 30 5 54;
   --ink-raised: 46 16 72;
-  --ink-overlay: 8 3 14;
-  --sidebar: 29 4 50;
-  --mushroom: 230 217 215;
-  --lobby-card: 237 228 226;
-  --ink-strong: 29 4 50;
-  --ink-strong-muted: 68 48 74;
+  --ink-overlay: 19 2 31;
+  --sidebar: 30 5 54;
+  --mushroom: 232 218 216;
+  --lobby-card: 242 233 231;
+  --ink-strong: 30 5 54;
+  --ink-strong-muted: 78 61 90;
 
   /* Table oval = sidebar purple family */
   --felt: 29 4 50;
@@ -40,17 +61,18 @@
   --felt-rim-edge: 168 140 162;
 
   /* Accent — soft champagne that reads on purple panels */
-  --brass: 214 186 128;
-  --brass-light: 236 218 176;
-  --brass-dim: 118 92 48;
+  /* Accent gold — money, the single accent CTA per view, active nav marker. */
+  --brass: 232 193 90; /* gold-500 */
+  --brass-light: 243 217 143; /* gold-300 */
+  --brass-dim: 138 101 16; /* gold-700 */
 
   /* Light text on dark chrome (alias target: prefer --on-chrome / text-on-chrome) */
   --cream: 242 234 232;
   --cream-muted: 206 190 204;
 
   /* State */
-  --danger: 192 57 43;
-  --positive: 72 168 122;
+  --danger: 184 38 43; /* red-600 */
+  --positive: 47 163 107; /* green-500 */
   --patina: 186 162 198;
   --patina-dim: 88 62 112;
 
@@ -62,12 +84,17 @@
 
   /* Radius */
   --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
   --radius-xl: 20px;
+  --radius-2xl: 28px;
 
   /* Elevation */
+  /* Paper elevation (lobby cards, menus, sheets) — ds shadow sm / md / lg. */
+  --shadow-soft: 0 1px 2px rgb(30 5 54 / 0.06), 0 1px 3px rgb(30 5 54 / 0.08);
+  --shadow-float: 0 4px 12px rgb(30 5 54 / 0.08), 0 2px 4px rgb(30 5 54 / 0.06);
+  --shadow-lift: 0 16px 40px rgb(30 5 54 / 0.16), 0 4px 12px rgb(30 5 54 / 0.08);
   --shadow-panel: 0 1px 0 0 rgb(var(--on-chrome) / 0.06) inset, 0 16px 40px rgb(0 0 0 / 0.55);
   --shadow-raised: 0 2px 8px rgb(0 0 0 / 0.45);
   --shadow-glow: 0 0 22px rgb(var(--on-chrome) / 0.18);
@@ -80,9 +107,10 @@
   --dur-slow: 240ms;
 
   /* Fonts */
-  --font-heading: 'RF Tone', 'Segoe UI', system-ui, sans-serif;
-  --font-serif: 'RF Tone', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'RF Tone', 'Segoe UI', system-ui, sans-serif;
+  /* --font-outfit is set by next/font in app/layout.tsx. */
+  --font-heading: var(--font-outfit, 'Outfit'), 'RF Tone', 'Segoe UI', system-ui, sans-serif;
+  --font-serif: var(--font-outfit, 'Outfit'), 'RF Tone', 'Segoe UI', system-ui, sans-serif;
+  --font-display: var(--font-outfit, 'Outfit'), 'RF Tone', 'Segoe UI', system-ui, sans-serif;
 
   /* Scrollbars */
   --scrollbar-size: 9px;
@@ -132,32 +160,48 @@
  */
 .lobby-shell,
 .lobby-paper {
-  --bg-panel: 255 252 250;
-  --bg-raised: 237 228 226;
-  --text-primary: 29 4 50;
-  --text-muted: 68 48 74;
-  --border-subtle: 29 4 50;
-  --border-strong: 29 4 50;
-  --focus-ring: 29 4 50;
+  --bg-panel: 251 247 244; /* cream-50 */
+  --bg-raised: 242 233 231; /* rose-100 */
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --border-subtle: 30 5 54;
+  --border-strong: 30 5 54;
+  --focus-ring: 123 79 214;
 }
 
 .lobby-shell .hud-panel {
-  --bg-panel: 255 252 250;
-  --bg-raised: 237 228 226;
-  --text-primary: 29 4 50;
-  --text-muted: 68 48 74;
-  --border-subtle: 29 4 50;
-  --border-strong: 29 4 50;
-  --ink-strong: 29 4 50;
-  --ink-strong-muted: 68 48 74;
+  --bg-panel: 251 247 244;
+  --bg-raised: 242 233 231;
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --border-subtle: 30 5 54;
+  --border-strong: 30 5 54;
+  --ink-strong: 30 5 54;
+  --ink-strong-muted: 78 61 90;
 }
 
-/* Sidebar / purple chrome: light glyphs */
-.lobby-sidebar {
-  --text-primary: 230 217 215;
-  --text-muted: 206 190 204;
-  --on-chrome: 230 217 215;
-  --border-subtle: 230 217 215;
+/* Sidebar / mobile app bar (purple chrome): light glyphs. Same in every look. */
+.lobby-sidebar,
+.lobby-appbar {
+  --text-primary: 255 255 255;
+  --text-muted: 214 202 224;
+  --on-chrome: 255 255 255;
+  --border-subtle: 255 255 255;
+  --focus-ring: 243 217 143;
+  --mushroom: 255 255 255;
+  --cream: 255 255 255;
+}
+
+/* Mobile tab bar + More sheet: white paper, dark ink. Same in every look. */
+.lobby-tabbar,
+.lobby-sheet {
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --text-subtle: 106 88 115;
+  --border-subtle: 30 5 54;
+  --focus-ring: 123 79 214;
+  --bg-panel: 251 247 244;
+  --bg-raised: 242 233 231;
 }
 
 /*
@@ -165,27 +209,33 @@
  * Status, brass, and card faces stay put.
  */
 html[data-ui-theme='v2'] {
-  --bg-page: 253 233 61;
+  /* Redesign Arcade: sunflower page, aubergine ink outlines + hard offset shadows. */
+  --bg-page: 255 210 63;
   --bg-panel: 76 29 149;
   --bg-raised: 109 40 217;
-  --bg-overlay: 18 6 32;
-  --bg-chrome: 91 33 182;
-  --text-primary: 26 16 40;
-  --text-muted: 72 48 96;
+  --bg-overlay: 19 2 31;
+  --bg-chrome: 30 5 54;
+  --text-primary: 30 5 54;
+  --text-muted: 61 42 69;
+  --text-subtle: 61 42 69;
   --on-chrome: 255 255 255;
-  --border-subtle: 26 16 40;
-  --border-strong: 0 0 0;
-  --focus-ring: 91 33 182;
+  --border-subtle: 30 5 54;
+  --border-strong: 30 5 54;
+  --focus-ring: 30 5 54;
+  /* Outline + hard-shadow ink for Arcade structural chrome (globals.css). */
+  --arcade-ink: 30 5 54;
+  --line: 30 5 54;
+  --line-strong: 30 5 54;
 
   --ink: 26 10 46;
   --ink-panel: 76 29 149;
   --ink-raised: 109 40 217;
   --ink-overlay: 18 6 32;
-  --sidebar: 91 33 182;
-  --mushroom: 253 233 61;
+  --sidebar: 30 5 54;
+  --mushroom: 255 210 63;
   --lobby-card: 255 245 157;
-  --ink-strong: 26 16 40;
-  --ink-strong-muted: 72 48 96;
+  --ink-strong: 30 5 54;
+  --ink-strong-muted: 61 42 69;
   --cream: 255 255 255;
   --cream-muted: 214 196 232;
 
@@ -194,13 +244,16 @@ html[data-ui-theme='v2'] {
   --radius-md: 16px;
   --radius-lg: 20px;
   --radius-xl: 24px;
-  --shadow-panel: 4px 4px 0 0 #000;
-  --shadow-raised: 4px 4px 0 0 #000;
+  --shadow-panel: 6px 6px 0 0 rgb(30 5 54);
+  --shadow-raised: 3px 3px 0 0 rgb(30 5 54);
   --shadow-glow: none;
-  --shadow-card: 4px 4px 0 0 #000;
-  --font-heading: 'Clash Display', 'RF Tone', 'Segoe UI', system-ui, sans-serif;
-  --font-serif: 'Clash Display', 'RF Tone', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'Clash Display', 'RF Tone', 'Segoe UI', system-ui, sans-serif;
+  --shadow-card: 4px 4px 0 0 rgb(30 5 54);
+  --shadow-soft: 3px 3px 0 0 rgb(30 5 54);
+  --shadow-float: 6px 6px 0 0 rgb(30 5 54);
+  --shadow-lift: 8px 8px 0 0 rgb(30 5 54);
+  --font-heading: var(--font-outfit, 'Outfit'), 'Clash Display', 'Segoe UI', system-ui, sans-serif;
+  --font-serif: var(--font-outfit, 'Outfit'), 'Clash Display', 'Segoe UI', system-ui, sans-serif;
+  --font-display: var(--font-outfit, 'Outfit'), 'Clash Display', 'Segoe UI', system-ui, sans-serif;
   --scrollbar-track: rgb(0 0 0 / 0.08);
   --scrollbar-thumb: rgb(var(--bg-chrome) / 0.55);
   --scrollbar-thumb-hover: rgb(var(--bg-chrome) / 0.75);
@@ -210,25 +263,35 @@ html[data-ui-theme='v2'] .lobby-shell,
 html[data-ui-theme='v2'] .lobby-paper {
   --bg-panel: 255 255 255;
   --bg-raised: 255 245 157;
-  --text-primary: 26 16 40;
-  --text-muted: 72 48 96;
+  --text-primary: 30 5 54;
+  --text-muted: 61 42 69;
+  --focus-ring: 30 5 54;
 }
 
 html[data-ui-theme='v2'] .lobby-shell .hud-panel {
   --bg-panel: 255 255 255;
   --bg-raised: 255 245 157;
-  --text-primary: 26 16 40;
-  --text-muted: 72 48 96;
-  --ink-strong: 26 16 40;
-  --ink-strong-muted: 72 48 96;
+  --text-primary: 30 5 54;
+  --text-muted: 61 42 69;
+  --ink-strong: 30 5 54;
+  --ink-strong-muted: 61 42 69;
 }
 
-html[data-ui-theme='v2'] .lobby-sidebar {
+html[data-ui-theme='v2'] .lobby-sidebar,
+html[data-ui-theme='v2'] .lobby-appbar {
   --mushroom: 255 255 255;
   --cream: 255 255 255;
   --on-chrome: 255 255 255;
   --text-primary: 255 255 255;
-  --text-muted: 214 196 232;
+  --text-muted: 214 202 224;
+  --border-subtle: 255 255 255;
+}
+
+html[data-ui-theme='v2'] .lobby-tabbar,
+html[data-ui-theme='v2'] .lobby-sheet {
+  --text-primary: 30 5 54;
+  --text-muted: 61 42 69;
+  --border-subtle: 30 5 54;
 }
 
 html[data-ui-theme='v2'] .hud-panel {
@@ -244,25 +307,31 @@ html[data-ui-theme='v2'] .hud-panel {
  * Glass (v3) — dusk page ground; frost panels re-bind semantic text/surfaces.
  */
 html[data-ui-theme='v3'] {
-  --bg-page: 42 24 72;
+  /* Redesign Glass: aubergine dusk ground (radial wash in globals.css), opaque aubergine shell. */
+  --bg-page: 43 11 74; /* aubergine-800 */
   --bg-panel: 28 18 56;
   --bg-raised: 52 36 96;
   --bg-overlay: 6 4 16;
-  --bg-chrome: 96 64 168;
+  --bg-chrome: 30 5 54;
+  --glass-wash-top: 79 34 131;
+  --glass-wash-bottom: 22 4 40;
   /* Page-ground copy is light on dusk */
   --text-primary: 255 255 255;
   --text-muted: 214 204 232;
+  --text-subtle: 214 204 232;
   --on-chrome: 255 255 255;
   --border-subtle: 214 204 232;
   --border-strong: 210 236 255;
-  --focus-ring: 210 236 255;
+  --focus-ring: 243 217 143;
+  --line: 255 255 255;
+  --line-strong: 255 255 255;
 
   --ink: 10 6 22;
   --ink-panel: 28 18 56;
   --ink-raised: 52 36 96;
   --ink-overlay: 6 4 16;
   --sidebar: 96 64 168;
-  --mushroom: 42 24 72;
+  --mushroom: 43 11 74;
   --lobby-card: 244 240 250;
   --ink-strong: 22 12 40;
   --ink-strong-muted: 214 204 232;
@@ -302,14 +371,25 @@ html[data-ui-theme='v3'] .lobby-paper {
   --text-primary: 255 255 255;
   /* Brighter muted for captions/help on dusk (≥4.5:1 on --bg-page). */
   --text-muted: 226 218 242;
-  --border-subtle: 214 204 232;
-  --border-strong: 210 236 255;
-  --focus-ring: 210 236 255;
-  --bg-panel: 255 252 250;
-  --bg-raised: 244 240 250;
+  --border-subtle: 255 255 255;
+  --border-strong: 255 255 255;
+  --focus-ring: 243 217 143;
+  /* Dark translucent cards (redesign): solid fallbacks approximate white/8% over dusk. */
+  --bg-panel: 58 30 90;
+  --bg-raised: 76 46 108;
+  --lobby-card: 76 46 108;
+  /* Legacy "brand ink" used for headings/links (text-sidebar) — light lavender on dusk;
+     bg-sidebar fills (segmented "on", legacy CTAs) carry dark on-chrome labels. */
+  --sidebar: 216 196 255;
+  --on-chrome: 30 5 54;
+  --ink-strong: 255 255 255;
+  --ink-strong-muted: 226 218 242;
 }
 
-/* Frost paper: dark ink on light fill — semantic rebind, not class-name patches */
+/*
+ * Dark frost (redesign Glass): white glyphs on translucent aubergine — semantic rebind,
+ * not class-name patches. Fills/blur live in globals.css.
+ */
 html[data-ui-theme='v3'] .lobby-shell .hud-panel,
 html[data-ui-theme='v3'] .surface-card,
 html[data-ui-theme='v3'] .surface-card-lg,
@@ -319,30 +399,69 @@ html[data-ui-theme='v3'] .surface-empty,
 html[data-ui-theme='v3'] .surface-empty-lg,
 html[data-ui-theme='v3'] .surface-list,
 html[data-ui-theme='v3'] .glass-sheet {
-  /* Paper ground so bg-page/* washes stay light inside frost (tabs, member tags, rows). */
-  --bg-page: 255 252 250;
-  --bg-panel: 255 252 250;
-  --bg-raised: 244 240 250;
-  --text-primary: 22 12 40;
-  --text-muted: 58 40 82;
-  --border-subtle: 56 32 120;
-  --border-strong: 56 32 120;
-  --focus-ring: 56 32 120;
-  --mushroom: 255 252 250;
-  --lobby-card: 244 240 250;
-  --ink-strong: 22 12 40;
-  --ink-strong-muted: 58 40 82;
-  --sidebar: 56 32 120;
-  color: rgb(22 12 40);
+  /* bg-page/* washes inside cards read as a lighter lavender tint. */
+  --bg-page: 92 62 128;
+  --bg-panel: 58 30 90;
+  --bg-raised: 76 46 108;
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  --text-subtle: 222 212 238;
+  --border-subtle: 255 255 255;
+  --border-strong: 255 255 255;
+  --focus-ring: 243 217 143;
+  --mushroom: 92 62 128;
+  --lobby-card: 76 46 108;
+  --ink-strong: 255 255 255;
+  --ink-strong-muted: 222 212 238;
+  /* Legacy brand ink: light lavender text; bg-sidebar fills carry dark on-chrome labels. */
+  --sidebar: 216 196 255;
+  --on-chrome: 30 5 54;
+  --line: 255 255 255;
+  color: rgb(255 255 255);
 }
 
 html[data-ui-theme='v3'] .lobby-sidebar,
-html[data-ui-theme='v3'] .lobby-main > header {
+html[data-ui-theme='v3'] .lobby-appbar {
   --mushroom: 255 255 255;
   --cream: 255 255 255;
   --on-chrome: 255 255 255;
   --text-primary: 255 255 255;
-  --text-muted: 214 204 232;
+  --text-muted: 214 202 224;
+  --border-subtle: 255 255 255;
+  --sidebar: 30 5 54;
+}
+
+/* More sheet stays white paper in Glass; bottom tab bar is dark translucent (per review). */
+html[data-ui-theme='v3'] .lobby-tabbar {
+  --bg-page: 28 18 56;
+  --bg-panel: 28 18 56;
+  --bg-raised: 52 36 96;
+  --text-primary: 255 255 255;
+  --text-muted: 214 202 224;
+  --text-subtle: 214 202 224;
+  --border-subtle: 255 255 255;
+  --border-strong: 255 255 255;
+  --focus-ring: 243 217 143;
+  --sidebar: 216 196 255;
+  --on-chrome: 255 255 255;
+  --line: 255 255 255;
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .lobby-sheet {
+  --bg-page: 251 247 244;
+  --bg-panel: 251 247 244;
+  --bg-raised: 242 233 231;
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --text-subtle: 106 88 115;
+  --border-subtle: 30 5 54;
+  --border-strong: 30 5 54;
+  --focus-ring: 123 79 214;
+  --sidebar: 30 5 54;
+  --on-chrome: 255 255 255;
+  --line: 226 211 208;
+  color: rgb(30 5 54);
 }
 
 /* Play docks on dusk — light semantic text */

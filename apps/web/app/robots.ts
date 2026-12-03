@@ -12,6 +12,7 @@ export default function robots(): MetadataRoute.Robots {
         '/snakes/',
         '/memory/',
         '/courtpiece/',
+        '/court-piece/',
         '/contest/',
         '/offline',
         '/sign-in',

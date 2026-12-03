@@ -5,6 +5,7 @@ import { AppleEmoji, AppleEmojiText } from '@/components/AppleEmoji';
 import { Button } from '@/components/ui/Button';
 import { ALL_EMOJIS, FREQUENT } from '@/lib/emojiCatalog';
 import { useSession } from '@/lib/store';
+import { formatShortcutKey, useKeyboardShortcuts } from '@/lib/keyboardShortcuts';
 
 function uniqueEmojis(list: string[]) {
   return [...new Set(list)];
@@ -27,17 +28,24 @@ export function ChatPanel({
   focusRequestId?: number;
 }) {
   const chat = useSession((s) => s.chat);
+  const userId = useSession((s) => s.userId);
   const emojiBurst = useSession((s) => s.emojiBurst);
+  const shortcuts = useKeyboardShortcuts();
   const scroller = useRef<HTMLUListElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const [tab, setTab] = useState<'chat' | 'log'>('chat');
+  const talk = chat.filter((m) => m.userId !== 'system');
+  const log = chat.filter((m) => m.userId === 'system');
+  const rows = tab === 'log' ? log : talk;
+  const quick = FREQUENT.slice(0, 6);
 
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
-  }, [chat.length]);
+  }, [rows.length, tab]);
 
   useEffect(() => {
     if (!focusRequestId) return;
@@ -57,93 +65,78 @@ export function ChatPanel({
   };
 
   return (
-    <div className="chat-panel-shell relative flex h-full min-h-0 flex-col bg-gradient-to-b from-[#f4eeec] via-mushroom to-[#e8ddd9] text-primary">
-      {/* Header */}
-      <header className="glass-sheet flex shrink-0 items-center justify-between gap-3 border-b border-sidebar/10 px-4 py-3.5 backdrop-blur-sm">
-        <h2 className="font-display text-sm font-bold uppercase tracking-[0.16em] text-primary">
-          Chat
-        </h2>
-        {onClose && (
+    <div className="chat-panel-shell relative flex h-full min-h-0 flex-col bg-chrome text-on-chrome [--on-chrome:255_255_255]">
+      <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4">
+        <div className="flex items-center gap-4 text-[15px] font-bold">
+          <button
+            type="button"
+            className={tab === 'chat' ? 'border-b-2 border-brass pb-1 text-on-chrome' : 'pb-1 text-white/55'}
+            onClick={() => setTab('chat')}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            className={tab === 'log' ? 'border-b-2 border-brass pb-1 text-on-chrome' : 'pb-1 text-white/55'}
+            onClick={() => setTab('log')}
+          >
+            Hand log
+          </button>
+        </div>
+        {onClose ? (
           <button
             type="button"
             onClick={onClose}
-            className="glass-sheet shrink-0 rounded-full border border-sidebar/15 px-3 py-1.5 text-[10px] font-display font-semibold uppercase tracking-wider text-muted shadow-[0_2px_8px_rgb(29_4_50/0.06)] transition hover:border-sidebar/30 hover:text-sidebar"
+            aria-label={closeLabel}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-white/70 hover:bg-white/10 hover:text-white"
           >
-            {closeLabel}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="2" />
+              <path d="M9 3v18" stroke="currentColor" strokeWidth="2" />
+            </svg>
           </button>
-        )}
+        ) : null}
       </header>
 
-      {/* Messages — list semantics only; street/pot/turn live in TableLiveAnnouncer. */}
       <ul
         ref={scroller}
-        className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-4 sm:px-4"
-        aria-label="Table chat"
+        className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-y-auto px-4 py-4"
+        aria-label={tab === 'log' ? 'Hand log' : 'Table chat'}
       >
-        {chat.length === 0 ? (
-          <li className="flex h-full min-h-[10rem] flex-col items-center justify-center px-4 text-center">
-            <div className="glass-sheet mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-sidebar/10 shadow-[0_6px_18px_rgb(29_4_50/0.08)]">
-              <AppleEmoji emoji="💬" size={28} decorative />
-            </div>
-            <p className="font-heading-sub">
-              Quiet so far
+        {rows.length === 0 ? (
+          <li className="flex flex-1 flex-col items-center justify-center px-4 py-8 text-center">
+            <p className="font-display text-sm font-semibold text-on-chrome">
+              {tab === 'log' ? 'No hand notes yet' : 'Quiet so far'}
             </p>
-            <p className="mt-1 max-w-[14rem] text-xs leading-relaxed text-muted">
-              {emptyHint}
+            <p className="mt-1 max-w-[14rem] text-xs leading-relaxed text-white/60">
+              {tab === 'log' ? 'Deals, folds, and winners land here.' : emptyHint}
             </p>
           </li>
         ) : (
-          chat.map((m, i) => {
-            const isSystem = m.userId === 'system';
-            if (isSystem) {
-              const name = m.name?.trim();
-              const isDealer = !name || name.toLowerCase() === 'dealer';
-              const isHandResult =
-                /\bwins\b/i.test(m.text) || /^split pot\b/i.test(m.text.trim());
-              if (isHandResult) {
-                return (
-                  <li
-                    key={`${m.at}-${i}`}
-                    className="mx-auto my-2 w-full max-w-[95%] rounded-xl bg-sidebar px-3.5 py-2.5 text-center shadow-[0_6px_16px_rgb(29_4_50/0.18)]"
-                  >
-                    <p className="text-[11px] font-display font-bold uppercase tracking-[0.14em] text-on-chrome/80">
-                      Hand complete
-                    </p>
-                    <p className="mt-0.5 text-sm font-semibold leading-snug text-on-chrome">
-                      {m.text}
-                    </p>
-                  </li>
-                );
-              }
+          rows.map((m, i) => {
+            if (m.userId === 'system') {
               return (
-                <li
-                  key={`${m.at}-${i}`}
-                  className="glass-sheet mx-auto max-w-[95%] list-none rounded-full border border-sidebar/10 px-3.5 py-1.5 text-center text-[12px] text-muted"
-                >
-                  {isDealer ? (
-                    <span className="italic">{m.text}</span>
-                  ) : (
-                    <span>
-                      <span className="font-display font-semibold not-italic text-sidebar">
-                        {name}
-                      </span>{' '}
-                      <span className="italic">{m.text}</span>
-                    </span>
-                  )}
+                <li key={`${m.at}-${i}`} className="px-2 py-1 text-center text-xs text-white/60">
+                  {m.text}
                 </li>
               );
             }
+            const mine = m.userId === userId || m.userId === 'offline-human';
             return (
-              <li
-                key={`${m.at}-${i}`}
-                className="glass-sheet list-none rounded-2xl border border-sidebar/8 px-3.5 py-2.5 shadow-[0_2px_10px_rgb(29_4_50/0.05)]"
-              >
-                <p className="font-display text-[11px] font-bold uppercase tracking-[0.12em] text-sidebar">
-                  {m.name}
-                </p>
-                <p className="mt-1 break-words text-sm leading-snug text-primary">
-                  <AppleEmojiText text={m.text} emojiSize={20} />
-                </p>
+              <li key={`${m.at}-${i}`} className={`flex items-start gap-2.5 ${mine ? 'flex-row-reverse' : ''}`}>
+                <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold uppercase">
+                  {(m.name || '?').slice(0, 1)}
+                </span>
+                <div
+                  className={`max-w-[220px] rounded-xl px-3 py-2 ${
+                    mine ? 'bg-sidebar' : 'bg-white/10'
+                  }`}
+                >
+                  <p className={`text-xs font-bold ${mine ? 'text-white' : 'text-brass'}`}>{m.name}</p>
+                  <p className="text-sm leading-5 text-on-chrome">
+                    <AppleEmojiText text={m.text} emojiSize={18} />
+                  </p>
+                </div>
               </li>
             );
           })
@@ -151,30 +144,27 @@ export function ChatPanel({
       </ul>
 
       {emojiBurst && (
-        <div className="pointer-events-none absolute inset-x-0 top-1/4 z-10 flex justify-center animate-bounce">
+        <div className="pointer-events-none absolute inset-x-0 top-1/4 z-10 flex justify-center">
           <AppleEmoji emoji={emojiBurst.emoji} size={44} decorative />
         </div>
       )}
 
-      {/* Emoji picker overlay */}
       {pickerOpen && (
-        <div className="surface-modal absolute inset-x-0 bottom-[8.75rem] z-20 mx-3 max-h-[50%] shadow-[0_18px_40px_rgb(29_4_50/0.14)]">
-          <div className="hud-popup-header">
-            <span className="font-kicker-sidebar">
-              Reactions
-            </span>
+        <div className="absolute inset-x-3 bottom-[8.5rem] z-20 max-h-[50%] overflow-hidden rounded-2xl border border-white/10 bg-chrome shadow-[0_18px_40px_rgb(0_0_0/0.45)]">
+          <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brass">Reactions</span>
             <button
               type="button"
               onClick={() => setPickerOpen(false)}
-              className="rounded-full px-2 py-0.5 text-[10px] font-display font-semibold uppercase tracking-wider text-muted hover:bg-sidebar/8 hover:text-sidebar"
+              className="text-[10px] font-semibold uppercase tracking-wider text-white/60 hover:text-white"
             >
               Close
             </button>
           </div>
           <div className="max-h-[min(40vh,18rem)] overflow-y-auto">
             {ALL_EMOJIS.map((group) => (
-              <div key={group.label} className="border-b border-sidebar/8 last:border-b-0">
-                <div className="sticky top-0 bg-page/95 px-3 py-1.5 text-[10px] font-display font-semibold uppercase tracking-[0.14em] text-sidebar/65 backdrop-blur">
+              <div key={group.label} className="border-b border-white/8 last:border-b-0">
+                <div className="sticky top-0 bg-chrome px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/50">
                   {group.label}
                 </div>
                 <div className="flex flex-wrap gap-0.5 px-2 pb-2 pt-0.5">
@@ -183,7 +173,7 @@ export function ChatPanel({
                       key={`${group.label}-${e}`}
                       type="button"
                       onClick={() => pick(e)}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-sidebar/8 active:scale-90"
+                      className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10"
                       aria-label={`React ${e}`}
                     >
                       <AppleEmoji emoji={e} size={22} decorative />
@@ -196,57 +186,61 @@ export function ChatPanel({
         </div>
       )}
 
-      {/* Composer */}
-      <div className="glass-sheet shrink-0 border-t border-sidebar/10 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-sm sm:px-3.5">
-        <div className="mb-2 flex flex-wrap items-center gap-1">
-          {FREQUENT.map((e) => (
+      <div className="shrink-0 border-t border-white/10 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="mb-2.5 flex items-center gap-1.5">
+          {quick.map((e) => (
             <button
               key={e}
               type="button"
               onClick={() => pick(e)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-transparent transition hover:border-sidebar/12 hover:bg-sidebar/8 active:scale-90"
+              className="flex h-9 w-10 items-center justify-center rounded-[10px] bg-white/8 hover:bg-white/15"
               aria-label={`React ${e}`}
             >
-              <AppleEmoji emoji={e} size={22} decorative />
+              <AppleEmoji emoji={e} size={20} decorative />
             </button>
           ))}
           <button
             type="button"
             onClick={() => setPickerOpen((open) => !open)}
-            className={`ml-0.5 rounded-full border px-3 py-1.5 text-[10px] font-display font-bold uppercase tracking-wider transition ${
-              pickerOpen
-                ? 'border-sidebar bg-sidebar text-on-chrome'
-                : 'glass-sheet border-sidebar/15 text-sidebar hover:border-sidebar/30'
-            }`}
+            className="ml-auto rounded-[10px] px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white/60 hover:text-white"
             aria-expanded={pickerOpen}
             aria-label="All emojis"
           >
             {pickerOpen ? 'Close' : 'More'}
           </button>
         </div>
-
         <form
-          className="glass-sheet flex items-center gap-2 rounded-2xl border border-sidebar/12 p-1.5 pl-3 shadow-[0_4px_16px_rgb(29_4_50/0.06)]"
+          className="flex items-center gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             submit();
           }}
         >
-          <input
-            ref={inputRef}
-            name="text"
-            maxLength={280}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            aria-label="Message the table"
-            className="min-w-0 flex-1 bg-transparent py-2 text-sm font-body text-primary outline-none"
-          />
+          <div className="flex min-w-0 flex-1 items-center rounded-xl border border-white/25 bg-white/6 px-3">
+            <input
+              ref={inputRef}
+              name="text"
+              maxLength={280}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="Message the table…"
+              aria-label="Message the table"
+              className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-on-chrome outline-none placeholder:text-white/50"
+            />
+            <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded border border-white/25 px-1 text-[10px] font-bold text-white/70">
+              {formatShortcutKey(shortcuts.chat)}
+            </span>
+          </div>
           <Button
             type="submit"
             disabled={!draft.trim()}
-            className="shrink-0 min-h-0 rounded-xl px-4 py-2.5 text-[11px] disabled:cursor-not-allowed"
+            aria-label="Send"
+            className="h-11 w-11 shrink-0 px-0 disabled:cursor-not-allowed"
           >
-            Send
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path d="m22 2-7 20-4-9-9-4Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M22 2 11 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </Button>
         </form>
       </div>

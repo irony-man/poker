@@ -27,7 +27,15 @@ import { emitSocketMessage } from './socketMessages';
 import { isSeatActionLabel } from '@/lib/seatAction';
 import { expireSession } from './sessionAuth';
 import { readStoredSession, writeStoredSession } from './session';
-import { useSession, type PrivateView, type PublicTable } from './store';
+import {
+  useSession,
+  type PrivateView,
+  type PublicTable,
+  type TeenpattiTableView,
+  type TeenpattiYouView,
+} from './store';
+import { useNotifications } from './notifications';
+import type { NotificationDto } from '@poker/protocol';
 
 const RECONNECT_DELAY_MS = 2_000;
 const PING_MS = 20_000;
@@ -102,6 +110,27 @@ function dispatchMessage(msg: { type?: string; [key: string]: unknown }): void {
           ((msg as { outgoingChallenges?: OutgoingChallenge[] }).outgoingChallenges) ?? [],
         groups: (msg.groups as FriendGroup[]) ?? [],
       });
+      break;
+    }
+    case 'notifications_sync': {
+      useNotifications.getState().applySync(
+        (msg.notifications as NotificationDto[]) ?? [],
+        typeof msg.unreadCount === 'number' ? msg.unreadCount : 0,
+      );
+      break;
+    }
+    case 'notification_created': {
+      const notification = msg.notification as NotificationDto | undefined;
+      if (notification?.id) {
+        useNotifications
+          .getState()
+          .applyCreated(
+            notification,
+            typeof msg.unreadCount === 'number'
+              ? msg.unreadCount
+              : useNotifications.getState().unreadCount + (notification.readAt ? 0 : 1),
+          );
+      }
       break;
     }
     case 'state_sync': {
@@ -245,6 +274,47 @@ function dispatchMessage(msg: { type?: string; [key: string]: unknown }): void {
         msg.courtpieceId &&
         String(msg.courtpieceId) !== s.boundCourtpieceId
       ) {
+        break;
+      }
+      s.pushChat({
+        userId: String(msg.userId ?? ''),
+        name: String(msg.name ?? ''),
+        text: String(msg.text ?? ''),
+        at: typeof msg.at === 'number' ? msg.at : Date.now(),
+      });
+      break;
+    }
+    case 'teenpatti_state_sync': {
+      if (msg.teenpatti && typeof msg.teenpatti === 'object') {
+        const you =
+          msg.you && typeof msg.you === 'object'
+            ? (msg.you as TeenpattiYouView)
+            : ({
+                seat: null,
+                seen: false,
+                hand: null,
+                stack: null,
+                legal: {
+                  look: false,
+                  blind: false,
+                  chaal: false,
+                  pack: false,
+                  sideshow: false,
+                  show: false,
+                  answerSideshow: false,
+                  blindCost: 0,
+                  chaalCost: 0,
+                  showCost: 0,
+                  sideshowCost: 0,
+                  sideshowTarget: null,
+                },
+              } satisfies TeenpattiYouView);
+        s.applyTeenpattiStateSync(msg.teenpatti as TeenpattiTableView, you);
+      }
+      break;
+    }
+    case 'teenpatti_chat': {
+      if (s.boundTeenpattiId && msg.teenpattiId && String(msg.teenpattiId) !== s.boundTeenpattiId) {
         break;
       }
       s.pushChat({
@@ -882,4 +952,79 @@ export function useCourtpieceSocket(courtpieceId: string | null, opts?: { specta
   }, [courtpieceId, bindCourtpiece, setError]);
 
   return { send, leaveCourtpiece };
+}
+
+/**
+ * Join a Teen Patti table on the shared session socket.
+ * Does not own the connection lifecycle.
+ */
+export function useTeenpattiSocket(teenpattiId: string | null, opts?: { spectate?: boolean }) {
+  const spectate = opts?.spectate ?? false;
+  const bindTeenpatti = useSession((s) => s.bindTeenpatti);
+  const setError = useSession((s) => s.setError);
+  const connection = useSession((s) => s.connection);
+  const lastErrorCode = useSession((s) => s.lastErrorCode);
+  const spectateRef = useRef(spectate);
+  const joinedRef = useRef<string | null>(null);
+  spectateRef.current = spectate;
+
+  const sendJoin = useCallback(
+    (id: string, force = false) => {
+      if (useSession.getState().connection !== 'open') return;
+      if (!force && joinedRef.current === id) return;
+      if (
+        sessionSocketSend({
+          type: 'join_teenpatti',
+          teenpattiId: id,
+          ...(spectateRef.current ? { spectate: true } : {}),
+        })
+      ) {
+        joinedRef.current = id;
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!teenpattiId) return;
+    bindTeenpatti(teenpattiId);
+    joinedRef.current = null;
+    sendJoin(teenpattiId, true);
+    const id = window.setInterval(() => sendJoin(teenpattiId), 500);
+    return () => {
+      window.clearInterval(id);
+      if (joinedRef.current === teenpattiId) {
+        sessionSocketSend({ type: 'leave_teenpatti', teenpattiId });
+        joinedRef.current = null;
+      }
+    };
+  }, [teenpattiId, bindTeenpatti, sendJoin]);
+
+  useEffect(() => {
+    if (connection !== 'open' || !teenpattiId) return;
+    sendJoin(teenpattiId, true);
+  }, [connection, teenpattiId, sendJoin]);
+
+  useEffect(() => {
+    if (
+      lastErrorCode === 'not_found' ||
+      lastErrorCode === 'kicked' ||
+      lastErrorCode === 'bad_auth' ||
+      lastErrorCode === 'account_deleted'
+    ) {
+      joinedRef.current = teenpattiId;
+    }
+  }, [lastErrorCode, teenpattiId]);
+
+  const send = useCallback((payload: unknown): boolean => sessionSocketSend(payload), []);
+
+  const leaveTeenpatti = useCallback(() => {
+    if (!teenpattiId) return;
+    joinedRef.current = null;
+    sessionSocketSend({ type: 'leave_teenpatti', teenpattiId });
+    bindTeenpatti(null);
+    setError(null);
+  }, [teenpattiId, bindTeenpatti, setError]);
+
+  return { send, leaveTeenpatti };
 }

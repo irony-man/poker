@@ -1,37 +1,49 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { STAKE_PRESETS } from '@poker/protocol';
-import { LobbySplitCard } from '@/components/LobbySplitCard';
+import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
-import { StatusChip } from '@/components/ui/StatusChip';
-import { resolvePublicImage } from '@/lib/assets';
-import { formatMoneyLabel } from '@/lib/currency';
+import type { PublicTableSummary } from '@/lib/api';
 import { subscribeSocketMessages } from '@/lib/socketMessages';
 import { useSession } from '@/lib/store';
 import { sessionSocketSend } from '@/lib/ws';
+import { authHref } from '@/lib/authRedirect';
+import Link from 'next/link';
 
 type SearchStatus = { botFillAt: number; humansWaiting: number };
 
-const DEFAULT_MAX_SEATS = 6;
+function buyInOf(table: PublicTableSummary): number {
+  if (Number.isFinite(table.config?.buyIn)) return table.config.buyIn;
+  return STAKE_PRESETS.find((s) => s.id === table.stakeId)?.buyIn ?? Number.POSITIVE_INFINITY;
+}
 
-/** Public poker: one card per stake; Sit down queues for a matchmade table at that stake. */
-export function QuickMatchPanel({
-  disabled,
-  onStart,
-  onFound,
-  imageSrc,
-  imageAlt,
-}: {
-  disabled: boolean;
-  /** Ensure a signed-in session before queueing (throws to abort). */
-  onStart: () => Promise<unknown>;
-  onFound: (tableId: string) => void;
-  imageSrc?: string;
-  imageAlt?: string;
-}) {
+function labelOf(table: PublicTableSummary): string {
+  const preset = STAKE_PRESETS.find((s) => s.id === table.stakeId);
+  const sb = table.config?.smallBlind ?? preset?.smallBlind;
+  const bb = table.config?.bigBlind ?? preset?.bigBlind;
+  const name = preset ? `${preset.label} stakes` : table.name;
+  return sb != null && bb != null ? `${name} · ${sb}/${bb}` : name;
+}
+
+/** Busiest open table the player can afford, from the loaded list only. */
+export function pickBusiestSeat(
+  tables: readonly PublicTableSummary[] | null,
+  balance: number | null,
+): { stakeId: string; line: string } | null {
+  if (!tables) return null;
+  const open = tables.filter((t) => t.seatedCount < t.maxSeats);
+  if (open.length === 0) return null;
+  const pool = balance == null ? open : open.filter((t) => buyInOf(t) <= balance);
+  if (pool.length === 0) return null;
+  const best = [...pool].sort(
+    (a, b) => b.seatedCount - a.seatedCount || buyInOf(a) - buyInOf(b),
+  )[0]!;
+  return { stakeId: best.stakeId, line: labelOf(best) };
+}
+
+export function useQuickMatch(onFound: (tableId: string) => void) {
   const connection = useSession((s) => s.connection);
-  const tables = useSession((s) => s.publicTables);
   const [searchingStake, setSearchingStake] = useState<string | null>(null);
   const [status, setStatus] = useState<SearchStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +78,6 @@ export function QuickMatchPanel({
     });
   }, []);
 
-  // (Re)queue whenever the socket is ready — the server drops queue entries on disconnect.
   useEffect(() => {
     if (!searchingStake || connection !== 'open') return;
     if (!sessionSocketSend({ type: 'matchmaking_join', stakeId: searchingStake })) {
@@ -86,8 +97,10 @@ export function QuickMatchPanel({
     };
   }, []);
 
-  async function sitDown(stakeId: string) {
-    if (disabled || searchingStake) return;
+  const secondsLeft = status ? Math.max(0, Math.ceil((status.botFillAt - now) / 1000)) : null;
+
+  async function sitDown(stakeId: string, onStart: () => Promise<unknown>) {
+    if (searchingStake) return;
     setError(null);
     try {
       await onStart();
@@ -106,90 +119,87 @@ export function QuickMatchPanel({
     setStatus(null);
   }
 
-  /** Seats taken at the fullest open table of this stake (the one a new player lands on). */
-  function seatsFor(stakeId: string): { seated: number; max: number } {
-    let best: { seated: number; max: number } | null = null;
-    for (const t of tables) {
-      if (t.stakeId !== stakeId || t.seatedCount >= t.maxSeats) continue;
-      if (!best || t.seatedCount > best.seated) best = { seated: t.seatedCount, max: t.maxSeats };
-    }
-    return best ?? { seated: 0, max: DEFAULT_MAX_SEATS };
-  }
+  return {
+    connection,
+    searchingStake,
+    secondsLeft,
+    error,
+    sitDown,
+    cancel,
+  };
+}
 
-  const secondsLeft = status ? Math.max(0, Math.ceil((status.botFillAt - now) / 1000)) : null;
+/**
+ * Quick seat bar. Queues the existing matchmaking socket for the busiest open
+ * table the player can afford. Does nothing until they press the button.
+ */
+export function FindSeatBar({
+  tables,
+  loaded,
+  balance,
+  signedIn,
+  onStart,
+  match,
+}: {
+  tables: readonly PublicTableSummary[] | null;
+  loaded: boolean;
+  balance: number | null;
+  signedIn: boolean;
+  onStart: () => Promise<unknown>;
+  match: ReturnType<typeof useQuickMatch>;
+}) {
+  const { connection, searchingStake, secondsLeft, error, sitDown, cancel } = match;
+  const pick = useMemo(() => pickBusiestSeat(tables, balance), [tables, balance]);
   const fetchError = connection === 'closed' ? "Can't reach the server" : null;
 
+  let line = 'Checking the tables loaded here…';
+  if (loaded && tables) {
+    const open = tables.some((t) => t.seatedCount < t.maxSeats);
+    if (!open) line = 'No open seat on the tables loaded here.';
+    else if (!pick && balance != null) line = 'No open seat fits your chip balance.';
+    else if (pick) line = `Busiest open table you can afford: ${pick.line}.`;
+  }
+  if (searchingStake) {
+    line = secondsLeft != null ? `Finding a seat… ${secondsLeft}s` : 'Finding a seat…';
+  }
+
   return (
-    <LobbySplitCard
-      imageSrc={resolvePublicImage(imageSrc || '/public-tables.webp')}
-      imageAlt={imageAlt || 'Open public ring games ready to join'}
-    >
-      <p className="text-sm font-medium text-muted">Select the table size and sit down to play</p>
-
-      {fetchError && (
-        <StatusChip tone="danger" role="alert" className="text-xs">
-          {fetchError}
-        </StatusChip>
-      )}
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        {STAKE_PRESETS.map((stake) => {
-          const { seated, max } = seatsFor(stake.id);
-          const isSearching = searchingStake === stake.id;
-          return (
-            <div key={stake.id} className="surface-card flex flex-col gap-3 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-display text-lg font-bold uppercase tracking-wider text-primary">
-                    {stake.label}
-                  </p>
-                  <p className="text-xs font-medium text-muted">
-                    Blinds {stake.smallBlind}/{stake.bigBlind}
-                  </p>
-                </div>
-                <span className="text-[10px] font-display uppercase tracking-widest text-muted">
-                  {`${seated}/${max}`}
-                </span>
-              </div>
-              {isSearching ? (
-                <p role="status" aria-live="polite" className="text-sm text-muted tabular-nums">
-                  {status ? `Finding a seat… ${secondsLeft}s` : 'Finding a seat…'}
-                </p>
-              ) : (
-                <p className="text-sm text-muted">
-                  Buy-in{' '}
-                  <span className="font-medium text-primary">{formatMoneyLabel(stake.buyIn)}</span>
-                </p>
-              )}
-              {isSearching ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={cancel}
-                  className="min-h-11 w-full text-xs"
-                >
-                  Cancel
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  disabled={disabled || !!fetchError || searchingStake !== null}
-                  onClick={() => void sitDown(stake.id)}
-                  className="min-h-11 w-full text-xs"
-                >
-                  Sit down
-                </Button>
-              )}
-            </div>
-          );
-        })}
+    <div className="flex flex-col gap-2 rounded-[20px] bg-chrome px-5 py-4 text-on-chrome [--on-chrome:255_255_255] sm:px-6 sm:py-5">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+      <ShellIcon name="zap" size={26} className="shrink-0 text-brass" />
+      <div className="min-w-0 flex-1">
+        <p className="text-base font-bold">Quick seat</p>
+        <p className="text-sm text-on-chrome/75">{line}</p>
       </div>
-
-      {error && (
-        <StatusChip tone="danger" role="alert" className="text-xs">
-          {error}
-        </StatusChip>
+      {searchingStake ? (
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={cancel}
+          className="min-h-11 shrink-0 !border-on-chrome/40 !bg-transparent !text-on-chrome"
+        >
+          Cancel
+        </Button>
+      ) : signedIn ? (
+        <Button
+          type="button"
+          disabled={!pick || !!fetchError}
+          onClick={() => pick && void sitDown(pick.stakeId, onStart)}
+          className="min-h-11 shrink-0"
+        >
+          Find me a seat
+        </Button>
+      ) : (
+        <Button href={authHref('sign-in', '/public')} className="min-h-11 shrink-0">
+          Sign in to sit
+        </Button>
       )}
-    </LobbySplitCard>
+    </div>
+      {error || fetchError ? (
+        <p className="text-xs text-danger" role="alert">
+          {error || fetchError}
+        </p>
+      ) : null}
+    </div>
   );
 }

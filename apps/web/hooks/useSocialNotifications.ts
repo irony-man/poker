@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PendingChallenge, PendingRequest } from '@/lib/api';
+import { capSocialToasts } from '@/lib/socialToastStack';
 import { useSession } from '@/lib/store';
-
-const TOAST_VISIBLE_CAP = 6;
 
 export type SocialToastItem =
   | { kind: 'request'; id: string; request: PendingRequest }
@@ -65,8 +64,7 @@ export function useSocialNotifications() {
     setNewIds(fresh);
   }, [items]);
 
-  const visibleItems = items.slice(0, TOAST_VISIBLE_CAP);
-  const extraCount = Math.max(0, items.length - visibleItems.length);
+  const { visible: visibleItems, extraCount } = capSocialToasts(items);
 
   return {
     sessionToken,

@@ -367,6 +367,36 @@ describe('TournamentManager', () => {
     await tournaments.register(view.id, 'p3', 'Carol');
     expect(tournaments.get(view.id)!.status).toBe('running');
     expect(tournaments.listPublic()).toHaveLength(0);
+    expect(tournaments.listPublicBrowse().map((c) => c.id)).toEqual([view.id]);
+  });
+
+  it('lets the host cancel a registering public contest and refund the entry', async () => {
+    const view = await tournaments.create({
+      name: 'Open',
+      mode: 'chips',
+      hostUserId: 'host',
+      hostName: 'Host',
+      fieldSize: 4,
+      startingStack: 500,
+      smallBlind: 5,
+      bigBlind: 10,
+      turnTimeMs: 20_000,
+      entryFee: 500,
+      botCount: 0,
+      isPrivate: false,
+      autoStart: false,
+    });
+    await tournaments.register(view.id, 'p2', 'Bob');
+    const live = await tournaments.cancelByHost(view.id, 'p2');
+    expect(live.ok).toBe(false);
+    const cancelled = await tournaments.cancelByHost(view.id, 'host');
+    expect(cancelled.ok).toBe(true);
+    if (!cancelled.ok) return;
+    expect(cancelled.contest.status).toBe('cancelled');
+    expect(tournaments.listPublic()).toHaveLength(0);
+    expect(tournaments.listPublicBrowse().some((c) => c.status === 'cancelled')).toBe(true);
+    const again = await tournaments.cancelByHost(view.id, 'host');
+    expect(again.ok).toBe(false);
   });
 
   it('lists contests the user has joined', async () => {

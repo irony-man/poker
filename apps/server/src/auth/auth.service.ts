@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -9,6 +9,7 @@ import { SiteConfigService } from '../site-config/site-config.service.js';
 import { GoogleIdTokenVerifier } from './auth.google.js';
 import { InstagramOAuth } from './auth.instagram.js';
 import { AuthStore } from './auth.store.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { AuthError } from './auth.types.js';
 import type {
   AuthSessionPayload,
@@ -35,6 +36,7 @@ export class AuthService implements OnModuleInit {
     private readonly mail: MailService,
     private readonly kv: KvService,
     @InjectDataSource() private readonly dataSource: DataSource,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {
     const dataDir = this.config.get<string>('DATA_DIR') ?? `${process.cwd()}/data`;
     this.store = new AuthStore(dataDir);
@@ -75,6 +77,15 @@ export class AuthService implements OnModuleInit {
    * confirm link in the same message. Never blocks or fails the sign-up.
    */
   private sendWelcomeInBackground(userId: string): void {
+    if (this.notifications) {
+      void this.notifications.notify(userId, {
+        type: 'welcome',
+        title: 'Welcome to Pokr',
+        body: 'Your account is ready. Host a table, join friends with a room code, or jump into a contest.',
+        href: '/',
+        dedupeKey: `welcome:${userId}`,
+      });
+    }
     void (async () => {
       const user = this.store.getUser(userId);
       if (!user?.email) return;
@@ -211,8 +222,17 @@ export class AuthService implements OnModuleInit {
     await this.mail.sendVerifyEmail(user.email, user.username, token);
   }
 
-  verifyEmail(token: string): Promise<User> {
-    return this.store.verifyEmail(token);
+  async verifyEmail(token: string): Promise<User> {
+    const user = await this.store.verifyEmail(token);
+    if (this.notifications) {
+      await this.notifications.notify(user.id, {
+        type: 'security_email_verified',
+        title: 'Email confirmed',
+        body: 'Your recovery email is confirmed. You can now reset your password by email.',
+        href: '/profile',
+      });
+    }
+    return user;
   }
 
   /** Emails a reset link when the account has a verified email; silently does nothing otherwise. */
@@ -231,16 +251,34 @@ export class AuthService implements OnModuleInit {
     return this.store.isResetTokenValid(token);
   }
 
-  resetPassword(token: string, password: string): Promise<User> {
-    return this.store.resetPassword(token, password);
+  async resetPassword(token: string, password: string): Promise<User> {
+    const user = await this.store.resetPassword(token, password);
+    if (this.notifications) {
+      await this.notifications.notify(user.id, {
+        type: 'security_password_changed',
+        title: 'Password changed',
+        body: 'Your Pokr password was reset. If this was not you, contact support immediately.',
+        href: '/profile',
+      });
+    }
+    return user;
   }
 
-  changePassword(
+  async changePassword(
     userId: string,
     currentPassword: string | undefined,
     newPassword: string,
   ): Promise<AuthSessionPayload> {
-    return this.store.changePassword(userId, currentPassword, newPassword);
+    const session = await this.store.changePassword(userId, currentPassword, newPassword);
+    if (this.notifications) {
+      await this.notifications.notify(userId, {
+        type: 'security_password_changed',
+        title: 'Password changed',
+        body: 'Your Pokr password was changed. If this was not you, reset it right away.',
+        href: '/profile',
+      });
+    }
+    return session;
   }
 
   resolveSession(token: string): Promise<User | null> {

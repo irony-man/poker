@@ -598,6 +598,28 @@ export class TournamentManager {
       .map((c) => this.toView(c));
   }
 
+  /** Public contests in every status, newest first. Home still uses `listPublic` for open registration only. */
+  listPublicBrowse(): ContestView[] {
+    return [...this.contests.values()]
+      .filter((c) => !c.isPrivate)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map((c) => this.toView(c));
+  }
+
+  /** Host cancels a contest that has not started. Paid entries are refunded. */
+  async cancelByHost(
+    contestId: string,
+    userId: string,
+  ): Promise<{ ok: true; contest: ContestView } | { ok: false; error: string }> {
+    const c = this.contests.get(contestId);
+    if (!c) return { ok: false, error: 'Contest not found' };
+    if (c.hostUserId !== userId) return { ok: false, error: 'Only the host can cancel' };
+    if (c.status === 'running') return { ok: false, error: 'A live contest cannot be cancelled' };
+    if (c.status !== 'registering') return { ok: false, error: 'This contest is already finished' };
+    await this.cancelRegistering(c);
+    return { ok: true, contest: this.toView(c) };
+  }
+
   /** All contests for admin (including private / finished). */
   listAll(): ContestView[] {
     return [...this.contests.values()]

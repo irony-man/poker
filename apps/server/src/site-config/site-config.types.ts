@@ -9,17 +9,25 @@ import {
   type BotGroupLabelDef,
 } from '@poker/engine';
 import {
+  cloneGameCatalog,
   cloneLegalDocs,
   cloneLobbyNavConfig,
+  cloneMobileTabBarConfig,
   cloneUiLooks,
+  DEFAULT_GAME_CATALOG,
   DEFAULT_LEGAL_DOCS,
   DEFAULT_LOBBY_NAV,
+  DEFAULT_MOBILE_TAB_BAR,
   DEFAULT_UI_LOOKS,
+  normalizeGameCatalog,
   normalizeLegalDocs,
   normalizeLobbyNavConfig,
+  normalizeMobileTabBarConfig,
   normalizeUiLooks,
+  type GameCatalogConfig,
   type LegalDocs,
   type LobbyNavConfig,
+  type MobileTabBarConfig,
   type UiLooksConfig,
 } from '@poker/protocol';
 import {
@@ -55,6 +63,14 @@ export type { LegalDoc, LegalDocKey, LegalDocs } from '@poker/protocol';
 export { cloneLegalDocs, normalizeLegalDocs } from '@poker/protocol';
 export type { LobbyNavConfig, LobbyNavId, LobbyNavItemConfig } from '@poker/protocol';
 export { cloneLobbyNavConfig, isLobbyNavVisible, normalizeLobbyNavConfig } from '@poker/protocol';
+export type { MobileTabBarConfig, MobileTabId } from '@poker/protocol';
+export {
+  cloneMobileTabBarConfig,
+  isMobileTabId,
+  normalizeMobileTabBarConfig,
+} from '@poker/protocol';
+export type { GameCatalogConfig, GameCatalogId, GameCatalogItemConfig } from '@poker/protocol';
+export { cloneGameCatalog, isGameVisible, normalizeGameCatalog } from '@poker/protocol';
 export type { UiLooksConfig } from '@poker/protocol';
 export { cloneUiLooks, normalizeUiLooks } from '@poker/protocol';
 
@@ -123,10 +139,24 @@ export interface PublicTableTimingsMs {
   idleCloseMs: number;
 }
 
+/** How many distinct tables one player may analyse per UTC day. */
+export const DEFAULT_ANALYSIS_DAILY_LIMIT = 30;
+export const MIN_ANALYSIS_DAILY_LIMIT = 0;
+export const MAX_ANALYSIS_DAILY_LIMIT = 200;
+
+export function clampAnalysisDailyLimit(value: unknown): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : DEFAULT_ANALYSIS_DAILY_LIMIT;
+  if (n < MIN_ANALYSIS_DAILY_LIMIT) return MIN_ANALYSIS_DAILY_LIMIT;
+  if (n > MAX_ANALYSIS_DAILY_LIMIT) return MAX_ANALYSIS_DAILY_LIMIT;
+  return n;
+}
+
 /** Cash/public room idle timeout (admin-configurable). */
 export interface RoomSettings {
   /** Minutes without human presence before the room is closed. Default 15. */
   inactivityMinutes: number;
+  /** Tables a player may analyse per UTC day. Enforced on the server. */
+  analysisDailyLimit: number;
   publicTable: PublicTableTimings;
 }
 
@@ -415,6 +445,10 @@ export interface SiteConfigPayload {
   legal: LegalDocs;
   /** Lobby sidebar order + visibility; hidden items' pages 404. */
   lobbyNav: LobbyNavConfig;
+  /** Shortcuts in the mobile tab bar, between fixed Home and Profile slots. */
+  mobileTabBar: MobileTabBarConfig;
+  /** Games catalog visibility. Hidden games leave /games and their routes 404. */
+  gameCatalog: GameCatalogConfig;
   /** App looks players can pick + the default for new players and hidden choices. */
   uiLooks: UiLooksConfig;
 }
@@ -741,6 +775,7 @@ export function defaultSiteConfig(): SiteConfigPayload {
     },
     rooms: {
       inactivityMinutes: DEFAULT_ROOM_INACTIVITY_MINUTES,
+      analysisDailyLimit: DEFAULT_ANALYSIS_DAILY_LIMIT,
       publicTable: { ...DEFAULT_PUBLIC_TABLE_TIMINGS },
     },
     botGroups: DEFAULT_BOT_GROUPS.map((g) => cloneBotGroup(g)),
@@ -751,6 +786,8 @@ export function defaultSiteConfig(): SiteConfigPayload {
     botChatStarters: [...DEFAULT_BOT_CHAT_STARTERS],
     legal: cloneLegalDocs(DEFAULT_LEGAL_DOCS),
     lobbyNav: cloneLobbyNavConfig(DEFAULT_LOBBY_NAV),
+    mobileTabBar: cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR),
+    gameCatalog: cloneGameCatalog(DEFAULT_GAME_CATALOG),
     uiLooks: cloneUiLooks(DEFAULT_UI_LOOKS),
   };
 }
@@ -1093,6 +1130,7 @@ export function normalizePagesByTheme(raw: unknown, v1Fallback: PagesCopy): Page
 export function normalizeRoomSettings(raw: unknown): RoomSettings {
   const defaults: RoomSettings = {
     inactivityMinutes: DEFAULT_ROOM_INACTIVITY_MINUTES,
+    analysisDailyLimit: DEFAULT_ANALYSIS_DAILY_LIMIT,
     publicTable: { ...DEFAULT_PUBLIC_TABLE_TIMINGS },
   };
   if (!raw || typeof raw !== 'object') return defaults;
@@ -1103,7 +1141,11 @@ export function normalizeRoomSettings(raw: unknown): RoomSettings {
   }
   if (minutes < MIN_ROOM_INACTIVITY_MINUTES) minutes = MIN_ROOM_INACTIVITY_MINUTES;
   if (minutes > MAX_ROOM_INACTIVITY_MINUTES) minutes = MAX_ROOM_INACTIVITY_MINUTES;
-  return { inactivityMinutes: minutes, publicTable: normalizePublicTableTimings(o.publicTable) };
+  return {
+    inactivityMinutes: minutes,
+    analysisDailyLimit: clampAnalysisDailyLimit(o.analysisDailyLimit),
+    publicTable: normalizePublicTableTimings(o.publicTable),
+  };
 }
 
 function isAllowedSoundUrl(value: string): boolean {
@@ -1229,6 +1271,8 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
   const legal = o.legal !== undefined ? normalizeLegalDocs(o.legal) : defaults.legal;
 
   const lobbyNav = normalizeLobbyNavConfig(o.lobbyNav);
+  const mobileTabBar = normalizeMobileTabBarConfig(o.mobileTabBar);
+  const gameCatalog = normalizeGameCatalog(o.gameCatalog);
 
   const uiLooks = normalizeUiLooks(o.uiLooks);
 
@@ -1248,6 +1292,8 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
     botChatStarters,
     legal,
     lobbyNav,
+    mobileTabBar,
+    gameCatalog,
     uiLooks,
   };
 }

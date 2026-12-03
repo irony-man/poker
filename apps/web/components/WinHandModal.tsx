@@ -6,7 +6,7 @@ import { MoneyAmount } from './CurrencyIcon';
 import { NextHandCountdown } from './NextHandCountdown';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PlayingCard } from './PlayingCard';
-import { useModalFocus } from '@/lib/useModalFocus';
+import { Modal } from '@/components/ui/Modal';
 import { useIsNarrow } from '@/lib/tableLayout';
 import { cn } from '@/lib/cn';
 
@@ -76,7 +76,7 @@ export function ReadyPlayersRoster({
       aria-label={heading}
       className={
         compact
-          ? `mx-auto w-full max-w-sm rounded-lg border border-sidebar/10 bg-page/40 px-2.5 py-2 ${className}`.trim()
+          ? `mx-auto w-full max-w-sm rounded-lg border border-white/12 bg-white/[0.06] px-2.5 py-2 ${className}`.trim()
           : `rounded-2xl border border-sidebar/12 bg-white/95 px-3 py-3 shadow-[0_12px_32px_rgb(29_4_50_/_0.12)] sm:px-4 sm:py-3.5 ${className}`.trim()
       }
     >
@@ -84,15 +84,15 @@ export function ReadyPlayersRoster({
         className={`flex items-center justify-between gap-2 ${compact ? 'mb-1.5' : 'mb-2.5'}`}
       >
         <h3
-          className={`font-display font-bold uppercase tracking-[0.16em] text-sidebar ${
-            compact ? 'text-[11px]' : 'text-xs'
+          className={`font-display font-bold uppercase tracking-[0.16em] ${
+            compact ? 'text-[11px] text-white/75' : 'text-xs text-sidebar'
           }`}
         >
           {heading}
         </h3>
         <p
-          className={`font-display font-semibold tabular-nums tracking-wide text-sidebar ${
-            compact ? 'text-[11px]' : 'text-xs'
+          className={`font-display font-semibold tabular-nums tracking-wide ${
+            compact ? 'text-[11px] text-white/75' : 'text-xs text-sidebar'
           }`}
           aria-label={`${rCount} of ${rTotal} ready`}
         >
@@ -120,8 +120,12 @@ export function ReadyPlayersRoster({
               <div
                 className={`relative rounded-full p-[2px] transition ${
                   p.ready && !p.sittingOut
-                    ? 'bg-gradient-to-b from-sidebar to-sidebar/80 shadow-[0_0_0_2px_rgb(29_4_50_/_0.12),0_4px_12px_rgb(29_4_50_/_0.14)]'
-                    : 'bg-sidebar/10'
+                    ? compact
+                      ? 'bg-gradient-to-b from-brass to-brass-dim shadow-[0_4px_12px_rgb(0_0_0/0.35)]'
+                      : 'bg-gradient-to-b from-sidebar to-sidebar/80 shadow-[0_0_0_2px_rgb(29_4_50_/_0.12),0_4px_12px_rgb(29_4_50_/_0.14)]'
+                    : compact
+                      ? 'bg-white/10'
+                      : 'bg-sidebar/10'
                 }`}
               >
                 <PlayerAvatar
@@ -170,11 +174,17 @@ export function ReadyPlayersRoster({
                 className={`w-full truncate text-center font-display font-semibold leading-tight ${
                   compact ? 'text-[11px]' : 'text-[11px] sm:text-xs'
                 } ${
-                  p.sittingOut
-                    ? 'text-amber-800'
-                    : p.ready
-                      ? 'text-sidebar'
-                      : 'text-sidebar/80'
+                  compact
+                    ? p.sittingOut
+                      ? 'text-amber-200'
+                      : p.ready
+                        ? 'text-white'
+                        : 'text-white/60'
+                    : p.sittingOut
+                      ? 'text-amber-800'
+                      : p.ready
+                        ? 'text-sidebar'
+                        : 'text-sidebar/80'
                 }`}
                 title={label}
               >
@@ -188,7 +198,9 @@ export function ReadyPlayersRoster({
                 )}
               </span>
               {p.sittingOut ? (
-                <span className="text-[11px] font-bold uppercase tracking-wide text-amber-900">
+                <span
+                  className={`text-[11px] font-bold uppercase tracking-wide ${compact ? 'text-amber-200' : 'text-amber-900'}`}
+                >
                   Out
                 </span>
               ) : null}
@@ -321,6 +333,7 @@ export function WinHandModal({
   onSitIn,
   onDismiss,
   onNeedChips,
+  onViewAnalysis,
   whuffiesEarned = null,
   whuffiesTeaser,
   whuffieSignInHint = false,
@@ -360,16 +373,11 @@ export function WinHandModal({
   onSitIn?: () => void;
   onDismiss: () => void;
   onNeedChips?: () => void;
+  /** Offline game over: open the per-street analysis of this game's hands. */
+  onViewAnalysis?: () => void;
 }) {
   const roster = readyPlayers ?? [];
-  const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  useModalFocus({
-    open: true,
-    containerRef: dialogRef,
-    initialFocusRef: closeRef,
-    onClose: onDismiss,
-  });
 
   const whuffieAmount =
     whuffiesEarned != null && whuffiesEarned > 0
@@ -432,16 +440,18 @@ export function WinHandModal({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-overlay/55 p-3 backdrop-blur-[3px] sm:items-center sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="flex w-full max-w-lg flex-col items-stretch gap-3 sm:gap-4">
-        <div
-          ref={dialogRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="win-hand-title"
-          tabIndex={-1}
-          className="surface-modal flex max-h-[min(78dvh,36rem)] w-full flex-col"
-        >
+    <Modal
+      open
+      onClose={onDismiss}
+      labelledBy="win-hand-title"
+      size="lg"
+      bare
+      initialFocusRef={closeRef}
+      overlayClassName="bg-overlay/55 backdrop-blur-[3px]"
+      panelClassName="bg-transparent shadow-none"
+    >
+      <div className="flex min-h-0 flex-1 flex-col items-stretch gap-3 overflow-y-auto overscroll-contain sm:gap-4">
+        <div className="surface-modal flex max-h-[min(78dvh,36rem)] w-full shrink-0 flex-col">
           <div className="shrink-0 border-b border-sidebar/10 bg-page/40 px-4 py-3 text-center sm:px-5 sm:py-5">
             <p className="text-[11px] font-display uppercase tracking-[0.28em] text-sidebar sm:text-xs">
               {offlineGameComplete && youWon ? 'Game complete' : 'Hand complete'}
@@ -501,6 +511,15 @@ export function WinHandModal({
                   Sit out
                 </button>
               )}
+              {offlineGameComplete && onViewAnalysis ? (
+                <button
+                  type="button"
+                  onClick={onViewAnalysis}
+                  className="rounded-md border border-sidebar/20 bg-white px-2.5 py-1.5 text-[11px] font-display font-semibold text-sidebar hover:bg-page/60"
+                >
+                  View hand analysis
+                </button>
+              ) : null}
               {primary}
               <button
                 ref={closeRef}
@@ -523,6 +542,6 @@ export function WinHandModal({
           />
         ) : null}
       </div>
-    </div>
+    </Modal>
   );
 }

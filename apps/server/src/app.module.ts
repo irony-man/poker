@@ -18,6 +18,8 @@ import { LudoModule } from './ludo/ludo.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { MemoryModule } from './memory/memory.module.js';
 import { CourtpieceModule } from './courtpiece/courtpiece.module.js';
+import { GadhaModule } from './gadha/gadha.module.js';
+import { TeenpattiModule } from './teenpatti/teenpatti.module.js';
 import { PresenceModule } from './presence/presence.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { SiteConfigModule } from './site-config/site-config.module.js';
@@ -26,6 +28,7 @@ import { StorageModule } from './storage/storage.module.js';
 import { TablesModule } from './tables/tables.module.js';
 import { UsersModule } from './users/users.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 
 @Module({
   imports: [
@@ -48,6 +51,7 @@ import { WalletModule } from './wallet/wallet.module.js';
     SiteConfigModule,
     PresenceModule,
     RealtimeModule,
+    NotificationsModule,
     HealthModule,
     HistoryModule,
     AuthModule,
@@ -59,6 +63,8 @@ import { WalletModule } from './wallet/wallet.module.js';
     SnakesModule,
     MemoryModule,
     CourtpieceModule,
+    GadhaModule,
+    TeenpattiModule,
     FriendsModule,
     ContestsModule,
     AdminModule,

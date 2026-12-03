@@ -1,0 +1,109 @@
+/* Dark play chrome for the live felt. Felt color stays on .felt-surface. */
+
+.bar {
+  --on-chrome: 255 255 255;
+  color: rgb(255 255 255);
+  container-type: inline-size;
+}
+
+.brand {
+  display: none;
+}
+
+@container (min-width: 760px) {
+  .brand {
+    display: block;
+  }
+}
+
+.bar :global(.play-chrome-control),
+.bar :global(.play-chrome-control-icon) {
+  height: 38px;
+  min-width: 38px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.18);
+}
+
+.bar :global(.play-chrome-control-icon) {
+  width: 38px;
+}
+
+.bar :global(.play-chrome-control:hover),
+.bar :global(.play-chrome-control-icon:hover) {
+  background: rgb(255 255 255 / 0.16);
+  border-color: rgb(255 255 255 / 0.32);
+  color: #fff;
+}
+
+.dock {
+  --on-chrome: 255 255 255;
+  color: rgb(255 255 255);
+}
+
+.dock :global(.btn-ghost) {
+  background: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.18);
+  color: #fff;
+  box-shadow: none;
+}
+
+.dock :global(.btn-ghost:hover) {
+  background: rgb(255 255 255 / 0.2);
+  border-color: rgb(255 255 255 / 0.32);
+  color: #fff;
+}
+
+.dock :global(.btn-ghost.fold) {
+  background: transparent;
+  border-color: rgb(var(--danger));
+  color: #ff9a9c;
+}
+
+.dock :global(.btn-ghost.fold:hover) {
+  background: rgb(var(--danger) / 0.12);
+  color: #ffb4b6;
+}
+
+input.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  accent-color: rgb(var(--brass));
+  background: rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  cursor: pointer;
+  height: 6px;
+}
+
+input.slider:focus-visible {
+  outline: 2px solid rgb(var(--brass));
+  outline-offset: 4px;
+}
+
+input.slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+input.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  background: #fff;
+  border: 2px solid rgb(var(--brass));
+  border-radius: 999px;
+  cursor: grab;
+  width: 22px;
+  height: 22px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+}
+
+input.slider::-moz-range-thumb {
+  background: #fff;
+  border: 2px solid rgb(var(--brass));
+  border-radius: 999px;
+  cursor: grab;
+  width: 20px;
+  height: 20px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+}

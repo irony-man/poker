@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ContestHandSummary } from '@poker/protocol';
 import {
   type ContestView,
@@ -15,12 +15,14 @@ import {
   unregisterContest,
 } from '@/lib/api';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
-import { MoneyAmount } from '@/components/CurrencyIcon';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { ShellIcon } from '@/components/ShellIcon';
+import { ContestResults } from '@/features/contests/ContestResults';
+import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { parsePlayedHand, type PlayedHandLevel } from '@/features/progress/playedHand';
-import { SharedHandRow } from '@/features/progress/SharedHandRow';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
@@ -75,6 +77,9 @@ export default function ContestPage() {
   const [inviteFriendIds, setInviteFriendIds] = useState<string[]>([]);
   const navigatedTable = useRef<string | null>(null);
   const [hands, setHands] = useState<ContestHandSummary[]>([]);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
+  const [panel, setPanel] = useState<'overview' | 'players' | 'rules'>('overview');
 
   useEffect(() => {
     if (sessionToken && ticket) return;
@@ -167,9 +172,6 @@ export default function ContestPage() {
 
   const isHost = contest?.hostUserId === userId;
   const isRegistered = contest?.entrants.some((e) => e.userId === userId);
-  const myAssignment = contest?.assignments.find((a) => a.userId === userId);
-  const startingStack = contest?.startingStack ?? 0;
-  const chipsWon = useMemo(() => chipsWonByUser(hands, startingStack), [hands, startingStack]);
 
   async function onRegister() {
     if (!sessionToken) {
@@ -254,7 +256,8 @@ export default function ContestPage() {
     return <LoadingScreen label="Loading contest…" />;
   }
 
-  const seatsLabel = `${contest.entrants.length}/${contest.fieldSize} max`;
+  const hostName = contest.entrants.find((entrant) => entrant.userId === contest.hostUserId)?.name ?? 'the host';
+  const seatsLabel = `${contest.entrants.length}/${contest.fieldSize}`;
   const blinds = contest.blinds
     ? `${contest.blinds.smallBlind}/${contest.blinds.bigBlind}`
     : `${contest.smallBlind}/${contest.bigBlind}`;
@@ -265,46 +268,30 @@ export default function ContestPage() {
       : '';
 
   return (
-    <div className="lobby-fade-up mx-auto w-full max-w-3xl">
-      <Link
-        href="/contests"
-        className="inline-flex items-center gap-1.5 text-xs font-display font-semibold uppercase tracking-[0.14em] text-muted transition hover:text-sidebar"
-      >
-        <span aria-hidden>←</span> Contests
-      </Link>
+    <div className="lobby-fade-up mx-auto w-full max-w-6xl">
+      <p className="text-xs text-muted">
+        <Link href="/contests" className="font-semibold text-primary">Contests</Link>
+        <span aria-hidden> › </span>
+        {contest.name}
+      </p>
 
-      <header className="mt-4 w-full sm:mt-5">
-        <StatusChip
-          tone={
-            contest.status === 'completed'
-              ? 'neutral'
-              : contest.status === 'cancelled'
-                ? 'danger'
-                : 'neutral'
-          }
-          className="w-fit"
-        >
-          {contestModeLabel(contest.mode)} · {statusLabel(contest.status)}
-        </StatusChip>
-        <h1 className="font-title-page mt-3">
-          {contest.name}
-        </h1>
-        <p className="font-prose-muted mt-2 sm:text-base">
-          Code{' '}
-          <span className="font-mono font-semibold tracking-widest text-primary">
-            {contest.inviteCode}
-          </span>
-          {' · '}
-          {seatsLabel} · stack {contest.startingStack} · blinds {blinds}
-          {handMeta}
-          {' · '}
-          {paid
-            ? `entry ${formatMoneyLabel(contest.entryFee)} · pot ${formatMoneyLabel(contest.prizePool)}`
-            : 'free entry'}
-        </p>
-        <p className="font-prose-muted mt-2 max-w-2xl sm:text-base">
-          {modeDescription(contest)}
-        </p>
+      <header className="mt-3 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-chrome text-on-chrome [--on-chrome:255_255_255]">
+            <ShellIcon name="trophy" size={22} />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-title-page">{contest.name}</h1>
+              <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-bold text-muted">{contest.isPrivate ? 'Private' : 'Public'}</span>
+            </div>
+            <p className="mt-1 text-sm text-muted">
+              Hosted by {hostName} · {contestModeLabel(contest.mode)} · {contest.fieldSize}-max tables · {blinds}
+              {handMeta}
+            </p>
+          </div>
+        </div>
+        {isHost ? <Button href="/contests/manage" variant="chrome">Manage</Button> : null}
       </header>
 
       {error && (
@@ -313,118 +300,152 @@ export default function ContestPage() {
         </StatusChip>
       )}
 
-      {(contest.status === 'registering' ||
-        (myAssignment?.tableId && contest.status === 'running')) && (
-        <div className="mt-5 flex flex-wrap gap-2.5">
-          {contest.status === 'registering' && !isRegistered && (
+      {contest.status === 'registering' ? (
+      <>
+      <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex gap-5 border-b border-line" role="tablist">
+            {(['overview', 'players', 'rules'] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={panel === id}
+                className={`-mb-px border-b-2 pb-2 text-sm font-bold capitalize ${panel === id ? 'border-sidebar text-primary' : 'border-transparent text-muted'}`}
+                onClick={() => setPanel(id)}
+              >
+                {id === 'players' ? `Players · ${contest.entrants.length}` : id}
+              </button>
+            ))}
+          </div>
+
+          {panel === 'overview' ? (
+            <>
+              <section className="surface-card p-5">
+                <h2 className="font-display text-lg font-bold text-primary">About</h2>
+                <p className="mt-2 text-sm text-muted">{modeDescription(contest)} Code {contest.inviteCode}.</p>
+              </section>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <section className="surface-card p-5">
+                  <h2 className="font-display text-lg font-bold text-primary">Prize structure</h2>
+                  <p className="mt-1 text-xs text-muted">Winner takes the pot. There is no split.</p>
+                  <table className="mt-3 w-full text-sm">
+                    <thead className="text-left text-[11px] uppercase tracking-wide text-caption">
+                      <tr><th className="py-2">Place</th><th>Chips</th><th>Whuffies</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-t border-line">
+                        <td className="py-2 font-bold">1st</td>
+                        <td>{formatMoneyLabel(contest.prizePool)}</td>
+                        <td className="text-brass">+1</td>
+                      </tr>
+                      <tr className="border-t border-line">
+                        <td className="py-2">Every finisher</td>
+                        <td>—</td>
+                        <td className="text-brass">+1</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </section>
+                <section className="surface-card p-5">
+                  <h2 className="font-display text-lg font-bold text-primary">Blind level</h2>
+                  <p className="mt-1 text-xs text-muted">Blinds stay at this level for the whole contest.</p>
+                  <table className="mt-3 w-full text-sm">
+                    <thead className="text-left text-[11px] uppercase tracking-wide text-caption">
+                      <tr><th className="py-2">Level</th><th>Blinds</th><th>Length</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr className="border-t border-line">
+                        <td className="py-2 font-bold">1</td>
+                        <td>{blinds}</td>
+                        <td>Until it ends</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </section>
+              </div>
+            </>
+          ) : null}
+
+          {panel === 'players' ? (
+            <section className="surface-card p-5">
+              <h2 className="font-display text-lg font-bold text-primary">Players · {seatsLabel}</h2>
+              {contest.entrants.length === 0 && (contest.pendingInvites?.length ?? 0) === 0 ? (
+                <p className="mt-3 text-sm text-muted">No one registered yet.</p>
+              ) : (
+                <ul className="mt-3">
+                  {contest.entrants.map((entrant) => (
+                    <li key={entrant.userId} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
+                      <PlayerAvatar userId={entrant.userId} size={36} />
+                      <span className="min-w-0 flex-1 truncate font-semibold text-primary">
+                        {entrant.name}
+                        {entrant.userId === contest.hostUserId ? <span className="ml-2 text-xs font-bold text-muted">Host</span> : null}
+                      </span>
+                    </li>
+                  ))}
+                  {(contest.pendingInvites ?? []).map((invite) => (
+                    <li key={invite.userId} className="flex items-center gap-3 border-t border-line py-3 text-muted">
+                      <PlayerAvatar userId={invite.userId} size={36} />
+                      <span className="flex-1">{invite.name}</span>
+                      <span className="text-xs font-bold">Invited</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ) : null}
+
+          {panel === 'rules' ? (
+            <section className="surface-card p-5 text-sm text-muted">
+              <h2 className="font-display text-lg font-bold text-primary">Rules</h2>
+              <ul className="mt-3 space-y-2">
+                <li>{modeDescription(contest)}</li>
+                <li>Action time is {Math.round(contest.turnTimeMs / 1000)} seconds.</li>
+                <li>{paid ? 'Unregister before the host starts and the buy-in is refunded.' : 'No chip entry on this contest.'}</li>
+                <li>Winner takes the pot. Every finisher earns 1 Whuffie. Cancelled contests pay nothing.</li>
+              </ul>
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="surface-card p-5">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-caption">{statusLabel(contest.status)}</p>
+            <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-bold text-muted">{contest.status === 'registering' ? 'Open' : statusLabel(contest.status)}</span>
+          </div>
+          <dl className="mt-4 space-y-2 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-muted">Buy-in</dt><dd className="font-bold text-primary">{paid ? formatMoneyLabel(contest.entryFee) : 'Free'}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Starting stack</dt><dd className="font-bold text-primary">{formatMoneyLabel(contest.startingStack)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Prize pool</dt><dd className="font-bold text-primary">{formatMoneyLabel(contest.prizePool)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted">Players</dt><dd className="font-bold text-primary">{seatsLabel}</dd></div>
+          </dl>
+          <div className="mt-4 flex flex-col gap-2">
+            {isRegistered && contest.status === 'registering' ? (
+              <p className="rounded-xl bg-brand-soft px-3 py-2 text-sm font-semibold text-primary">You&apos;re registered{paid ? ` · ${formatMoneyLabel(contest.entryFee)} held` : ''}</p>
+            ) : null}
+            {contest.status === 'registering' && !isRegistered ? (
+              <Button type="button" disabled={busy} onClick={() => (sessionToken ? setRegisterOpen(true) : setGateOpen(true))}>
+                {paid ? `Register · ${formatMoneyLabel(contest.entryFee)}` : 'Register'}
+              </Button>
+            ) : null}
+            {contest.status === 'registering' && isRegistered && !isHost ? (
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => void onUnregister()}>Unregister · chips back</Button>
+            ) : null}
+            {contest.status === 'registering' && isHost ? (
+              <Button type="button" disabled={busy} onClick={() => void onStart()}>Start now</Button>
+            ) : null}
             <Button
-              disabled={busy}
-              type="button"
-              className="min-h-11 px-6"
-              onClick={onRegister}
-            >
-              {paid ? `Register · ${formatMoneyLabel(contest.entryFee)} chips` : 'Register'}
-            </Button>
-          )}
-          {contest.status === 'registering' && isRegistered && !isHost && (
-            <Button
-              disabled={busy}
               type="button"
               variant="ghost"
-              className="min-h-11 px-6"
-              onClick={onUnregister}
-            >
-              Unregister
-            </Button>
-          )}
-          {contest.status === 'registering' && isHost && (
-            <Button
-              disabled={busy}
-              type="button"
-              className="min-h-11 px-6"
-              onClick={onStart}
-            >
-              Start now
-            </Button>
-          )}
-          {myAssignment?.tableId && contest.status === 'running' && (
-            <Button
-              type="button"
-              className="min-h-11 px-6"
               onClick={() => {
-                clearStayOnContest(contestId);
-                enterMobileFullscreen();
-                router.push(`/table/${myAssignment.tableId}?contest=${contestId}`);
+                void navigator.clipboard.writeText(`${window.location.origin}/contest/${contest.id}`);
               }}
             >
-              Go to table
+              Copy share link
             </Button>
-          )}
-        </div>
-      )}
-
-      <section className="hud-panel mt-6 p-5 sm:p-6">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="hud-label">Entrants</h2>
-          <span className="text-xs font-medium tabular text-muted">{seatsLabel}</span>
-        </div>
-        {contest.entrants.length === 0 && (contest.pendingInvites?.length ?? 0) === 0 ? (
-          <p className="mt-3 text-sm text-muted">No one registered yet.</p>
-        ) : (
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {contest.entrants.map((e) => {
-              const placement = contest.placements.find((p) => p.userId === e.userId);
-              const place = placement?.place;
-              return (
-                <li
-                  key={e.userId}
-                  className="surface-row flex items-center justify-between gap-2"
-                >
-                  <span className="min-w-0 truncate text-sm font-medium text-primary">
-                    {e.name}
-                    {e.isBot ? (
-                      <span className="ml-1.5 text-[10px] font-display font-semibold uppercase tracking-wide text-muted">
-                        bot
-                      </span>
-                    ) : null}
-                    {e.userId === contest.hostUserId ? (
-                      <span className="ml-1.5 text-[10px] font-display font-semibold uppercase tracking-wide text-sidebar/70">
-                        host
-                      </span>
-                    ) : null}
-                  </span>
-                  {place != null && (
-                    <span className="flex shrink-0 items-center gap-2">
-                      {placement?.prizeChips ? (
-                        <MoneyAmount
-                          amount={placement.prizeChips}
-                          prefix="+"
-                          showChips
-                          className="text-xs font-semibold text-sidebar"
-                        />
-                      ) : null}
-                      <span className="font-mono text-xs font-semibold text-sidebar">#{place}</span>
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-            {(contest.pendingInvites ?? []).map((inv) => (
-              <li
-                key={`invite-${inv.userId}`}
-                className="surface-empty flex items-center justify-between gap-2 border-sidebar/18"
-              >
-                <span className="min-w-0 truncate text-sm font-medium text-muted">
-                  {inv.name}
-                </span>
-                <span className="shrink-0 text-[10px] font-display font-semibold uppercase tracking-wide text-sidebar/65">
-                  Invited
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+          </div>
+        </aside>
+      </div>
 
       {contest.status === 'registering' && isHost && sessionToken && (
         <section className="hud-panel mt-4 flex flex-col gap-3 p-5 sm:p-6">
@@ -464,91 +485,51 @@ export default function ContestPage() {
         </section>
       )}
 
-      {contest.status === 'running' && contest.mode === 'rounds' && contest.handLimit && (
-        <section className="hud-panel mt-6 p-5 sm:p-6">
-          <h2 className="hud-label">Progress</h2>
-          <p className="mt-2 text-sm font-medium text-primary">
-            Hand {Math.min(contest.handsPlayed, contest.handLimit)} of {contest.handLimit}
-          </p>
-          <div className="mt-3 h-2 overflow-hidden rounded-full bg-sidebar/10">
-            <div
-              className="h-full rounded-full bg-sidebar transition-all duration-500"
-              style={{
-                width: `${Math.min(100, (contest.handsPlayed / contest.handLimit) * 100)}%`,
-              }}
-            />
-          </div>
-        </section>
+      </>
+      ) : (
+        <div className="mt-5">
+          <ContestResults contest={contest} hands={hands} userId={userId} signedIn={Boolean(sessionToken)} />
+        </div>
       )}
 
-      {contest.placements.length > 0 && (
-        <section className="hud-panel mt-4 p-5 sm:p-6">
-          <h2 className="hud-label">Standings</h2>
-          <ol className="mt-3 space-y-1.5">
-            {[...contest.placements]
-              .sort((a, b) => a.place - b.place)
-              .map((p) => {
-                const net = chipsWon.get(p.userId);
-                return (
-                  <li
-                    key={p.userId}
-                    className="surface-row flex items-center justify-between gap-2 py-2 text-sm"
-                  >
-                    <span className="min-w-0 truncate font-medium text-primary">{p.name}</span>
-                    <span className="flex shrink-0 items-center gap-2 font-mono text-xs font-semibold text-sidebar">
-                      {net != null && net !== 0 ? (
-                        <MoneyAmount
-                          amount={Math.abs(net)}
-                          prefix={net > 0 ? '+' : '−'}
-                          showChips
-                          className={net > 0 ? 'text-positive' : 'text-danger'}
-                        />
-                      ) : null}
-                      {(p.prizeWhuffies ?? 0) > 0 ? (
-                        <MoneyAmount
-                          amount={p.prizeWhuffies}
-                          showWhuffies
-                          prefix="+"
-                          className="text-brass-dim"
-                        />
-                      ) : null}
-                      <span>#{p.place}</span>
-                    </span>
-                  </li>
-                );
-              })}
-          </ol>
-        </section>
-      )}
-
-      {contestStarted && (
-        <section className="hud-panel mt-4 p-5 sm:p-6">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="hud-label">Hands</h2>
-            <span className="text-xs font-medium tabular text-muted">
-              {hands.length} played
-            </span>
-          </div>
-          {hands.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">No hands finished yet.</p>
-          ) : (
-            <ol className="mt-3 max-h-[36rem] space-y-3 overflow-y-auto pr-1">
-              {hands.map((h) => {
-                const parsed = parseContestHand(h, contestId, userId);
-                const chipsWon = h.winners.reduce((sum, w) => sum + w.amount, 0);
-                return (
-                  <SharedHandRow
-                    key={h.id}
-                    hand={parsed}
-                    handNumber={h.handNumber}
-                    chipsWon={chipsWon > 0 ? chipsWon : parsed.winAmount}
-                  />
-                );
-              })}
-            </ol>
-          )}
-        </section>
-      )}
+      {registerOpen ? (
+        <Modal
+          open={registerOpen}
+          onClose={() => setRegisterOpen(false)}
+          labelledBy="register-title"
+          size="md"
+          overlayClassName="lobby-paper"
+          panelClassName="surface-card"
+          contentClassName="p-5"
+        >
+            <h2 id="register-title" className="font-display text-xl font-bold text-primary">Register for {contest.name}</h2>
+            <p className="mt-2 text-sm text-muted">
+              {paid
+                ? `${formatMoneyLabel(contest.entryFee)} chips are held until the host starts. Unregister before then and the entry is refunded. Winner takes the pot.`
+                : 'No chip entry on this contest. Winner takes the pot.'}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={() => setRegisterOpen(false)}>Not now</Button>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setRegisterOpen(false);
+                  void onRegister();
+                }}
+              >
+                {busy ? 'Registering…' : 'Confirm'}
+              </Button>
+            </div>
+        </Modal>
+      ) : null}
+      <ProfileSignInGate
+        open={gateOpen}
+        title="Sign in to register"
+        summary="Free. Play money only. 18+."
+        returnTo={`/contest/${contestId}`}
+        onClose={() => setGateOpen(false)}
+      />
     </div>
   );
 }
@@ -580,57 +561,4 @@ function mergeContestHandDetails(
       startedAt: hand.startedAt ?? (Number.isFinite(started) ? started : hand.endedAt),
     };
   });
-}
-
-/** Net chips per player: stack after their latest hand minus the starting stack. */
-function chipsWonByUser(hands: ContestHandSummary[], startingStack: number): Map<string, number> {
-  const out = new Map<string, number>();
-  const newestFirst = [...hands].sort((a, b) => b.handNumber - a.handNumber);
-  for (const hand of newestFirst) {
-    let result: unknown = hand.resultJson;
-    if (typeof result === 'string') {
-      try {
-        result = JSON.parse(result);
-      } catch {
-        continue;
-      }
-    }
-    const players = (result as { players?: unknown } | null)?.players;
-    if (!Array.isArray(players)) continue;
-    for (const p of players as Array<{ userId?: unknown; stack?: unknown }>) {
-      if (typeof p?.userId !== 'string' || typeof p.stack !== 'number') continue;
-      if (!out.has(p.userId)) out.set(p.userId, p.stack - startingStack);
-    }
-  }
-  return out;
-}
-
-function parseContestHand(
-  hand: ContestHandSummary,
-  contestId: string,
-  userId: string | null,
-): PlayedHandLevel {
-  const startedMs = hand.startedAt ?? hand.endedAt ?? 0;
-  const parsed = parsePlayedHand(
-    {
-      id: hand.id,
-      tableId: '',
-      handId: hand.id,
-      contestId,
-      source: 'online',
-      startedAt: new Date(startedMs).toISOString(),
-      endedAt: hand.endedAt != null ? new Date(hand.endedAt).toISOString() : null,
-      resultJson: hand.resultJson ?? {},
-    },
-    userId ?? '',
-  );
-  const winnerNames = [...new Set(hand.winners.map((w) => w.name).filter(Boolean))];
-  const handName = hand.winners.find((w) => w.handName)?.handName ?? null;
-  const chips = hand.winners.reduce((sum, w) => sum + w.amount, 0);
-  return {
-    ...parsed,
-    winnerName: parsed.winnerName ?? (winnerNames.length ? winnerNames.join(' & ') : null),
-    handName: parsed.handName ?? handName,
-    winAmount: parsed.winAmount ?? (chips > 0 ? chips : null),
-  };
 }

@@ -1,5 +1,15 @@
 /** Admin-controlled lobby sidebar: item order and visibility. Hidden items' pages return 404. */
-export type LobbyNavId = 'host' | 'join' | 'public' | 'contests' | 'friends' | 'chat' | 'solo';
+export type LobbyNavId =
+  | 'host'
+  | 'join'
+  | 'public'
+  | 'contests'
+  | 'friends'
+  | 'chat'
+  | 'solo'
+  | 'games'
+  | 'analysis'
+  | 'learn';
 
 export interface LobbyNavItemConfig {
   id: LobbyNavId;
@@ -16,6 +26,9 @@ export const LOBBY_NAV_IDS: readonly LobbyNavId[] = [
   'friends',
   'chat',
   'solo',
+  'games',
+  'analysis',
+  'learn',
 ] as const;
 
 export const DEFAULT_LOBBY_NAV: LobbyNavConfig = [
@@ -26,6 +39,9 @@ export const DEFAULT_LOBBY_NAV: LobbyNavConfig = [
   { id: 'friends', visible: true },
   { id: 'chat', visible: false },
   { id: 'solo', visible: true },
+  { id: 'games', visible: true },
+  { id: 'analysis', visible: true },
+  { id: 'learn', visible: true },
 ];
 
 export function isLobbyNavId(value: unknown): value is LobbyNavId {
@@ -58,6 +74,69 @@ export function normalizeLobbyNavConfig(raw: unknown): LobbyNavConfig {
   return out;
 }
 
+/* —— Mobile bottom bar (Admin → Sidebar → Mobile bottom bar) —— */
+
+/**
+ * Lobby shortcuts that can sit in the mobile tab bar, between the fixed Home
+ * (first) and Profile/Sign in (last) slots. `play` merges Host + Join and
+ * `offline` is the `solo` sidebar item, matching the phone shell's slots.
+ */
+export type MobileTabId =
+  | 'play'
+  | 'public'
+  | 'contests'
+  | 'friends'
+  | 'chat'
+  | 'offline'
+  | 'games'
+  | 'analysis'
+  | 'learn';
+
+export const MOBILE_TAB_IDS: readonly MobileTabId[] = [
+  'play',
+  'public',
+  'contests',
+  'friends',
+  'chat',
+  'offline',
+  'games',
+  'analysis',
+  'learn',
+] as const;
+
+/** Home + Profile/Sign in are fixed, so at most 3 shortcuts keep the bar at 5 slots. */
+export const MAX_MOBILE_TABS = 3;
+
+/** Ordered shortcuts shown in the mobile tab bar (Admin → Sidebar). */
+export type MobileTabBarConfig = MobileTabId[];
+
+export const DEFAULT_MOBILE_TAB_BAR: MobileTabBarConfig = ['games', 'contests', 'friends'];
+
+export function isMobileTabId(value: unknown): value is MobileTabId {
+  return typeof value === 'string' && (MOBILE_TAB_IDS as readonly string[]).includes(value);
+}
+
+export function cloneMobileTabBarConfig(config: MobileTabBarConfig): MobileTabBarConfig {
+  return [...config];
+}
+
+/**
+ * Drops unknown ids and duplicates and caps the bar at MAX_MOBILE_TABS.
+ * A saved empty array is honoured (Home + Profile only); anything that is
+ * not an array — e.g. snapshots saved before this field existed — falls back
+ * to the default bar.
+ */
+export function normalizeMobileTabBarConfig(raw: unknown): MobileTabBarConfig {
+  if (!Array.isArray(raw)) return cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR);
+  const out: MobileTabId[] = [];
+  for (const entry of raw) {
+    if (!isMobileTabId(entry) || out.includes(entry)) continue;
+    out.push(entry);
+    if (out.length >= MAX_MOBILE_TABS) break;
+  }
+  return out;
+}
+
 export function isLobbyNavVisible(config: LobbyNavConfig, id: LobbyNavId): boolean {
   const item = config.find((c) => c.id === id);
   return item ? item.visible : (DEFAULT_LOBBY_NAV.find((d) => d.id === id)?.visible ?? true);
@@ -81,6 +160,9 @@ export function lobbyNavIdForPath(pathname: string, search = ''): LobbyNavId | n
   if (underPath(path, '/friends')) return 'friends';
   if (underPath(path, '/chat')) return 'chat';
   if (underPath(path, '/solo') || underPath(path, '/offline')) return 'solo';
+  if (underPath(path, '/games')) return 'games';
+  if (underPath(path, '/analysis')) return 'analysis';
+  if (underPath(path, '/learn')) return 'learn';
   return null;
 }
 

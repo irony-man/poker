@@ -13,10 +13,11 @@ import { CopyRoomLink } from './CopyRoomLink';
 import { TableOverflowMenu, type OverflowItem } from './TableOverflowMenu';
 import { TableLiveAnnouncer } from './TableLiveAnnouncer';
 import { TableShell } from './TableShell';
-import { PlayTableLogo } from './PlayTableLogo';
+import { FeltTopBar, streetCaption } from '@/features/table/FeltTopBar';
 import { VoiceCallBar } from './VoiceCallBar';
 import { WinHandModal } from './WinHandModal';
 import { MAX_TABLE_SEATS, TableInviteSheet } from './TableInviteFriends';
+import { ChatPanel } from './ChatPanel';
 import { TableLobby } from './TableLobby';
 import { buildTableJoinShareText } from '@/lib/tableLink';
 import { coerceMoney, formatMoneyAmount } from '@/lib/currency';
@@ -31,12 +32,13 @@ import { loadSavedTableColorId } from '@/lib/tableColors';
 import { useTableLayout } from '@/lib/useTableLayout';
 import { StackedTableLayout } from '@/components/table-v2/StackedTableLayout';
 import { useConfirm } from './ConfirmPopover';
-import { Button, buttonClass } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { fetchPublicBotGroups, type PublicBotGroup } from '@/lib/api';
+import { fetchPublicBotGroupsWithLabels, type BotGroupLabels, type PublicBotGroup } from '@/lib/api';
 import { useSfxMuted } from '@/lib/useSfxMuted';
 import { useTableHotkeys, type PlayHotkeyHandlers } from '@/lib/useTableHotkeys';
 import { rememberStayOnContest } from '@/lib/contestStay';
+import { DEFAULT_BOT_DIFFICULTY, type BotDifficulty } from '@/lib/tableLobbyData';
 
 export function TableView({
   tableId,
@@ -71,7 +73,9 @@ export function TableView({
   const [spectating, setSpectating] = useState(initialSpectate);
   const [tableColorId, setTableColorId] = useState(0);
   const [botGroups, setBotGroups] = useState<PublicBotGroup[]>([]);
+  const [botGroupLabels, setBotGroupLabels] = useState<BotGroupLabels | null>(null);
   const [botGroupId, setBotGroupId] = useState<string | null>(null);
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>(DEFAULT_BOT_DIFFICULTY);
 
   useEffect(() => {
     setTableColorId(loadSavedTableColorId());
@@ -79,9 +83,10 @@ export function TableView({
 
   useEffect(() => {
     let cancelled = false;
-    void fetchPublicBotGroups().then((groups) => {
+    void fetchPublicBotGroupsWithLabels().then(({ groups, labels }) => {
       if (cancelled) return;
       setBotGroups(groups);
+      setBotGroupLabels(labels);
       setBotGroupId((cur) => {
         if (cur && groups.some((g) => g.id === cur)) return cur;
         return groups.find((g) => g.isDefault)?.id ?? groups[0]?.id ?? null;
@@ -101,6 +106,7 @@ export function TableView({
       ...(opts.seat !== undefined ? { seat: opts.seat } : {}),
       ...(opts.count !== undefined ? { count: opts.count } : {}),
       ...(botGroupId ? { botGroupId } : {}),
+      ...(botDifficulty ? { difficulty: botDifficulty } : {}),
     });
   }
   const [dismissedWinHandId, setDismissedWinHandId] = useState<string | null>(null);
@@ -149,6 +155,36 @@ export function TableView({
 
   const mySeat = table?.players.find((p) => p.userId === userId)?.seat;
   const myPlayer = mySeat !== undefined ? table?.players[mySeat] : undefined;
+  const sessionHandIdsRef = useRef<Set<string>>(new Set());
+  const myStatus = myPlayer?.status;
+  const currentHandId = table?.handId ?? null;
+
+  useEffect(() => {
+    if (!currentHandId) return;
+    if (myStatus === 'active' || myStatus === 'allin' || myStatus === 'folded') {
+      sessionHandIdsRef.current.add(currentHandId);
+    }
+  }, [currentHandId, myStatus]);
+
+  /** Analysis of every hand at this table, or null when no hand was dealt to us. */
+  const sessionAnalysisHref = (): string | null => {
+    if (sessionHandIdsRef.current.size === 0) return null;
+    return `/analysis/${encodeURIComponent(tableId)}`;
+  };
+
+  useEffect(() => {
+    if (lastErrorCode !== 'room_closed') return;
+    if (boundTableId && boundTableId !== tableId) return;
+    if (contestIdProp || table?.tournament) return;
+    const href = sessionAnalysisHref();
+    if (!href) return;
+    voice.leaveVoice();
+    leaveTable();
+    clearTable();
+    setError(null);
+    router.replace(href);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sessionAnalysisHref reads refs only
+  }, [lastErrorCode, boundTableId, tableId, contestIdProp]);
   const isSpectating = spectating && mySeat === undefined;
   const chipBalance = useSession((s) => s.chipBalance);
   const walletChips = coerceMoney(chipBalance);
@@ -408,11 +444,12 @@ export function TableView({
       });
       if (!ok) return false;
     }
+    const dest = to === '/' ? (sessionAnalysisHref() ?? to) : to;
     voice.leaveVoice();
     leaveTable();
     clearTable();
-    if (softLeave) router.replace(to);
-    else router.push(to);
+    if (softLeave) router.replace(dest);
+    else router.push(dest);
     return true;
   };
 
@@ -433,9 +470,19 @@ export function TableView({
   const potTotal =
     (table?.pot ?? 0) ||
     (table?.sidePots?.reduce((s, p) => s + p.amount, 0) ?? 0);
-  const dealerPlayer =
-    table?.dealerButton != null ? table.players[table.dealerButton] : undefined;
-  const showDealerZone = table?.street !== 'waiting' && table?.dealerButton != null;
+  const roundHandLabel = (() => {
+    const tourney = table?.tournament;
+    if (!tourney || tourney.mode !== 'rounds') return null;
+    if (typeof tourney.handLimit !== 'number' || tourney.handLimit <= 0) return null;
+    const limit = tourney.handLimit;
+    const done = Math.max(0, tourney.handsPlayed ?? 0);
+    const street = table?.street;
+    const current =
+      street === 'payout' || street === 'showdown' || tourney.frozen
+        ? Math.min(Math.max(done, 1), limit)
+        : Math.min(done + 1, limit);
+    return `Hand ${current}/${limit}`;
+  })();
 
   if (!table && lastErrorCode === 'not_found') {
     return (
@@ -675,6 +722,7 @@ export function TableView({
 
   return (
     <TableShell
+      lobbyMode={inLobby}
       tableColorId={tableColorId}
       onSend={(text) => send({ type: 'chat', tableId, text })}
       onEmoji={(emoji) => send({ type: 'emoji', tableId, emoji })}
@@ -707,56 +755,60 @@ export function TableView({
     >
       <div className="flex min-h-0 flex-1 flex-col">
         <TableLiveAnnouncer />
-        {/* Cohesive play chrome: brand + room tools */}
-        <header className="play-chrome-bar">
-          <div className="play-table-logo-row">
-            <PlayTableLogo />
-            {isSpectating && (
-              <span className={buttonClass('chrome', 'md', 'cursor-default border-brass/35 bg-brass/15 text-[10px] uppercase tracking-wider hover:border-brass/35 hover:bg-brass/15')}>
-                Spec
-              </span>
-            )}
-          </div>
-
-          {narrow ? (
-            <div className="play-chrome-rail">
-              {inviteCode ? (
-                <CopyRoomLink tableId={tableId} inviteCode={inviteCode} compact />
-              ) : null}
-              <TableSoundMuteButton />
-              <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
-              <TableOverflowMenu items={mobileOverflowItems} />
-            </div>
-          ) : (
-            <div className="play-chrome-rail">
-              {inviteCode ? <CopyRoomLink tableId={tableId} inviteCode={inviteCode} /> : null}
-              {canInviteFriends ? (
-                <Button type="button" variant="chrome" onClick={() => setInviteSheetOpen(true)}>
-                  Invite friends
-                </Button>
-              ) : null}
-              <span className="play-chrome-divider" aria-hidden />
-              <VoiceCallBar
-                inVoice={voice.inVoice}
-                state={voice.state}
-                muted={voice.muted}
-                peers={voice.peers}
-                error={voice.error}
-                onJoinVoice={voice.joinVoice}
-                onLeave={voice.leaveVoice}
-                onToggleMute={voice.toggleMute}
-              />
-              <TableSoundMuteButton />
-              <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
-              <Button type="button" variant="chromeLeave" onClick={() => void leaveRoom()}>
-                Leave
-              </Button>
-            </div>
-          )}
-        </header>
+        {/* Cohesive play chrome: brand + room tools (hidden in redesigned waiting lobby) */}
+        {!inLobby ? (
+          <FeltTopBar
+            mode={
+              contestOver
+                ? 'Completed'
+                : connection === 'open'
+                  ? 'Online'
+                  : connection === 'connecting'
+                    ? 'Reconnecting'
+                    : 'Disconnected'
+            }
+            blinds={`Blinds ${table.config.smallBlind} / ${table.config.bigBlind}`}
+            handLabel={roundHandLabel}
+            badge={isSpectating ? 'Spectating' : null}
+            onLeave={() => void leaveRoom()}
+            trailing={
+              narrow ? (
+                <>
+                  {inviteCode ? (
+                    <CopyRoomLink tableId={tableId} inviteCode={inviteCode} compact />
+                  ) : null}
+                  <TableSoundMuteButton />
+                  <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
+                  <TableOverflowMenu items={mobileOverflowItems} />
+                </>
+              ) : (
+                <>
+                  {inviteCode ? <CopyRoomLink tableId={tableId} inviteCode={inviteCode} /> : null}
+                  {canInviteFriends ? (
+                    <Button type="button" variant="chrome" onClick={() => setInviteSheetOpen(true)}>
+                      Invite friends
+                    </Button>
+                  ) : null}
+                  <VoiceCallBar
+                    inVoice={voice.inVoice}
+                    state={voice.state}
+                    muted={voice.muted}
+                    peers={voice.peers}
+                    error={voice.error}
+                    onJoinVoice={voice.joinVoice}
+                    onLeave={voice.leaveVoice}
+                    onToggleMute={voice.toggleMute}
+                  />
+                  <TableSoundMuteButton />
+                  <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
+                </>
+              )
+            }
+          />
+        ) : null}
 
         {table?.tournament && (
-          <div className="mb-2 flex flex-wrap items-center gap-2 px-0.5">
+          <div className="mb-2 flex flex-wrap items-center gap-2 px-3 text-on-chrome [--on-chrome:255_255_255]">
             <StatusChip tone="neutral">
               {table.tournament.mode === 'rounds' ? 'Rounds' : 'Knockout'}
               {table.tournament.frozen ? ' · Completed' : ''}
@@ -778,7 +830,7 @@ export function TableView({
                 })()}
               </StatusChip>
             ) : null}
-            <span className="text-xs text-muted">
+            <span className="text-xs text-white/75">
               Blinds {table.config.smallBlind}/{table.config.bigBlind}
               {table.tournament.noTopUp ? ' · no rebuy' : ' · top-ups on'}
             </span>
@@ -823,6 +875,7 @@ export function TableView({
             userId={userId}
             inviteCode={inviteCode ?? null}
             botGroups={botGroups}
+            botGroupLabels={botGroupLabels}
             botGroupId={botGroupId}
             onBotGroupChange={setBotGroupId}
             onAddBot={(seat) => sendAddBot({ seat })}
@@ -830,46 +883,37 @@ export function TableView({
             onRemoveBot={(seat) => send({ type: 'remove_bot', tableId, seat })}
             onSetSeats={(maxSeats) => send({ type: 'set_table_seats', tableId, maxSeats })}
             onStart={() => send({ type: 'start_game', tableId })}
+            onCancelStart={() => send({ type: 'cancel_start', tableId })}
+            botDifficulty={botDifficulty}
+            onBotDifficultyChange={setBotDifficulty}
             onLeave={() => void leaveRoom()}
+            isSpectating={isSpectating}
+            voiceControl={
+              <VoiceCallBar
+                inVoice={voice.inVoice}
+                state={voice.state}
+                muted={voice.muted}
+                peers={voice.peers}
+                error={voice.error}
+                onJoinVoice={voice.joinVoice}
+                onLeave={voice.leaveVoice}
+                onToggleMute={voice.toggleMute}
+              />
+            }
+            soundControl={<TableSoundMuteButton />}
+            helpControl={<HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />}
+            desktopChat={
+              <ChatPanel
+                onSend={(text) => send({ type: 'chat', tableId, text })}
+                onEmoji={(emoji) => send({ type: 'emoji', tableId, emoji })}
+                emptyHint="Drop a reaction or say hi."
+                focusRequestId={chatFocusRequestId}
+              />
+            }
+            onOpenMobileChat={() => setChatOpen(true)}
           />
         ) : (
         <div className="play-table-stage">
-          {!narrow && (
-            <StatusChip
-              tone={
-                contestOver
-                  ? 'neutral'
-                  : connection === 'open'
-                    ? 'positive'
-                    : connection === 'connecting'
-                      ? 'amber'
-                      : 'danger'
-              }
-              className="pointer-events-none absolute bottom-2 left-2 z-30"
-              title={contestOver ? 'Contest completed' : connection}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  contestOver
-                    ? 'bg-sidebar/50'
-                    : connection === 'open'
-                      ? 'bg-felt-neon animate-live-blink'
-                      : connection === 'connecting'
-                        ? 'bg-amber-300 animate-live-blink'
-                        : 'bg-red-400'
-                }`}
-              />
-              <span>
-                {contestOver
-                  ? 'Completed'
-                  : connection === 'open'
-                    ? 'Live'
-                    : connection === 'connecting'
-                      ? 'Reconnecting'
-                      : 'Offline'}
-              </span>
-            </StatusChip>
-          )}
           <div className="relative min-h-0 min-w-0 flex-1">
           <div
             className={
@@ -907,24 +951,14 @@ export function TableView({
           ) : null}
 
           <div
-            className={`absolute left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 ${
-              landscape ? 'top-[14%]' : narrow ? 'top-[7%] scale-90' : 'top-[10%]'
+            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 ${
+              landscape ? 'top-[40%]' : narrow ? 'top-[36%]' : 'top-[42%]'
             }`}
           >
             <DealerPotZone
               amount={Math.max(potTotal, table?.pot ?? 0)}
               sidePotCount={table?.sidePots?.length ?? 0}
-              dealerName={narrow || landscape ? undefined : dealerPlayer?.name}
-              showDealer={showDealerZone}
-              landscape={landscape}
             />
-          </div>
-
-          <div
-            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center ${
-              landscape ? 'top-[40%]' : narrow ? 'top-[38%]' : 'top-[42%]'
-            }`}
-          >
             <CommunityBoard
               cards={table?.community ?? []}
               handId={table?.handId}
@@ -935,6 +969,11 @@ export function TableView({
               winningCards={winningCards}
               street={table?.street}
             />
+            {(table?.community.length ?? 0) > 0 && streetCaption(table?.street) ? (
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">
+                {streetCaption(table?.street)}
+              </p>
+            ) : null}
           </div>
 
           {table?.players.map((p) => {

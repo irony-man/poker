@@ -1,17 +1,23 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import {
+  gameIdForPath,
+  isGameVisible,
   isLobbyNavVisible,
   lobbyNavIdForPath,
+  normalizeGameCatalog,
   normalizeLobbyNavConfig,
+  type GameCatalogConfig,
   type LobbyNavConfig,
 } from '@poker/protocol';
 import { adminHostRoute, requestHost } from '@/lib/adminHost';
 
 const NAV_CACHE_TTL_MS = 30_000;
 
-let navCache: { at: number; config: LobbyNavConfig } | null = null;
-let navInflight: Promise<LobbyNavConfig | null> | null = null;
+type NavGate = { nav: LobbyNavConfig; games: GameCatalogConfig };
+
+let navCache: { at: number; gate: NavGate } | null = null;
+let navInflight: Promise<NavGate | null> | null = null;
 
 function apiBase(): string {
   return (
@@ -22,8 +28,8 @@ function apiBase(): string {
 }
 
 /** Last config that loaded, or null if the API has never answered (fail open). */
-async function loadLobbyNav(): Promise<LobbyNavConfig | null> {
-  if (navCache && Date.now() - navCache.at < NAV_CACHE_TTL_MS) return navCache.config;
+async function loadNavGate(): Promise<NavGate | null> {
+  if (navCache && Date.now() - navCache.at < NAV_CACHE_TTL_MS) return navCache.gate;
   if (navInflight) return navInflight;
   navInflight = (async () => {
     try {
@@ -31,13 +37,16 @@ async function loadLobbyNav(): Promise<LobbyNavConfig | null> {
         cache: 'no-store',
         signal: AbortSignal.timeout(3000),
       });
-      if (!res.ok) return navCache?.config ?? null;
-      const body = (await res.json()) as { items?: unknown };
-      const config = normalizeLobbyNavConfig(body.items);
-      navCache = { at: Date.now(), config };
-      return config;
+      if (!res.ok) return navCache?.gate ?? null;
+      const body = (await res.json()) as { items?: unknown; games?: unknown };
+      const gate = {
+        nav: normalizeLobbyNavConfig(body.items),
+        games: normalizeGameCatalog(body.games),
+      };
+      navCache = { at: Date.now(), gate };
+      return gate;
     } catch {
-      return navCache?.config ?? null;
+      return navCache?.gate ?? null;
     }
   })().finally(() => {
     navInflight = null;
@@ -62,10 +71,17 @@ export async function middleware(req: NextRequest) {
   }
 
   const id = lobbyNavIdForPath(req.nextUrl.pathname, req.nextUrl.search);
-  if (!id) return NextResponse.next();
-  const config = await loadLobbyNav();
-  if (!config || isLobbyNavVisible(config, id)) return NextResponse.next();
-  return NextResponse.rewrite(new URL('/__not-found', req.url));
+  const gameId = gameIdForPath(req.nextUrl.pathname);
+  if (!id && !gameId) return NextResponse.next();
+  const gate = await loadNavGate();
+  if (!gate) return NextResponse.next();
+  if (id && !isLobbyNavVisible(gate.nav, id)) {
+    return NextResponse.rewrite(new URL('/__not-found', req.url));
+  }
+  if (gameId && !isGameVisible(gate.games, gameId)) {
+    return NextResponse.rewrite(new URL('/__not-found', req.url));
+  }
+  return NextResponse.next();
 }
 
 export const config = {

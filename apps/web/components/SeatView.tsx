@@ -38,7 +38,7 @@ function SeatActionPopup({
           : undefined
       }
     >
-      <span className="seat-action-popup table-action-popup inline-block whitespace-nowrap rounded-lg border-2 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide shadow-[0_6px_18px_rgba(14,6,24,0.65)] sm:px-3.5 sm:py-1.5 sm:text-sm">
+      <span className="inline-block whitespace-nowrap rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-[0_4px_12px_rgba(0,0,0,0.45)]">
         {label}
       </span>
     </div>
@@ -128,8 +128,8 @@ export function SeatView({
   onFocus?: () => void;
 }) {
   const rad = (angle * Math.PI) / 180;
-  const rx = landscape ? 41 : compact ? 42 : 41;
-  const ry = landscape ? 34 : compact ? 40 : 37;
+  const rx = landscape ? 41 : compact ? 42 : 38;
+  const ry = landscape ? 34 : compact ? 40 : 34;
   const x = 50 + Math.cos(rad) * rx;
   const y = 50 + Math.sin(rad) * ry;
   const isBot = !!player.userId?.startsWith('bot:');
@@ -203,8 +203,12 @@ export function SeatView({
   const folded = player.status === 'folded';
   const sittingOut = player.status === 'sittingOut';
   const cardSize: CardSize = landscape ? 'peek' : compact ? 'sm' : isSelf ? 'md' : 'sm';
-  const avatarSize = compact ? (isSelf ? 30 : 26) : isSelf ? 28 : 24;
-  const displayName = (player.name ?? 'Seat').slice(0, landscape ? 8 : compact ? 7 : 10);
+  const avatarSize = compact ? (isSelf ? 40 : 34) : isSelf ? 52 : 44;
+  const rawName = player.name ?? 'Seat';
+  const displayName = isSelf ? `${rawName.slice(0, 12)} (you)` : rawName.slice(0, landscape ? 10 : compact ? 9 : 12);
+  const plateClass = `rounded-xl border px-2 py-1 text-center [--on-chrome:255_255_255] ${
+    isSelf || isWinner ? 'border-brass bg-chrome/92' : 'border-white/15 bg-chrome/80'
+  }`;
   const showKick = canKick && !!onKick && !(isBot && canManageBots);
   const hasHoleCards = !folded && !!(faceDown || showCards);
   /** Compact self seats float hole cards above the chrome; lift badge clear of them. */
@@ -347,7 +351,7 @@ export function SeatView({
               )
             )}
 
-            <div className="relative z-[1] w-full rounded shadow-[0_3px_10px_rgba(0,0,0,0.5)]">
+            <div className={`relative z-[1] w-full ${plateClass}`}>
               {showKick && onKick && <SeatKickButton onKick={onKick} compact />}
               {isToAct && (
                 <div className="pointer-events-none absolute -inset-1 z-0">
@@ -355,13 +359,6 @@ export function SeatView({
                 </div>
               )}
               <div className="overflow-hidden rounded">
-                <div
-                  className={`relative px-1 py-0.5 text-center text-[11px] font-extrabold tabular-nums leading-none ${
-                    isWinner ? 'table-stack-winner' : 'table-stack-fill'
-                  }`}
-                >
-                  {formatMoneyAmount(player.stack)}
-                </div>
                 <FriendableSeatHit
                   enabled={canFriend}
                   label={player.name ?? displayName}
@@ -369,14 +366,13 @@ export function SeatView({
                   onToggle={toggleFriendMenu}
                   className="block w-full rounded-none"
                 >
-                  <div
-                    className={`truncate px-1 py-0.5 text-center text-[11px] font-bold leading-none ${
-                      isSelf ? 'bg-page text-sidebar' : 'bg-[#efe6e4] text-sidebar'
-                    } ${canFriend ? 'hover:brightness-95' : ''}`}
-                  >
+                  <div className="truncate px-1 py-0.5 text-center text-[11px] font-bold leading-none text-on-chrome">
                     {displayName}
                   </div>
                 </FriendableSeatHit>
+                <div className="px-1 py-0.5 text-center text-[11px] font-extrabold tabular-nums leading-none text-brass">
+                  {formatMoneyAmount(player.stack)}
+                </div>
               </div>
               {canFriend && player.userId ? (
                 <SeatFriendMenu
@@ -533,7 +529,7 @@ export function SeatView({
                 </div>
                 <div className="relative w-full">
                   {showKick && onKick && <SeatKickButton onKick={onKick} compact />}
-                  <div className="flex w-full flex-col overflow-hidden rounded-md shadow-[0_3px_8px_rgba(0,0,0,0.45)]">
+                  <div className={`flex w-full min-w-[4.5rem] flex-col ${plateClass}`}>
                     <FriendableSeatHit
                       enabled={canFriend}
                       label={player.name ?? displayName}
@@ -541,19 +537,11 @@ export function SeatView({
                       onToggle={toggleFriendMenu}
                       className="block w-full rounded-none"
                     >
-                      <span
-                        className={`block truncate bg-[#efe6e4] px-0.5 py-0.5 text-center text-[11px] font-bold leading-none text-sidebar ${
-                          canFriend ? 'hover:brightness-95' : ''
-                        }`}
-                      >
+                      <span className="block truncate text-center text-[11px] font-bold leading-tight text-on-chrome">
                         {displayName}
                       </span>
                     </FriendableSeatHit>
-                    <span
-                      className={`px-0.5 py-0.5 text-center text-[10px] font-extrabold tabular-nums leading-none tracking-tight ${
-                        isWinner ? 'table-stack-winner' : 'table-stack-fill'
-                      }`}
-                    >
+                    <span className="text-center text-[11px] font-bold tabular-nums leading-tight text-brass">
                       {formatMoneyAmount(player.stack)}
                     </span>
                   </div>
@@ -568,15 +556,15 @@ export function SeatView({
                 </div>
               </div>
             ) : (
-              <div className="relative z-[1] flex items-end gap-0.5">
-                <div className="relative mb-0.5 shrink-0">
+              <div className="relative z-[1] flex flex-col items-center gap-1">
+                <div className={`relative shrink-0 rounded-full ${isSelf || isToAct ? 'ring-2 ring-brass' : ''}`}>
                   {isToAct && (
-                    <div className="pointer-events-none absolute -inset-1">
+                    <div className="pointer-events-none absolute -inset-1.5">
                       <SeatTurnRing
                         endsAt={turnEndsAt}
                         totalMs={turnTotalMs ?? 20000}
                         active
-                        size={isSelf ? 36 : 32}
+                        size={isSelf ? 64 : 56}
                       />
                     </div>
                   )}
@@ -595,32 +583,22 @@ export function SeatView({
                     />
                   </FriendableSeatHit>
                 </div>
-                <div className="relative flex items-stretch shadow-[0_3px_8px_rgba(0,0,0,0.45)]">
+                <div className={`relative min-w-[6.5rem] ${plateClass}`}>
                   {showKick && onKick && <SeatKickButton onKick={onKick} />}
-                  <div className="flex flex-col justify-end">
-                    <FriendableSeatHit
-                      enabled={canFriend}
-                      label={player.name ?? displayName}
-                      open={friendMenuOpen}
-                      onToggle={toggleFriendMenu}
-                      className="block rounded-none"
-                    >
-                      <span
-                        className={`block max-w-[3.2rem] truncate rounded-b-sm bg-[#efe6e4] px-1.5 py-1 text-[11px] font-bold leading-none text-sidebar sm:max-w-[3.6rem] rounded-sm ${
-                          canFriend ? 'hover:brightness-95' : ''
-                        }`}
-                      >
-                        {displayName}
-                      </span>
-                    </FriendableSeatHit>
-                  </div>
-                  <div
-                    className={`flex min-w-[2.75rem] items-center justify-center px-1.5 py-1 text-[11px] font-extrabold tabular-nums tracking-tight sm:min-w-[3.75rem] sm:px-2.5 sm:py-1.5 sm:text-[13px] ${
-                      isWinner ? 'table-stack-winner' : 'table-stack-fill'
-                    }`}
+                  <FriendableSeatHit
+                    enabled={canFriend}
+                    label={player.name ?? displayName}
+                    open={friendMenuOpen}
+                    onToggle={toggleFriendMenu}
+                    className="block rounded-none"
                   >
+                    <span className="block truncate text-center text-[12px] font-bold leading-tight text-on-chrome">
+                      {displayName}
+                    </span>
+                  </FriendableSeatHit>
+                  <span className="block text-center text-[13px] font-bold tabular-nums leading-tight text-brass">
                     {formatMoneyAmount(player.stack)}
-                  </div>
+                  </span>
                   {canFriend && player.userId ? (
                     <SeatFriendMenu
                       targetUserId={player.userId}
@@ -657,9 +635,9 @@ export function SeatView({
               </div>
             )}
             {folded && (
-              <div className="relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white">
+              <span className="relative z-[1] mt-0.5 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white">
                 Fold
-              </div>
+              </span>
             )}
             {sittingOut && (
               <div className="relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-200">

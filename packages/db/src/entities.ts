@@ -427,6 +427,28 @@ export class SiteConfigEntity {
   updatedAt!: Date;
 }
 
+/** One Cohere coaching write-up per user, table and UTC day. */
+@Entity({ name: 'hand_coach_reviews' })
+export class HandCoachReviewEntity {
+  @PrimaryColumn({ name: 'user_id', type: 'text' })
+  userId!: string;
+
+  @PrimaryColumn({ name: 'table_id', type: 'text' })
+  tableId!: string;
+
+  @PrimaryColumn({ type: 'text' })
+  day!: string;
+
+  @Column({ name: 'hands_key', type: 'text' })
+  handsKey!: string;
+
+  @Column({ type: 'text' })
+  review!: string;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt!: Date;
+}
+
 /** Contest state snapshot (one JSON payload per contest) so contests survive restarts. */
 @Entity({ name: 'contests' })
 @Index('contests_status_idx', ['status'])
@@ -442,6 +464,124 @@ export class ContestEntity {
 
   @Column({ name: 'created_at', type: 'timestamptz', default: () => 'NOW()' })
   createdAt!: Date;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
+  updatedAt!: Date;
+}
+
+export type NotificationCategory = 'social' | 'game' | 'system';
+
+export interface NotificationCategoryPrefs {
+  inApp: boolean;
+  push: boolean;
+}
+
+export interface NotificationPreferences {
+  social: NotificationCategoryPrefs;
+  game: NotificationCategoryPrefs & { yourTurn: boolean };
+  system: NotificationCategoryPrefs;
+}
+
+export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
+  social: { inApp: true, push: true },
+  game: { inApp: true, push: true, yourTurn: false },
+  system: { inApp: true, push: true },
+};
+
+@Entity({ name: 'notifications' })
+@Index('notifications_user_created_idx', ['userId', 'createdAt'])
+@Index('notifications_user_read_idx', ['userId', 'readAt'])
+@Index('notifications_user_dedupe_uidx', ['userId', 'dedupeKey'], {
+  unique: true,
+  where: 'dedupe_key IS NOT NULL',
+})
+export class NotificationEntity {
+  @PrimaryColumn({ type: 'text' })
+  id!: string;
+
+  @Column({ name: 'user_id', type: 'text' })
+  userId!: string;
+
+  @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'user_id' })
+  user?: UserEntity;
+
+  @Column({ type: 'text' })
+  type!: string;
+
+  @Column({ type: 'text' })
+  category!: NotificationCategory;
+
+  @Column({ type: 'text' })
+  title!: string;
+
+  @Column({ type: 'text' })
+  body!: string;
+
+  /** Internal app path only (e.g. `/friends?tab=pending`). */
+  @Column({ type: 'text', nullable: true })
+  href!: string | null;
+
+  @Column({ name: 'actor_user_id', type: 'text', nullable: true })
+  actorUserId!: string | null;
+
+  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" })
+  payload!: Record<string, unknown>;
+
+  @Column({ name: 'dedupe_key', type: 'text', nullable: true })
+  dedupeKey!: string | null;
+
+  @Column({ name: 'read_at', type: 'timestamptz', nullable: true })
+  readAt!: Date | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt!: Date;
+}
+
+@Entity({ name: 'push_subscriptions' })
+@Index('push_subscriptions_user_idx', ['userId'])
+@Index('push_subscriptions_endpoint_uidx', ['endpoint'], { unique: true })
+export class PushSubscriptionEntity {
+  @PrimaryColumn({ type: 'text' })
+  id!: string;
+
+  @Column({ name: 'user_id', type: 'text' })
+  userId!: string;
+
+  @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'user_id' })
+  user?: UserEntity;
+
+  @Column({ type: 'text' })
+  endpoint!: string;
+
+  @Column({ type: 'text' })
+  p256dh!: string;
+
+  @Column({ type: 'text' })
+  auth!: string;
+
+  @Column({ name: 'user_agent', type: 'text', nullable: true })
+  userAgent!: string | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt!: Date;
+
+  @UpdateDateColumn({ name: 'last_seen_at', type: 'timestamptz' })
+  lastSeenAt!: Date;
+}
+
+@Entity({ name: 'notification_preferences' })
+export class NotificationPreferenceEntity {
+  @PrimaryColumn({ name: 'user_id', type: 'text' })
+  userId!: string;
+
+  @ManyToOne(() => UserEntity, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'user_id' })
+  user?: UserEntity;
+
+  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" })
+  prefs!: Partial<NotificationPreferences>;
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt!: Date;
@@ -463,4 +603,8 @@ export const ALL_ENTITIES = [
   SocialStoreEntity,
   SiteConfigEntity,
   ContestEntity,
+  HandCoachReviewEntity,
+  NotificationEntity,
+  PushSubscriptionEntity,
+  NotificationPreferenceEntity,
 ] as const;

@@ -32,3 +32,15 @@ export function formatMoneyAmount(n: unknown): string {
 export function formatMoneyLabel(n: unknown): string {
   return coerceMoney(n).toLocaleString();
 }
+
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+
+/**
+ * Compact balance for narrow chrome (sidebar wallet, app bar pill): 950, 12.3K, 1.2M.
+ * Pair with `formatMoneyLabel` in a title/aria-label so the full value is still available.
+ */
+export function formatCompactAmount(n: unknown): string {
+  const v = coerceMoney(n);
+  if (v < 1000) return v.toLocaleString('en-US');
+  return COMPACT.format(v);
+}

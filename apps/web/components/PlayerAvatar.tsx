@@ -58,6 +58,7 @@ export function PlayerAvatar({
           src={src}
           alt=""
           fill
+          loading="eager"
           sizes={`${Math.max(size, 48)}px`}
           className="object-cover object-center"
           draggable={false}

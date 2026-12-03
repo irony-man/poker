@@ -1,49 +1,52 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { MoneyAmount } from '@/components/CurrencyIcon';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
+import { ChallengeDialog } from '@/features/profile/ChallengeDialog';
+import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
+import { TablesTogether } from '@/features/profile/TablesTogether';
 import { authHref } from '@/lib/authRedirect';
 import {
-  challengeFriend,
-  fetchHandsTogether,
+  cancelFriendChallenge,
+  cancelFriendRequest,
   fetchPublicProfile,
+  removeFriend,
   respondFriendRequest,
   sendFriendRequest,
   type PublicProfile,
 } from '@/lib/api';
-import { cn } from '@/lib/cn';
-import { parsePlayedHand, type PlayedHandLevel } from '@/features/progress/playedHand';
-import { SharedHandRow } from '@/features/progress/SharedHandRow';
+import { publicProfileHref } from '@/lib/publicProfile';
 import { readStoredSession } from '@/lib/session';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
+
+type Gate = { title: string; summary?: string } | null;
 
 function PublicProfilePageInner() {
   const params = useParams<{ username: string }>();
   const router = useRouter();
   const rawParam = typeof params.username === 'string' ? params.username : '';
   const usernameParam = decodeURIComponent(rawParam);
-
   const { authReady, signedIn } = useLobbySession();
   const sessionToken = useSession((s) => s.sessionToken);
-  const userId = useSession((s) => s.userId);
   const token = sessionToken ?? readStoredSession()?.sessionToken ?? null;
-  const viewerId = userId ?? readStoredSession()?.userId ?? null;
-
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [challengeOpen, setChallengeOpen] = useState(false);
+  const [gate, setGate] = useState<Gate>(null);
+  const [copied, setCopied] = useState(false);
 
-  const [sharedHands, setSharedHands] = useState<PlayedHandLevel[]>([]);
-  const [sharedLoading, setSharedLoading] = useState(false);
-  const [sharedError, setSharedError] = useState<string | null>(null);
+  const returnPath = usernameParam ? publicProfileHref(usernameParam) : '/';
 
   const load = useCallback(async () => {
     if (!usernameParam) {
@@ -57,9 +60,7 @@ function PublicProfilePageInner() {
     try {
       const data = await fetchPublicProfile(usernameParam, token);
       setProfile(data);
-      if (data.relationship === 'self') {
-        router.replace('/profile');
-      }
+      if (data.relationship === 'self') router.replace('/profile?tab=tables');
     } catch (err) {
       setProfile(null);
       setError(err instanceof Error ? err.message : 'Could not load profile');
@@ -73,85 +74,111 @@ function PublicProfilePageInner() {
     void load();
   }, [authReady, load]);
 
-  const loadShared = useCallback(async () => {
-    if (!token || !viewerId || !usernameParam || !profile || profile.relationship === 'self') {
-      setSharedHands([]);
-      setSharedError(null);
-      setSharedLoading(false);
-      return;
-    }
-    setSharedLoading(true);
-    setSharedError(null);
-    try {
-      const res = await fetchHandsTogether(usernameParam, token, 50);
-      setSharedHands(res.hands.map((row) => parsePlayedHand(row, viewerId)));
-    } catch (err) {
-      setSharedHands([]);
-      setSharedError(err instanceof Error ? err.message : 'Could not load shared hands');
-    } finally {
-      setSharedLoading(false);
-    }
-  }, [token, viewerId, usernameParam, profile]);
-
-  useEffect(() => {
-    if (!authReady || !signedIn || !profile || profile.relationship === 'self') return;
-    void loadShared();
-  }, [authReady, signedIn, profile, loadShared]);
+  const requireSignIn = (title: string, summary?: string) => {
+    if (signedIn && token) return false;
+    setGate({ title, summary });
+    return true;
+  };
 
   const onAddFriend = async () => {
     if (!token || !profile || busy) return;
+    if (requireSignIn('Sign in to add friend', `Add ${profile.username} and see tables you've shared.`)) return;
     setBusy(true);
     setError(null);
     try {
-      await sendFriendRequest(profile.id, { sessionToken: token });
+      const sent = await sendFriendRequest(profile.id, { sessionToken: token });
       setProfile((prev) =>
-        prev ? { ...prev, relationship: 'outgoing', incomingRequestId: undefined } : prev,
+        prev ? { ...prev, relationship: 'outgoing', outgoingRequestId: sent.request.id } : prev,
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not send request';
-      if (/already friends/i.test(msg)) {
-        setProfile((prev) =>
-          prev ? { ...prev, relationship: 'friends', incomingRequestId: undefined } : prev,
-        );
-      } else if (/already pending/i.test(msg)) {
-        setProfile((prev) =>
-          prev ? { ...prev, relationship: 'outgoing', incomingRequestId: undefined } : prev,
-        );
-      } else {
-        setError(msg);
-      }
+      setError(err instanceof Error ? err.message : 'Could not send request');
     } finally {
       setBusy(false);
     }
   };
 
-  const onAccept = async () => {
+  const onCancelRequest = async () => {
+    if (!token || !profile?.outgoingRequestId || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await cancelFriendRequest(profile.outgoingRequestId, { sessionToken: token });
+      setProfile((prev) => (prev ? { ...prev, relationship: 'none', outgoingRequestId: undefined } : prev));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not cancel request');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onRespond = async (accept: boolean) => {
     if (!token || !profile?.incomingRequestId || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await respondFriendRequest(profile.incomingRequestId, true, { sessionToken: token });
+      await respondFriendRequest(profile.incomingRequestId, accept, { sessionToken: token });
       setProfile((prev) =>
-        prev ? { ...prev, relationship: 'friends', incomingRequestId: undefined } : prev,
+        prev
+          ? {
+              ...prev,
+              relationship: accept ? 'friends' : 'none',
+              incomingRequestId: undefined,
+              friendCount: accept ? prev.friendCount + 1 : prev.friendCount,
+            }
+          : prev,
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not accept request');
+      setError(err instanceof Error ? err.message : 'Could not update request');
     } finally {
       setBusy(false);
     }
   };
 
-  const onChallenge = async () => {
+  const onUnfriend = async () => {
     if (!token || !profile || busy) return;
+    setBusy(true);
+    setMenuOpen(false);
+    setError(null);
+    try {
+      await removeFriend(profile.id, { sessionToken: token });
+      setProfile((prev) =>
+        prev
+          ? { ...prev, relationship: 'none', friendCount: Math.max(0, prev.friendCount - 1) }
+          : prev,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not remove friend');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onCancelChallenge = async () => {
+    if (!token || !profile?.outgoingChallengeId || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const result = await challengeFriend(profile.id, { sessionToken: token });
-      router.push(`/table/${result.tableId}?invite=${encodeURIComponent(result.inviteCode)}`);
+      await cancelFriendChallenge(profile.outgoingChallengeId, { sessionToken: token });
+      setProfile((prev) =>
+        prev ? { ...prev, outgoingChallengeId: undefined, outgoingChallengeTableId: undefined } : prev,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not start challenge');
+      setError(err instanceof Error ? err.message : 'Could not cancel challenge');
+    } finally {
       setBusy(false);
     }
+  };
+
+  const copyLink = async () => {
+    const url = `${window.location.origin}${returnPath}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setError('Could not copy the profile link');
+    }
+    setMenuOpen(false);
   };
 
   const joined = profile
@@ -162,176 +189,308 @@ function PublicProfilePageInner() {
       })
     : null;
 
-  const returnPath = usernameParam ? `/u/${encodeURIComponent(usernameParam)}` : '/';
-
-  const sharedCountLabel = useMemo(() => {
-    const n = sharedHands.length;
-    if (sharedLoading) return null;
-    if (n === 0) return null;
-    return `${n} shared ${n === 1 ? 'hand' : 'hands'}`;
-  }, [sharedHands.length, sharedLoading]);
-
   if (!authReady || (loading && !profile && !error)) {
     return <LoadingScreen label="Loading profile…" />;
   }
-
   if (profile?.relationship === 'self') {
     return <LoadingScreen label="Opening your profile…" />;
   }
 
+  const presence = profile?.playing
+    ? `Online · at ${profile.playing.name}`
+    : profile?.online
+      ? 'Online'
+      : 'Offline';
+
   return (
     <LobbyPageShell signedIn={signedIn} requireAuth={false} error={error}>
       {profile ? (
-        <div className="flex w-full flex-col gap-5 sm:gap-6">
-          <section
-            className={cn(
-              'surface-card overflow-hidden border-sidebar/12 p-0 shadow-[0_14px_36px_rgb(29_4_50_/_0.08)]',
-            )}
-          >
-            <div className="flex flex-col gap-6 p-5 sm:p-7 md:flex-row md:items-start md:gap-8">
-              <div className="flex shrink-0 flex-col items-center md:items-start">
-                <div className="rounded-full bg-white p-1 shadow-[0_0_0_1px_rgb(29_4_50_/_0.08)]">
-                  <PlayerAvatar
-                    avatarId={profile.avatarId}
-                    avatarUrl={profile.avatarUrl}
-                    userId={profile.id}
-                    size={128}
-                    title={profile.username}
-                    className="ring-1 ring-sidebar/10"
-                  />
-                </div>
-              </div>
+        <div className="flex w-full flex-col gap-4">
+          <p className="flex items-center gap-1.5 text-sm text-muted">
+            <button type="button" className="font-semibold text-primary" onClick={() => router.push('/friends')}>
+              Friends
+            </button>
+            <ShellIcon name="chevron-right" size={14} />
+            <span>{profile.username}</span>
+          </p>
 
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate font-display text-3xl font-bold tracking-tight text-sidebar sm:text-[2rem]">
-                  {profile.username}
-                </h2>
-                <p className="mt-2.5 flex flex-wrap items-center gap-x-10 gap-y-1">
-                  <MoneyAmount
-                    amount={profile.chipBalance}
-                    showChips
-                    className="font-display text-xl font-bold tracking-tight text-sidebar sm:text-2xl"
-                  />
-                  <MoneyAmount
-                    amount={profile.whuffieBalance}
-                    showWhuffies
-                    className="font-display text-lg font-semibold tracking-tight text-sidebar/80 sm:text-xl"
-                  />
-                </p>
-                <p className="mt-3 font-prose-muted">
-                  {joined ? (
-                    <>
-                      Joined {joined}
-                      <span className="mx-1.5 text-sidebar/30" aria-hidden>
-                        ·
-                      </span>
-                    </>
-                  ) : null}
-                  {profile.friendCount}{' '}
-                  {profile.friendCount === 1 ? 'friend' : 'friends'}
-                  <span className="mx-1.5 text-sidebar/30" aria-hidden>
-                    ·
-                  </span>
-                  {profile.handsPlayed}{' '}
-                  {profile.handsPlayed === 1 ? 'hand' : 'hands'} played
-                </p>
-
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  {!signedIn ? (
-                    <>
-                      <Button href={authHref('sign-in', returnPath)} className="text-xs">
-                        Sign in to add friend
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        href={authHref('sign-up', returnPath)}
-                        className="text-xs"
-                      >
-                        Create account
-                      </Button>
-                    </>
-                  ) : profile.relationship === 'friends' ? (
-                    <>
-                      <StatusChip tone="positive" className="text-xs">
-                        Friends
-                      </StatusChip>
-                      <Button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void onChallenge()}
-                        className="text-xs"
-                      >
-                        {busy ? 'Starting…' : 'Challenge'}
-                      </Button>
-                    </>
-                  ) : profile.relationship === 'incoming' ? (
-                    <Button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void onAccept()}
-                      className="text-xs"
-                    >
-                      {busy ? 'Accepting…' : 'Accept friend request'}
-                    </Button>
-                  ) : profile.relationship === 'outgoing' ? (
-                    <StatusChip className="text-xs">Request sent</StatusChip>
-                  ) : (
-                    <Button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => void onAddFriend()}
-                      className="text-xs"
-                    >
-                      {busy ? 'Sending…' : 'Add friend'}
-                    </Button>
-                  )}
-                </div>
+          {!signedIn ? (
+            <div className="surface-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-primary">
+                You&apos;re viewing {profile.username}&apos;s public profile. Sign in to add friends, challenge, and see tables you&apos;ve shared.
+              </p>
+              <div className="flex shrink-0 gap-2">
+                <Button href={authHref('sign-up', returnPath)}>Create free account</Button>
+                <Button variant="ghost" href={authHref('sign-in', returnPath)}>
+                  Sign in
+                </Button>
               </div>
+            </div>
+          ) : null}
+
+          <section className="surface-card flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
+            <PlayerAvatar
+              avatarId={profile.avatarId}
+              avatarUrl={profile.avatarUrl}
+              userId={profile.id}
+              size={104}
+              title={profile.username}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="font-display text-3xl font-bold text-primary sm:text-[34px]">{profile.username}</h1>
+                <span
+                  className={`inline-flex items-center gap-1.5 text-sm font-bold ${profile.online || profile.playing ? 'text-positive' : 'text-muted'}`}
+                >
+                  <span className={`h-2 w-2 rounded-full ${profile.online || profile.playing ? 'bg-positive' : 'bg-muted'}`} />
+                  {presence}
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Stat label="Chips" value={<MoneyAmount amount={profile.chipBalance} showChips className="font-display text-xl font-bold" />} />
+                <Stat
+                  label="Whuffies"
+                  value={
+                    <span className="inline-flex items-center gap-1 font-display text-xl font-bold">
+                      <CurrencyIcon size="em" />
+                      {profile.whuffieBalance.toLocaleString('en-US')}
+                    </span>
+                  }
+                />
+                <Stat label="Hands played" value={<span className="font-display text-xl font-bold">{profile.handsPlayed.toLocaleString('en-US')}</span>} />
+                <Stat label="Friends" value={<span className="font-display text-xl font-bold">{profile.friendCount.toLocaleString('en-US')}</span>} />
+              </div>
+              <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted">
+                <ShellIcon name="calendar" size={14} />
+                {joined ? `Joined ${joined}` : 'Joined'} · Play money only · chips and Whuffies
+              </p>
+            </div>
+            <div className="flex flex-wrap items-start gap-2">
+              <FriendActions
+                profile={profile}
+                signedIn={signedIn}
+                busy={busy}
+                menuOpen={menuOpen}
+                copied={copied}
+                onAdd={() => void onAddFriend()}
+                onCancelRequest={() => void onCancelRequest()}
+                onAccept={() => void onRespond(true)}
+                onDecline={() => void onRespond(false)}
+                onUnfriend={() => void onUnfriend()}
+                onCopy={() => void copyLink()}
+                onToggleMenu={() => setMenuOpen((open) => !open)}
+                onChallenge={() => {
+                  if (requireSignIn('Sign in to challenge', `Heads-up with ${profile.username}. Play chips only.`)) return;
+                  setChallengeOpen(true);
+                }}
+                onCancelChallenge={() => void onCancelChallenge()}
+                onSignIn={() => setGate({ title: 'Sign in to add friend' })}
+              />
             </div>
           </section>
 
-          {signedIn ? (
-            <section className="surface-card-lg relative z-0 overflow-hidden border-sidebar/12">
-              <div className="relative z-10 mb-4 flex items-baseline justify-between gap-3">
-                <h3 className="font-heading-section">Hands together</h3>
-                {sharedCountLabel ? (
-                  <span className="text-xs font-medium text-muted">
-                    {sharedCountLabel}
-                  </span>
-                ) : null}
-              </div>
-              {sharedLoading ? (
-                <p className="text-sm text-muted">Loading shared hands…</p>
-              ) : sharedError ? (
-                <StatusChip tone="danger" role="alert" className="text-xs">
-                  {sharedError}
-                </StatusChip>
-              ) : sharedHands.length === 0 ? (
-                <div className="surface-empty">
-                  <p className="text-sm text-muted">No shared hands yet</p>
+          {signedIn && token ? (
+            <TablesTogether
+              mode="together"
+              username={profile.username}
+              sessionToken={token}
+              onChallenge={profile.relationship === 'friends' ? () => setChallengeOpen(true) : undefined}
+            />
+          ) : (
+            <section className="surface-card p-5">
+              <h2 className="font-display text-xl font-bold text-primary">Sign in to see tables together</h2>
+              <p className="mt-2 max-w-xl text-sm text-muted">
+                Tables you&apos;ve shared with {profile.username}, with hands and Analyze, show up here once you&apos;re signed in.
+              </p>
+              <Button className="mt-4" href={authHref('sign-in', returnPath)}>
+                Sign in
+              </Button>
+              {profile.playing && !profile.playing.isPrivate ? (
+                <div className="mt-4 rounded-2xl border border-line bg-raised p-4">
+                  <p className="text-sm font-semibold text-primary">Sign in to sit down</p>
+                  <p className="mt-1 text-sm text-muted">
+                    {profile.username} is at {profile.playing.name}. After you sign in you can open that table.
+                  </p>
+                  <Button className="mt-3" href={authHref('sign-in', `/table/${profile.playing.tableId}`)}>
+                    {profile.playing.name}
+                  </Button>
                 </div>
-              ) : (
-                <ul className="relative z-0 space-y-3">
-                  {sharedHands.map((hand) => (
-                    <SharedHandRow key={hand.id} hand={hand} />
-                  ))}
-                </ul>
-              )}
+              ) : null}
             </section>
-          ) : null}
+          )}
         </div>
       ) : !loading ? (
         <div className="surface-empty-lg">
           <p className="text-sm font-medium text-primary">Player not found</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            No account matches that username.
-          </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">No account matches that username.</p>
           <Button href="/" variant="ghost" className="mt-4 text-xs">
             Back to lobby
           </Button>
         </div>
       ) : null}
+
+      {profile && token ? (
+        <ChallengeDialog
+          open={challengeOpen}
+          username={profile.username}
+          friendUserId={profile.id}
+          sessionToken={token}
+          canSend={profile.relationship === 'friends'}
+          onClose={() => setChallengeOpen(false)}
+          onSent={(result) =>
+            setProfile((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    outgoingChallengeId: result.challengeId,
+                    outgoingChallengeTableId: result.tableId,
+                  }
+                : prev,
+            )
+          }
+        />
+      ) : null}
+      <ProfileSignInGate
+        open={gate != null}
+        title={gate?.title ?? 'Sign in'}
+        summary={gate?.summary}
+        returnTo={returnPath}
+        onClose={() => setGate(null)}
+      />
     </LobbyPageShell>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-xs font-bold uppercase tracking-wide text-caption">{label}</p>
+      <div className="mt-0.5 text-primary">{value}</div>
+    </div>
+  );
+}
+
+function FriendActions({
+  profile,
+  signedIn,
+  busy,
+  menuOpen,
+  copied,
+  onAdd,
+  onCancelRequest,
+  onAccept,
+  onDecline,
+  onUnfriend,
+  onCopy,
+  onToggleMenu,
+  onChallenge,
+  onCancelChallenge,
+  onSignIn,
+}: {
+  profile: PublicProfile;
+  signedIn: boolean;
+  busy: boolean;
+  menuOpen: boolean;
+  copied: boolean;
+  onAdd: () => void;
+  onCancelRequest: () => void;
+  onAccept: () => void;
+  onDecline: () => void;
+  onUnfriend: () => void;
+  onCopy: () => void;
+  onToggleMenu: () => void;
+  onChallenge: () => void;
+  onCancelChallenge: () => void;
+  onSignIn: () => void;
+}) {
+  if (!signedIn) {
+    return (
+      <>
+        <Button type="button" variant="ghost" onClick={onSignIn}>
+          Add friend
+        </Button>
+        <Button type="button" onClick={onChallenge}>
+          <ShellIcon name="swords" size={16} />
+          Challenge
+        </Button>
+      </>
+    );
+  }
+  if (profile.relationship === 'incoming') {
+    return (
+      <>
+        <Button type="button" disabled={busy} onClick={onAccept}>
+          {busy ? 'Saving…' : 'Accept'}
+        </Button>
+        <Button type="button" variant="ghost" disabled={busy} onClick={onDecline}>
+          Decline
+        </Button>
+      </>
+    );
+  }
+  if (profile.relationship === 'outgoing') {
+    return (
+      <>
+        <StatusChip>Request sent</StatusChip>
+        <Button type="button" variant="ghost" disabled={busy || !profile.outgoingRequestId} onClick={onCancelRequest}>
+          Cancel request
+        </Button>
+        <Button type="button" onClick={onChallenge}>
+          <ShellIcon name="swords" size={16} />
+          Challenge
+        </Button>
+      </>
+    );
+  }
+  if (profile.relationship === 'friends') {
+    return (
+      <>
+        <div className="relative">
+          <Button type="button" variant="ghost" onClick={onToggleMenu}>
+            <ShellIcon name="check" size={16} />
+            Friends
+            <ShellIcon name="chevron-down" size={14} />
+          </Button>
+          {menuOpen ? (
+            <div className="absolute right-0 z-20 mt-1 min-w-48 rounded-2xl border border-line-strong bg-panel p-1.5 shadow-elev-md">
+              <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold" onClick={onCopy}>
+                {copied ? 'Link copied' : 'Copy profile link'}
+              </button>
+              <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold text-danger" onClick={onUnfriend}>
+                Unfriend
+              </button>
+            </div>
+          ) : null}
+        </div>
+        {profile.outgoingChallengeId ? (
+          <>
+            <StatusChip>Challenge sent</StatusChip>
+            <Button type="button" variant="ghost" disabled={busy} onClick={onCancelChallenge}>
+              Cancel
+            </Button>
+            {profile.outgoingChallengeTableId ? (
+              <Button href={`/table/${profile.outgoingChallengeTableId}`}>Open table</Button>
+            ) : null}
+          </>
+        ) : (
+          <Button type="button" onClick={onChallenge}>
+            <ShellIcon name="swords" size={16} />
+            Challenge
+          </Button>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <Button type="button" disabled={busy} onClick={onAdd}>
+        {busy ? 'Sending…' : 'Add friend'}
+      </Button>
+      <Button type="button" onClick={onChallenge}>
+        <ShellIcon name="swords" size={16} />
+        Challenge
+      </Button>
+    </>
   );
 }
 

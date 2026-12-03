@@ -158,7 +158,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'easy',
     name: 'Easy',
     labelId: 'level',
-    description: 'Soft callers and passive tables',
+    description: 'They call light and fold the rest. The ATM is open.',
     isDefault: false,
     defaultPersonality: 'caller',
     names: [
@@ -190,7 +190,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'medium',
     name: 'Medium',
     labelId: 'level',
-    description: 'Balanced mix of styles',
+    description: "A bit of everything. Don't get cute. Don't get bored.",
     isDefault: true,
     defaultPersonality: null,
     names: MEDIUM_NAMES,
@@ -200,7 +200,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'hard',
     name: 'Hard',
     labelId: 'level',
-    description: 'Tough regs — pressure and thin value',
+    description: 'Thin value, barrels, and no free cards. They came to take it.',
     isDefault: false,
     defaultPersonality: 'aggro',
     names: [
@@ -232,7 +232,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'tight-table',
     name: 'Tight Table',
     labelId: 'groups',
-    description: 'Nits and ABC regs — wait for the nuts',
+    description: 'Fold city. Nobody puts a chip in without the nuts.',
     isDefault: false,
     defaultPersonality: 'nit',
     names: [
@@ -260,7 +260,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'aggression-alley',
     name: 'Aggression Alley',
     labelId: 'groups',
-    description: 'Raises and barrels — apply pressure',
+    description: 'Three-bet, barrel, repeat. Your check is their cue.',
     isDefault: false,
     defaultPersonality: 'aggro',
     names: [
@@ -288,7 +288,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'splash-zone',
     name: 'Splash Zone',
     labelId: 'groups',
-    description: 'Loose and splashy — lots of action',
+    description: 'Limps, calls, and a couple of maniacs. Bring a towel.',
     isDefault: false,
     defaultPersonality: 'loose',
     names: [
@@ -316,7 +316,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'chaos-crew',
     name: 'Chaos Crew',
     labelId: 'groups',
-    description: 'Maniacs and tilters — buckle up',
+    description: 'Shoves, tilts, and no fold button. Strap in.',
     isDefault: false,
     defaultPersonality: 'maniac',
     names: [
@@ -344,7 +344,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'station-crushers',
     name: 'Station Crushers',
     labelId: 'groups',
-    description: 'Value-heavy roster tuned for loose callers — learns your lines',
+    description: "They've got your number, and they're betting it for value.",
     isDefault: false,
     defaultPersonality: 'exploiter',
     names: [
@@ -372,7 +372,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'human-mimics',
     name: 'Human Mimics',
     labelId: 'groups',
-    description: 'Humanoid lines — tricky and adaptive',
+    description: "Talks, traps, and plays like there's a pulse in there.",
     isDefault: false,
     defaultPersonality: 'humanoid',
     names: [
@@ -400,7 +400,7 @@ export const DEFAULT_BOT_GROUP_DEFS: readonly DefaultBotGroupDef[] = [
     id: 'mixed-field',
     name: 'Mixed Field',
     labelId: 'groups',
-    description: 'Classic mixed roster',
+    description: 'A nit, a maniac, and everyone in between. Good luck.',
     isDefault: false,
     defaultPersonality: null,
     names: [

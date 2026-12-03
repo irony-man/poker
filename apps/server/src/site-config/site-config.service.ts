@@ -12,10 +12,12 @@ import type {
   BotSeatingConfig,
   CopyTheme,
   HomeFeaturesByTheme,
+  GameCatalogConfig,
   HomeLandingFeature,
   LegalDocs,
   LobbyNavConfig,
   LobbyNavId,
+  MobileTabBarConfig,
   PagesByTheme,
   PagesCopy,
   PublicTableTimingsMs,
@@ -189,6 +191,22 @@ export class SiteConfigService implements OnModuleInit {
 
   setLobbyNav(next: LobbyNavConfig): Promise<LobbyNavConfig> {
     return this.store.setLobbyNav(next);
+  }
+
+  getMobileTabBar(): MobileTabBarConfig {
+    return this.store.getMobileTabBar();
+  }
+
+  setMobileTabBar(next: MobileTabBarConfig): Promise<MobileTabBarConfig> {
+    return this.store.setMobileTabBar(next);
+  }
+
+  getGameCatalog(): GameCatalogConfig {
+    return this.store.getGameCatalog();
+  }
+
+  setGameCatalog(next: GameCatalogConfig): Promise<GameCatalogConfig> {
+    return this.store.setGameCatalog(next);
   }
 
   getUiLooks(): UiLooksConfig {

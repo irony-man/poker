@@ -16,6 +16,8 @@ import { LudoRoomsService } from '../ludo/ludo.service.js';
 import { MemoryRoomsService } from '../memory/memory.service.js';
 import { SnakesRoomsService } from '../snakes/snakes.service.js';
 import { CourtpieceRoomsService } from '../courtpiece/courtpiece.service.js';
+import { GadhaGatewayHandler } from '../gadha/gadha.gateway-handler.js';
+import { TeenpattiGatewayHandler } from '../teenpatti/teenpatti.gateway-handler.js';
 import { MatchmakingService } from '../matchmaking/matchmaking.service.js';
 import { PresenceService } from '../presence/presence.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
@@ -32,6 +34,7 @@ type SocketState = {
   snakesId: string | null;
   memoryId: string | null;
   courtpieceId: string | null;
+  gadhaId: string | null;
   /** In-flight ticket check; later messages wait on it so they see `userId`. */
   authPending: Promise<unknown> | null;
   send: (msg: unknown) => void;
@@ -108,6 +111,8 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly snakes: SnakesRoomsService,
     private readonly memory: MemoryRoomsService,
     private readonly courtpiece: CourtpieceRoomsService,
+    private readonly gadha: GadhaGatewayHandler,
+    private readonly teenpatti: TeenpattiGatewayHandler,
     private readonly contests: ContestsService,
     private readonly friends: FriendsService,
     private readonly presence: PresenceService,
@@ -131,6 +136,7 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
       snakesId: null,
       memoryId: null,
       courtpieceId: null,
+      gadhaId: null,
       authPending: null,
       send,
     });
@@ -184,6 +190,10 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
         board.scheduleDisconnect(userId);
       }
     }
+    if (userId) {
+      this.gadha.onSocketClosed(userId, st.gadhaId, send);
+      this.teenpatti.disconnect(userId);
+    }
     if (userId && contestId) {
       this.contests.detachWatcher(contestId, userId);
     } else if (userId) {
@@ -208,6 +218,46 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
       data = JSON.parse(String(raw));
     } catch {
       send({ type: 'error', message: 'Invalid JSON', code: 'bad_json' });
+      return;
+    }
+
+    const earlyType = messageTypeOf(data);
+    if (earlyType.includes('gadha') || earlyType.includes('teenpatti')) {
+      if (st.authPending) await st.authPending;
+      if (!st.userId || !st.name) {
+        send({ type: 'error', message: 'Authenticate first', code: 'auth' });
+        return;
+      }
+      this.presence.touch(st.userId);
+      if (earlyType === 'join_gadha' || earlyType === 'join_teenpatti') {
+        this.leaveOtherTables(st, earlyType === 'join_gadha' ? 'gadha' : 'teenpatti');
+      }
+      if (earlyType.includes('gadha')) {
+        const session = { gadhaId: st.gadhaId };
+        const authUser = this.auth.getUser(st.userId);
+        this.gadha.handle({
+          userId: st.userId,
+          name: st.name,
+          avatarId: authUser?.avatarId,
+          avatarUrl: authUser?.avatarUrl ?? null,
+          send,
+          msg: data as {
+            type: string;
+            gadhaId?: string;
+            spectate?: boolean;
+            seat?: number;
+            ready?: boolean;
+            card?: string;
+            seq?: number;
+            text?: string;
+            paused?: boolean;
+          },
+          session,
+        });
+        st.gadhaId = session.gadhaId;
+        return;
+      }
+      this.teenpatti.handle(st.userId, st.name, data, send);
       return;
     }
 
@@ -683,6 +733,11 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
         if (!result.ok) send({ type: 'error', message: result.error ?? 'Start failed' });
         break;
       }
+      case 'cancel_start': {
+        const result = r.cancelStart(userId);
+        if (!result.ok) send({ type: 'error', message: result.error ?? 'Cancel failed' });
+        break;
+      }
       case 'set_table_seats': {
         const result = r.resizeSeats(userId, msg.maxSeats);
         if (!result.ok) send({ type: 'error', message: result.error ?? 'Seat change failed' });
@@ -726,6 +781,7 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
           namePool,
           styles,
           msg.botGroupId ?? null,
+          msg.difficulty ?? null,
         );
         if (!result.ok) send({ type: 'error', message: result.error ?? 'Add bot failed' });
         break;
@@ -987,4 +1043,46 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
+  /** Leave Hold'em and the other board games before sitting at Gadha or Teen Patti. */
+  private leaveOtherTables(st: SocketState, keep: 'gadha' | 'teenpatti'): void {
+    const userId = st.userId;
+    if (!userId) return;
+    if (st.tableId) {
+      this.rooms.get(st.tableId)?.leave(userId);
+      st.tableId = null;
+    }
+    if (st.ludoId) {
+      this.ludo.get(st.ludoId)?.leave(userId);
+      st.ludoId = null;
+    }
+    if (st.snakesId) {
+      this.snakes.get(st.snakesId)?.leave(userId);
+      st.snakesId = null;
+    }
+    if (st.memoryId) {
+      this.memory.get(st.memoryId)?.leave(userId);
+      st.memoryId = null;
+    }
+    if (st.courtpieceId) {
+      this.courtpiece.get(st.courtpieceId)?.leave(userId);
+      st.courtpieceId = null;
+    }
+    if (keep !== 'gadha' && st.gadhaId) {
+      this.gadha.handle({
+        userId,
+        name: st.name ?? '',
+        send: st.send,
+        msg: { type: 'leave_gadha', gadhaId: st.gadhaId },
+        session: { gadhaId: st.gadhaId },
+      });
+      st.gadhaId = null;
+    }
+    if (keep !== 'teenpatti') this.teenpatti.disconnect(userId);
+  }
+}
+
+function messageTypeOf(data: unknown): string {
+  if (typeof data !== 'object' || data === null || !('type' in data)) return '';
+  const type = (data as { type?: unknown }).type;
+  return typeof type === 'string' ? type : '';
 }

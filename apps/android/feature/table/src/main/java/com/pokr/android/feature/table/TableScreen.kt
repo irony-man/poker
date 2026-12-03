@@ -2,6 +2,8 @@ package com.pokr.android.feature.table
 
 import com.pokr.android.feature.table.PublicTableMapper.toTableUi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,6 +69,7 @@ fun TableScreen(
 ) {
     UnlockSensorOrientation()
     val landscape = rememberIsLandscapePhone()
+    val isPhone = LocalConfiguration.current.smallestScreenWidthDp < 600
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var chatInput by remember { mutableStateOf("") }
@@ -233,6 +237,35 @@ fun TableScreen(
                 }
             } else {
                 state.table?.let { liveTable ->
+                    if (liveTable.street == "waiting") {
+                        HoldemWaitingRoom(
+                            table = liveTable,
+                            userId = state.userId,
+                            spectating = state.spectating,
+                            inviteCode = inviteCode,
+                            tableId = tableIdForShare,
+                            webBaseUrl = webBaseUrl,
+                            tableColorId = state.tableColorId,
+                            botGroups = state.botGroups,
+                            botGroupId = state.botGroupId,
+                            landscape = landscape,
+                            onSit = { seat ->
+                                viewModel.dispatch(
+                                    TableContract.Intent.Sit(seat, liveTable.config.buyIn),
+                                )
+                            },
+                            onStart = { viewModel.dispatch(TableContract.Intent.StartHand) },
+                            onAddBots = { viewModel.dispatch(TableContract.Intent.AddBots(it)) },
+                            onSelectBotGroup = { viewModel.dispatch(TableContract.Intent.SelectBotGroup(it)) },
+                            onRemoveBots = { viewModel.dispatch(TableContract.Intent.RemoveAllBots) },
+                            onSitToPlay = { viewModel.dispatch(TableContract.Intent.EnableSitToPlay) },
+                            onOpenChat = { viewModel.dispatch(TableContract.Intent.ToggleChat) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                        )
+                        return@let
+                    }
                     val tableUi = liveTable.toTableUi().copy(
                         actionLabelBySeat = state.seatAction
                             ?.let { mapOf(it.seat to it.label) }
@@ -304,23 +337,50 @@ fun TableScreen(
         }
 
         if (state.chatOpen) {
-            ChatDrawer(
-                messages = state.chat,
-                input = chatInput,
-                onInputChange = { chatInput = it },
-                onSend = {
-                    if (chatInput.isNotBlank()) {
-                        viewModel.dispatch(TableContract.Intent.SendChat(chatInput.trim()))
-                        chatInput = ""
-                    }
-                },
-                onEmoji = { viewModel.dispatch(TableContract.Intent.SendEmoji(it)) },
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(280.dp)
-                    .padding(8.dp),
-            )
+            val waitingOnPhone = state.table?.street == "waiting" && isPhone
+            val onSendChat = {
+                if (chatInput.isNotBlank()) {
+                    viewModel.dispatch(TableContract.Intent.SendChat(chatInput.trim()))
+                    chatInput = ""
+                }
+            }
+            if (waitingOnPhone) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(PokrColors.Ink.copy(alpha = 0.45f))
+                        .clickable { viewModel.dispatch(TableContract.Intent.ToggleChat) },
+                )
+                ChatDrawer(
+                    messages = state.chat,
+                    input = chatInput,
+                    onInputChange = { chatInput = it },
+                    onSend = onSendChat,
+                    onEmoji = { viewModel.dispatch(TableContract.Intent.SendEmoji(it)) },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.58f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                )
+            } else {
+                ChatDrawer(
+                    messages = state.chat,
+                    input = chatInput,
+                    onInputChange = { chatInput = it },
+                    onSend = onSendChat,
+                    onEmoji = { viewModel.dispatch(TableContract.Intent.SendEmoji(it)) },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(280.dp)
+                        .padding(8.dp),
+                )
+            }
         }
 
         val mySeatForTopUp = state.table?.players?.find { it.userId == state.userId }

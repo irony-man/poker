@@ -17,8 +17,10 @@ export function walletTrailQueryString(q: WalletTrailQuery): string {
 export async function fetchWalletTrail(
   sessionToken: string,
   q: WalletTrailQuery,
+  opts: { silent?: boolean } = {},
 ): Promise<WalletTrailPage> {
   return authedFetch(`/api/me/wallet/trail?${walletTrailQueryString(q)}`, {
     sessionToken,
+    silent: opts.silent,
   }) as Promise<WalletTrailPage>;
 }

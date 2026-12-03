@@ -4,8 +4,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -69,88 +71,105 @@ data class PokrPalette(
     val bgChrome: Color = sidebar,
 ) {
     companion object {
+        /** Shared aubergine chrome. The same in Classic, Arcade, and Glass. */
+        val Chrome = Color(0xFF1E0536)
+        val ChromeTop = Color(0xFF22063D)
+        val ChromeBottom = Color(0xFF170329)
+        val Gold = Color(0xFFE8C15A)
+        val GoldLight = Color(0xFFF3D98F)
+        val GoldDim = Color(0xFF8A6510)
+        val Ink = Color(0xFF1E0536)
+
+        private val felt = arrayOf(
+            Color(0xFF1D0432),
+            Color(0xFF120220),
+            Color(0xFF341252),
+            Color(0xFF0A0414),
+            Color(0xFF120220),
+            Color(0xFFA88CA2),
+        )
+
         val Classic = PokrPalette(
             ink = Color(0xFF0E0618),
-            inkPanel = Color(0xFF1D0432),
+            inkPanel = Color(0xFF1E0536),
             inkRaised = Color(0xFF2E1048),
             inkOverlay = Color(0xFF08030E),
-            inkStrong = Color(0xFF1D0432),
-            inkStrongMuted = Color(0xFF44304A),
-            mushroom = Color(0xFFE6D9D7),
-            sidebar = Color(0xFF1D0432),
-            lobbyPanel = Color(0xFFFFFFFF),
-            lobbyCard = Color(0xFFEDE4E2),
-            feltGreen = Color(0xFF1D0432),
-            feltGreenDark = Color(0xFF120220),
-            feltMid = Color(0xFF341252),
-            feltEdge = Color(0xFF0A0414),
-            feltRim = Color(0xFF120220),
-            feltRimEdge = Color(0xFFA88CA2),
-            cream = Color(0xFFF2EAE8),
-            creamMuted = Color(0xFFCEBECC),
-            stackRed = Color(0xFF1D0432),
-            onChrome = Color(0xFFE6D9D7),
-            bgPage = Color(0xFFE6D9D7),
-            textPrimary = Color(0xFF1D0432),
-            textMuted = Color(0xFF44304A),
-            bgChrome = Color(0xFF1D0432),
+            inkStrong = Ink,
+            inkStrongMuted = Color(0xFF4E3D5A),
+            mushroom = Color(0xFFE8DAD8),
+            sidebar = Chrome,
+            lobbyPanel = Color(0xFFFBF7F4),
+            lobbyCard = Color(0xFFF2E9E7),
+            feltGreen = felt[0],
+            feltGreenDark = felt[1],
+            feltMid = felt[2],
+            feltEdge = felt[3],
+            feltRim = felt[4],
+            feltRimEdge = felt[5],
+            cream = Color(0xFFF6F0E8),
+            creamMuted = Color(0xFFD6CCE8),
+            stackRed = Chrome,
+            onChrome = Color.White,
+            bgPage = Color(0xFFE8DAD8),
+            textPrimary = Ink,
+            textMuted = Color(0xFF4E3D5A),
+            bgChrome = Chrome,
         )
 
-        /** Matches web `html[data-ui-theme='v2']` token remap. */
+        /** Sunflower ground. Chrome stays aubergine. */
         val Arcade = PokrPalette(
-            ink = Color(0xFF1A0A2E),
-            inkPanel = Color(0xFF4C1D95),
-            inkRaised = Color(0xFF6D28D9),
-            inkOverlay = Color(0xFF120620),
-            inkStrong = Color(0xFF1A1028),
-            inkStrongMuted = Color(0xFF483060),
-            mushroom = Color(0xFFFDE93D),
-            sidebar = Color(0xFF5B21B6),
-            lobbyPanel = Color(0xFFFFFFFF),
+            ink = Color(0xFF0E0618),
+            inkPanel = Color(0xFF1E0536),
+            inkRaised = Color(0xFF2E1048),
+            inkOverlay = Color(0xFF08030E),
+            inkStrong = Ink,
+            inkStrongMuted = Color(0xFF3D2A45),
+            mushroom = Color(0xFFFFD23F),
+            sidebar = Chrome,
+            lobbyPanel = Color.White,
             lobbyCard = Color(0xFFFFF59D),
-            feltGreen = Color(0xFF4C1D95),
-            feltGreenDark = Color(0xFF2E1065),
-            feltMid = Color(0xFF6D28D9),
-            feltEdge = Color(0xFF1A0A2E),
-            feltRim = Color(0xFF1A0A2E),
-            feltRimEdge = Color(0xFF000000),
-            cream = Color(0xFFFFFFFF),
-            creamMuted = Color(0xFFD6C4E8),
-            stackRed = Color(0xFF5B21B6),
-            onChrome = Color(0xFFFFFFFF),
-            bgPage = Color(0xFFFDE93D),
-            textPrimary = Color(0xFF1A1028),
-            textMuted = Color(0xFF483060),
-            bgChrome = Color(0xFF5B21B6),
+            feltGreen = felt[0],
+            feltGreenDark = felt[1],
+            feltMid = felt[2],
+            feltEdge = felt[3],
+            feltRim = felt[4],
+            feltRimEdge = felt[5],
+            cream = Color.White,
+            creamMuted = Color(0xFF3D2A45),
+            stackRed = Chrome,
+            onChrome = Color.White,
+            bgPage = Color(0xFFFFD23F),
+            textPrimary = Ink,
+            textMuted = Color(0xFF3D2A45),
+            bgChrome = Chrome,
         )
 
-        /** Matches web `html[data-ui-theme='v3']` dusk-aurora token remap. */
+        /** Dusk ground and light frost cards. Chrome stays aubergine. */
         val Glass = PokrPalette(
             ink = Color(0xFF0A0616),
             inkPanel = Color(0xFF1C1238),
-            inkRaised = Color(0xFF342460),
+            inkRaised = Color(0xFF3A1E5A),
             inkOverlay = Color(0xFF060410),
-            inkStrong = Color(0xFF160C28),
-            /* Light muted for dusk page ground; frost panels re-bind darker ink. */
-            inkStrongMuted = Color(0xFFD6CCE8),
-            mushroom = Color(0xFF2A1848),
-            sidebar = Color(0xFF6040A8),
-            lobbyPanel = Color(0xFFFFFFFF),
-            lobbyCard = Color(0xFFF4F0FA),
-            feltGreen = Color(0xFF1C1238),
-            feltGreenDark = Color(0xFF120C20),
-            feltMid = Color(0xFF342460),
-            feltEdge = Color(0xFF060410),
-            feltRim = Color(0xFF120C20),
-            feltRimEdge = Color(0xFFC4B8D6),
-            cream = Color(0xFFFFFFFF),
+            inkStrong = Ink,
+            inkStrongMuted = Color(0xFF4E3D5A),
+            mushroom = Color(0xFF2B0B4A),
+            sidebar = Chrome,
+            lobbyPanel = Color(0xFFF4F0FA),
+            lobbyCard = Color(0xFFE7DDF5),
+            feltGreen = felt[0],
+            feltGreenDark = felt[1],
+            feltMid = felt[2],
+            feltEdge = felt[3],
+            feltRim = felt[4],
+            feltRimEdge = felt[5],
+            cream = Color.White,
             creamMuted = Color(0xFFD6CCE8),
-            stackRed = Color(0xFF6040A8),
-            onChrome = Color(0xFFFFFFFF),
-            bgPage = Color(0xFF2A1848),
-            textPrimary = Color(0xFFFFFFFF),
+            stackRed = Chrome,
+            onChrome = Color.White,
+            bgPage = Color(0xFF2B0B4A),
+            textPrimary = Color.White,
             textMuted = Color(0xFFD6CCE8),
-            bgChrome = Color(0xFF6040A8),
+            bgChrome = Chrome,
         )
     }
 }
@@ -198,16 +217,21 @@ object PokrColors {
     val FeltRim get() = active.feltRim
     val FeltRimEdge get() = active.feltRimEdge
 
-    val Brass = Color(0xFFD6BA80)
-    val BrassLight = Color(0xFFECDAB0)
-    val BrassDim = Color(0xFF765C30)
+    val Brass = PokrPalette.Gold
+    val BrassLight = PokrPalette.GoldLight
+    val BrassDim = PokrPalette.GoldDim
+    val Notify = Color(0xFFD93A3A)
+    val BrandSoft = Color(0xFFEFE6F6)
+    val AccentInk = PokrPalette.Ink
+    val Line = Color(0xFFE2D3D0)
+    val LineStrong = Color(0xFF8F7D8A)
 
     val Cream get() = active.cream
     val CreamMuted get() = active.creamMuted
     val OnChrome get() = active.onChrome
 
-    val Danger = Color(0xFFC0392B)
-    val Positive = Color(0xFF48A87A)
+    val Danger = Color(0xFFB8262B)
+    val Positive = Color(0xFF2FA36B)
     val Patina = Color(0xFFBAA2C6)
     val PatinaDim = Color(0xFF583E70)
 
@@ -259,8 +283,7 @@ enum class PokrChrome {
 }
 
 /**
- * Type roles. Body is Inter (OFL). Display is Clash Display (Fontshare FFL).
- * RF Tone is not bundled (no redistributable license).
+ * Type roles. Body is Inter. Display is Outfit (variable, OFL).
  */
 object PokrFonts {
     val Body: FontFamily = FontFamily(
@@ -269,18 +292,28 @@ object PokrFonts {
         Font(R.font.inter_bold, FontWeight.Bold),
     )
     val Display: FontFamily = FontFamily(
-        Font(R.font.clash_display_regular, FontWeight.Normal),
-        Font(R.font.clash_display_semibold, FontWeight.SemiBold),
-        Font(R.font.clash_display_bold, FontWeight.Bold),
+        outfit(FontWeight.Normal, 400),
+        outfit(FontWeight.Medium, 500),
+        outfit(FontWeight.SemiBold, 600),
+        outfit(FontWeight.Bold, 700),
+        outfit(FontWeight.ExtraBold, 800),
     )
     val Serif: FontFamily = Body
+
+    @OptIn(ExperimentalTextApi::class)
+    private fun outfit(weight: FontWeight, axis: Int) = Font(
+        R.font.outfit,
+        weight,
+        variationSettings = FontVariation.Settings(FontVariation.weight(axis)),
+    )
 }
 
-/** Corner radii, matching `--radius-*` on web. */
+/** Corner radii. Buttons use [Button] (10dp). */
 object PokrRadius {
-    val Xs = 4.dp
-    val Sm = 6.dp
-    val Md = 10.dp
-    val Lg = 14.dp
-    val Xl = 20.dp
+    val Xs = 8.dp
+    val Sm = 12.dp
+    val Md = 16.dp
+    val Lg = 20.dp
+    val Xl = 28.dp
+    val Button = 10.dp
 }

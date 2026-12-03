@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LOBBY_NAV,
+  DEFAULT_MOBILE_TAB_BAR,
+  gameIdForPath,
+  isGameVisible,
   isHrefHiddenByLobbyNav,
   isLobbyNavVisible,
   lobbyNavIdForPath,
+  normalizeGameCatalog,
   normalizeLobbyNavConfig,
+  normalizeMobileTabBarConfig,
 } from '@poker/protocol';
 
 describe('normalizeLobbyNavConfig', () => {
@@ -30,6 +35,9 @@ describe('normalizeLobbyNavConfig', () => {
       'public',
       'contests',
       'friends',
+      'games',
+      'analysis',
+      'learn',
     ]);
     expect(out[0]).toEqual({ id: 'solo', visible: false });
     expect(out[1]).toEqual({ id: 'chat', visible: true });
@@ -39,6 +47,24 @@ describe('normalizeLobbyNavConfig', () => {
     const out = normalizeLobbyNavConfig([{ id: 'chat' }, { id: 'host' }]);
     expect(isLobbyNavVisible(out, 'chat')).toBe(false);
     expect(isLobbyNavVisible(out, 'host')).toBe(true);
+  });
+});
+
+describe('normalizeMobileTabBarConfig', () => {
+  it('falls back to the default bar for missing or invalid input', () => {
+    expect(normalizeMobileTabBarConfig(undefined)).toEqual(DEFAULT_MOBILE_TAB_BAR);
+    expect(normalizeMobileTabBarConfig('games')).toEqual(DEFAULT_MOBILE_TAB_BAR);
+    expect(DEFAULT_MOBILE_TAB_BAR).toEqual(['games', 'contests', 'friends']);
+  });
+
+  it('keeps the given order, drops unknown ids and duplicates, and caps at 3', () => {
+    expect(
+      normalizeMobileTabBarConfig(['learn', 'nope', 'play', 'learn', 'chat', 'friends']),
+    ).toEqual(['learn', 'play', 'chat']);
+  });
+
+  it('honours a saved empty bar', () => {
+    expect(normalizeMobileTabBarConfig([])).toEqual([]);
   });
 });
 
@@ -58,6 +84,22 @@ describe('lobbyNavIdForPath', () => {
     expect(lobbyNavIdForPath('/chat')).toBe('chat');
     expect(lobbyNavIdForPath('/solo')).toBe('solo');
     expect(lobbyNavIdForPath('/offline')).toBe('solo');
+    expect(lobbyNavIdForPath('/analysis')).toBe('analysis');
+    expect(lobbyNavIdForPath('/analysis/table-1')).toBe('analysis');
+    expect(lobbyNavIdForPath('/games')).toBe('games');
+    expect(lobbyNavIdForPath('/learn/rankings')).toBe('learn');
+    expect(lobbyNavIdForPath('/ludo')).toBeNull();
+  });
+
+  it('maps game routes without treating the Games page as a game', () => {
+    expect(gameIdForPath('/games')).toBeNull();
+    expect(gameIdForPath('/ludo/table')).toBe('ludo');
+    expect(gameIdForPath('/snakes')).toBe('snakes-ladders');
+    expect(gameIdForPath('/courtpiece/old')).toBe('court-piece');
+    expect(gameIdForPath('/teen-patti')).toBe('teen-patti');
+    const hidden = normalizeGameCatalog([{ id: 'ludo', visible: false }]);
+    expect(isGameVisible(hidden, 'ludo')).toBe(false);
+    expect(isGameVisible(hidden, 'memory-match')).toBe(true);
   });
 
   it('ignores unrelated routes', () => {

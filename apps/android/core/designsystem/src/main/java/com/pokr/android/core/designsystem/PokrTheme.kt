@@ -11,8 +11,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Material bridge for Compose. Primary is brand purple (sidebar), not brass —
- * brass stays a rare accent for money / live state.
+ * Material bridge for Compose. Chrome is the shared aubergine.
+ * Gold is the primary action on Classic and Glass. Arcade actions are aubergine.
  */
 @Composable
 fun PokrTheme(
@@ -71,8 +71,8 @@ fun PokrTheme(
             labelSmall = TextStyle(
                 fontFamily = PokrFonts.Display,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                letterSpacing = 1.6.sp,
+                fontSize = 12.sp,
+                letterSpacing = 0.8.sp,
             ),
         )
     }

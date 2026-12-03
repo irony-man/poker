@@ -1,4 +1,13 @@
-import type { CreateCourtpieceBody, CourtpieceRulesVariant } from '@poker/protocol';
+import type {
+  CourtpieceAddBotBody,
+  CourtpieceMatchListItem,
+  CourtpieceMatchRecord,
+  CourtpiecePublicTablesResponse,
+  CourtpieceRulesPatch,
+  CourtpieceRulesVariant,
+  CourtpieceStats,
+  CreateCourtpieceBody,
+} from '@poker/protocol';
 import { apiBase, apiFetch, parseError, sessionHeaders, type AuthOptions, authedFetch } from './client';
 
 export interface CreateCourtpieceResult {
@@ -44,11 +53,22 @@ function pickString(raw: Record<string, unknown>, key: string, fallback = ''): s
 function pickVariant(raw: Record<string, unknown>): CourtpieceRulesVariant {
   const nested = asRecord(raw.courtpiece);
   const value = nested?.rulesVariant ?? raw.rulesVariant;
-  if (value === 'classic_full' || value === 'hokm') return value;
+  if (
+    value === 'classic_full' ||
+    value === 'hokm' ||
+    value === 'single_sir' ||
+    value === 'double_sir'
+  ) {
+    return value;
+  }
   return 'classic';
 }
 
-export async function createCourtpiece(input: CreateCourtpieceBody, sessionToken: string) {
+/** `visibility` has a server default, so callers may leave it out. */
+export async function createCourtpiece(
+  input: Omit<CreateCourtpieceBody, 'visibility'> & Partial<Pick<CreateCourtpieceBody, 'visibility'>>,
+  sessionToken: string,
+) {
   const res = await apiFetch(`${apiBase()}/api/courtpiece`, {
     method: 'POST',
     headers: sessionHeaders(sessionToken),
@@ -100,4 +120,54 @@ export async function fetchCourtpieceChat(courtpieceId: string, options?: AuthOp
   );
   if (!res.ok) throw new Error(await parseError(res, 'Failed to load chat'));
   return res.json() as Promise<{ messages: CourtpieceChatLine[] }>;
+}
+
+/* —— Redesign: public tables, stats, history, host tools —— */
+
+export async function fetchPublicCourtpieceTables(variant?: CourtpieceRulesVariant) {
+  const q = variant ? `?variant=${encodeURIComponent(variant)}` : '';
+  const res = await apiFetch(`${apiBase()}/api/courtpiece/public${q}`, { silent: true });
+  if (!res.ok) throw new Error(await parseError(res, 'Failed to load public tables'));
+  return (await res.json()) as CourtpiecePublicTablesResponse;
+}
+
+export function fetchCourtpieceStats(sessionToken: string) {
+  return authedFetch('/api/courtpiece/stats/me', { sessionToken, silent: true }) as Promise<CourtpieceStats>;
+}
+
+export function fetchCourtpieceHistory(sessionToken: string, limit = 30) {
+  return authedFetch(`/api/courtpiece/history?limit=${limit}`, { sessionToken, silent: true }) as Promise<{
+    matches: CourtpieceMatchListItem[];
+  }>;
+}
+
+export function fetchCourtpieceMatch(sessionToken: string, matchId: string) {
+  return authedFetch(`/api/courtpiece/history/${encodeURIComponent(matchId)}`, {
+    sessionToken,
+    silent: true,
+  }) as Promise<{ match: CourtpieceMatchRecord }>;
+}
+
+export function updateCourtpieceRules(sessionToken: string, courtpieceId: string, patch: CourtpieceRulesPatch) {
+  return authedFetch(`/api/courtpiece/${encodeURIComponent(courtpieceId)}/rules`, {
+    sessionToken,
+    method: 'PATCH',
+    body: patch,
+  }) as Promise<{ ok: true }>;
+}
+
+export function swapCourtpiecePartners(sessionToken: string, courtpieceId: string) {
+  return authedFetch(`/api/courtpiece/${encodeURIComponent(courtpieceId)}/swap-partners`, {
+    sessionToken,
+    method: 'POST',
+    body: {},
+  }) as Promise<{ ok: true }>;
+}
+
+export function addCourtpieceBot(sessionToken: string, courtpieceId: string, body: CourtpieceAddBotBody) {
+  return authedFetch(`/api/courtpiece/${encodeURIComponent(courtpieceId)}/bots`, {
+    sessionToken,
+    method: 'POST',
+    body,
+  }) as Promise<{ ok: true; added: number }>;
 }

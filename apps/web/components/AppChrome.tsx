@@ -1,27 +1,18 @@
 'use client';
 
-import Image from 'next/image';
-import Link from 'next/link';
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { imageAssetUrl } from '@/lib/assets';
 import { LobbySidebar } from '@/components/LobbySidebar';
 import { LobbyBottomNav } from '@/components/LobbyBottomNav';
-import { NewBadge } from '@/components/NewBadge';
-import { PlayerAvatar } from '@/components/PlayerAvatar';
-import {
-  OnlineFriendsProvider,
-  OnlineFriendsStrip,
-} from '@/components/OnlineFriends';
-import { authHref } from '@/lib/authRedirect';
+import { MobileAppBar } from '@/components/MobileShell';
+import { OnlineFriendsProvider } from '@/components/OnlineFriends';
 import {
   clearStoredSession,
   readStoredSession,
 } from '@/lib/session';
 import { useSession } from '@/lib/store';
-import { useNewFeature } from '@/lib/useNewFeature';
 import { fetchMe, fetchPublicSite, logout as apiLogout } from '@/lib/api';
-import { loadSavedAvatarId, saveAvatarId } from '@/lib/avatars';
+import { saveAvatarId } from '@/lib/avatars';
 import { saveTableColorId } from '@/lib/tableColors';
 import { setSfxMuted } from '@/lib/audio';
 import { saveKeyboardShortcuts } from '@/lib/keyboardShortcuts';
@@ -38,70 +29,8 @@ import { BotChatFab } from '@/components/BotChatFab';
 import { ApiLoadingOverlay } from '@/components/ApiLoadingOverlay';
 import { ToastViewport } from '@/components/ToastViewport';
 import { useSessionSocket } from '@/lib/ws';
-
-function PersonIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-6 w-6"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <circle cx="12" cy="8" r="3.2" />
-      <path d="M6 19.2c.8-3.2 3-4.7 6-4.7s5.2 1.5 6 4.7" />
-    </svg>
-  );
-}
-
-function MobileProfileButton({ signedIn }: { signedIn: boolean }) {
-  const pathname = usePathname();
-  const userId = useSession((s) => s.userId);
-  const avatarUrl = useSession((s) => s.avatarUrl);
-  const [avatarId, setAvatarId] = useState(0);
-  const profileActive = pathname === '/profile' || pathname.startsWith('/profile/');
-  const themeNew = useNewFeature('profile-theme');
-
-  useEffect(() => {
-    if (!signedIn) return;
-    setAvatarId(loadSavedAvatarId());
-  }, [signedIn, userId, pathname]);
-
-  if (!signedIn) {
-    return (
-      <Link
-        href={authHref('sign-in', pathname)}
-        className="flex h-10 w-10 items-center justify-center rounded-full text-on-chrome/80 ring-1 ring-mushroom/20"
-        aria-label="Sign in"
-      >
-        <PersonIcon />
-      </Link>
-    );
-  }
-
-  return (
-    <Link
-      href="/profile"
-      className={`relative flex h-10 w-10 items-center justify-center rounded-full ${
-        profileActive ? 'ring-2 ring-mushroom/50' : 'ring-1 ring-mushroom/25'
-      }`}
-      aria-label="Profile"
-      aria-current={profileActive ? 'page' : undefined}
-    >
-      <PlayerAvatar
-        avatarId={avatarId}
-        avatarUrl={avatarUrl}
-        userId={userId}
-        size={40}
-        title="Profile"
-      />
-      {themeNew ? <NewBadge variant="dot" className="absolute -right-0.5 -top-0.5" /> : null}
-    </Link>
-  );
-}
+import { useNotifications } from '@/lib/notifications';
+import { getPushState, registerServiceWorker } from '@/lib/push';
 
 /** App shell: lobby sidebar + main, or immersive play with no chrome. */
 export function AppChrome({ children }: { children: ReactNode }) {
@@ -114,7 +43,10 @@ export function AppChrome({ children }: { children: ReactNode }) {
     (pathname.startsWith('/ludo/') && pathname !== '/ludo') ||
     (pathname.startsWith('/snakes/') && pathname !== '/snakes') ||
     (pathname.startsWith('/memory/') && pathname !== '/memory') ||
-    (pathname.startsWith('/courtpiece/') && pathname !== '/courtpiece');
+    (pathname.startsWith('/courtpiece/') && pathname !== '/courtpiece') ||
+    (pathname.startsWith('/court-piece/') && pathname !== '/court-piece') ||
+    (pathname.startsWith('/gadha-ladan/') && pathname !== '/gadha-ladan') ||
+    pathname.startsWith('/teen-patti/play');
   /** Full-bleed play only — contest lobby uses sidebar + scrollable main like other tools. */
   const immersive = tablePlay;
   // On the admin subdomain the URL is `/` (rewritten to /admin), so check the rendered segment too.
@@ -133,6 +65,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const setChipBalance = useSession((s) => s.setChipBalance);
   const setWhuffieBalance = useSession((s) => s.setWhuffieBalance);
   const setCardThemeId = useSession((s) => s.setCardThemeId);
+  const setAvatarId = useSession((s) => s.setAvatarId);
   const setAvatarUrl = useSession((s) => s.setAvatarUrl);
   const sessionName = useSession((s) => s.name);
   const sessionToken = useSession((s) => s.sessionToken);
@@ -148,6 +81,18 @@ export function AppChrome({ children }: { children: ReactNode }) {
 
   useSessionSocket();
 
+  // Notifications: register SW (no permission prompt here), load history + push state.
+  useEffect(() => {
+    if (!sessionToken) {
+      useNotifications.getState().reset();
+      return;
+    }
+    void registerServiceWorker();
+    void useNotifications.getState().fetchInitial(sessionToken);
+    void useNotifications.getState().loadPreferences(sessionToken);
+    void getPushState().then((s) => useNotifications.getState().setPushState(s));
+  }, [sessionToken]);
+
   useEffect(() => {
     const stored = readStoredSession();
     if (!stored) {
@@ -161,6 +106,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
       name: stored.name,
       ticket: stored.ticket,
       sessionToken: stored.sessionToken,
+      ...(stored.avatarId != null ? { avatarId: stored.avatarId } : {}),
     });
     setSignedIn(true);
     setDisplayName(stored.name);
@@ -191,6 +137,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
       setChipBalance(null);
       setWhuffieBalance(null);
       setCardThemeId(null);
+      setAvatarId(null);
       setAvatarUrl(null);
       setIsAdmin(false);
       return;
@@ -202,6 +149,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         setChipBalance(me.chipBalance);
         setWhuffieBalance(me.whuffieBalance);
         setIsAdmin(Boolean(me.isAdmin));
+        setAvatarId(me.avatarId);
         saveAvatarId(me.avatarId);
         setAvatarUrl(me.avatarUrl);
         saveTableColorId(me.tableColorId);
@@ -218,7 +166,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [sessionToken, setAvatarUrl, setCardThemeId, setChipBalance, setWhuffieBalance]);
+  }, [sessionToken, setAvatarId, setAvatarUrl, setCardThemeId, setChipBalance, setWhuffieBalance]);
 
   const onLogout = useCallback(async () => {
     const token = sessionToken ?? readStoredSession()?.sessionToken;
@@ -287,35 +235,20 @@ export function AppChrome({ children }: { children: ReactNode }) {
           </Suspense>
 
           <div className="lobby-main lobby-main-fill">
-            <header className="flex shrink-0 flex-col gap-0 bg-sidebar md:hidden">
-              <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-                <Link href="/" className="flex min-w-0 flex-1 items-center">
-                  <Image
-                    src={imageAssetUrl('pokr-logo.webp')}
-                    alt="POKR"
-                    width={120}
-                    height={36}
-                    className="h-8 w-auto object-contain"
-                    priority
-                  />
-                </Link>
-                <MobileProfileButton signedIn={signedIn} />
-              </div>
-              <OnlineFriendsStrip
-                signedIn={signedIn}
-                className="border-t border-subtle/10 px-3 pb-2"
-              />
-            </header>
+            <MobileAppBar
+              signedIn={signedIn}
+              displayName={displayName}
+              onLogout={() => void onLogout()}
+            />
 
             <main
               id="main-content"
               className={
                 isBotChat
                   ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-0'
-                  : `flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-20 sm:pb-24 ${
-                      isHome
-                        ? 'px-5 py-6 sm:px-10 sm:py-8 lg:px-14 lg:py-10 xl:px-20'
-                        : 'px-4 py-4 sm:px-8 sm:py-5 lg:px-12'
+                  : // Redesign main gutter: 16px on phones, 32px × 40px from tablet up.
+                    `flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-20 pt-4 sm:pb-24 md:px-10 md:pt-8 ${
+                      isHome ? 'xl:px-12' : ''
                     }`
               }
             >

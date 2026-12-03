@@ -1,11 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
-import { TextField } from '@/components/ui/TextField';
-import { resolveContestInvite, resolveCourtpieceInvite, resolveInvite, resolveLudoInvite, resolveMemoryInvite, resolveSnakesInvite } from '@/lib/api';
+import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
+import {
+  resolveContestInvite,
+  resolveCourtpieceInvite,
+  resolveInvite,
+  resolveLudoInvite,
+  resolveMemoryInvite,
+  resolveSnakesInvite,
+} from '@/lib/api';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
+import { formatMoneyLabel } from '@/lib/currency';
+import { homeStats, plural } from '@/lib/homeData';
+import { useHomeLiveData } from '@/lib/useHomeData';
 
 export function JoinTableForm({
   ensureSession,
@@ -19,21 +31,39 @@ export function JoinTableForm({
   const router = useRouter();
   const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
+  const { tables } = useHomeLiveData();
+  const openSeats = useMemo(() => homeStats(tables, null).openSeats, [tables]);
 
-  async function enterInvite(mode: 'play' | 'spectate') {
+  const code = invite.replace(/\D/g, '').slice(0, 8);
+  const ready = /^\d{4,8}$/.test(code);
+
+  async function paste() {
+    try {
+      const text = await navigator.clipboard.readText();
+      const digits = text.replace(/\D/g, '').slice(0, 8);
+      if (!digits) {
+        onError('Clipboard has no room code.');
+        return;
+      }
+      onError(null);
+      setInvite(digits);
+    } catch {
+      onError('Clipboard is unavailable. Type the code instead.');
+    }
+  }
+
+  async function enterInvite() {
     enterMobileFullscreen();
     setBusy(true);
     onError(null);
     try {
       const session = await ensureSession();
-      const code = invite.trim();
-      const spectate = mode === 'spectate' ? '&mode=spectate' : '';
       try {
         const t = await resolveInvite(code);
-        router.push(`/table/${t.tableId}?invite=${t.inviteCode}${spectate}`);
+        router.push(`/table/${t.tableId}?invite=${t.inviteCode}`);
         return;
       } catch {
-        /* not a poker table — try contest, then Ludo */
+        /* not a poker table — try contest, then the other games */
       }
       try {
         const { contest } = await resolveContestInvite(code);
@@ -42,31 +72,31 @@ export function JoinTableForm({
         router.push(`/contest/${contest.id}`);
         return;
       } catch {
-        /* not a contest — try Ludo */
+        /* not a contest */
       }
       try {
         const board = await resolveLudoInvite(code);
-        router.push(`/ludo/${board.ludoId}?invite=${board.inviteCode}${spectate}`);
+        router.push(`/ludo/${board.ludoId}?invite=${board.inviteCode}`);
         return;
       } catch {
-        /* not Ludo — try Snakes */
+        /* not Ludo */
       }
       try {
         const board = await resolveSnakesInvite(code);
-        router.push(`/snakes/${board.snakesId}?invite=${board.inviteCode}${spectate}`);
+        router.push(`/snakes/${board.snakesId}?invite=${board.inviteCode}`);
         return;
       } catch {
-        /* not Snakes — try Memory */
+        /* not Snakes */
       }
       try {
         const board = await resolveMemoryInvite(code);
-        router.push(`/memory/${board.memoryId}?invite=${board.inviteCode}${spectate}`);
+        router.push(`/memory/${board.memoryId}?invite=${board.inviteCode}`);
         return;
       } catch {
-        /* not Memory — try Court Piece */
+        /* not Memory */
       }
       const board = await resolveCourtpieceInvite(code);
-      router.push(`/courtpiece/${board.courtpieceId}?invite=${board.inviteCode}${spectate}`);
+      router.push(`/court-piece/${board.courtpieceId}?invite=${board.inviteCode}`);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Failed');
     } finally {
@@ -74,40 +104,88 @@ export function JoinTableForm({
     }
   }
 
+  const hint =
+    code.length === 0
+      ? 'Room codes are 6 digits. A custom code can be 4–8 digits.'
+      : code.length < 6
+        ? `${6 - code.length} more ${plural(6 - code.length, 'digit', 'digits')} for a standard code`
+        : 'Ready to enter';
+
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        void enterInvite('play');
-      }}
-      className="flex flex-col gap-5"
-    >
-      <TextField
-        variant="hud"
-        label="Invite code"
-        value={invite}
-        onChange={(e) => setInvite(e.target.value.trim())}
-        className="min-h-12 font-mono tracking-[0.2em] text-base"
-        inputMode="numeric"
-        maxLength={8}
-        required
-        autoComplete="off"
-        disabled={disabled || busy}
-      />
-      <div className="">
-        <Button disabled={disabled || busy} type="submit" className="min-h-12 w-full">
-          Enter table
-        </Button>
-        {/* <Button
-          disabled={disabled || busy || !invite.trim()}
+    <div className="flex flex-col gap-6">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) void enterInvite();
+        }}
+        className="mx-auto flex w-full max-w-[560px] flex-col items-center gap-5 rounded-[20px] border border-line bg-panel p-6 text-center shadow-elev-sm sm:p-10"
+      >
+        <span className="flex h-16 w-16 items-center justify-center rounded-[18px] bg-brand-soft text-sidebar">
+          <ShellIcon name="lock" size={28} />
+        </span>
+        <div>
+          <h2 className="font-display text-2xl font-bold text-primary">Enter room code</h2>
+          <p className="mt-1 text-sm text-muted">Digits only. Most room codes are 6 digits.</p>
+        </div>
+        <RoomCodeInput
+          value={code}
+          onChange={setInvite}
+          size="hero"
+          align="center"
+          disabled={disabled || busy}
+          aria-label="Room code"
+        />
+        <button
           type="button"
-          variant="ghost"
-          onClick={() => void enterInvite('spectate')}
-          className="min-h-12 w-full"
+          onClick={() => void paste()}
+          disabled={disabled || busy}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-sidebar disabled:opacity-50"
         >
-          Spectate
-        </Button> */}
-      </div>
-    </form>
+          <ShellIcon name="copy" size={16} />
+          Paste from clipboard
+        </button>
+        <Button disabled={disabled || busy || !ready} type="submit" className="min-h-12 w-full">
+          {busy ? 'Entering…' : 'Enter table'}
+        </Button>
+        <p className="text-xs text-muted">{hint}</p>
+      </form>
+
+      <aside className="surface-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:p-5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-sidebar">
+          <ShellIcon name="public" size={20} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-primary">No code?</p>
+          <p className="text-xs text-muted">
+            {openSeats != null && openSeats > 0
+              ? `${formatMoneyLabel(openSeats)} ${plural(openSeats, 'open seat', 'open seats')} on public tables`
+              : openSeats === 0
+                ? 'No open seats on public tables right now.'
+                : 'Browse the public tables that are open right now.'}
+          </p>
+        </div>
+        <Link href="/public" className="text-sm font-semibold text-sidebar underline-offset-4 hover:underline">
+          Browse
+        </Link>
+      </aside>
+
+      <ol className="surface-card grid gap-4 p-5 sm:grid-cols-3 sm:p-6">
+        {[
+          ['Get the code', 'Your host sees it on their table screen'],
+          ['Enter it here', '6 digits, and the next box fills as you type'],
+          ['Take a seat', 'Buy in and you are dealt into the next hand'],
+        ].map(([title, body], i) => (
+          <li key={title} className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar font-display font-bold text-on-chrome">
+              {i + 1}
+            </span>
+            <span>
+              <span className="block text-sm font-bold text-primary">{title}</span>
+              <span className="block text-xs text-muted">{body}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

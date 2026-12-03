@@ -1,12 +1,25 @@
 export {
   CARDS_PER_HAND,
+  COURT_STAKE_MULTIPLIER,
   DEFAULT_TURN_TIME_MS,
+  FIRST_TO_COURT_DEAL_CAP,
   HANDS_TO_WIN,
   HOKM_PREVIEW,
+  MATCH_LENGTHS,
+  RULES_VARIANTS,
   SEAT_COUNT,
+  SIR_TRICKS_TO_WIN,
+  dealsToWin,
+  isSirVariant,
 } from './types.js';
 export type {
   ApplyResult,
+  BotDifficulty,
+  DealRecord,
+  LastTrickView,
+  MatchLength,
+  SeatMatchStats,
+  TrickRecord,
   CourtpieceConfig,
   CourtpieceEvent,
   CourtpieceState,
@@ -35,7 +48,10 @@ export {
 export {
   autoPlayLegal,
   advanceAfterHand,
+  buildConfig,
+  configure,
   createMatch,
+  swapPartners,
   playCard,
   setReady,
   setTrump,
@@ -46,20 +62,28 @@ export {
 
 export {
   cloneState,
+  cutSeats,
   legalCards,
+  scoreHand,
+  sirDealDecided,
+  teamTrickCounts,
   partnerOf,
   seatedSeats,
   teamOf,
   trickWinner,
 } from './rules.js';
 
-export { chooseBotAction } from './bot.js';
-export type { BotAction } from './bot.js';
+export { botDifficultyFor, chooseBotAction } from './bot.js';
+export type { BotAction, BotOpts } from './bot.js';
 
-export { toPrivateView, toPublicView, sortHand } from './view.js';
+export { summarizeMatch } from './summary.js';
+export type { MatchSummary, MatchSummarySeat } from './summary.js';
+
+export { toPrivateView, toPublicDeal, toPublicView, sortHand } from './view.js';
 export type {
   PrivateCourtpieceView,
   PublicCourtpieceView,
+  PublicDealView,
   PublicSeatView,
   PublicTrickPlayView,
 } from './view.js';

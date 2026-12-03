@@ -10,7 +10,7 @@ import { LobbySplitCard } from '@/components/LobbySplitCard';
 import { resolvePublicImage } from '@/lib/assets';
 import { Button } from '@/components/ui/Button';
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
-import { TextField } from '@/components/ui/TextField';
+import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import { createSnakes } from '@/lib/api';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { useLobbySession } from '@/lib/useLobbySession';
@@ -110,16 +110,11 @@ export default function SnakesHostPage() {
               onSelect={setBotCount}
               format={(n) => (n === 0 ? 'None' : String(n))}
             />
-            <TextField
+            <RoomCodeInput
               variant="hud"
               label="Room code (optional)"
               value={customRoomCode}
-              onChange={(e) => setCustomRoomCode(e.target.value.replace(/\D/g, '').slice(0, 8))}
-              className="font-mono tracking-[0.2em]"
-              inputMode="numeric"
-              pattern="\d{4,8}"
-              maxLength={8}
-              autoComplete="off"
+              onChange={setCustomRoomCode}
               help="Leave blank to auto-generate, or enter 4–8 digits"
             />
           </CollapsibleSection>

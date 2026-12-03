@@ -12,6 +12,8 @@ export {
   pickBotName,
   resolveBotPersonalityId,
   personalityForBot,
+  isBotDifficulty,
   type BotStyleOptions,
   type BotPersonalityId,
+  type BotDifficulty,
 } from '@poker/engine';

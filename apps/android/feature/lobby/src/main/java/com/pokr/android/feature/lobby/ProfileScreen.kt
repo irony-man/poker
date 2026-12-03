@@ -391,31 +391,42 @@ private fun ThemePane(
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
                 )
-                FieldHelp("Classic or Arcade. Only you see this. Gameplay stays the same.")
+                FieldHelp("Classic, Arcade, or Glass. Only you see this. Gameplay stays the same.")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     LookCard(
                         title = "Classic",
-                        hint = "Purple / mushroom",
-                        selected = selectedLook != "v2",
+                        hint = "Rose and gold",
+                        selected = selectedLook != "v2" && selectedLook != "v3",
                         enabled = !saving,
-                        swatch = PokrPalette.Classic.mushroom,
-                        accent = PokrPalette.Classic.sidebar,
+                        swatch = PokrPalette.Classic.bgPage,
+                        accent = PokrPalette.Gold,
                         arcadeFrame = false,
                         onClick = { onSelectLook("v1") },
                         modifier = Modifier.weight(1f),
                     )
                     LookCard(
                         title = "Arcade",
-                        hint = "Go Old School",
+                        hint = "Sunflower",
                         selected = selectedLook == "v2",
                         enabled = !saving,
-                        swatch = PokrPalette.Arcade.mushroom,
-                        accent = PokrPalette.Arcade.sidebar,
+                        swatch = PokrPalette.Arcade.bgPage,
+                        accent = PokrPalette.Ink,
                         arcadeFrame = true,
                         onClick = { onSelectLook("v2") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    LookCard(
+                        title = "Glass",
+                        hint = "Dusk wash",
+                        selected = selectedLook == "v3",
+                        enabled = !saving,
+                        swatch = PokrPalette.Glass.bgPage,
+                        accent = PokrPalette.Gold,
+                        arcadeFrame = false,
+                        onClick = { onSelectLook("v3") },
                         modifier = Modifier.weight(1f),
                     )
                 }

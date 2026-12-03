@@ -8,6 +8,7 @@ import type {
 } from '@poker/engine';
 import { create } from 'zustand';
 import type {
+  BotDifficulty,
   CourtpiecePublicView,
   CourtpieceYou,
   LudoLegalMove,
@@ -17,7 +18,11 @@ import type {
   MemoryYou,
   SnakesPublicView,
   SnakesYou,
+  TeenpattiStateSync,
 } from '@poker/protocol';
+
+export type TeenpattiTableView = TeenpattiStateSync['teenpatti'];
+export type TeenpattiYouView = TeenpattiStateSync['you'];
 import type {
   ContestView,
   FriendGroup,
@@ -44,6 +49,10 @@ export type PublicPlayer = PublicPlayerView & {
   ready?: boolean;
   /** Requested sit-out after the current hand ends. */
   pendingSitOut?: boolean;
+  /** Epoch ms when this player sat (lobby JUST JOINED badge). */
+  joinedAt?: number | null;
+  /** Easy/Medium/Hard for seated bots. */
+  botDifficulty?: BotDifficulty | null;
 };
 
 export type PublicTable = Omit<PublicTableView, 'players' | 'showdownHands'> & {
@@ -61,6 +70,8 @@ export type PublicTable = Omit<PublicTableView, 'players' | 'showdownHands'> & {
   nextHandAt?: number | null;
   /** Hosted pre-game lobby: nothing deals until the host starts. */
   lobby?: boolean;
+  /** Epoch ms when the lobby 3-2-1 countdown ends (null if idle). */
+  startCountdownEndsAt?: number | null;
   /** Free practice chips (private host + bots). */
   playMoney?: boolean;
   /** Table display name. */
@@ -114,6 +125,8 @@ interface SessionState {
   boundMemoryId: string | null;
   /** Court Piece board the active socket is bound to. */
   boundCourtpieceId: string | null;
+  /** Teen Patti table the active socket is bound to. */
+  boundTeenpattiId: string | null;
   table: PublicTable | null;
   ludo: LudoPublicView | null;
   ludoYou: LudoYou | null;
@@ -124,6 +137,8 @@ interface SessionState {
   memoryYou: MemoryYou | null;
   courtpiece: CourtpiecePublicView | null;
   courtpieceYou: CourtpieceYou | null;
+  teenpatti: TeenpattiTableView | null;
+  teenpattiYou: TeenpattiYouView | null;
   private: PrivateView | null;
   chat: ChatMessage[];
   lastError: string | null;
@@ -137,6 +152,8 @@ interface SessionState {
   whuffieBalance: number | null;
   /** Playing card face theme id from site config. */
   cardThemeId: string | null;
+  /** Selected preset avatar index (0–7) from /api/me. */
+  avatarId: number | null;
   /** Uploaded profile photo (overrides the preset avatar). */
   avatarUrl: string | null;
 
@@ -166,6 +183,7 @@ interface SessionState {
     sessionToken?: string;
     chipBalance?: number;
     whuffieBalance?: number;
+    avatarId?: number | null;
   }) => void;
   clearSession: () => void;
   setConnection: (c: SessionState['connection']) => void;
@@ -174,6 +192,7 @@ interface SessionState {
   bindSnakes: (snakesId: string | null) => void;
   bindMemory: (memoryId: string | null) => void;
   bindCourtpiece: (courtpieceId: string | null) => void;
+  bindTeenpatti: (teenpattiId: string | null) => void;
   applyStateSync: (table: PublicTable, priv: PrivateView | null) => void;
   applyLudoStateSync: (
     ludo: LudoPublicView,
@@ -183,11 +202,13 @@ interface SessionState {
   applySnakesStateSync: (snakes: SnakesPublicView, you: SnakesYou) => void;
   applyMemoryStateSync: (memory: MemoryPublicView, you: MemoryYou) => void;
   applyCourtpieceStateSync: (courtpiece: CourtpiecePublicView, you: CourtpieceYou) => void;
+  applyTeenpattiStateSync: (teenpatti: TeenpattiTableView, you: TeenpattiYouView) => void;
   clearTable: () => void;
   clearLudo: () => void;
   clearSnakes: () => void;
   clearMemory: () => void;
   clearCourtpiece: () => void;
+  clearTeenpatti: () => void;
   pushChat: (m: ChatMessage) => void;
   setError: (e: string | null, code?: string | null) => void;
   setEmoji: (e: { emoji: string; name: string; at: number } | null) => void;
@@ -195,6 +216,7 @@ interface SessionState {
   setChipBalance: (balance: number | null) => void;
   setWhuffieBalance: (balance: number | null) => void;
   setCardThemeId: (id: string | null) => void;
+  setAvatarId: (id: number | null) => void;
   setAvatarUrl: (url: string | null) => void;
   applyPublicTables: (tables: PublicTableSummary[]) => void;
   applyPublicContests: (contests: ContestView[]) => void;
@@ -216,6 +238,7 @@ const clearedArcade = {
   boundSnakesId: null as string | null,
   boundMemoryId: null as string | null,
   boundCourtpieceId: null as string | null,
+  boundTeenpattiId: null as string | null,
   ludo: null as LudoPublicView | null,
   ludoYou: null as LudoYou | null,
   ludoLegalMoves: [] as LudoLegalMove[],
@@ -225,6 +248,8 @@ const clearedArcade = {
   memoryYou: null as MemoryYou | null,
   courtpiece: null as CourtpiecePublicView | null,
   courtpieceYou: null as CourtpieceYou | null,
+  teenpatti: null as TeenpattiTableView | null,
+  teenpattiYou: null as TeenpattiYouView | null,
 };
 
 const clearedTable = {
@@ -245,6 +270,7 @@ export const useSession = create<SessionState>((set) => ({
   boundSnakesId: null,
   boundMemoryId: null,
   boundCourtpieceId: null,
+  boundTeenpattiId: null,
   table: null,
   ludo: null,
   ludoYou: null,
@@ -255,6 +281,8 @@ export const useSession = create<SessionState>((set) => ({
   memoryYou: null,
   courtpiece: null,
   courtpieceYou: null,
+  teenpatti: null,
+  teenpattiYou: null,
   private: null,
   chat: [],
   lastError: null,
@@ -264,6 +292,7 @@ export const useSession = create<SessionState>((set) => ({
   chipBalance: null,
   whuffieBalance: null,
   cardThemeId: null,
+  avatarId: null,
   avatarUrl: null,
   publicTables: [],
   publicContests: [],
@@ -281,6 +310,7 @@ export const useSession = create<SessionState>((set) => ({
       sessionToken: s.sessionToken ?? null,
       ...(s.chipBalance !== undefined ? { chipBalance: s.chipBalance } : {}),
       ...(s.whuffieBalance !== undefined ? { whuffieBalance: s.whuffieBalance } : {}),
+      ...(s.avatarId !== undefined ? { avatarId: s.avatarId } : {}),
     }),
   clearSession: () =>
     set({
@@ -292,6 +322,7 @@ export const useSession = create<SessionState>((set) => ({
       chipBalance: null,
       whuffieBalance: null,
       cardThemeId: null,
+      avatarId: null,
       avatarUrl: null,
       connection: 'idle',
       ...clearedTable,
@@ -325,6 +356,7 @@ export const useSession = create<SessionState>((set) => ({
             boundSnakesId: null,
             boundMemoryId: null,
             boundCourtpieceId: null,
+            boundTeenpattiId: null,
             ...clearedTable,
             snakes: null,
             snakesYou: null,
@@ -332,6 +364,8 @@ export const useSession = create<SessionState>((set) => ({
             memoryYou: null,
             courtpiece: null,
             courtpieceYou: null,
+            teenpatti: null,
+            teenpattiYou: null,
             ludo: null,
             ludoYou: null,
             ludoLegalMoves: [],
@@ -349,6 +383,7 @@ export const useSession = create<SessionState>((set) => ({
             boundLudoId: null,
             boundMemoryId: null,
             boundCourtpieceId: null,
+            boundTeenpattiId: null,
             ...clearedTable,
             ludo: null,
             ludoYou: null,
@@ -357,6 +392,8 @@ export const useSession = create<SessionState>((set) => ({
             memoryYou: null,
             courtpiece: null,
             courtpieceYou: null,
+            teenpatti: null,
+            teenpattiYou: null,
             snakes: null,
             snakesYou: null,
             chat: [],
@@ -373,6 +410,7 @@ export const useSession = create<SessionState>((set) => ({
             boundLudoId: null,
             boundSnakesId: null,
             boundCourtpieceId: null,
+            boundTeenpattiId: null,
             ...clearedTable,
             ludo: null,
             ludoYou: null,
@@ -381,6 +419,8 @@ export const useSession = create<SessionState>((set) => ({
             snakesYou: null,
             courtpiece: null,
             courtpieceYou: null,
+            teenpatti: null,
+            teenpattiYou: null,
             memory: null,
             memoryYou: null,
             chat: [],
@@ -397,6 +437,7 @@ export const useSession = create<SessionState>((set) => ({
             boundLudoId: null,
             boundSnakesId: null,
             boundMemoryId: null,
+            boundTeenpattiId: null,
             ...clearedTable,
             ludo: null,
             ludoYou: null,
@@ -407,11 +448,40 @@ export const useSession = create<SessionState>((set) => ({
             memoryYou: null,
             courtpiece: null,
             courtpieceYou: null,
+            teenpatti: null,
+            teenpattiYou: null,
             chat: [],
             lastError: null,
             lastErrorCode: null,
           }
         : { boundCourtpieceId },
+    ),
+  bindTeenpatti: (boundTeenpattiId) =>
+    set(
+      boundTeenpattiId
+        ? {
+            boundTeenpattiId,
+            boundLudoId: null,
+            boundSnakesId: null,
+            boundMemoryId: null,
+            boundCourtpieceId: null,
+            ...clearedTable,
+            ludo: null,
+            ludoYou: null,
+            ludoLegalMoves: [],
+            snakes: null,
+            snakesYou: null,
+            memory: null,
+            memoryYou: null,
+            courtpiece: null,
+            courtpieceYou: null,
+            teenpatti: null,
+            teenpattiYou: null,
+            chat: [],
+            lastError: null,
+            lastErrorCode: null,
+          }
+        : { boundTeenpattiId },
     ),
   applyStateSync: (table, priv) =>
     set((prev) => {
@@ -419,7 +489,8 @@ export const useSession = create<SessionState>((set) => ({
         prev.boundLudoId ||
         prev.boundSnakesId ||
         prev.boundMemoryId ||
-        prev.boundCourtpieceId
+        prev.boundCourtpieceId ||
+        prev.boundTeenpattiId
       ) {
         return prev;
       }
@@ -440,7 +511,8 @@ export const useSession = create<SessionState>((set) => ({
         prev.boundTableId ||
         prev.boundSnakesId ||
         prev.boundMemoryId ||
-        prev.boundCourtpieceId
+        prev.boundCourtpieceId ||
+        prev.boundTeenpattiId
       ) {
         return prev;
       }
@@ -459,7 +531,8 @@ export const useSession = create<SessionState>((set) => ({
         prev.boundTableId ||
         prev.boundLudoId ||
         prev.boundMemoryId ||
-        prev.boundCourtpieceId
+        prev.boundCourtpieceId ||
+        prev.boundTeenpattiId
       ) {
         return prev;
       }
@@ -474,7 +547,8 @@ export const useSession = create<SessionState>((set) => ({
         prev.boundTableId ||
         prev.boundLudoId ||
         prev.boundSnakesId ||
-        prev.boundCourtpieceId
+        prev.boundCourtpieceId ||
+        prev.boundTeenpattiId
       ) {
         return prev;
       }
@@ -489,7 +563,8 @@ export const useSession = create<SessionState>((set) => ({
         prev.boundTableId ||
         prev.boundLudoId ||
         prev.boundSnakesId ||
-        prev.boundMemoryId
+        prev.boundMemoryId ||
+        prev.boundTeenpattiId
       ) {
         return prev;
       }
@@ -497,6 +572,22 @@ export const useSession = create<SessionState>((set) => ({
       if (prev.courtpiece && prev.courtpiece.id !== courtpiece.id) return prev;
       if (prev.courtpiece && courtpiece.seq < prev.courtpiece.seq) return prev;
       return { courtpiece, courtpieceYou: you };
+    }),
+  applyTeenpattiStateSync: (teenpatti, you) =>
+    set((prev) => {
+      if (
+        prev.boundTableId ||
+        prev.boundLudoId ||
+        prev.boundSnakesId ||
+        prev.boundMemoryId ||
+        prev.boundCourtpieceId
+      ) {
+        return prev;
+      }
+      if (prev.boundTeenpattiId && teenpatti.id !== prev.boundTeenpattiId) return prev;
+      if (prev.teenpatti && prev.teenpatti.id !== teenpatti.id) return prev;
+      if (prev.teenpatti && teenpatti.seq < prev.teenpatti.seq) return prev;
+      return { teenpatti, teenpattiYou: you };
     }),
   clearTable: () =>
     set({
@@ -545,6 +636,15 @@ export const useSession = create<SessionState>((set) => ({
       lastErrorCode: null,
       boundCourtpieceId: null,
     }),
+  clearTeenpatti: () =>
+    set({
+      teenpatti: null,
+      teenpattiYou: null,
+      chat: [],
+      lastError: null,
+      lastErrorCode: null,
+      boundTeenpattiId: null,
+    }),
   pushChat: (m) => set((s) => ({ chat: [...s.chat.slice(-80), m] })),
   setError: (lastError, code = null) => set({ lastError, lastErrorCode: lastError ? code : null }),
   setEmoji: (emojiBurst) => set({ emojiBurst }),
@@ -552,6 +652,7 @@ export const useSession = create<SessionState>((set) => ({
   setChipBalance: (chipBalance) => set({ chipBalance }),
   setWhuffieBalance: (whuffieBalance) => set({ whuffieBalance }),
   setCardThemeId: (cardThemeId) => set({ cardThemeId }),
+  setAvatarId: (avatarId) => set({ avatarId }),
   setAvatarUrl: (avatarUrl) => set({ avatarUrl }),
   applyPublicTables: (publicTables) => set({ publicTables }),
   applyPublicContests: (publicContests) => set({ publicContests }),

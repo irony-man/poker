@@ -3,6 +3,8 @@ FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/engine/package.json ./packages/engine/
+COPY packages/gadha-engine/package.json ./packages/gadha-engine/
+COPY packages/teenpatti-engine/package.json ./packages/teenpatti-engine/
 COPY packages/protocol/package.json ./packages/protocol/
 COPY packages/db/package.json ./packages/db/
 COPY apps/server/package.json ./apps/server/
@@ -48,6 +50,8 @@ ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
     API_REWRITE_TARGET=$API_REWRITE_TARGET
 COPY --from=deps /app ./
 COPY packages/engine ./packages/engine
+COPY packages/gadha-engine ./packages/gadha-engine
+COPY packages/teenpatti-engine ./packages/teenpatti-engine
 COPY packages/protocol ./packages/protocol
 COPY apps/web ./apps/web
 # Minimal stubs so workspace graph resolves
@@ -56,7 +60,7 @@ RUN mkdir -p packages/db/src apps/server/src \
   && echo 'export {};' > apps/server/src/index.ts \
   && printf '{"compilerOptions":{"outDir":"dist","rootDir":"src","module":"NodeNext","moduleResolution":"NodeNext","target":"ES2022","skipLibCheck":true},"include":["src"]}' > packages/db/tsconfig.json \
   && cp packages/db/tsconfig.json apps/server/tsconfig.json
-RUN npm run build -w @poker/engine -w @poker/protocol && npm run build -w @poker/web
+RUN npm run build -w @poker/protocol -w @poker/engine -w @poker/gadha-engine -w @poker/teenpatti-engine && npm run build -w @poker/web
 
 FROM node:22-alpine AS runner
 WORKDIR /app
@@ -66,6 +70,8 @@ ENV HOSTNAME=0.0.0.0
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/packages/engine ./packages/engine
+COPY --from=build /app/packages/gadha-engine ./packages/gadha-engine
+COPY --from=build /app/packages/teenpatti-engine ./packages/teenpatti-engine
 COPY --from=build /app/packages/protocol ./packages/protocol
 COPY --from=build /app/apps/web ./apps/web
 EXPOSE 3000

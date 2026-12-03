@@ -28,12 +28,14 @@ jobs:
 
       - name: Build packages + server
         run: |
-          npm run build -w @poker/engine \
+          npm run build -w @poker/protocol \
+            -w @poker/engine \
             -w @poker/ludo-engine \
             -w @poker/snakes-engine \
             -w @poker/memory-engine \
             -w @poker/courtpiece-engine \
-            -w @poker/protocol \
+            -w @poker/gadha-engine \
+            -w @poker/teenpatti-engine \
             -w @poker/db \
             -w @poker/server
 

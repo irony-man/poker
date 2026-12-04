@@ -78,9 +78,9 @@ export default function ManageContestsPage() {
       error={error}
     >
       <div className="mb-4 flex justify-end">
-        <button type="button" className="inline-flex h-11 items-center rounded-xl bg-sidebar px-4 text-sm font-bold text-on-chrome" onClick={() => openCreate()}>
+        <Button type="button" className="h-11" onClick={() => openCreate()}>
           + Create contest
-        </button>
+        </Button>
       </div>
 
       {!signedIn ? (
@@ -97,9 +97,9 @@ export default function ManageContestsPage() {
           <p className="mt-2 max-w-md text-sm text-muted">
             Set a format and a chip buy-in. The host starts the contest. Winner takes the pot. A calendar and repeating contests are not available.
           </p>
-          <button type="button" className="mt-5 inline-flex h-11 items-center rounded-xl bg-sidebar px-4 text-sm font-bold text-on-chrome" onClick={() => openCreate()}>
+          <Button type="button" className="mt-5 h-11" onClick={() => openCreate()}>
             + Create contest
-          </button>
+          </Button>
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -176,7 +176,7 @@ export default function ManageContestsPage() {
                     .finally(() => setBusy(false));
                 }}
               >
-                {busy ? 'Cancelling…' : 'Cancel'}
+                {busy ? 'Cancelling…' : 'Cancel Contest'}
               </Button>
             </div>
         </Modal>

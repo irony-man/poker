@@ -12,6 +12,7 @@ import {
 } from '@poker/engine';
 import { AuthService } from '../auth/auth.service.js';
 import { BotChatService } from '../bot/bot-chat.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { SiteConfigService } from '../site-config/site-config.service.js';
 import {
   clampAnalysisDailyLimit,
@@ -44,9 +45,18 @@ import {
   writeSchemaDoc,
 } from './history.store.js';
 import {
+  COACH_CHUNK_HANDS,
   COACH_LLM_TIMEOUT_MS,
+  buildCoachPrompt,
+  coachPromptKey,
+  decideCoach,
   coachMaxTokens,
+  mergeCoachReviews,
+  mergeCoachSummaries,
+  parseHandReviews,
   runTableCoach,
+  splitCoachHands,
+  summaryFromRaw,
   utcCoachDay,
   type CoachOutcome,
   type CoachQuota,
@@ -61,6 +71,34 @@ class CoachSlotDenied extends Error {
     super('coach-limit');
   }
 }
+
+export type CoachQueueOutcome =
+  | {
+      ok: true;
+      queued: true;
+      cached: false;
+      limit: number;
+      used: number;
+      remaining: number;
+    }
+  | {
+      ok: true;
+      queued: false;
+      cached: true;
+      limit: number;
+      used: number;
+      remaining: number;
+      reviews: Record<string, string>;
+      summary: string;
+    }
+  | {
+      ok: false;
+      code: 'limit' | 'empty' | 'llm' | 'unconfigured';
+      message: string;
+      limit: number;
+      used: number;
+      remaining: number;
+    };
 
 export interface HandHistorySummary {
   id: string;
@@ -235,6 +273,7 @@ export function summarizeHand(row: HandHistoryRow): HandHistorySummary {
 @Injectable()
 export class HistoryService implements HandHistoryStore, OnModuleInit {
   private store!: HandHistoryStore;
+  private readonly coachJobs = new Set<string>();
 
   constructor(
     private readonly config: ConfigService,
@@ -242,6 +281,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     @InjectDataSource() private readonly dataSource: DataSource,
     @Optional() private readonly chat?: BotChatService,
     @Optional() private readonly siteConfig?: SiteConfigService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {
     this.store = new PostgresHistoryStore(dataSourceAsQueryable(this.dataSource));
   }
@@ -634,6 +674,178 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
   private analysisCoachPrompt(): string {
     return this.siteConfig?.getRoomSettings().analysisCoachPrompt
       ?? DEFAULT_ANALYSIS_COACH_PROMPT;
+  }
+
+  private coachJobKey(userId: string, tableId: string): string {
+    return `${userId}:${tableId}`;
+  }
+
+  private isCoachConfigured(): boolean {
+    return !!this.chat && !this.chat.configurationError('cohere');
+  }
+
+  private async runCoachChunks(input: {
+    userId: string;
+    hands: HandHistoryRow[];
+    truncated: boolean;
+    systemPrompt: string;
+  }): Promise<{ reviews: Record<string, string>; summary: string } | null> {
+    if (!this.chat) return null;
+    const chunks = splitCoachHands(input.hands, COACH_CHUNK_HANDS);
+    const reviewParts: Array<Record<string, string>> = [];
+    const summaries: string[] = [];
+    for (let i = 0; i < chunks.length; i += 1) {
+      const chunk = chunks[i]!;
+      const prompt = buildCoachPrompt(
+        chunk,
+        input.userId,
+        input.truncated && i === 0,
+        input.systemPrompt,
+      );
+      const result = await this.chat.completeCustom({
+        system: prompt.system,
+        user: prompt.user,
+        provider: 'cohere',
+        maxTokens: coachMaxTokens(chunk.length),
+        timeoutMs: COACH_LLM_TIMEOUT_MS,
+      });
+      const text = result.text?.trim() ?? '';
+      const parsed = text ? parseHandReviews(text, prompt.handIds) : null;
+      if (!parsed) return null;
+      reviewParts.push(parsed);
+      const summary = summaryFromRaw(text);
+      if (summary) summaries.push(summary);
+    }
+    return {
+      reviews: mergeCoachReviews(reviewParts),
+      summary: mergeCoachSummaries(summaries),
+    };
+  }
+
+  private async notifyCoachFailed(
+    userId: string,
+    tableId: string,
+    day: string,
+    key: string,
+  ): Promise<void> {
+    if (!this.notifications) return;
+    await this.notifications.notify(userId, {
+      type: 'analysis_failed',
+      title: 'Analysis could not finish',
+      body: 'The coach hit a snag on this table. Open it and try again.',
+      href: `/analysis/${encodeURIComponent(tableId)}`,
+      dedupeKey: `analysis_failed:${tableId}:${day}:${key}`,
+    });
+  }
+
+  private async processQueuedCoach(input: {
+    userId: string;
+    tableId: string;
+    day: string;
+    limit: number;
+    key: string;
+    hands: HandHistoryRow[];
+    truncated: boolean;
+  }): Promise<void> {
+    try {
+      const chunked = await this.runCoachChunks({
+        userId: input.userId,
+        hands: input.hands,
+        truncated: input.truncated,
+        systemPrompt: this.analysisCoachPrompt(),
+      });
+      if (!chunked) {
+        await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key);
+        return;
+      }
+      const review = JSON.stringify({
+        key: input.key,
+        summary: chunked.summary,
+        hands: chunked.reviews,
+      });
+      await this.saveCoachReviewGuarded(
+        {
+          userId: input.userId,
+          tableId: input.tableId,
+          day: input.day,
+          handsKey: input.key,
+          review,
+        },
+        input.limit,
+      );
+      if (this.notifications) {
+        await this.notifications.notify(input.userId, {
+          type: 'analysis_ready',
+          title: 'Analysis is ready',
+          body: 'Your table coach review is done. Tap to open it.',
+          href: `/analysis/${encodeURIComponent(input.tableId)}`,
+          dedupeKey: `analysis_ready:${input.tableId}:${input.day}:${input.key}`,
+        });
+      }
+    } catch (err) {
+      if (err instanceof CoachSlotDenied) throw err;
+      console.error('[history] queued coach failed', err);
+      await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key);
+    }
+  }
+
+  async queueCoachTable(
+    userId: string,
+    tableId: string,
+    now = new Date(),
+  ): Promise<CoachQueueOutcome> {
+    const day = utcCoachDay(now);
+    const limit = this.analysisDailyLimit();
+    const rows = await this.listCoachReviews(userId, day);
+    const quota = () => coachQuota(rows, limit);
+    const page = await this.listAnalysisHands(userId, { tableId, limit: 30 });
+    if (page.hands.length === 0) {
+      const q = quota();
+      return { ok: false, code: 'empty', message: 'No hands at this table can be coached.', ...q };
+    }
+    const key = coachPromptKey(page.hands);
+    const decision = decideCoach(rows, tableId, key, limit);
+    if (decision.kind === 'blocked') {
+      const q = quota();
+      return {
+        ok: false,
+        code: 'limit',
+        message: `You can coach ${limit} tables a day. Try again tomorrow.`,
+        ...q,
+      };
+    }
+    if (decision.kind === 'cached') {
+      const q = quota();
+      return {
+        ok: true,
+        queued: false,
+        cached: true,
+        reviews: reviewsFromStored(decision.review),
+        summary: summaryFromStored(decision.review),
+        ...q,
+      };
+    }
+    if (!this.isCoachConfigured()) {
+      const q = quota();
+      return { ok: false, code: 'unconfigured', message: 'Coaching is not configured.', ...q };
+    }
+    const jobKey = this.coachJobKey(userId, tableId);
+    if (!this.coachJobs.has(jobKey)) {
+      this.coachJobs.add(jobKey);
+      void this.processQueuedCoach({
+        userId,
+        tableId,
+        day,
+        limit,
+        key,
+        hands: page.hands,
+        truncated: page.nextBefore !== null,
+      }).finally(() => {
+        this.coachJobs.delete(jobKey);
+      });
+    }
+    const q = quota();
+    return { ok: true, queued: true, cached: false, ...q };
   }
 
   async coachTable(userId: string, tableId: string, now = new Date()): Promise<CoachOutcome> {

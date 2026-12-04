@@ -121,6 +121,27 @@ function makeService() {
 }
 
 describe('notification preference helpers', () => {
+  it('classifies analysis_ready and analysis_failed as game notifications', async () => {
+    const { service } = makeService();
+    await service.updatePreferences('user-1', { game: { inApp: true, push: false } });
+    const ready = await service.notify('user-1', {
+      type: 'analysis_ready',
+      title: 'Analysis is ready',
+      body: 'Your table review has finished.',
+      href: '/analysis/table-1',
+      dedupeKey: 'analysis_ready:t1',
+    });
+    expect(ready?.category).toBe('game');
+    const failed = await service.notify('user-1', {
+      type: 'analysis_failed',
+      title: 'Analysis could not finish',
+      body: 'Try again.',
+      href: '/analysis/table-1',
+      dedupeKey: 'analysis_failed:t1',
+    });
+    expect(failed?.category).toBe('game');
+  });
+
   it('merges partial prefs with defaults', () => {
     const prefs = mergePreferences({ social: { inApp: false, push: true } });
     expect(prefs.social.inApp).toBe(false);

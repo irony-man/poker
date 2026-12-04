@@ -573,7 +573,7 @@ export function HomeDashboard() {
         <HomeSkeleton />
       ) : (
         <>
-      {signedIn ? <GameSwitcher /> : null}
+      {/* {signedIn ? <GameSwitcher /> : null} */}
       <HomeHero
         signedIn={signedIn}
         stats={stats}

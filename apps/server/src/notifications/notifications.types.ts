@@ -20,6 +20,8 @@ export type NotificationType =
   | 'table_invite'
   | 'your_turn'
   | 'wallet_credit'
+  | 'analysis_ready'
+  | 'analysis_failed'
   | 'announcement'
   | 'security_password_changed'
   | 'security_email_verified'
@@ -38,6 +40,8 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
   table_invite: 'social',
   your_turn: 'game',
   wallet_credit: 'game',
+  analysis_ready: 'game',
+  analysis_failed: 'game',
   announcement: 'system',
   security_password_changed: 'system',
   security_email_verified: 'system',

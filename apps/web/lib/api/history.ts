@@ -119,6 +119,19 @@ export type CoachQuota = {
   summary: string;
 };
 
+export type CoachStartResponse =
+  | { ok: true; queued: true; cached: false; limit: number; used: number; remaining: number }
+  | {
+      ok: true;
+      queued: false;
+      cached: true;
+      limit: number;
+      used: number;
+      remaining: number;
+      reviews: Record<string, string>;
+      summary: string;
+    };
+
 export async function fetchCoachQuota(sessionToken: string, tableId?: string) {
   const qs = tableId ? `?tableId=${encodeURIComponent(tableId)}` : '';
   return authedFetch(`/api/me/analysis/coach/quota${qs}`, {
@@ -133,7 +146,7 @@ export async function requestTableCoach(sessionToken: string, tableId: string) {
     method: 'POST',
     body: { tableId },
     silent: true,
-  }) as Promise<CoachQuota & { cached: boolean }>;
+  }) as Promise<CoachStartResponse>;
 }
 
 export async function fetchMyHands(sessionToken: string, limit = 50) {

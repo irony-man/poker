@@ -211,9 +211,9 @@ export function ContestHub({
         </div>
         <div className="flex flex-wrap gap-2">
           {signedIn ? <Button href="/contests/manage" variant="chrome">Manage contests</Button> : null}
-          <button type="button" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-sidebar px-4 text-sm font-bold text-on-chrome" onClick={() => openHost()}>
+          <Button type="button" className="h-11" onClick={() => openHost()}>
             + Create contest
-          </button>
+          </Button>
         </div>
       </div>
 

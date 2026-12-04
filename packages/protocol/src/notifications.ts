@@ -16,6 +16,8 @@ export const NotificationTypeSchema = z.enum([
   'table_invite',
   'your_turn',
   'wallet_credit',
+  'analysis_ready',
+  'analysis_failed',
   'announcement',
   'security_password_changed',
   'security_email_verified',

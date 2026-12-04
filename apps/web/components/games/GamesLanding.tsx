@@ -143,7 +143,7 @@ function FilterGroup({
               'inline-flex h-10 shrink-0 items-center justify-center rounded-xl px-4 text-sm font-semibold',
               chipClass,
               pressed
-                ? 'bg-sidebar text-on-chrome [--on-chrome:255_255_255]'
+                ? 'bg-sidebar text-on-chrome'
                 : 'bg-panel text-muted',
             )}
           >
@@ -225,7 +225,7 @@ function RulesDialog({ game, onClose, signedIn }: { game: GameEntry | null; onCl
         <ol className="flex list-none flex-col gap-2.5 p-0">
           {game.rules.map((r, i) => (
             <li key={r} className="flex gap-2.5 text-sm leading-5 text-muted">
-              <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-sidebar text-xs font-bold text-on-chrome [--on-chrome:255_255_255]">
+              <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-sidebar text-xs font-bold text-on-chrome">
                 {i + 1}
               </span>
               <span>{r}</span>

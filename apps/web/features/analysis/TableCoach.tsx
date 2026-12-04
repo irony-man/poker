@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { ShellIcon } from '@/components/ShellIcon';
-import { fetchCoachQuota, requestTableCoach, type CoachQuota } from '@/lib/api';
+import { fetchCoachQuota, requestTableCoach, type CoachQuota, type CoachStartResponse } from '@/lib/api';
 
-const coachInflight = new Map<string, Promise<CoachQuota & { cached: boolean }>>();
+const coachInflight = new Map<string, Promise<CoachStartResponse>>();
 
 export function requestTableCoachOnce(sessionToken: string, tableId: string) {
   const key = `${sessionToken}:${tableId}`;

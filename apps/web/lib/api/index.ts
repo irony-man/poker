@@ -140,6 +140,7 @@ export {
   requestTableCoach,
   type AnalysisHandsQuery,
   type AnalysisTablesSummary,
+  type CoachStartResponse,
   type CoachQuota,
   type AnalysisTableRow,
   type UploadHandPayload,

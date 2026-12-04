@@ -6,6 +6,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { ChallengeDialog } from '@/features/profile/ChallengeDialog';
 import { fetchAnalysisHands, listFriends } from '@/lib/api';
 import { formatHandWhen } from '@/features/progress/playedHand';
+import { toast } from '@/lib/toast';
 import { AnalyseConfirm } from './AnalyseConfirm';
 import { AnalysisList } from './AnalysisList';
 import {
@@ -321,8 +322,11 @@ function TableAnalysis({
           when: formatTableWhen(first, last),
         }}
         onClose={closeConfirm}
-        onDone={() => {
+        onDone={(result) => {
           closeConfirm();
+          if (result.queued) {
+            toast.success('Analysis started. We will notify you when it is ready.');
+          }
           coach.reload();
         }}
       />

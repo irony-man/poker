@@ -1,7 +1,7 @@
 import { mkdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FileHistoryStore,
   PostgresHistoryStore,
@@ -14,8 +14,12 @@ import {
 } from './history.service.js';
 import {
   buildCoachPrompt,
+  coachPromptKey,
   coachMaxTokens,
+  mergeCoachReviews,
+  mergeCoachSummaries,
   parseHandReviews,
+  splitCoachHands,
   runTableCoach,
   type CoachReviewRow,
 } from './hand-coach.js';
@@ -418,9 +422,29 @@ describe('runTableCoach', () => {
     const custom = 'Custom coach system prompt.';
     const prompt = buildCoachPrompt([hand('t1', 'h1')], 'alice', false, custom);
     expect(prompt.system).toBe(custom);
-    expect(coachMaxTokens(1)).toBe(820);
-    expect(coachMaxTokens(30)).toBe(7_200);
-    expect(coachMaxTokens(100)).toBe(7_200);
+    expect(coachMaxTokens(1)).toBe(610);
+    expect(coachMaxTokens(30)).toBe(3_800);
+    expect(coachMaxTokens(100)).toBe(3_800);
+  });
+
+  it('splits and merges chunked coach outputs deterministically', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => hand('t1', `h${i + 1}`));
+    const chunks = splitCoachHands(rows, 4);
+    expect(chunks).toHaveLength(3);
+    expect(chunks[0]).toHaveLength(4);
+    expect(chunks[2]).toHaveLength(2);
+    expect(
+      mergeCoachReviews([
+        { h1: 'note-1', h2: 'note-2' },
+        { h2: 'note-2b', h3: 'note-3' },
+      ]),
+    ).toEqual({ h1: 'note-1', h2: 'note-2b', h3: 'note-3' });
+    expect(
+      mergeCoachSummaries([
+        'Play tighter preflop. Value bet more.',
+        'Play tighter preflop. Avoid thin river calls.',
+      ]),
+    ).toContain('Play tighter preflop.');
   });
 
   it('allows three tables, blocks the fourth, and repeats the first for free', async () => {
@@ -458,5 +482,90 @@ describe('runTableCoach', () => {
     expect(updated.ok && updated.reviews.h2).toBe('Note t1');
     expect(calls).toHaveLength(4);
     expect(calls.at(-1)).toContain('Ah');
+  });
+});
+
+describe('HistoryService.queueCoachTable', () => {
+  const hand = (tableId: string, handId: string): HandHistoryRow => ({
+    id: handId,
+    tableId,
+    handId,
+    contestId: null,
+    source: 'online',
+    startedAt: new Date(1_000),
+    endedAt: new Date(2_000),
+    resultJson: JSON.stringify({
+      community: [{ rank: 14, suit: 's' }, { rank: 9, suit: 'd' }, { rank: 2, suit: 'c' }],
+      winners: [{ seat: 0, amount: 40, handName: 'One Pair' }],
+      players: [
+        {
+          seat: 0,
+          userId: 'alice',
+          name: 'Alice',
+          stack: 1000,
+          revealed: true,
+          holeCards: [{ rank: 14, suit: 'h' }, { rank: 14, suit: 'd' }],
+        },
+        {
+          seat: 1,
+          userId: 'bob',
+          name: 'Bob',
+          stack: 900,
+          revealed: true,
+          holeCards: [{ rank: 13, suit: 'c' }, { rank: 13, suit: 'd' }],
+        },
+      ],
+      actions: [
+        { type: 'blinds_posted', sb: 10, bb: 20, sbSeat: 0, bbSeat: 1 },
+        { type: 'action', seat: 0, action: 'raise', amount: 60 },
+        { type: 'action', seat: 1, action: 'call', amount: 40 },
+      ],
+    }),
+  });
+
+  it('returns cached when review for same table/day/hands key exists', async () => {
+    const chat = { configurationError: vi.fn(() => null) };
+    const service = new HistoryService({} as never, {} as never, {} as never, chat as never);
+    const review = JSON.stringify({
+      key: 'unused',
+      summary: 'Cached summary',
+      hands: { h1: 'Cached note' },
+    });
+    const rows = [hand('t1', 'h1')];
+    (service as unknown as { listCoachReviews: (u: string, d: string) => Promise<CoachReviewRow[]> }).listCoachReviews =
+      vi.fn(async () => [{ userId: 'alice', tableId: 't1', day: '2026-10-18', handsKey: coachPromptKey(rows), review }]);
+    (service as unknown as { listAnalysisHands: (...args: unknown[]) => Promise<{ hands: HandHistoryRow[]; nextBefore: number | null }> }).listAnalysisHands =
+      vi.fn(async () => ({ hands: rows, nextBefore: null }));
+    const out = await service.queueCoachTable('alice', 't1', new Date('2026-10-18T02:00:00Z'));
+    expect(out.ok).toBe(true);
+    if (out.ok && !out.queued) {
+      expect(out.cached).toBe(true);
+      expect(out.summary).toBe('Cached summary');
+      expect(out.reviews.h1).toBe('Cached note');
+    }
+  });
+
+  it('suppresses duplicate queue runs for the same user+table while one is in progress', async () => {
+    const chat = { configurationError: vi.fn(() => null) };
+    const service = new HistoryService({} as never, {} as never, {} as never, chat as never);
+    (service as unknown as { listCoachReviews: (u: string, d: string) => Promise<CoachReviewRow[]> }).listCoachReviews =
+      vi.fn(async () => []);
+    (service as unknown as { listAnalysisHands: (...args: unknown[]) => Promise<{ hands: HandHistoryRow[]; nextBefore: number | null }> }).listAnalysisHands =
+      vi.fn(async () => ({ hands: [hand('t1', 'h1')], nextBefore: null }));
+    let release: (() => void) | null = null;
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const processQueuedCoach = vi.fn(async () => wait);
+    (service as unknown as { processQueuedCoach: (...args: unknown[]) => Promise<void> }).processQueuedCoach =
+      processQueuedCoach;
+
+    const first = await service.queueCoachTable('alice', 't1');
+    const second = await service.queueCoachTable('alice', 't1');
+    expect(first.ok && first.queued).toBe(true);
+    expect(second.ok && second.queued).toBe(true);
+    expect(processQueuedCoach).toHaveBeenCalledTimes(1);
+    release?.();
+    await wait;
   });
 });

@@ -281,7 +281,7 @@ export class UsersController {
     }
     const tableId = typeof record.tableId === 'string' ? record.tableId.trim() : '';
     if (!tableId || tableId.length > 200) throw new BadRequestException({ error: 'tableId is required' });
-    const outcome = await this.history.coachTable(user.id, tableId);
+    const outcome = await this.history.queueCoachTable(user.id, tableId);
     if (outcome.ok) return outcome;
     const payload = {
       error: outcome.message,

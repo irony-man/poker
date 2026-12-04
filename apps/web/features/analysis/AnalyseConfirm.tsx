@@ -6,7 +6,7 @@ import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { fetchCoachQuota, type AnalysisTableRow, type CoachQuota } from '@/lib/api';
+import { fetchCoachQuota, type AnalysisTableRow, type CoachQuota, type CoachStartResponse } from '@/lib/api';
 import { playersHeading, ANALYSIS_PANEL } from './analysisHand';
 import { requestTableCoachOnce } from './TableCoach';
 
@@ -24,7 +24,7 @@ export function AnalyseConfirm({
     when: string;
   };
   onClose: () => void;
-  onDone: () => void;
+  onDone: (result: CoachStartResponse) => void;
 }) {
   const titleId = useId();
   const [quota, setQuota] = useState<CoachQuota | null>(null);
@@ -64,8 +64,8 @@ export function AnalyseConfirm({
     setBusy(true);
     setError(null);
     try {
-      await requestTableCoachOnce(sessionToken, table.tableId);
-      onDone();
+      const result = await requestTableCoachOnce(sessionToken, table.tableId);
+      onDone(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Coaching failed');
       setBusy(false);

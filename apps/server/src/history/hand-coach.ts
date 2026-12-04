@@ -10,15 +10,19 @@ import { DEFAULT_ANALYSIS_COACH_PROMPT } from '../site-config/site-config.types.
 
 export const COACH_DAILY_LIMIT = 30;
 export const COACH_HAND_CAP = 30;
+export const COACH_CHUNK_HANDS = 8;
 /** Fast equity estimate for coach notes — full UI analysis still uses higher trials. */
 const COACH_EQUITY_TRIALS = 120;
 /** LLM wall-clock budget for large tables (Next proxy must be at least this long). */
 export const COACH_LLM_TIMEOUT_MS = 150_000;
 
-/** Output budget grows with hands so 20–30 hand tables are not truncated mid-JSON. */
+/** Provider limit is 4096 for this model family. */
+const COACH_MAX_TOKENS = 4096;
+
+/** Output budget grows with hands and stays within provider limits. */
 export function coachMaxTokens(handCount: number): number {
   const n = Math.max(1, Math.min(COACH_HAND_CAP, Math.floor(handCount)));
-  return Math.min(8_192, 600 + n * 220);
+  return Math.min(COACH_MAX_TOKENS, 500 + n * 110);
 }
 
 export interface CoachReviewRow {
@@ -186,6 +190,22 @@ export function coachHandOrder(hands: HandHistoryRow[]): HandHistoryRow[] {
   return [...hands.slice(0, COACH_HAND_CAP)].reverse();
 }
 
+export function coachPromptHandIds(hands: HandHistoryRow[]): string[] {
+  return coachHandOrder(hands).map((h) => h.handId);
+}
+
+export function coachPromptKey(hands: HandHistoryRow[]): string {
+  return handsKey(coachPromptHandIds(hands));
+}
+
+export function splitCoachHands(hands: HandHistoryRow[], chunkSize = COACH_CHUNK_HANDS): HandHistoryRow[][] {
+  const ordered = coachHandOrder(hands);
+  const size = Math.max(1, Math.floor(chunkSize));
+  const out: HandHistoryRow[][] = [];
+  for (let i = 0; i < ordered.length; i += size) out.push(ordered.slice(i, i + size));
+  return out;
+}
+
 export function buildCoachPrompt(
   hands: HandHistoryRow[],
   userId: string,
@@ -262,7 +282,7 @@ export function parseHandReviews(
   return Object.keys(out).length > 0 ? out : null;
 }
 
-function summaryFromRaw(raw: string): string {
+export function summaryFromRaw(raw: string): string {
   const slice = firstJsonObject(raw);
   if (!slice) return '';
   try {
@@ -271,6 +291,28 @@ function summaryFromRaw(raw: string): string {
   } catch {
     return '';
   }
+}
+
+export function mergeCoachReviews(chunks: Array<Record<string, string>>): Record<string, string> {
+  const merged: Record<string, string> = {};
+  for (const chunk of chunks) {
+    for (const [handId, note] of Object.entries(chunk)) merged[handId] = note;
+  }
+  return merged;
+}
+
+export function mergeCoachSummaries(parts: string[]): string {
+  const lines = parts
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .flatMap((p) => p.split(/\s*(?<=\.)\s+/))
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const unique: string[] = [];
+  for (const line of lines) {
+    if (!unique.includes(line)) unique.push(line);
+  }
+  return unique.slice(0, 4).join(' ').slice(0, 600);
 }
 
 export interface CoachSuccess {

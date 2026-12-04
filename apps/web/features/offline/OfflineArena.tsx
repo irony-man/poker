@@ -20,7 +20,7 @@ const HUMAN_ID = 'offline-human';
 const chipClass =
   'inline-flex h-9 shrink-0 items-center justify-center rounded-full px-3 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar';
 
-const selectedChip = 'bg-sidebar text-on-chrome [--on-chrome:255_255_255]';
+const selectedChip = 'bg-sidebar text-on-chrome';
 
 export function OfflineArena({
   signedIn,
@@ -239,15 +239,15 @@ export function OfflineArena({
               <SummaryRow label="Bots" value={botsLabel} />
               <SummaryRow label="Stakes" value="Practice chips" />
             </div>
-            <button
+            <Button
               type="submit"
               form="offline-arena"
               disabled={!canDeal}
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-sidebar text-sm font-bold text-on-chrome [--on-chrome:255_255_255] disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-12 w-full text-sm font-bold"
             >
               <PlayIcon />
               {startLabel(seats)}
-            </button>
+            </Button>
           </section>
 
           {savedSession ? (
@@ -268,15 +268,15 @@ export function OfflineArena({
           </span>
           <span className="shrink-0">Practice chips</span>
         </div>
-        <button
+        <Button
           type="submit"
           form="offline-arena"
           disabled={!canDeal}
-          className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brass text-sm font-bold text-sidebar disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-12 w-full text-sm font-bold"
         >
           <PlayIcon />
           {startLabel(seats)}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -345,7 +345,7 @@ function LineupCard({
       className={cn(
         'min-h-[4.25rem] rounded-2xl border px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar',
         selected
-          ? 'border-sidebar bg-sidebar text-on-chrome [--on-chrome:255_255_255]'
+          ? 'border-sidebar bg-sidebar text-on-chrome'
           : 'border-line bg-panel text-primary hover:border-line-strong',
       )}
     >
@@ -466,7 +466,7 @@ function GuestBanner() {
       <div className="flex shrink-0 items-center gap-3">
         <Link
           href={authHref('sign-up', '/solo')}
-          className="inline-flex h-10 items-center justify-center rounded-[10px] bg-sidebar px-4 text-sm font-bold text-on-chrome [--on-chrome:255_255_255]"
+          className="inline-flex h-10 items-center justify-center rounded-[10px] bg-[rgb(30_5_54)] px-4 text-sm font-bold text-white"
         >
           Create free account
         </Link>

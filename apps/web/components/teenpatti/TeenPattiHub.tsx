@@ -261,7 +261,7 @@ export function TeenPattiHub() {
         <ol className="mt-4 grid gap-3 sm:grid-cols-2">
           {RANKS.map((rank, index) => (
             <li key={rank.name} className="flex items-center gap-3 rounded-2xl border border-line bg-page p-3">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sidebar text-xs font-bold text-on-chrome [--on-chrome:255_255_255]">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sidebar text-xs font-bold text-on-chrome">
                 {index + 1}
               </span>
               <span className="flex gap-1" aria-hidden>

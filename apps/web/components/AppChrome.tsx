@@ -30,7 +30,7 @@ import { ApiLoadingOverlay } from '@/components/ApiLoadingOverlay';
 import { ToastViewport } from '@/components/ToastViewport';
 import { useSessionSocket } from '@/lib/ws';
 import { useNotifications } from '@/lib/notifications';
-import { getPushState, registerServiceWorker } from '@/lib/push';
+import { getPushState, registerServiceWorker, requestNotificationPermissionOnLoad } from '@/lib/push';
 
 /** App shell: lobby sidebar + main, or immersive play with no chrome. */
 export function AppChrome({ children }: { children: ReactNode }) {
@@ -92,6 +92,11 @@ export function AppChrome({ children }: { children: ReactNode }) {
     void useNotifications.getState().loadPreferences(sessionToken);
     void getPushState().then((s) => useNotifications.getState().setPushState(s));
   }, [sessionToken]);
+
+  // Ask notification access on first site open in this tab session.
+  useEffect(() => {
+    void requestNotificationPermissionOnLoad();
+  }, []);
 
   useEffect(() => {
     const stored = readStoredSession();

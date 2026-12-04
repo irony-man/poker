@@ -27,7 +27,7 @@ export function StatusChip({
   children: ReactNode;
 }) {
   return (
-    <span className={`status-chip ${tones[tone]} ${className}`.trim()} {...props}>
+    <span className={`status-chip ${tones[tone]} ${className}`.trim()} {...props} data-tone={tone}>
       {children}
     </span>
   );

@@ -168,14 +168,15 @@ export default function ManageContestsPage() {
                   setBusy(true);
                   void cancelContest(pending.id, { sessionToken: token })
                     .then((result) => {
-                      setRows((current) => current.map((row) => (row.id === result.contest.id ? result.contest : row)));
+                      // /api/contests/mine omits cancelled contests — drop it here too.
+                      setRows((current) => current.filter((row) => row.id !== result.contest.id));
                       setPending(null);
                     })
                     .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not cancel'))
                     .finally(() => setBusy(false));
                 }}
               >
-                {busy ? 'Cancelling…' : 'Cancel contest'}
+                {busy ? 'Cancelling…' : 'Cancel'}
               </Button>
             </div>
         </Modal>

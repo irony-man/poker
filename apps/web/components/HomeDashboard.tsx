@@ -157,19 +157,19 @@ function LiveNow({
   const titleId = compact ? 'home-live-title-compact' : 'home-live-title';
   return (
     <section className="home-card home-panel gap-1" aria-labelledby={titleId}>
-      <div className="flex items-center justify-between gap-2 pb-2">
-        <div className="flex items-center gap-2">
-          <h2 id={titleId} className="home-panel-title">
+      <div className="flex min-w-0 items-center justify-between gap-2 pb-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 id={titleId} className="home-panel-title truncate">
             Public table presets
           </h2>
           {anyOpen ? (
-            <span className="home-live-chip">
+            <span className="home-live-chip shrink-0">
               <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden />
               Live
             </span>
           ) : null}
         </div>
-        <Link href="/public" className="home-link">
+        <Link href="/public" className="home-link shrink-0">
           {compact ? 'All tables' : 'All public tables'}
         </Link>
       </div>
@@ -213,12 +213,16 @@ function LiveNow({
       )}
       {signedIn ? (
         <div className="home-quick-seat">
-          <ShellIcon name="zap" size={16} className="shrink-0 text-brass" />
-          <p className="flex-1 text-[13px] text-muted">
-            <span className="font-semibold text-primary">Quick seat</span> — pick a stake and we&apos;ll
-            seat you at the busiest open table.
-          </p>
-          <Link href="/public" className={buttonClass('primary', 'sm', 'home-row-btn')}>
+          <div className="flex min-w-0 items-start gap-2 sm:flex-1 sm:items-center">
+            <ShellIcon name="zap" size={16} className="mt-0.5 shrink-0 text-brass sm:mt-0" />
+            <p className="min-w-0 flex-1 text-[13px] text-muted">
+              <span className="font-semibold text-primary">Quick seat</span>
+              {compact
+                ? ' — we seat you at the busiest open table.'
+                : ' — pick a stake and we\u2019ll seat you at the busiest open table.'}
+            </p>
+          </div>
+          <Link href="/public" className={buttonClass('primary', 'sm', 'home-row-btn w-full sm:w-auto')}>
             Find a seat
           </Link>
         </div>
@@ -253,12 +257,12 @@ function Bankroll({ sessionToken, balance }: { sessionToken: string | null; bala
   if (balance == null) return null;
   return (
     <section className="home-card home-panel gap-3" aria-labelledby="home-bankroll-title">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="home-bankroll-title" className="home-panel-title">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <h2 id="home-bankroll-title" className="home-panel-title min-w-0 truncate">
           Your bankroll
         </h2>
         {win ? (
-          <div className="home-segment" role="group" aria-label="Range">
+          <div className="home-segment shrink-0" role="group" aria-label="Range">
             {([7, 30] as const).map((d) => (
               <button
                 key={d}
@@ -320,12 +324,12 @@ function FriendsOnline() {
 
   return (
     <section className="home-card home-panel gap-1" aria-labelledby="home-friends-title">
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <h2 id="home-friends-title" className="home-panel-title">
+      <div className="flex min-w-0 items-center justify-between gap-2 pb-1">
+        <h2 id="home-friends-title" className="home-panel-title min-w-0 truncate">
           Friends online · {online.length}
         </h2>
         {friendCount > 0 ? (
-          <Link href="/friends" className="home-link">
+          <Link href="/friends" className="home-link shrink-0">
             See all {friendCount}
           </Link>
         ) : null}
@@ -539,8 +543,10 @@ function useHomeAuth(): 'pending' | 'in' | 'out' {
 
 function HomeFooter() {
   return (
-    <footer className="flex flex-col items-center justify-between gap-2 pt-2 text-xs text-muted sm:flex-row">
-      <p>© {new Date().getFullYear()} pokr.site · Play money only — chips and Whuffies have no cash value. 18+.</p>
+    <footer className="flex min-w-0 flex-col items-center justify-between gap-2 pt-2 text-xs text-muted sm:flex-row">
+      <p className="min-w-0 text-center sm:text-left">
+        © {new Date().getFullYear()} pokr.site · Play money only — chips and Whuffies have no cash value. 18+.
+      </p>
       <LegalLinks className="gap-3" linkClassName="transition hover:text-primary hover:underline" />
     </footer>
   );
@@ -604,18 +610,18 @@ export function HomeDashboard() {
             </div>
           </section>
 
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             {publicVisible ? (
               <>
-                <div className="hidden md:block">
+                <div className="hidden min-w-0 md:block">
                   <LiveNow rows={rows} loaded={tables != null} signedIn />
                 </div>
-                <div className="md:hidden">
+                <div className="min-w-0 md:hidden">
                   <LiveNow rows={rows} loaded={tables != null} signedIn compact />
                 </div>
               </>
             ) : null}
-            <div className="flex flex-col gap-4">
+            <div className="flex min-w-0 flex-col gap-4">
               <Bankroll sessionToken={sessionToken} balance={balance} />
               {vis('friends') ? <FriendsOnline /> : null}
             </div>
@@ -626,13 +632,13 @@ export function HomeDashboard() {
       ) : (
         <>
           <HowItWorks />
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             {publicVisible ? (
               <>
-                <div className="hidden md:block">
+                <div className="hidden min-w-0 md:block">
                   <LiveNow rows={rows} loaded={tables != null} signedIn={false} />
                 </div>
-                <div className="md:hidden">
+                <div className="min-w-0 md:hidden">
                   <LiveNow rows={rows} loaded={tables != null} signedIn={false} compact />
                 </div>
               </>

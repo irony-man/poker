@@ -12,7 +12,13 @@ import {
   redactForAnalysis,
   redactUnrevealedHoleCards,
 } from './history.service.js';
-import { parseHandReviews, runTableCoach, type CoachReviewRow } from './hand-coach.js';
+import {
+  buildCoachPrompt,
+  coachMaxTokens,
+  parseHandReviews,
+  runTableCoach,
+  type CoachReviewRow,
+} from './hand-coach.js';
 import type { HandHistoryRow } from '@poker/db';
 
 describe('playerUserIdsFromResult', () => {
@@ -406,6 +412,15 @@ describe('runTableCoach', () => {
     expect(
       parseHandReviews('{"hands":[{"n":1,"text":"Fold."}]} trailing } note', ['h1']),
     ).toEqual({ h1: 'Fold.' });
+  });
+
+  it('uses an admin system prompt and scales max tokens with hand count', () => {
+    const custom = 'Custom coach system prompt.';
+    const prompt = buildCoachPrompt([hand('t1', 'h1')], 'alice', false, custom);
+    expect(prompt.system).toBe(custom);
+    expect(coachMaxTokens(1)).toBe(820);
+    expect(coachMaxTokens(30)).toBe(7_200);
+    expect(coachMaxTokens(100)).toBe(7_200);
   });
 
   it('allows three tables, blocks the fourth, and repeats the first for free', async () => {

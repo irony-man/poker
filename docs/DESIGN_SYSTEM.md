@@ -47,7 +47,7 @@ the page ground and surfaces change per look.
 | `--text-muted` | `#4E3D5A` ink-700 | `#3D2A45` | `#D6CCE8` | `text-muted` | Secondary copy |
 | `--text-subtle` | `#6A5873` ink-600 | `#3D2A45` | `#D6CCE8` | `text-caption` | Captions, inactive tabs |
 | `--line` / `--line-strong` | `#E2D3D0` / `#8F7D8A` | ink `#1E0536` | white (use with alpha) | `border-line`, `border-line-strong` | Opaque hairlines on paper |
-| `--brand-soft` / `--brand-hover` | `#EFE6F6` / `#3D1766` | same | same | `bg-brand-soft`, `text-brand-hover` | Active tab pill, icon tiles |
+| `--brand-soft` / `--brand-hover` | `#EFE6F6` / `#3D1766` | same | `#4C2E6C` / same (sheet keeps `#EFE6F6`) | `bg-brand-soft`, `text-brand-hover` | Active tab pill, icon tiles |
 | `--brass` (accent) | `#E8C15A` gold-500 (light `#F3D98F`, dim `#8A6510`) | same | same | `bg-brass` | Money, the single accent CTA (`.btn-accent`), active nav marker |
 | `--notify` | `#D93A3A` red-500 | same | same | `bg-notify` | Count + NEW badges (`.badge-notify`, `.badge-new`) |
 | `--danger` / `--positive` | `#B8262B` / `#2FA36B` | same | same | `text-danger`, `bg-positive` | Errors, live/win |
@@ -166,4 +166,5 @@ Numbers are money: use tabular figures (web `.tabular` / `tabular-nums`).
 - `.btn-primary`: gold (`--brass`) fill, `--accent-ink` label, sentence case, 10px radius, `gap-2` for a leading icon. Glass uses the same gold. Arcade keeps a dark aubergine fill with a white label and ink outline, because gold on the sunflower ground fails contrast.
 - `.btn-ghost` / `.btn-secondary`: outline (`--line-strong`) with a transparent fill and a leading icon. No uppercase or letter-spacing on any button primitive.
 - Shell badges: NEW only on "Host a table". Friends shows the incoming friend-request count (hidden at 0). The mobile tab bar shows no other dots.
+- Chips in Glass: `--brand-soft` is a dark wash so light chip text stays readable on dusk; `StatusChip` tones (via `data-tone`) and tinted `bg-<hue>/… text-<hue>` chips lift their ink to the bright tint of the same hue. Play-HUD chips keep their light fills. State hues (`--danger` / `--positive` / brass) are not remapped.
 - Wallet: compact amounts (`formatCompactAmount`: 12.3K, 1.2M) with the full value in `title`.

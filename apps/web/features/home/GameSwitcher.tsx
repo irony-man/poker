@@ -10,9 +10,9 @@ export function GameSwitcher() {
   const courtPieceVisible = isGameVisible(useGameCatalog(), 'court-piece');
   const learnVisible = isLobbyNavVisible(useLobbyNav(), 'learn');
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
       <div
-        className="inline-flex max-w-full rounded-full bg-brand-soft p-1"
+        className="inline-flex max-w-full flex-wrap rounded-full bg-brand-soft p-1"
         role="group"
         aria-label="Game"
       >
@@ -33,10 +33,10 @@ export function GameSwitcher() {
       {learnVisible ? (
         <Link
           href="/learn"
-          className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 text-xs font-semibold text-primary"
+          className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 text-xs font-semibold text-primary"
         >
-          <ShellIcon name="help" size={14} />
-          New to poker? Learn the basics
+          <ShellIcon name="help" size={14} className="shrink-0" />
+          <span className="min-w-0 truncate">New to poker? Learn the basics</span>
         </Link>
       ) : null}
     </div>

@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/Button';
-import { TextField } from '@/components/ui/TextField';
+import { TextAreaField, TextField } from '@/components/ui/TextField';
 import type { AdminPublicTableTimings, AdminRoomSettings, SiteEconomy } from '@/lib/api';
+import { MAX_ANALYSIS_COACH_PROMPT_CHARS } from '@/lib/api/admin';
 import { ADMIN_SAVE_BTN, SaveBar, Section } from '../ui';
 
 export type RoomSettingsPatch = Partial<Omit<AdminRoomSettings, 'publicTable'>> & {
@@ -147,6 +148,16 @@ export function EconomySection({
             onChange={(e) => onRoomSettings({ inactivityMinutes: Number(e.target.value) })}
             className="tabular-nums"
             help="Close private cash tables after this many minutes with no humans present (default 15). Contests are never auto-closed. Allowed range: 1–1440 minutes."
+          />
+        </div>
+        <div className="sm:col-span-3">
+          <TextAreaField
+            label="Analysis coach prompt"
+            value={roomSettings.analysisCoachPrompt}
+            onChange={(e) => onRoomSettings({ analysisCoachPrompt: e.target.value })}
+            rows={8}
+            maxLength={MAX_ANALYSIS_COACH_PROMPT_CHARS}
+            help="System prompt for the table analysis LLM. Keep the required JSON shape so hand notes still parse. Empty saves restore the default."
           />
         </div>
         <div className="sm:col-span-3">

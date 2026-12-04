@@ -1804,7 +1804,8 @@ html[data-ui-theme='v2'] .surface-empty-lg {
 }
 
 html[data-ui-theme='v2'] .btn-primary,
-html[data-ui-theme='v2'] .lobby-shell .btn-primary {
+html[data-ui-theme='v2'] .lobby-shell .btn-primary,
+html[data-ui-theme='v2'] .lobby-paper .btn-primary {
   background-image: none;
   background-color: rgb(var(--sidebar));
   color: #fff;
@@ -1815,8 +1816,13 @@ html[data-ui-theme='v2'] .lobby-shell .btn-primary {
 }
 
 html[data-ui-theme='v2'] .btn-primary:hover,
-html[data-ui-theme='v2'] .lobby-shell .btn-primary:hover {
-  /* Lobby remaps --bg-raised to yellow; keep purple CTA + white label on hover. */
+html[data-ui-theme='v2'] .btn-primary:hover:not(:disabled),
+html[data-ui-theme='v2'] .lobby-shell .btn-primary:hover,
+html[data-ui-theme='v2'] .lobby-shell .btn-primary:hover:not(:disabled),
+html[data-ui-theme='v2'] .lobby-paper .btn-primary:hover,
+html[data-ui-theme='v2'] .lobby-paper .btn-primary:hover:not(:disabled) {
+  /* Beat .lobby-paper's brass-light hover (Classic gold). Lobby remaps --bg-raised
+     to yellow — keep the purple CTA + white label on hover. */
   filter: none;
   background-color: rgb(var(--ink-raised));
   color: #fff;
@@ -1824,8 +1830,10 @@ html[data-ui-theme='v2'] .lobby-shell .btn-primary:hover {
 
 html[data-ui-theme='v2'] .btn-primary:disabled,
 html[data-ui-theme='v2'] .lobby-shell .btn-primary:disabled,
+html[data-ui-theme='v2'] .lobby-paper .btn-primary:disabled,
 html[data-ui-theme='v2'] .btn-primary:disabled:hover,
-html[data-ui-theme='v2'] .lobby-shell .btn-primary:disabled:hover {
+html[data-ui-theme='v2'] .lobby-shell .btn-primary:disabled:hover,
+html[data-ui-theme='v2'] .lobby-paper .btn-primary:disabled:hover {
   background-color: rgb(var(--sidebar));
   color: #fff;
   opacity: 0.5;
@@ -1833,6 +1841,7 @@ html[data-ui-theme='v2'] .lobby-shell .btn-primary:disabled:hover {
 
 html[data-ui-theme='v2'] .btn-ghost,
 html[data-ui-theme='v2'] .lobby-shell .btn-ghost,
+html[data-ui-theme='v2'] .lobby-paper .btn-ghost,
 html[data-ui-theme='v2'] .play-shell .btn-ghost {
   border: 3px solid rgb(var(--arcade-ink));
   box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
@@ -2262,6 +2271,103 @@ html[data-ui-theme='v3'] .lobby-shell .status-chip {
   -webkit-backdrop-filter: blur(10px) saturate(1.2);
 }
 
+/* Glass chip tones: the Classic ink for danger / brass / amber (~2:1 on dusk) is
+   lifted to the bright tint of the same hue; state hues themselves are unchanged. */
+html[data-ui-theme='v3'] .status-chip[data-tone='neutral'] {
+  color: rgb(237 232 250);
+}
+
+html[data-ui-theme='v3'] .status-chip[data-tone='muted'] {
+  color: rgb(222 212 238);
+}
+
+html[data-ui-theme='v3'] .status-chip[data-tone='danger'] {
+  border-color: rgb(255 140 130 / 0.45);
+  background-color: rgb(217 58 58 / 0.22);
+  color: rgb(255 171 164);
+}
+
+html[data-ui-theme='v3'] .status-chip[data-tone='positive'],
+html[data-ui-theme='v3'] .status-chip[data-tone='running'] {
+  border-color: rgb(110 231 183 / 0.4);
+  background-color: rgb(47 163 107 / 0.22);
+  color: rgb(134 239 172);
+}
+
+html[data-ui-theme='v3'] .status-chip[data-tone='brass'] {
+  border-color: rgb(var(--brass) / 0.45);
+  background-color: rgb(var(--brass) / 0.18);
+  color: rgb(var(--brass-light));
+}
+
+html[data-ui-theme='v3'] .status-chip[data-tone='amber'] {
+  border-color: rgb(252 211 77 / 0.4);
+  background-color: rgb(245 158 11 / 0.18);
+  color: rgb(252 211 77);
+}
+
+/* Play-HUD chips are light pills on dark felt by design — restore their fills
+   (the frost wash above would leave dark ink on a translucent ground). */
+html[data-ui-theme='v3'] .status-chip[data-tone='play'] {
+  border-color: rgb(255 255 255 / 0.35);
+  background-color: rgb(255 255 255 / 0.92);
+  color: rgb(30 5 54);
+}
+
+html[data-ui-theme='v3'] .status-chip[data-tone='playMuted'] {
+  border-color: rgb(255 255 255 / 0.25);
+  background-color: rgb(255 255 255 / 0.8);
+  color: rgb(30 5 54 / 0.8);
+}
+
+html[data-ui-theme='v3'] .status-chip[data-tone='playPositive'] {
+  border-color: rgb(110 231 183 / 0.5);
+  background-color: rgb(209 250 229);
+  color: rgb(6 78 59);
+}
+
+html[data-ui-theme='v3'] .status-chip[data-tone='playBrass'] {
+  border-color: rgb(var(--brass) / 0.4);
+  background-color: rgb(255 244 214);
+  color: rgb(107 78 0);
+}
+
+/* Ad-hoc tinted chips (tint fill + same-hue ink, e.g. bg-positive/15 text-positive):
+   same bright-tint lift as the StatusChip tones above. */
+html[data-ui-theme='v3'] .bg-positive\/10.text-positive,
+html[data-ui-theme='v3'] .bg-positive\/15.text-positive,
+html[data-ui-theme='v3'] .bg-positive\/\[0\.12\].text-positive {
+  color: rgb(134 239 172);
+}
+
+html[data-ui-theme='v3'] .bg-danger\/5.text-danger,
+html[data-ui-theme='v3'] .bg-danger\/10.text-danger,
+html[data-ui-theme='v3'] .bg-danger\/15.text-danger {
+  color: rgb(255 171 164);
+}
+
+html[data-ui-theme='v3'] .bg-brass\/10.text-brass-dim,
+html[data-ui-theme='v3'] .bg-brass\/15.text-brass-dim,
+html[data-ui-theme='v3'] .bg-brass\/25.text-brass-dim {
+  color: rgb(var(--brass-light));
+}
+
+html[data-ui-theme='v3'] .bg-amber-500\/10.text-amber-800 {
+  color: rgb(252 211 77);
+}
+
+/* Brass money ink is dark gold on paper; on Glass dusk it lifts to brass-light
+   (solid light chips below keep their dark ink instead). */
+html[data-ui-theme='v3'] .text-brass-dim {
+  color: rgb(var(--brass-light));
+}
+
+/* Solid white pills/keys inside dark Glass surfaces keep dark ink. */
+html[data-ui-theme='v3'] .bg-white.text-sidebar,
+html[data-ui-theme='v3'] .bg-white.text-primary {
+  color: rgb(30 5 54);
+}
+
 html[data-ui-theme='v3'] .play-chrome-control,
 html[data-ui-theme='v3'] .play-chrome-control-icon {
   border-color: rgb(var(--glass-highlight) / 0.35);
@@ -2349,7 +2455,7 @@ html[data-ui-theme='v3'] .notify-card {
  * Semantic tokens only; Glass gets dark frost via .surface-card-like rules below.
  * ============================================================ */
 .home-page {
-  @apply mx-auto flex w-full max-w-[1180px] flex-col gap-6 pb-6 md:gap-8;
+  @apply mx-auto flex w-full min-w-0 max-w-[1180px] flex-col gap-6 pb-6 md:gap-8;
 }
 
 .home-hero {
@@ -2393,7 +2499,7 @@ html[data-ui-theme='v3'] .notify-card {
 }
 
 .home-card {
-  @apply flex flex-col gap-1.5 rounded-[18px] border p-4 md:p-5;
+  @apply flex min-w-0 max-w-full flex-col gap-1.5 rounded-[18px] border p-4 md:p-5;
   background-color: rgb(var(--bg-panel));
   border-color: rgb(var(--line) / 0.9);
   box-shadow: var(--shadow-soft);
@@ -2451,7 +2557,7 @@ html[data-ui-theme='v3'] .notify-card {
 }
 
 .home-row {
-  @apply flex items-center gap-3 py-2.5;
+  @apply flex min-w-0 items-center gap-2 py-2.5 sm:gap-3;
 }
 
 .home-row + .home-row {
@@ -2459,7 +2565,7 @@ html[data-ui-theme='v3'] .notify-card {
 }
 
 .home-row-btn {
-  @apply min-h-9 shrink-0 whitespace-nowrap px-3;
+  @apply min-h-9 shrink-0 whitespace-nowrap px-2.5 sm:px-3;
 }
 
 .home-link {
@@ -2474,8 +2580,13 @@ html[data-ui-theme='v3'] .notify-card {
 }
 
 .home-quick-seat {
-  @apply mt-2 flex items-center gap-3 rounded-[14px] px-3 py-2.5;
+  /* Stack on phones so the CTA can't force the card wider than the viewport. */
+  @apply mt-2 flex min-w-0 flex-col gap-2 rounded-[14px] px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3;
   background-color: rgb(var(--brand-soft) / 0.7);
+}
+
+.home-quick-seat > p {
+  @apply min-w-0;
 }
 
 .home-segment {
@@ -2613,15 +2724,17 @@ html[data-ui-theme='v3'] .home-step {
   --line-strong: 255 255 255;
 }
 
-/* Arcade: the hero is dark chrome, not the sunflower ground, so use the gold CTA + light outline. */
-html[data-ui-theme='v2'] .home-hero .btn-primary {
+/* Arcade: dark chrome heroes (home + learn) need the gold CTA. The default Arcade primary is aubergine, which disappears on bg-chrome. */
+html[data-ui-theme='v2'] .home-hero .btn-primary,
+html[data-ui-theme='v2'] .learn-hero .btn-primary {
   background-color: rgb(var(--brass));
   color: rgb(var(--accent-ink));
   border: 3px solid rgb(var(--arcade-ink));
   box-shadow: 3px 3px 0 0 rgb(0 0 0 / 0.45);
 }
 
-html[data-ui-theme='v2'] .home-hero .btn-primary:hover {
+html[data-ui-theme='v2'] .home-hero .btn-primary:hover,
+html[data-ui-theme='v2'] .learn-hero .btn-primary:hover {
   background-color: rgb(var(--brass-light));
   color: rgb(var(--accent-ink));
 }

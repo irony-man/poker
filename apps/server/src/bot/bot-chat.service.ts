@@ -217,6 +217,8 @@ export class BotChatService {
     provider?: BotChatLlmProvider;
     maxTokens?: number;
     temperature?: number;
+    /** Overrides the default bot-chat timeout (used by the table coach). */
+    timeoutMs?: number;
   }): Promise<BotChatCompletionResult> {
     const provider = input.provider ?? 'cohere';
     const configErr = this.configurationError(provider);
@@ -225,7 +227,11 @@ export class BotChatService {
     if (!cfg) return { text: null, error: 'Bot chat is not configured' };
     const url = llmUrl(cfg.baseUrl, cfg.path);
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), this.timeoutMs);
+    const timeoutMs =
+      input.timeoutMs != null && Number.isFinite(input.timeoutMs) && input.timeoutMs > 0
+        ? input.timeoutMs
+        : this.timeoutMs;
+    const timer = setTimeout(() => ac.abort(), timeoutMs);
     try {
       const res = await this.fetchFn(url, {
         method: 'POST',

@@ -247,7 +247,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
                 isBotChat
                   ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-0'
                   : // Redesign main gutter: 16px on phones, 32px × 40px from tablet up.
-                    `flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-20 pt-4 sm:pb-24 md:px-10 md:pt-8 ${
+                    `flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-20 pt-4 sm:pb-24 md:px-10 md:pt-8 ${
                       isHome ? 'xl:px-12' : ''
                     }`
               }

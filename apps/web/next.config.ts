@@ -70,6 +70,10 @@ const adminHost = (() => {
 const nextConfig: NextConfig = {
   transpilePackages: ['@poker/protocol', '@poker/engine', '@poker/gadha-engine', '@poker/teenpatti-engine', '@letele/playing-cards'],
   poweredByHeader: false,
+  // Table analysis coach LLM can take >30s on large tables; default rewrite proxy is 30s.
+  experimental: {
+    proxyTimeout: 180_000,
+  },
   images: {
     remotePatterns: [
       {

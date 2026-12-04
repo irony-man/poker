@@ -13,7 +13,10 @@ import {
 import { AuthService } from '../auth/auth.service.js';
 import { BotChatService } from '../bot/bot-chat.service.js';
 import { SiteConfigService } from '../site-config/site-config.service.js';
-import { clampAnalysisDailyLimit } from '../site-config/site-config.types.js';
+import {
+  clampAnalysisDailyLimit,
+  DEFAULT_ANALYSIS_COACH_PROMPT,
+} from '../site-config/site-config.types.js';
 import { isBotUserId } from '../bot.js';
 import { dataSourceAsQueryable } from '../database/queryable.js';
 import type { TableMeta } from '../rooms/room.js';
@@ -41,6 +44,8 @@ import {
   writeSchemaDoc,
 } from './history.store.js';
 import {
+  COACH_LLM_TIMEOUT_MS,
+  coachMaxTokens,
   runTableCoach,
   utcCoachDay,
   type CoachOutcome,
@@ -626,11 +631,17 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     return clampAnalysisDailyLimit(this.siteConfig?.getRoomSettings().analysisDailyLimit);
   }
 
+  private analysisCoachPrompt(): string {
+    return this.siteConfig?.getRoomSettings().analysisCoachPrompt
+      ?? DEFAULT_ANALYSIS_COACH_PROMPT;
+  }
+
   async coachTable(userId: string, tableId: string, now = new Date()): Promise<CoachOutcome> {
     const day = utcCoachDay(now);
     const limit = this.analysisDailyLimit();
     const rows = await this.listCoachReviews(userId, day);
     const page = await this.listAnalysisHands(userId, { tableId, limit: 30 });
+    const handCount = page.hands.length;
     try {
       return await runTableCoach({
         userId,
@@ -640,11 +651,18 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         truncated: page.nextBefore !== null,
         rows,
         limit,
+        systemPrompt: this.analysisCoachPrompt(),
         configured: !!this.chat && !this.chat.configurationError('cohere'),
         save: (row) => this.saveCoachReviewGuarded(row, limit),
         complete: (system, user) =>
           this.chat
-            ? this.chat.completeCustom({ system, user, provider: 'cohere' })
+            ? this.chat.completeCustom({
+                system,
+                user,
+                provider: 'cohere',
+                maxTokens: coachMaxTokens(handCount),
+                timeoutMs: COACH_LLM_TIMEOUT_MS,
+              })
             : Promise.resolve({ text: null, error: 'Coaching is not configured' }),
       });
     } catch (err) {

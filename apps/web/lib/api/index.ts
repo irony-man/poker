@@ -214,6 +214,7 @@ export {
   patchAdminUiLooks,
   MAX_BOT_CHAT_STARTERS,
   MAX_BOT_CHAT_STARTER_CHARS,
+  MAX_ANALYSIS_COACH_PROMPT_CHARS,
   fetchAdminEconomy,
   patchAdminEconomy,
   fetchAdminRoomSettings,

@@ -6,9 +6,20 @@ import {
   type StreetAction,
 } from '@poker/engine';
 import type { HandHistoryRow } from '@poker/db';
+import { DEFAULT_ANALYSIS_COACH_PROMPT } from '../site-config/site-config.types.js';
 
 export const COACH_DAILY_LIMIT = 30;
 export const COACH_HAND_CAP = 30;
+/** Fast equity estimate for coach notes — full UI analysis still uses higher trials. */
+const COACH_EQUITY_TRIALS = 120;
+/** LLM wall-clock budget for large tables (Next proxy must be at least this long). */
+export const COACH_LLM_TIMEOUT_MS = 150_000;
+
+/** Output budget grows with hands so 20–30 hand tables are not truncated mid-JSON. */
+export function coachMaxTokens(handCount: number): number {
+  const n = Math.max(1, Math.min(COACH_HAND_CAP, Math.floor(handCount)));
+  return Math.min(8_192, 600 + n * 220);
+}
 
 export interface CoachReviewRow {
   userId: string;
@@ -105,14 +116,6 @@ export function decideCoach(
   return { kind: 'new' };
 }
 
-const COACH_SYSTEM = `You are a Texas Hold'em coach. The player is always called "You".
-Reply with JSON only, no markdown and no text outside the JSON object:
-{"summary":"...","hands":[{"n":1,"text":"..."}]}
-summary is a few plain sentences about the table as a whole: how You played and the main thing to change.
-n is the hand number from the notes. Write one entry for every hand.
-Each text is plain sentences about that hand only: what You did, the win chance, and what You could have done differently.
-Base every claim on the notes. Never promise a win or a profit.`;
-
 function money(n: number): string {
   return n.toLocaleString('en-US');
 }
@@ -150,7 +153,7 @@ function parseResult(raw: string): HandResultPayload {
 
 function handNotes(row: HandHistoryRow, userId: string, index: number): string {
   const result = parseResult(row.resultJson);
-  const analysis = analyzeHand(result, userId, { seed: row.id });
+  const analysis = analyzeHand(result, userId, { seed: row.id, trials: COACH_EQUITY_TRIALS });
   const viewer = analysis.streets[0]?.players.find((p) => p.isViewer);
   const cards = viewer?.holeCards ? viewer.holeCards.join(' ') : 'unknown';
   const payouts = handPayouts(result);
@@ -187,14 +190,16 @@ export function buildCoachPrompt(
   hands: HandHistoryRow[],
   userId: string,
   truncated: boolean,
+  systemPrompt = DEFAULT_ANALYSIS_COACH_PROMPT,
 ): { system: string; user: string; key: string; handIds: string[] } {
   const ordered = coachHandOrder(hands);
   const lines = ordered.map((row, i) => handNotes(row, userId, i + 1));
   const note = truncated || hands.length > ordered.length
     ? `This table has more hands than shown. These are the ${ordered.length} newest.\n\n`
     : '';
+  const system = systemPrompt.trim() || DEFAULT_ANALYSIS_COACH_PROMPT;
   return {
-    system: COACH_SYSTEM,
+    system,
     user: `${note}Session notes, in the order they were played:\n\n${lines.join('\n\n')}`,
     key: handsKey(ordered.map((h) => h.handId)),
     handIds: ordered.map((h) => h.handId),
@@ -301,6 +306,7 @@ export async function runTableCoach(input: {
   complete: (system: string, user: string) => Promise<{ text: string | null; error: string | null }>;
   configured?: boolean;
   limit?: number;
+  systemPrompt?: string;
 }): Promise<CoachOutcome> {
   const limit = input.limit ?? COACH_DAILY_LIMIT;
   const quota = () => coachQuota(input.rows, limit);
@@ -308,7 +314,12 @@ export async function runTableCoach(input: {
     const q = quota();
     return { ok: false, code: 'empty', message: 'No hands at this table can be coached.', ...q };
   }
-  const prompt = buildCoachPrompt(input.hands, input.userId, input.truncated);
+  const prompt = buildCoachPrompt(
+    input.hands,
+    input.userId,
+    input.truncated,
+    input.systemPrompt ?? DEFAULT_ANALYSIS_COACH_PROMPT,
+  );
   const decision = decideCoach(input.rows, input.tableId, prompt.key, limit);
   if (decision.kind === 'blocked') {
     const q = quota();

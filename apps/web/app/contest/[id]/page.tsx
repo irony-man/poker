@@ -291,7 +291,11 @@ export default function ContestPage() {
             </p>
           </div>
         </div>
-        {isHost ? <Button href="/contests/manage" variant="chrome">Manage</Button> : null}
+        {isHost ? (
+          <Button href="/contests/manage" variant="ghost" className="h-11">
+            Manage
+          </Button>
+        ) : null}
       </header>
 
       {error && (

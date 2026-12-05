@@ -3,16 +3,17 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { isLobbyNavVisible, type LobbyNavConfig, type LobbyNavId } from '@poker/protocol';
+import { isLobbyNavVisible, type LobbyNavId } from '@poker/protocol';
 import { ChipsImage } from '@/components/CurrencyIcon';
+import { HomeClassicHero } from '@/components/HomeClassicHero';
 import { HomeHero } from '@/components/HomeHero';
-import { GameSwitcher } from '@/features/home/GameSwitcher';
+import { HomeLanding } from '@/components/HomeLanding';
 import { LegalLinks } from '@/components/LegalLinks';
 import { useOnlineFriends } from '@/components/OnlineFriends';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
 import { buttonClass } from '@/components/ui/Button';
-import { challengeFriend } from '@/lib/api';
+import { challengeFriend, type HomeFeaturesByTheme, type HomeLandingFeature } from '@/lib/api';
 import { readStoredSession } from '@/lib/session';
 import { authHref } from '@/lib/authRedirect';
 import { formatMoneyLabel } from '@/lib/currency';
@@ -261,21 +262,26 @@ function Bankroll({ sessionToken, balance }: { sessionToken: string | null; bala
         <h2 id="home-bankroll-title" className="home-panel-title min-w-0 truncate">
           Your bankroll
         </h2>
-        {win ? (
-          <div className="home-segment shrink-0" role="group" aria-label="Range">
-            {([7, 30] as const).map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setRange(d)}
-                aria-pressed={range === d}
-                className={cn('home-segment-btn', range === d && 'home-segment-btn-on')}
-              >
-                {d}d
-              </button>
-            ))}
-          </div>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2">
+          {win ? (
+            <div className="home-segment" role="group" aria-label="Range">
+              {([7, 30] as const).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setRange(d)}
+                  aria-pressed={range === d}
+                  className={cn('home-segment-btn', range === d && 'home-segment-btn-on')}
+                >
+                  {d}d
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <Link href="/profile?tab=wallet" className="home-link">
+            Wallet
+          </Link>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <ChipsImage className="!h-6 !w-auto md:hidden" />
@@ -372,89 +378,6 @@ function FriendsOnline() {
   );
 }
 
-/* —— Ways to play —— */
-
-type WayTile = { nav: LobbyNavId | null; href: string; icon: ShellIconName; title: string; body: string; tag?: string };
-
-const WAYS_SIGNED_OUT: WayTile[] = [
-  { nav: 'host', href: '/play', icon: 'host', title: 'Private tables', body: 'Pick stakes and seats, share a 6-character code.' },
-  { nav: 'public', href: '/public', icon: 'public', title: 'Public tables', body: 'Open tables at four stake levels, any time.' },
-  { nav: 'contests', href: '/contests', icon: 'contests', title: 'Contests', body: 'Knockout & rounds tournaments. Win Whuffies.' },
-  { nav: 'analysis', href: '/analysis', icon: 'analysis', title: 'Hand analysis', body: 'A coach reviews every hand you play.' },
-  { nav: 'solo', href: '/solo', icon: 'offline', title: 'Offline arena', body: 'Play against bots. No account needed.', tag: 'No account' },
-];
-
-function WaysToPlay({ tiles, nav }: { tiles: WayTile[]; nav: LobbyNavConfig }) {
-  const visible = tiles.filter((t) => t.nav == null || isLobbyNavVisible(nav, t.nav));
-  if (visible.length === 0) return null;
-  return (
-    <section className="flex flex-col gap-3" aria-label="Ways to play">
-      <SectionHeader title="Ways to play" />
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {visible.map((t) => (
-          <Link key={t.title} href={t.href} className={cn('home-card home-card-link home-card-compact', t.tag && 'home-card-accent')}>
-            <span className="flex items-center justify-between gap-2">
-              <ShellIcon name={t.icon} size={18} className="home-step-icon" />
-              {t.tag ? <span className="home-tag">{t.tag}</span> : null}
-            </span>
-            <span className="home-card-title">{t.title}</span>
-            <span className="home-card-body">{t.body}</span>
-          </Link>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/* —— Signed-out only —— */
-
-function HowItWorks() {
-  const steps: { icon: ShellIconName; title: string; body: string }[] = [
-    { icon: 'user-plus', title: 'Create a free account', body: 'Pick a username and an avatar. Google works too.' },
-    { icon: 'cards', title: 'Get free starter chips', body: 'Play money only — chips have no cash value.' },
-    { icon: 'friends', title: 'Invite friends & deal', body: 'Host a table, share the room code, and you’re playing.' },
-  ];
-  return (
-    <section className="flex flex-col gap-3" aria-label="How it works">
-      <SectionHeader title="How it works" />
-      <ol className="grid gap-3 md:grid-cols-3">
-        {steps.map((s, i) => (
-          <li key={s.title} className="home-card home-card-compact md:!p-5">
-            <span className="flex items-center gap-3">
-              <span className="home-step">{i + 1}</span>
-              <ShellIcon name={s.icon} size={18} className="home-step-icon" />
-            </span>
-            <span className="home-card-title">{s.title}</span>
-            <span className="home-card-body">{s.body}</span>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function NewPlayersCard() {
-  return (
-    <section className="home-hero home-hero-compact" aria-labelledby="home-new-title">
-      <div className="relative z-[1] flex flex-col items-start gap-3">
-        <span className="home-hero-kicker">New players</span>
-        <h2 id="home-new-title" className="font-display text-2xl font-bold leading-tight text-on-chrome">
-          Free starter chips on us
-        </h2>
-        <p className="text-[13px] leading-relaxed text-on-chrome/80">
-          Chips are play money — no cash value, can’t be bought or sold.
-        </p>
-        <Link href={authHref('sign-up', '/')} className={buttonClass('primary', 'sm', 'min-h-10 px-4')}>
-          <ShellIcon name="user-plus" size={16} />
-          Create free account
-        </Link>
-      </div>
-      {/* eslint-disable-next-line @next/next/no-img-element -- static public asset */}
-      <img src="/chips-stack.webp" alt="" aria-hidden className="home-hero-art home-hero-art-sm" draggable={false} />
-    </section>
-  );
-}
-
 function Questions() {
   return (
     <section className="home-card home-panel gap-1" aria-labelledby="home-faq-title">
@@ -470,27 +393,6 @@ function Questions() {
           <p>{item.answer}</p>
         </details>
       ))}
-    </section>
-  );
-}
-
-function ReadyToDeal() {
-  return (
-    <section className="home-card home-panel items-center gap-3 text-center" aria-labelledby="home-ready-title">
-      <h2 id="home-ready-title" className="font-display text-xl font-bold text-primary">
-        Ready to deal?
-      </h2>
-      <p className="text-[13px] text-muted">Free account · free starter chips · invite friends with a code.</p>
-      <Link href={authHref('sign-up', '/')} className={buttonClass('primary', 'md', 'w-full min-h-11')}>
-        <ShellIcon name="user-plus" size={18} />
-        Create free account
-      </Link>
-      <p className="text-[13px] text-muted">
-        Already playing?{' '}
-        <Link href={authHref('sign-in', '/')} className="home-link">
-          Sign in
-        </Link>
-      </p>
     </section>
   );
 }
@@ -543,17 +445,27 @@ function useHomeAuth(): 'pending' | 'in' | 'out' {
 
 function HomeFooter() {
   return (
-    <footer className="flex min-w-0 flex-col items-center justify-between gap-2 pt-2 text-xs text-muted sm:flex-row">
-      <p className="min-w-0 text-center sm:text-left">
+    <footer className="flex min-w-0 flex-col items-center justify-center gap-2 pt-2 text-xs text-muted sm:flex-row">
+      <p className="min-w-0 text-center">
         © {new Date().getFullYear()} pokr.site · Play money only — chips and Whuffies have no cash value. 18+.
       </p>
-      <LegalLinks className="gap-3" linkClassName="transition hover:text-primary hover:underline" />
     </footer>
   );
 }
 
-/** Redesigned Home (signed-in dashboard and signed-out landing), all from live data. */
-export function HomeDashboard() {
+/**
+ * Home: classic marketing landing for signed-out visitors; redesigned dashboard when signed in.
+ * Session lives in localStorage only, so we skeleton until the client knows auth.
+ */
+export function HomeDashboard({
+  initialFeatures,
+  initialHomeFeatures,
+  initialHomeFeaturesByTheme,
+}: {
+  initialFeatures: HomeLandingFeature[];
+  initialHomeFeatures?: HomeLandingFeature[];
+  initialHomeFeaturesByTheme?: Partial<HomeFeaturesByTheme>;
+}) {
   const sessionToken = useSession((s) => s.sessionToken);
   const name = useSession((s) => s.username ?? s.name);
   const balance = useSession((s) => s.chipBalance);
@@ -567,101 +479,81 @@ export function HomeDashboard() {
   const vis = (id: LobbyNavId) => isLobbyNavVisible(nav, id);
   const publicVisible = vis('public');
 
+  if (auth === 'pending') {
+    return (
+      <div className="home-page">
+        <HomeSkeleton />
+      </div>
+    );
+  }
+
+  if (!signedIn) {
+    return (
+      <>
+        <HomeClassicHero />
+        <HomeLanding
+          initialFeatures={initialFeatures}
+          initialHomeFeatures={initialHomeFeatures}
+          initialHomeFeaturesByTheme={initialHomeFeaturesByTheme}
+        />
+      </>
+    );
+  }
+
   return (
     <div className="home-page">
-      {auth === 'pending' ? (
-        <HomeSkeleton />
-      ) : (
-        <>
-      {/* {signedIn ? <GameSwitcher /> : null} */}
       <HomeHero
-        signedIn={signedIn}
+        signedIn
         stats={stats}
         hostVisible={vis('host')}
         joinVisible={vis('join')}
         offlineVisible={vis('solo')}
       />
 
-      {signedIn ? (
-        <>
-          <section className="flex flex-col gap-3" aria-label="Quick start">
-            <SectionHeader
-              title="Quick start"
-              aside={
-                name && balance != null ? (
-                  <span className="hidden md:inline">
-                    Welcome back, {name} — you have{' '}
-                    <span className="font-semibold text-primary">
-                      {formatMoneyLabel(balance)} {plural(balance, 'chip', 'chips')}
-                    </span>
-                  </span>
-                ) : null
-              }
-            />
-            <div className="hidden gap-3 md:grid md:grid-cols-2 xl:grid-cols-4">
-              {quick.desktop.filter((c) => vis(c.nav)).map((c) => (
-                <QuickStartCard key={c.title} card={c} />
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-3 md:hidden">
-              {quick.mobile.filter((c) => vis(c.nav)).map((c) => (
-                <QuickStartCard key={c.title} card={c} compact />
-              ))}
-            </div>
-          </section>
+      <section className="flex flex-col gap-3" aria-label="Quick start">
+        <SectionHeader
+          title="Quick start"
+          aside={
+            name && balance != null ? (
+              <span className="hidden md:inline">
+                Welcome back, {name} — you have{' '}
+                <span className="font-semibold text-primary">
+                  {formatMoneyLabel(balance)} {plural(balance, 'chip', 'chips')}
+                </span>
+              </span>
+            ) : null
+          }
+        />
+        <div className="hidden gap-3 md:grid md:grid-cols-2 xl:grid-cols-4">
+          {quick.desktop.filter((c) => vis(c.nav)).map((c) => (
+            <QuickStartCard key={c.title} card={c} />
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:hidden">
+          {quick.mobile.filter((c) => vis(c.nav)).map((c) => (
+            <QuickStartCard key={c.title} card={c} compact />
+          ))}
+        </div>
+      </section>
 
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            {publicVisible ? (
-              <>
-                <div className="hidden min-w-0 md:block">
-                  <LiveNow rows={rows} loaded={tables != null} signedIn />
-                </div>
-                <div className="min-w-0 md:hidden">
-                  <LiveNow rows={rows} loaded={tables != null} signedIn compact />
-                </div>
-              </>
-            ) : null}
-            <div className="flex min-w-0 flex-col gap-4">
-              <Bankroll sessionToken={sessionToken} balance={balance} />
-              {vis('friends') ? <FriendsOnline /> : null}
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        {publicVisible ? (
+          <>
+            <div className="hidden min-w-0 md:block">
+              <LiveNow rows={rows} loaded={tables != null} signedIn />
             </div>
-          </div>
+            <div className="min-w-0 md:hidden">
+              <LiveNow rows={rows} loaded={tables != null} signedIn compact />
+            </div>
+          </>
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-4">
+          <Bankroll sessionToken={sessionToken} balance={balance} />
+          {vis('friends') ? <FriendsOnline /> : null}
+        </div>
+      </div>
 
-          <Questions />
-        </>
-      ) : (
-        <>
-          <HowItWorks />
-          <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            {publicVisible ? (
-              <>
-                <div className="hidden min-w-0 md:block">
-                  <LiveNow rows={rows} loaded={tables != null} signedIn={false} />
-                </div>
-                <div className="min-w-0 md:hidden">
-                  <LiveNow rows={rows} loaded={tables != null} signedIn={false} compact />
-                </div>
-              </>
-            ) : null}
-            <NewPlayersCard />
-          </div>
-          <WaysToPlay tiles={WAYS_SIGNED_OUT} nav={nav} />
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-            <Questions />
-            <div className="hidden lg:block">
-              <ReadyToDeal />
-            </div>
-          </div>
-          <p className="text-center text-[13px] text-muted lg:hidden">
-            Already playing?{' '}
-            <Link href={authHref('sign-in', '/')} className="home-link">
-              Sign in
-            </Link>
-          </p>
-        </>
-      )}
-        </>
-      )}
+      <Questions />
       <HomeFooter />
     </div>
   );

@@ -114,9 +114,18 @@ export default function ManageContestsPage() {
                   {contestModeLabel(contest.mode)} · {contest.status} · {contest.entrants.length}/{contest.fieldSize} · {contest.isPrivate ? 'Private' : 'Public'}
                 </p>
               </div>
-              <Button href={`/contest/${contest.id}`} variant="ghost">Open</Button>
+              <Button href={`/contest/${contest.id}`} variant="ghost" className="h-11">
+                Open
+              </Button>
               {contest.status === 'registering' ? (
-                <Button type="button" variant="dangerQuiet" onClick={() => setPending(contest)}>Cancel</Button>
+                <Button
+                  type="button"
+                  variant="dangerQuiet"
+                  className="h-11"
+                  onClick={() => setPending(contest)}
+                >
+                  Cancel
+                </Button>
               ) : contest.status === 'running' ? (
                 <span className="text-xs text-muted">A live contest cannot be cancelled</span>
               ) : null}

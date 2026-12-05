@@ -14,6 +14,8 @@ import type { ReadyRosterPlayer } from '@/components/WinHandModal';
 import type { LudoPlayerView } from '@poker/protocol';
 import { fetchLudoChat } from '@/lib/api';
 import { ludoColorForSeat, ludoHexForSeat, sameLudoPos } from '@/lib/ludoBoard';
+import { buildLudoJoinLink, buildLudoJoinShareText } from '@/lib/ludoLink';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useIsNarrow } from '@/lib/tableLayout';
 import { useSession } from '@/lib/store';
 import { useLudoSocket } from '@/lib/ws';
@@ -278,12 +280,12 @@ export function LudoView({
     if (displayCode) {
       mobileOverflowItems.push({
         id: 'copy-link',
-        label: `Copy link · ${displayCode}`,
+        label: canNativeShare() ? `Share · ${displayCode}` : `Copy link · ${displayCode}`,
         onClick: () => {
-          void navigator.clipboard.writeText(
-            `Join my POKR Ludo board\nCode: ${displayCode}\n${window.location.origin}/ludo/${ludoId}?invite=${displayCode}`,
-          ).catch(() => {
-            /* ignore */
+          void shareOrCopy({
+            title: 'POKR Ludo',
+            text: buildLudoJoinShareText(ludoId, displayCode),
+            url: buildLudoJoinLink(ludoId, displayCode),
           });
         },
         tone: 'accent',

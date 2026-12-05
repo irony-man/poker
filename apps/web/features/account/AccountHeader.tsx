@@ -6,6 +6,7 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Button } from '@/components/ui/Button';
 import { formatMoneyLabel } from '@/lib/currency';
 import type { MeProfile } from '@/lib/api';
+import { shareOrCopy } from '@/lib/share';
 
 export function AccountHeader({
   profile,
@@ -28,13 +29,15 @@ export function AccountHeader({
 
   const share = () => {
     const url = `${window.location.origin}/u/${encodeURIComponent(profile.username)}`;
-    void navigator.clipboard.writeText(url).then(
-      () => {
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 2000);
-      },
-      () => undefined,
-    );
+    void shareOrCopy({
+      url,
+      title: `${profile.username} on POKR`,
+      text: `Check out ${profile.username} on POKR`,
+    }).then((result) => {
+      if (result !== 'copied') return;
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    });
   };
 
   return (

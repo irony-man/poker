@@ -43,29 +43,33 @@ function SectionHeader({ title, aside }: { title: string; aside?: ReactNode }) {
   );
 }
 
-function IconTile({ name }: { name: ShellIconName }) {
-  return (
-    <span className="home-icon-tile" aria-hidden>
-      <ShellIcon name={name} size={18} />
-    </span>
-  );
-}
-
 /* —— Quick start (signed in) —— */
 
 type QuickCard = {
-  nav: LobbyNavId;
+  /** When set, hidden if that lobby nav item is off. Omit for always-on shortcuts. */
+  nav?: LobbyNavId;
   href: string;
   icon: ShellIconName;
   title: string;
   body: string;
   cta: string;
+  /** Brass/gold highlight (e.g. Recap). */
+  accent?: boolean;
 };
 
 function quickStartCards(stats: HomeStats, botGroupCount: number | null): {
   desktop: QuickCard[];
   mobile: QuickCard[];
 } {
+  const year = new Date().getUTCFullYear();
+  const recap: QuickCard = {
+    href: `/recap/${year}`,
+    icon: 'sparkles',
+    title: 'POKR Recap',
+    body: `Your ${year} at the tables — stats, highlights, and a shareable roast.`,
+    cta: 'Open Recap',
+    accent: true,
+  };
   const host: QuickCard = {
     nav: 'host',
     href: '/play',
@@ -124,13 +128,28 @@ function quickStartCards(stats: HomeStats, botGroupCount: number | null): {
     body: 'A coach reviews your hands',
     cta: 'Review hands',
   };
-  return { desktop: [host, join, pub, solo], mobile: [pub, solo, contests, analysis] };
+  return {
+    desktop: [recap, host, join, pub, solo],
+    mobile: [recap, pub, solo, contests, analysis],
+  };
 }
 
 function QuickStartCard({ card, compact }: { card: QuickCard; compact?: boolean }) {
   return (
-    <Link href={card.href} className={cn('home-card home-card-link', compact && 'home-card-compact')}>
-      <IconTile name={card.icon} />
+    <Link
+      href={card.href}
+      className={cn(
+        'home-card home-card-link',
+        compact && 'home-card-compact',
+        card.accent && 'home-card-accent',
+      )}
+    >
+      <span
+        className={cn('home-icon-tile', card.accent && 'home-icon-tile-brass')}
+        aria-hidden
+      >
+        <ShellIcon name={card.icon} size={18} />
+      </span>
       <span className="home-card-title">{card.title}</span>
       <span className="home-card-body">{card.body}</span>
       <span className="home-card-cta">
@@ -524,13 +543,13 @@ export function HomeDashboard({
             ) : null
           }
         />
-        <div className="hidden gap-3 md:grid md:grid-cols-2 xl:grid-cols-4">
-          {quick.desktop.filter((c) => vis(c.nav)).map((c) => (
+        <div className="hidden gap-3 md:grid md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
+          {quick.desktop.filter((c) => !c.nav || vis(c.nav)).map((c) => (
             <QuickStartCard key={c.title} card={c} />
           ))}
         </div>
         <div className="grid grid-cols-2 gap-3 md:hidden">
-          {quick.mobile.filter((c) => vis(c.nav)).map((c) => (
+          {quick.mobile.filter((c) => !c.nav || vis(c.nav)).map((c) => (
             <QuickStartCard key={c.title} card={c} compact />
           ))}
         </div>

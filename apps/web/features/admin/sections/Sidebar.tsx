@@ -16,6 +16,7 @@ import { ADMIN_SAVE_BTN, AdminList, AdminListRow, SaveBar, Section, Subhead } fr
 const ROW_HINTS: Partial<Record<LobbyNavId, string>> = {
   host: '/play',
   join: '/play?mode=join',
+  messages: '/messages — private chats with friends',
   chat: '/chat — also the floating chat button and the bot chat API',
   solo: '/solo and /offline',
   games: '/games — the Games page and the Games tab',

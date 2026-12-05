@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { Button } from '@/components/ui/Button';
 import { fetchWalletTrail } from '@/lib/api';
 import { KEYBOARD_SHORTCUT_ACTION_IDS, type KeyboardShortcuts } from '@/lib/keyboardShortcuts';
 import { tableColorPreset } from '@/lib/tableColors';
@@ -72,9 +71,6 @@ export function AccountOverview({
           icon={<KeysIcon />}
         />
       </div>
-      <Button href="/play" variant="ghost" size="sm" className="self-start">
-        Host a table
-      </Button>
     </div>
   );
 }

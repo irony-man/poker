@@ -20,6 +20,7 @@ const TAB_ICON: Partial<Record<MobileBottomIcon, ShellIconName>> = {
   public: 'public',
   contests: 'contests',
   friends: 'friends',
+  messages: 'chat',
   chat: 'chat',
   offline: 'offline',
   analysis: 'analysis',

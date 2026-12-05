@@ -29,6 +29,7 @@ const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; tit
   public: { icon: 'public', title: 'Public tables', sub: 'Drop into an open table' },
   offline: { icon: 'offline', title: 'Offline arena', sub: 'Practise against bots · no chips at risk' },
   analysis: { icon: 'analysis', title: 'Hand analysis', sub: 'Review your tables and hands' },
+  messages: { icon: 'chat', title: 'Messages', sub: 'Private chats with friends' },
   chat: { icon: 'chat', title: 'Chat', sub: 'Ask the Pokr assistant' },
   learn: { icon: 'help', title: 'Learn poker', sub: 'Rankings, quiz and a coached hand' },
 };

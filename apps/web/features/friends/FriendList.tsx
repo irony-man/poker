@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { ShellIcon } from "@/components/ShellIcon";
 import { Button } from "@/components/ui/Button";
 import type { FriendProfile } from "@/lib/api";
 import { publicProfileHref } from "@/lib/publicProfile";
@@ -13,6 +15,7 @@ export function FriendList({
   onlineOnly = false,
   onRemoveFriend,
   onChallenge,
+  onMessage,
 }: {
   friends: FriendProfile[];
   busy: string | null;
@@ -20,13 +23,14 @@ export function FriendList({
   onlineOnly?: boolean;
   onRemoveFriend: (friend: FriendProfile) => void;
   onChallenge: (friendUserId: string) => void;
+  onMessage?: (friendUserId: string) => void;
 }) {
   if (friends.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-line px-4 py-8 text-center">
         <p className="text-sm font-semibold text-primary">No friends yet</p>
         <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted">
-          Search for an exact username, or send a friend link. Once they accept, you can challenge them or add them to a group.
+          Search for an exact username, or send a friend link. Once they accept, you can message them, challenge them, or add them to a group.
         </p>
       </div>
     );
@@ -60,6 +64,7 @@ export function FriendList({
         disabled={disabled}
         onRemoveFriend={onRemoveFriend}
         onChallenge={onChallenge}
+        onMessage={onMessage}
       />
       {labeled && shownOffline.length > 0 ? <SectionLabel>Offline · {shownOffline.length}</SectionLabel> : null}
       <FriendRows
@@ -68,6 +73,7 @@ export function FriendList({
         disabled={disabled}
         onRemoveFriend={onRemoveFriend}
         onChallenge={onChallenge}
+        onMessage={onMessage}
       />
       {shownUnknown.length > 0 ? (
         <FriendRows
@@ -76,6 +82,7 @@ export function FriendList({
           disabled={disabled}
           onRemoveFriend={onRemoveFriend}
           onChallenge={onChallenge}
+          onMessage={onMessage}
         />
       ) : null}
     </div>
@@ -92,12 +99,14 @@ function FriendRows({
   disabled,
   onRemoveFriend,
   onChallenge,
+  onMessage,
 }: {
   friends: FriendProfile[];
   busy: string | null;
   disabled: boolean;
   onRemoveFriend: (friend: FriendProfile) => void;
   onChallenge: (friendUserId: string) => void;
+  onMessage?: (friendUserId: string) => void;
 }) {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   if (friends.length === 0) return null;
@@ -114,6 +123,7 @@ function FriendRows({
           onCloseMenu={() => setMenuFor(null)}
           onRemoveFriend={onRemoveFriend}
           onChallenge={onChallenge}
+          onMessage={onMessage}
         />
       ))}
     </ul>
@@ -129,6 +139,7 @@ function FriendRow({
   onCloseMenu,
   onRemoveFriend,
   onChallenge,
+  onMessage,
 }: {
   friend: FriendProfile;
   busy: string | null;
@@ -138,7 +149,9 @@ function FriendRow({
   onCloseMenu: () => void;
   onRemoveFriend: (friend: FriendProfile) => void;
   onChallenge: (friendUserId: string) => void;
+  onMessage?: (friendUserId: string) => void;
 }) {
+  const router = useRouter();
   const menuRef = useRef<HTMLDivElement>(null);
   const handle = friend.username ?? friend.name;
   const removing = busy === `remove-${friend.userId}`;
@@ -177,6 +190,21 @@ function FriendRow({
           <span className={`block truncate text-xs ${friend.online ? "font-semibold text-positive" : "text-muted"}`}>{status}</span>
         ) : null}
       </Link>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={disabled || removing}
+        onClick={() => {
+          if (onMessage) onMessage(friend.userId);
+          else router.push(`/messages/${encodeURIComponent(friend.userId)}`);
+        }}
+        aria-label={`Message ${friend.name}`}
+        title={`Message ${friend.name}`}
+        className="inline-flex shrink-0 items-center gap-1.5"
+      >
+        <ShellIcon name="chat" size={14} />
+        <span className="hidden sm:inline">Message</span>
+      </Button>
       <Button
         variant="primary"
         size="sm"

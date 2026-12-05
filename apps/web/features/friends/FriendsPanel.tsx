@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NewBadge } from '@/components/NewBadge';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
@@ -109,6 +110,7 @@ export function FriendsPanel({
     flash,
     refresh,
   } = useFriendsSocial({ disabled, onFriendCountChange });
+  const router = useRouter();
   const { suggestions, removeSuggestion } = useFriendSuggestions({ disabled });
   const [inviteDialog, setInviteDialog] = useState<'link' | 'email' | null>(null);
   const [onlineOnly, setOnlineOnly] = useState(false);
@@ -687,6 +689,7 @@ export function FriendsPanel({
             onlineOnly={onlineOnly}
             onRemoveFriend={(f) => void onRemoveFriend(f)}
             onChallenge={(id) => void onChallenge(id)}
+            onMessage={(id) => router.push(`/messages/${encodeURIComponent(id)}`)}
           />
         </div>
       ) : null}
@@ -829,9 +832,14 @@ export function FriendsPanel({
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-title-page">Friends</h1>
-            <p className="mt-1 text-sm text-muted sm:text-base">Play, challenge and keep tabs on your crew.</p>
+            <p className="mt-1 text-sm text-muted sm:text-base">Play, challenge, message, and keep tabs on your crew.</p>
           </div>
-          <div className="flex flex-wrap gap-2">{inviteActions}</div>
+          <div className="flex flex-wrap gap-2">
+            <Button href="/messages" variant="chrome">
+              Messages
+            </Button>
+            {inviteActions}
+          </div>
         </header>
       ) : null}
       <div className={cn("flex flex-col items-start gap-5", showRail && "lg:flex-row")}>

@@ -35,7 +35,8 @@ import {
   type TeenpattiYouView,
 } from './store';
 import { useNotifications } from './notifications';
-import type { NotificationDto } from '@poker/protocol';
+import { useDms } from './dmsStore';
+import type { DmConversation, DmMessage, NotificationDto } from '@poker/protocol';
 
 const RECONNECT_DELAY_MS = 2_000;
 const PING_MS = 20_000;
@@ -130,6 +131,14 @@ function dispatchMessage(msg: { type?: string; [key: string]: unknown }): void {
               ? msg.unreadCount
               : useNotifications.getState().unreadCount + (notification.readAt ? 0 : 1),
           );
+      }
+      break;
+    }
+    case 'dm_message': {
+      const message = msg.message as DmMessage | undefined;
+      const conversation = msg.conversation as DmConversation | undefined;
+      if (message?.id && conversation?.id) {
+        useDms.getState().applyMessage(message, conversation);
       }
       break;
     }

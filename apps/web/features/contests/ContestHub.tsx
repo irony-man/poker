@@ -16,6 +16,7 @@ import { createContest, listContestBrowse, listFriends, listMyContests, type Fri
 import { authHref } from '@/lib/authRedirect';
 import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
+import { shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 
 type TabId = 'upcoming' | 'live' | 'past' | 'mine';
@@ -231,7 +232,12 @@ export function ContestHub({
             registered={Boolean(userId && featured.entrants.some((entrant) => entrant.userId === userId))}
             onShare={() => {
               const link = `${window.location.origin}/contest/${featured.id}`;
-              void navigator.clipboard.writeText(link).then(() => {
+              void shareOrCopy({
+                url: link,
+                title: featured.name,
+                text: `Join ${featured.name} on POKR`,
+              }).then((result) => {
+                if (result !== 'copied') return;
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1600);
               });

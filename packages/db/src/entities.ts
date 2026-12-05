@@ -449,6 +449,28 @@ export class HandCoachReviewEntity {
   createdAt!: Date;
 }
 
+/** Saved Poker Year Recap snapshot + optional LLM roast per user/year. */
+@Entity({ name: 'user_recap_years' })
+export class UserRecapYearEntity {
+  @PrimaryColumn({ name: 'user_id', type: 'text' })
+  userId!: string;
+
+  @PrimaryColumn({ type: 'int' })
+  year!: number;
+
+  @Column({ type: 'jsonb' })
+  payload!: Record<string, unknown>;
+
+  @Column({ type: 'text', nullable: true })
+  banter!: string | null;
+
+  @Column({ name: 'banter_source', type: 'text', nullable: true })
+  banterSource!: string | null;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
+  updatedAt!: Date;
+}
+
 /** Contest state snapshot (one JSON payload per contest) so contests survive restarts. */
 @Entity({ name: 'contests' })
 @Index('contests_status_idx', ['status'])
@@ -587,6 +609,63 @@ export class NotificationPreferenceEntity {
   updatedAt!: Date;
 }
 
+/** 1:1 friend DM thread. `userLowId` / `userHighId` are lexicographically ordered. */
+@Entity({ name: 'dm_conversations' })
+@Index('dm_conversations_pair_uidx', ['userLowId', 'userHighId'], { unique: true })
+@Index('dm_conversations_low_last_idx', ['userLowId', 'lastMessageAt'])
+@Index('dm_conversations_high_last_idx', ['userHighId', 'lastMessageAt'])
+export class DmConversationEntity {
+  @PrimaryColumn({ type: 'text' })
+  id!: string;
+
+  @Column({ name: 'user_low_id', type: 'text' })
+  userLowId!: string;
+
+  @Column({ name: 'user_high_id', type: 'text' })
+  userHighId!: string;
+
+  @Column({ name: 'last_message_at', type: 'timestamptz', nullable: true })
+  lastMessageAt!: Date | null;
+
+  @Column({ name: 'last_message_text', type: 'text', nullable: true })
+  lastMessageText!: string | null;
+
+  @Column({ name: 'last_message_sender_id', type: 'text', nullable: true })
+  lastMessageSenderId!: string | null;
+
+  @Column({ name: 'user_low_last_read_at', type: 'timestamptz', nullable: true })
+  userLowLastReadAt!: Date | null;
+
+  @Column({ name: 'user_high_last_read_at', type: 'timestamptz', nullable: true })
+  userHighLastReadAt!: Date | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt!: Date;
+}
+
+@Entity({ name: 'dm_messages' })
+@Index('dm_messages_conversation_at_idx', ['conversationId', 'createdAt'])
+export class DmMessageEntity {
+  @PrimaryColumn({ type: 'text' })
+  id!: string;
+
+  @Column({ name: 'conversation_id', type: 'text' })
+  conversationId!: string;
+
+  @ManyToOne(() => DmConversationEntity, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'conversation_id' })
+  conversation?: DmConversationEntity;
+
+  @Column({ name: 'sender_id', type: 'text' })
+  senderId!: string;
+
+  @Column({ type: 'text' })
+  text!: string;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt!: Date;
+}
+
 /** All TypeORM entities registered by the server. */
 export const ALL_ENTITIES = [
   UserEntity,
@@ -604,7 +683,10 @@ export const ALL_ENTITIES = [
   SiteConfigEntity,
   ContestEntity,
   HandCoachReviewEntity,
+  UserRecapYearEntity,
   NotificationEntity,
   PushSubscriptionEntity,
   NotificationPreferenceEntity,
+  DmConversationEntity,
+  DmMessageEntity,
 ] as const;

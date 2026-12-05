@@ -12,6 +12,7 @@ export type NotificationType =
   | 'friend_accepted'
   | 'challenge_invite'
   | 'challenge_accepted'
+  | 'dm_message'
   | 'contest_registered'
   | 'contest_starting'
   | 'contest_started'
@@ -32,6 +33,7 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
   friend_accepted: 'social',
   challenge_invite: 'social',
   challenge_accepted: 'social',
+  dm_message: 'social',
   contest_registered: 'game',
   contest_starting: 'game',
   contest_started: 'game',

@@ -15,7 +15,8 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { MoveTimerStrip } from '@/components/TurnTimer';
 import { fetchTeenpattiChat } from '@/lib/api/teenpatti';
 import { useSession, type TeenpattiTableView } from '@/lib/store';
-import { buildTeenpattiJoinShareText } from '@/lib/teenpattiLink';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
+import { buildTeenpattiJoinLink, buildTeenpattiJoinShareText } from '@/lib/teenpattiLink';
 import { useIsNarrow } from '@/lib/tableLayout';
 import { useTeenpattiSocket } from '@/lib/ws';
 
@@ -235,13 +236,13 @@ export function TeenPattiRoom({
     if (displayCode) {
       mobileOverflowItems.push({
         id: 'copy-link',
-        label: `Copy link · ${displayCode}`,
+        label: canNativeShare() ? `Share · ${displayCode}` : `Copy link · ${displayCode}`,
         onClick: () => {
-          void navigator.clipboard
-            .writeText(buildTeenpattiJoinShareText(teenpattiId, displayCode))
-            .catch(() => {
-              /* ignore */
-            });
+          void shareOrCopy({
+            title: 'Teen Patti',
+            text: buildTeenpattiJoinShareText(teenpattiId, displayCode),
+            url: buildTeenpattiJoinLink(teenpattiId, displayCode),
+          });
         },
         tone: 'accent',
       });

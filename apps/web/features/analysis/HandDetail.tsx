@@ -446,7 +446,9 @@ export function HandDetail({
             ) : pending ? (
               <section className="rounded-2xl border border-dashed border-line bg-raised p-4">
                 <p className="font-semibold text-primary">Coach is reviewing this table</p>
-                <p className="mt-1 text-sm text-muted">We&apos;ll notify you when the notes are ready.</p>
+                <p className="mt-1 text-sm text-muted">
+                  This page updates when the notes are ready. You&apos;ll also get a notification if you leave.
+                </p>
               </section>
             ) : !coached ? (
               <section className="rounded-2xl border border-dashed border-line bg-raised p-4">

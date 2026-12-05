@@ -17,7 +17,7 @@ describe('groupedLobbyNav', () => {
     expect(groups.map((g) => g.label)).toEqual(['Play', 'Compete', 'Social', 'Improve']);
     expect(groups[0].items.map((i) => i.id)).toEqual(['host', 'join', 'public', 'solo', 'games']);
     expect(groups[1].items.map((i) => i.id)).toEqual(['contests']);
-    expect(groups[2].items.map((i) => i.id)).toEqual(['friends']);
+    expect(groups[2].items.map((i) => i.id)).toEqual(['friends', 'messages']);
     expect(groups[3].items.map((i) => i.id)).toEqual(['analysis', 'learn']);
   });
 
@@ -50,6 +50,7 @@ describe('mobileTabBar / mobileOverflowNav', () => {
     expect(mobileOverflowNav(DEFAULT_LOBBY_NAV).map((i) => i.id)).toEqual([
       'play',
       'public',
+      'messages',
       'offline',
       'analysis',
       'learn',
@@ -72,6 +73,7 @@ describe('mobileTabBar / mobileOverflowNav', () => {
     expect(mobileOverflowNav(DEFAULT_LOBBY_NAV, ['friends', 'play', 'analysis']).map((i) => i.id)).toEqual([
       'public',
       'contests',
+      'messages',
       'offline',
       'games',
       'learn',
@@ -98,6 +100,7 @@ describe('mobileTabBar / mobileOverflowNav', () => {
       'games',
       'home',
       'learn',
+      'messages',
       'offline',
       'play',
       'public',

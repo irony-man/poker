@@ -28,6 +28,8 @@ import {
   tableHasOpponent,
   tableLabel,
 } from './analysisHand';
+import { NewBadge } from '@/components/NewBadge';
+import { useNewFeature } from '@/lib/useNewFeature';
 import { AnalysisQuotaCard, useCoachQuota } from './TableCoach';
 
 type OpponentFilter = 'all' | 'bots' | 'players';
@@ -106,13 +108,15 @@ function SkeletonList() {
     <div className={`${ANALYSIS_PANEL} divide-y divide-line`} aria-hidden>
         {Array.from({ length: 7 }).map((_, i) => (
           <div key={i} className="flex items-center gap-3 px-4 py-4">
-            <div className="flex -space-x-2">
-              {Array.from({ length: 3 }).map((__, j) => (
-                <span key={j} className="h-8 w-8 rounded-full bg-raised" />
-              ))}
+            <div className="flex items-center gap-2">
+              <span className="h-7 w-7 rounded-full bg-raised" />
+              <div className="flex -space-x-2">
+                {Array.from({ length: 3 }).map((__, j) => (
+                  <span key={j} className="h-8 w-8 rounded-full bg-raised" />
+                ))}
+              </div>
             </div>
             <div className="h-3 flex-1 rounded-full bg-raised" />
-            <span className="h-6 w-16 rounded-full bg-raised" />
             <span className="h-3 w-8 rounded bg-raised" />
             <span className="h-8 w-20 rounded-full bg-raised" />
           </div>
@@ -200,10 +204,25 @@ function TableLine({ table }: { table: AnalysisTableRow }) {
   return (
     <>
       <div className="flex items-center gap-3 px-3 py-3 transition hover:bg-raised sm:px-4">
-        <Link href={href} className="flex w-[4.5rem] shrink-0 -space-x-2">
-          {shown.map((p) => (
-            <PlayerAvatar key={p.userId} userId={p.userId} size={32} className="ring-2 ring-panel" title={p.name} />
-          ))}
+        <Link
+          href={href}
+          className="flex shrink-0 items-center gap-2"
+          title={table.opponents === 'bots' ? 'Vs bots' : 'Vs players'}
+        >
+          <span
+            className={cn(
+              'inline-flex h-7 w-7 items-center justify-center rounded-full',
+              table.opponents === 'bots' ? 'bg-brass/15 text-brass' : 'bg-raised text-muted',
+            )}
+            aria-label={table.opponents === 'bots' ? 'Bot table' : 'Player table'}
+          >
+            <ShellIcon name={table.opponents === 'bots' ? 'offline' : 'user'} size={14} />
+          </span>
+          <span className="flex -space-x-2">
+            {shown.map((p) => (
+              <PlayerAvatar key={p.userId} userId={p.userId} size={32} className="ring-2 ring-panel" title={p.name} />
+            ))}
+          </span>
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline gap-1">
@@ -220,11 +239,6 @@ function TableLine({ table }: { table: AnalysisTableRow }) {
             {when || 'Unknown time'}
           </Link>
         </div>
-        <Link href={href} className="hidden shrink-0 md:inline-flex">
-          <StatusChip tone={table.opponents === 'bots' ? 'brass' : 'neutral'}>
-            {table.opponents === 'bots' ? 'Vs bots' : 'Vs players'}
-          </StatusChip>
-        </Link>
         <Link href={href} className="hidden w-14 shrink-0 text-center text-sm font-semibold tabular-nums text-primary md:block">
           {table.hands}
         </Link>
@@ -286,6 +300,7 @@ function TableLine({ table }: { table: AnalysisTableRow }) {
 export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: string }) {
   const router = useRouter();
   const quota = useCoachQuota(sessionToken);
+  const recapNew = useNewFeature('recap');
   const [filter, setFilter] = useState<OpponentFilter>('all');
   const [status, setStatus] = useState<StatusFilter>('any');
   const [range, setRange] = useState<RangeFilter>('all');
@@ -394,6 +409,15 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
           <h1 className="font-title-page">Hand analysis</h1>
           <p className="mt-2 text-sm text-muted sm:text-base">
             Every table you play is saved here. Open one to see each hand, your win chance and the coach&apos;s notes.
+          </p>
+          <p className="mt-3">
+            <Link
+              href={`/recap/${new Date().getUTCFullYear()}`}
+              className="inline-flex items-center gap-2 font-display text-sm font-semibold text-brand-hover underline-offset-2 hover:underline"
+            >
+              POKR Recap
+              {recapNew ? <NewBadge /> : null}
+            </Link>
           </p>
         </div>
         {quota ? <AnalysisQuotaCard quota={quota} /> : null}
@@ -585,9 +609,8 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
       {visible.length > 0 ? (
         <div className={`${ANALYSIS_PANEL} overflow-hidden`}>
           <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-caption md:flex">
-            <span className="w-[4.5rem]" />
+            <span className="w-[6.25rem]" />
             <span className="flex-1">Table</span>
-            <span className="w-24 text-center">Type</span>
             <span className="w-14 text-center">Hands</span>
             <span className="w-24 text-center">Won</span>
             <span className="w-28 text-center">Coach</span>

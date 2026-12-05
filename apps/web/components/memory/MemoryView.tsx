@@ -13,8 +13,9 @@ import { MoveTimerStrip } from '@/components/TurnTimer';
 import type { ReadyRosterPlayer } from '@/components/WinHandModal';
 import type { MemoryPlayerView } from '@poker/protocol';
 import { fetchMemoryChat } from '@/lib/api';
-import { buildMemoryJoinShareText } from '@/lib/memoryLink';
+import { buildMemoryJoinLink, buildMemoryJoinShareText } from '@/lib/memoryLink';
 import { ludoColorForSeat, ludoHexForSeat } from '@/lib/ludoBoard';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useIsNarrow } from '@/lib/tableLayout';
 import { useSession } from '@/lib/store';
 import { useMemorySocket } from '@/lib/ws';
@@ -209,13 +210,13 @@ export function MemoryView({
     if (displayCode) {
       mobileOverflowItems.push({
         id: 'copy-link',
-        label: `Copy link · ${displayCode}`,
+        label: canNativeShare() ? `Share · ${displayCode}` : `Copy link · ${displayCode}`,
         onClick: () => {
-          void navigator.clipboard
-            .writeText(buildMemoryJoinShareText(memoryId, displayCode))
-            .catch(() => {
-              /* ignore */
-            });
+          void shareOrCopy({
+            title: 'POKR Memory Match',
+            text: buildMemoryJoinShareText(memoryId, displayCode),
+            url: buildMemoryJoinLink(memoryId, displayCode),
+          });
         },
         tone: 'accent',
       });

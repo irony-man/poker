@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { formatHandWhen } from '@/features/progress/playedHand';
 import { cn } from '@/lib/cn';
+import { shareOrCopy } from '@/lib/share';
 import {
   ANALYSIS_PANEL,
   collectOpponents,
@@ -153,21 +154,9 @@ export function TableOverview({
     .filter(({ hand }) => passes(hand, userId, filter));
 
   const share = async () => {
-    const url = window.location.href;
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ url });
-        return;
-      } catch {
-        return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    const result = await shareOrCopy({ url: window.location.href, title: 'POKR hand analysis' });
+    if (result === 'copied') setCopied(true);
+    else if (result === 'failed') setCopied(false);
   };
 
   return (
@@ -252,7 +241,7 @@ export function TableOverview({
           <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
             <p className="font-semibold text-primary">Coach is reviewing this table</p>
             <p className="mt-1 text-sm text-muted">
-              We&apos;ll notify you when the notes are ready. Re-opening this page later is free.
+              This page updates when the notes are ready. You&apos;ll also get a notification if you leave.
             </p>
           </div>
         ) : null}

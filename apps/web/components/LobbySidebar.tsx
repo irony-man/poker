@@ -39,6 +39,7 @@ export const SIDEBAR_NAV_META: Record<LobbyNavId, { label: string; icon: ShellIc
   solo: { label: 'Offline arena', icon: 'offline' },
   contests: { label: 'Contests', icon: 'contests' },
   friends: { label: 'Friends', icon: 'friends' },
+  messages: { label: 'Messages', icon: 'chat' },
   chat: { label: 'Chat', icon: 'chat' },
   games: { label: 'Games', icon: 'cards' },
   analysis: { label: 'Analysis', icon: 'analysis' },

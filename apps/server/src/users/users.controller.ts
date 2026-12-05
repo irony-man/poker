@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   HttpException,
+  Param,
   Patch,
   Post,
   Put,
@@ -22,6 +23,7 @@ import {
   SetEmailBodySchema,
   UpdateMeBodySchema,
   clampKeyboardShortcuts,
+  parseRecapYear,
   resolveUiLook,
   type UiLooksConfig,
 } from '@poker/protocol';
@@ -241,6 +243,66 @@ export class UsersController {
       otherId: null,
       query: parseTogetherQuery(query),
       headsUpTableIds: (ids, metas) => this.friends.headsUpTableIds(ids, metas),
+    });
+  }
+
+  @Get('me/recap/:year')
+  async myRecap(
+    @CurrentUser() user: User,
+    @Param('year') rawYear: string,
+    @Query('refresh') refresh?: string,
+  ) {
+    const year = parseRecapYear(rawYear);
+    if (year == null) throw new BadRequestException({ error: 'Invalid year' });
+    return this.history.recapYear(
+      user.id,
+      year,
+      {
+        username: user.username,
+        name: user.name,
+        avatarId: user.avatarId,
+        avatarUrl: user.avatarUrl,
+      },
+      { refresh: refresh === '1' || refresh === 'true' },
+    );
+  }
+
+  @Post('me/recap/:year/banter')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  async myRecapBanter(
+    @CurrentUser() user: User,
+    @Param('year') rawYear: string,
+    @Body() body: unknown,
+  ) {
+    const year = parseRecapYear(rawYear);
+    if (year == null) throw new BadRequestException({ error: 'Invalid year' });
+    const force =
+      !!body && typeof body === 'object' && (body as { force?: unknown }).force === true;
+    return this.history.recapBanter(
+      user.id,
+      year,
+      {
+        username: user.username,
+        name: user.name,
+        avatarId: user.avatarId,
+        avatarUrl: user.avatarUrl,
+      },
+      { force: force || undefined },
+    );
+  }
+
+  @Get('me/recap/:year/banter')
+  async myRecapBanterCached(@CurrentUser() user: User, @Param('year') rawYear: string) {
+    const year = parseRecapYear(rawYear);
+    if (year == null) throw new BadRequestException({ error: 'Invalid year' });
+    const cached = await this.history.getCachedRecapBanter(user.id, year);
+    if (cached) return cached;
+    return this.history.recapBanter(user.id, year, {
+      username: user.username,
+      name: user.name,
+      avatarId: user.avatarId,
+      avatarUrl: user.avatarUrl,
     });
   }
 

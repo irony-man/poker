@@ -16,6 +16,7 @@ export type LobbyHref =
   | '/contests'
   | '/solo'
   | '/friends'
+  | '/messages'
   | '/chat'
   | '/analysis'
   | '/games'
@@ -29,6 +30,7 @@ export const LOBBY_NAV_ITEMS: Record<LobbyNavId, LobbyNavEntry> = {
   public: { id: 'public', href: '/public', label: 'Public Tables' },
   contests: { id: 'contests', href: '/contests', label: 'Contests' },
   friends: { id: 'friends', href: '/friends', label: 'Friends' },
+  messages: { id: 'messages', href: '/messages', label: 'Messages' },
   chat: { id: 'chat', href: '/chat', label: 'Chat' },
   solo: { id: 'solo', href: '/solo', label: 'Offline' },
   games: { id: 'games', href: '/games', label: 'Games' },
@@ -48,6 +50,7 @@ export type MobileBottomIcon =
   | 'public'
   | 'contests'
   | 'friends'
+  | 'messages'
   | 'chat'
   | 'offline'
   | 'analysis'
@@ -65,6 +68,13 @@ const MOBILE_SLOTS: Record<Exclude<LobbyNavId, 'host' | 'join'>, MobileBottomNav
   public: { id: 'public', href: '/public', label: 'Public table', shortLabel: 'Public', icon: 'public' },
   contests: { id: 'contests', href: '/contests', label: 'Contests', shortLabel: 'Contests', icon: 'contests' },
   friends: { id: 'friends', href: '/friends', label: 'Friends', shortLabel: 'Friends', icon: 'friends' },
+  messages: {
+    id: 'messages',
+    href: '/messages',
+    label: 'Messages',
+    shortLabel: 'Messages',
+    icon: 'messages',
+  },
   chat: { id: 'chat', href: '/chat', label: 'Chat', shortLabel: 'Chat', icon: 'chat' },
   solo: { id: 'offline', href: '/solo', label: 'Offline', shortLabel: 'Offline', icon: 'offline' },
   games: { id: 'games', href: '/games', label: 'Games', shortLabel: 'Games', icon: 'games' },
@@ -132,6 +142,9 @@ export function isLobbyNavActive(
   if (href === '/') return pathname === '/';
   if (href === '/friends') {
     return pathname === '/friends' || pathname.startsWith('/friends/');
+  }
+  if (href === '/messages') {
+    return pathname === '/messages' || pathname.startsWith('/messages/');
   }
   if (href === '/chat') {
     return pathname === '/chat' || pathname.startsWith('/chat/');
@@ -201,6 +214,7 @@ const LOBBY_NAV_GROUP_OF: Record<LobbyNavId, LobbyNavGroupId> = {
   games: 'play',
   contests: 'compete',
   friends: 'social',
+  messages: 'social',
   chat: 'social',
   analysis: 'improve',
   learn: 'improve',
@@ -273,6 +287,7 @@ export const MOBILE_TAB_CANDIDATES: readonly { id: MobileTabId; label: string; h
   { id: 'public', label: MOBILE_SLOTS.public.label, href: MOBILE_SLOTS.public.href },
   { id: 'contests', label: MOBILE_SLOTS.contests.label, href: MOBILE_SLOTS.contests.href },
   { id: 'friends', label: MOBILE_SLOTS.friends.label, href: MOBILE_SLOTS.friends.href },
+  { id: 'messages', label: MOBILE_SLOTS.messages.label, href: MOBILE_SLOTS.messages.href },
   { id: 'chat', label: MOBILE_SLOTS.chat.label, href: MOBILE_SLOTS.chat.href },
   { id: 'offline', label: MOBILE_SLOTS.solo.label, href: MOBILE_SLOTS.solo.href },
   { id: 'games', label: MOBILE_SLOTS.games.label, href: MOBILE_SLOTS.games.href },

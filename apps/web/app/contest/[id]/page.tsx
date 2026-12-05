@@ -28,6 +28,7 @@ import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
 import { clearStayOnContest, shouldStayOnContest } from '@/lib/contestStay';
 import { readStoredSession } from '@/lib/session';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { useContestSocket } from '@/lib/ws';
@@ -442,10 +443,17 @@ export default function ContestPage() {
               type="button"
               variant="ghost"
               onClick={() => {
-                void navigator.clipboard.writeText(`${window.location.origin}/contest/${contest.id}`);
+                const url = `${window.location.origin}/contest/${contest.id}`;
+                void shareOrCopy({
+                  url,
+                  title: contest.name,
+                  text: `Join ${contest.name} on POKR`,
+                }).then((result) => {
+                  if (result === 'copied') toast.success('Link copied');
+                });
               }}
             >
-              Copy share link
+              {canNativeShare() ? 'Share link' : 'Copy share link'}
             </Button>
           </div>
         </aside>

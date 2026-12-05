@@ -19,7 +19,8 @@ import { WinHandModal } from './WinHandModal';
 import { MAX_TABLE_SEATS, TableInviteSheet } from './TableInviteFriends';
 import { ChatPanel } from './ChatPanel';
 import { TableLobby } from './TableLobby';
-import { buildTableJoinShareText } from '@/lib/tableLink';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
+import { buildTableJoinLink, buildTableJoinShareText } from '@/lib/tableLink';
 import { coerceMoney, formatMoneyAmount } from '@/lib/currency';
 import { usePokerSocket } from '@/lib/ws';
 import { useSession } from '@/lib/store';
@@ -554,16 +555,13 @@ export function TableView({
     if (inviteCode) {
       mobileOverflowItems.push({
         id: 'copy-link',
-        label: `Copy link · ${inviteCode}`,
+        label: canNativeShare() ? `Share · ${inviteCode}` : `Copy link · ${inviteCode}`,
         onClick: () => {
-          void (async () => {
-            const text = buildTableJoinShareText(tableId, inviteCode);
-            try {
-              await navigator.clipboard.writeText(text);
-            } catch {
-              /* ignore */
-            }
-          })();
+          void shareOrCopy({
+            title: 'POKR table',
+            text: buildTableJoinShareText(tableId, inviteCode),
+            url: buildTableJoinLink(tableId, inviteCode),
+          });
         },
         tone: 'accent',
       });

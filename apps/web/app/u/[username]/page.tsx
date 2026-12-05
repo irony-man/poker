@@ -24,6 +24,7 @@ import {
 } from '@/lib/api';
 import { publicProfileHref } from '@/lib/publicProfile';
 import { readStoredSession } from '@/lib/session';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
 
@@ -171,12 +172,16 @@ function PublicProfilePageInner() {
 
   const copyLink = async () => {
     const url = `${window.location.origin}${returnPath}`;
-    try {
-      await navigator.clipboard.writeText(url);
+    const result = await shareOrCopy({
+      url,
+      title: profile ? `${profile.username} on POKR` : 'POKR profile',
+      text: profile ? `Check out ${profile.username} on POKR` : undefined,
+    });
+    if (result === 'copied') {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setError('Could not copy the profile link');
+    } else if (result === 'failed') {
+      setError('Could not share the profile link');
     }
     setMenuOpen(false);
   };
@@ -284,6 +289,10 @@ function PublicProfilePageInner() {
                   setChallengeOpen(true);
                 }}
                 onCancelChallenge={() => void onCancelChallenge()}
+                onMessage={() => {
+                  if (requireSignIn('Sign in to message', `Chat privately with ${profile.username}.`)) return;
+                  router.push(`/messages/${encodeURIComponent(profile.id)}`);
+                }}
                 onSignIn={() => setGate({ title: 'Sign in to add friend' })}
               />
             </div>
@@ -385,6 +394,7 @@ function FriendActions({
   onToggleMenu,
   onChallenge,
   onCancelChallenge,
+  onMessage,
   onSignIn,
 }: {
   profile: PublicProfile;
@@ -401,6 +411,7 @@ function FriendActions({
   onToggleMenu: () => void;
   onChallenge: () => void;
   onCancelChallenge: () => void;
+  onMessage: () => void;
   onSignIn: () => void;
 }) {
   if (!signedIn) {
@@ -454,7 +465,7 @@ function FriendActions({
           {menuOpen ? (
             <div className="absolute right-0 z-20 mt-1 min-w-48 rounded-2xl border border-line-strong bg-panel p-1.5 shadow-elev-md">
               <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold" onClick={onCopy}>
-                {copied ? 'Link copied' : 'Copy profile link'}
+                {copied ? 'Link copied' : canNativeShare() ? 'Share profile' : 'Copy profile link'}
               </button>
               <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold text-danger" onClick={onUnfriend}>
                 Unfriend
@@ -462,6 +473,10 @@ function FriendActions({
             </div>
           ) : null}
         </div>
+        <Button type="button" variant="chrome" onClick={onMessage}>
+          <ShellIcon name="chat" size={16} />
+          Message
+        </Button>
         {profile.outgoingChallengeId ? (
           <>
             <StatusChip>Challenge sent</StatusChip>

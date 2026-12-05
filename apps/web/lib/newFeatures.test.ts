@@ -30,6 +30,13 @@ describe('new feature badges', () => {
     expect(isFeatureNew('profile-theme', storage)).toBe(true);
   });
 
+  it('tracks the recap badge on its own', () => {
+    const storage = memoryStorage();
+    expect(isFeatureNew('recap', storage)).toBe(true);
+    markFeatureSeen('recap', storage);
+    expect(isFeatureNew('recap', storage)).toBe(false);
+  });
+
   it('shows no badge when storage is unavailable', () => {
     expect(isFeatureNew('profile-theme', null)).toBe(false);
     expect(() => markFeatureSeen('profile-theme', null)).not.toThrow();

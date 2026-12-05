@@ -2550,6 +2550,18 @@ html[data-ui-theme='v3'] .notify-card {
 
 .home-card-accent {
   border-color: rgb(var(--brass));
+  background:
+    linear-gradient(145deg, rgb(var(--brass) / 0.14), transparent 55%),
+    rgb(var(--bg-panel));
+}
+
+.home-card-accent .home-card-cta {
+  color: rgb(var(--brass-dim));
+}
+
+.home-icon-tile-brass {
+  background-color: rgb(var(--brass) / 0.22);
+  color: rgb(var(--brass-dim));
 }
 
 .home-panel {

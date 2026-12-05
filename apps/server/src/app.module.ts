@@ -9,6 +9,7 @@ import { ApiExceptionFilter } from './common/api-exception.filter.js';
 import { LoadtestThrottlerGuard } from './common/loadtest-throttler.guard.js';
 import { ContestsModule } from './contests/contests.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { DmsModule } from './dms/dms.module.js';
 import { FriendsModule } from './friends/friends.module.js';
 import { GatewayModule } from './gateway/gateway.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -66,6 +67,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
     GadhaModule,
     TeenpattiModule,
     FriendsModule,
+    DmsModule,
     ContestsModule,
     AdminModule,
     GatewayModule,

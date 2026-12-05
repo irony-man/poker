@@ -8,6 +8,7 @@ export const NotificationTypeSchema = z.enum([
   'friend_accepted',
   'challenge_invite',
   'challenge_accepted',
+  'dm_message',
   'contest_registered',
   'contest_starting',
   'contest_started',

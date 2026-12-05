@@ -1,0 +1,113 @@
+'use client';
+
+import { useParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { LoadingScreen } from '@/components/LoadingScreen';
+import { RecapEmpty, RecapStory } from '@/features/recap/RecapStory';
+import { RECAP_MIN_HANDS } from '@/features/recap/recapFormat';
+import {
+  fetchMyRecapBanter,
+  fetchPublicRecap,
+  fetchPublicRecapBanter,
+  type RecapYearPayload,
+} from '@/lib/api';
+import { parseRecapYear } from '@poker/protocol';
+import { useLobbySession } from '@/lib/useLobbySession';
+import { useSession } from '@/lib/store';
+import { readStoredSession } from '@/lib/session';
+
+export default function PublicRecapPage() {
+  const params = useParams<{ username: string; year: string }>();
+  const username = typeof params.username === 'string' ? decodeURIComponent(params.username) : '';
+  const year = parseRecapYear(typeof params.year === 'string' ? params.year : '');
+  const { authReady, signedIn } = useLobbySession();
+  const sessionToken = useSession((s) => s.sessionToken);
+  const meUsername = useSession((s) => s.username);
+  const token = sessionToken ?? readStoredSession()?.sessionToken ?? null;
+  const [data, setData] = useState<RecapYearPayload | null>(null);
+  const [banter, setBanter] = useState<string | null>(null);
+  const [banterLoading, setBanterLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const isOwner =
+    signedIn &&
+    !!meUsername &&
+    meUsername.toLowerCase() === username.toLowerCase();
+
+  useEffect(() => {
+    if (!authReady || !username || year == null) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setBanter(null);
+    fetchPublicRecap(username, year, token)
+      .then((payload) => {
+        if (!cancelled) setData(payload);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setData(null);
+          setError(err instanceof Error ? err.message : 'Could not load Recap');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, username, year, token]);
+
+  useEffect(() => {
+    if (!username || year == null || !data || data.hands < RECAP_MIN_HANDS) return;
+    let cancelled = false;
+    setBanterLoading(true);
+    const load = isOwner && token
+      ? fetchMyRecapBanter(token, year, { silent: true }).then((res) => res.text)
+      : fetchPublicRecapBanter(username, year).then((res) => res.text);
+    load
+      .then((text) => {
+        if (!cancelled && text) setBanter(text);
+      })
+      .catch(() => {
+        /* optional */
+      })
+      .finally(() => {
+        if (!cancelled) setBanterLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [username, year, data, isOwner, token]);
+
+  if (!authReady || year == null) return <LoadingScreen label="Loading…" />;
+
+  if (loading) return <LoadingScreen label="Loading Recap…" />;
+
+  if (error || !data) {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[#1E0536] px-6 text-center text-[#E6D9D7]">
+        <p className="font-display text-xl font-bold">{error ?? 'Not found'}</p>
+        <Link href="/" className="text-sm text-[#E8C15A] underline-offset-2 hover:underline">
+          Back to POKR
+        </Link>
+      </div>
+    );
+  }
+
+  if (data.hands < RECAP_MIN_HANDS) {
+    return <RecapEmpty year={data.year} hands={data.hands} isOwner={isOwner} />;
+  }
+
+  return (
+    <RecapStory
+      data={data}
+      isOwner={isOwner}
+      onCloseHref={isOwner ? '/analysis' : `/u/${encodeURIComponent(username)}`}
+      banter={banter}
+      banterLoading={banterLoading}
+    />
+  );
+}

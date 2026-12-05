@@ -30,6 +30,7 @@ import { ApiLoadingOverlay } from '@/components/ApiLoadingOverlay';
 import { ToastViewport } from '@/components/ToastViewport';
 import { useSessionSocket } from '@/lib/ws';
 import { useNotifications } from '@/lib/notifications';
+import { useDms } from '@/lib/dmsStore';
 import { getPushState, registerServiceWorker, requestNotificationPermissionOnLoad } from '@/lib/push';
 
 /** App shell: lobby sidebar + main, or immersive play with no chrome. */
@@ -47,8 +48,12 @@ export function AppChrome({ children }: { children: ReactNode }) {
     (pathname.startsWith('/court-piece/') && pathname !== '/court-piece') ||
     (pathname.startsWith('/gadha-ladan/') && pathname !== '/gadha-ladan') ||
     pathname.startsWith('/teen-patti/play');
-  /** Full-bleed play only — contest lobby uses sidebar + scrollable main like other tools. */
-  const immersive = tablePlay;
+  const isRecap =
+    pathname === '/recap' ||
+    pathname.startsWith('/recap/') ||
+    /\/u\/[^/]+\/recap(\/|$)/.test(pathname);
+  /** Full-bleed play / story — contest lobby uses sidebar + scrollable main like other tools. */
+  const immersive = tablePlay || isRecap;
   // On the admin subdomain the URL is `/` (rewritten to /admin), so check the rendered segment too.
   const isAdminRoute =
     layoutSegment === 'admin' || pathname === '/admin' || pathname.startsWith('/admin/');
@@ -85,6 +90,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!sessionToken) {
       useNotifications.getState().reset();
+      useDms.getState().reset();
       return;
     }
     void registerServiceWorker();

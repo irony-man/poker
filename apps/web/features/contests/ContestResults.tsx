@@ -13,6 +13,7 @@ import { clearStayOnContest } from '@/lib/contestStay';
 import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyAmount, formatMoneyLabel } from '@/lib/currency';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
 import {
   contestDuration,
   contestEliminations,
@@ -122,11 +123,15 @@ export function ContestResults({
   const entrant = signedIn && contest.entrants.some((row) => row.userId === userId);
 
   function copyLink() {
-    const url = window.location.href;
-    void navigator.clipboard.writeText(url).then(() => {
+    void shareOrCopy({
+      url: window.location.href,
+      title: contest.name,
+      text: `${contest.name} results on POKR`,
+    }).then((result) => {
+      if (result !== 'copied') return;
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
-    }).catch(() => undefined);
+    });
   }
 
   if (contest.status === 'running') {
@@ -161,11 +166,12 @@ export function ContestResults({
 }
 
 function ShareRow({ copied, onCopy }: { copied: boolean; onCopy: () => void }) {
+  const native = canNativeShare();
   return (
     <div className="flex justify-end">
       <Button type="button" onClick={onCopy}>
-        <ShellIcon name="link" size={16} />
-        {copied ? 'Link copied' : 'Copy result link'}
+        <ShellIcon name={native ? 'share' : 'link'} size={16} />
+        {copied ? 'Link copied' : native ? 'Share results' : 'Copy result link'}
       </Button>
     </div>
   );
@@ -216,8 +222,8 @@ function Finished({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <StatusLine contest={contest} />
         <Button type="button" onClick={onCopy}>
-          <ShellIcon name="link" size={16} />
-          {copied ? 'Link copied' : 'Copy result link'}
+          <ShellIcon name={canNativeShare() ? 'share' : 'link'} size={16} />
+          {copied ? 'Link copied' : canNativeShare() ? 'Share results' : 'Copy result link'}
         </Button>
       </div>
 

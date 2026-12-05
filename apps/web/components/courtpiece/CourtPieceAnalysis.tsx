@@ -24,6 +24,7 @@ import {
   type CpTeam,
   type SeatPosition,
 } from '@/lib/courtpieceUi';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { CpCard } from './CpCard';
@@ -389,13 +390,14 @@ export function CourtPieceReplay({ matchId }: { matchId: string }) {
   const notes = useMemo(() => (match ? coachNotes(match, dealIdx, youSeat) : []), [match, dealIdx, youSeat]);
 
   const share = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      /* ignore */
-    }
+    const result = await shareOrCopy({
+      url: window.location.href,
+      title: 'POKR Court Piece',
+      text: 'Court Piece match on POKR',
+    });
+    if (result !== 'copied') return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
   };
 
   if (!authReady) return null;
@@ -458,7 +460,7 @@ export function CourtPieceReplay({ matchId }: { matchId: string }) {
           </p>
         </div>
         <button type="button" className={s.btnSecondary} onClick={() => void share()}>
-          {copied ? 'Link copied' : 'Share'}
+          {copied ? 'Link copied' : canNativeShare() ? 'Share' : 'Copy link'}
         </button>
       </header>
 

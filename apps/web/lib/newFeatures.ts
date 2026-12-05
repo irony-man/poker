@@ -5,7 +5,8 @@ export type NewFeatureId =
   | 'solo-bot-groups'
   | 'host-bot-groups'
   | 'friends-link-invite'
-  | 'learn';
+  | 'learn'
+  | 'recap';
 
 /** Bump to badge every feature again for a new release. */
 const NEW_FEATURES_VERSION = 1;

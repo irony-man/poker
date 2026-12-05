@@ -31,6 +31,22 @@ import {
   type TogetherTableMeta,
 } from './tables-together.js';
 import {
+  buildRecapYear,
+  parseStoredRecapPayload,
+  togetherHandsFromRows,
+  withRecapIdentity,
+  type RecapIdentity,
+} from './recap.js';
+import {
+  RECAP_BANTER_MAX_TOKENS,
+  RECAP_BANTER_TIMEOUT_MS,
+  buildRecapBanterPrompt,
+  clipRecapBanter,
+  fallbackRecapBanter,
+} from './recap-banter.js';
+import type { RecapBanterResponse, RecapYearPayload } from '@poker/protocol';
+import { RECAP_MIN_HANDS, recapYearBounds } from '@poker/protocol';
+import {
   FileHistoryStore,
   PostgresHistoryStore,
   clampUserHandsLimit,
@@ -275,6 +291,7 @@ export function summarizeHand(row: HandHistoryRow): HandHistorySummary {
 export class HistoryService implements HandHistoryStore, OnModuleInit {
   private store!: HandHistoryStore;
   private readonly coachJobs = new Set<string>();
+  private readonly recapBanterInflight = new Map<string, Promise<RecapBanterResponse>>();
 
   constructor(
     private readonly config: ConfigService,
@@ -565,6 +582,238 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
       opts.now ?? Date.now(),
       rows.length >= HAND_SCAN_CAP,
     );
+  }
+
+  /**
+   * Calendar-year poker Recap summary.
+   * Serves the DB snapshot when present unless `refresh` is set; otherwise
+   * scans hands, upserts, and returns the fresh payload.
+   */
+  async recapYear(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+    opts?: { refresh?: boolean },
+  ): Promise<RecapYearPayload> {
+    if (!opts?.refresh) {
+      const stored = await this.loadRecapYear(userId, year);
+      if (stored) return withRecapIdentity(stored, identity);
+    }
+    const computed = await this.computeRecapYear(userId, year, identity);
+    await this.saveRecapPayload(userId, year, computed);
+    return computed;
+  }
+
+  /** Public reopen: DB snapshot only (no hand scan). */
+  async loadPublicRecapYear(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+  ): Promise<RecapYearPayload | null> {
+    const stored = await this.loadRecapYear(userId, year);
+    return stored ? withRecapIdentity(stored, identity) : null;
+  }
+
+  private async computeRecapYear(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+  ): Promise<RecapYearPayload> {
+    const { since, before: yearBefore } = recapYearBounds(year);
+    const rows: HandHistoryRow[] = [];
+    let before: number | undefined = yearBefore;
+    let truncated = false;
+    while (rows.length < HAND_SCAN_CAP) {
+      const batch = await this.listHandsForUserPage({
+        userId,
+        since,
+        before,
+        limit: Math.min(200, HAND_SCAN_CAP - rows.length),
+      });
+      if (batch.length === 0) break;
+      rows.push(...batch);
+      if (batch.length < 200) break;
+      const oldest = batch[batch.length - 1]!;
+      before = new Date(oldest.startedAt).getTime();
+      if (rows.length >= HAND_SCAN_CAP) {
+        truncated = true;
+        break;
+      }
+    }
+    const hands = togetherHandsFromRows(rows);
+    const metas = await this.tableMetaByIds(hands.map((hand) => hand.tableId));
+    return buildRecapYear({
+      year,
+      viewerId: userId,
+      identity,
+      hands,
+      tables: metas,
+      truncated,
+    });
+  }
+
+  private recapBanterKey(userId: string, year: number): string {
+    return `${userId}:${year}`;
+  }
+
+  /** Cached roast from DB — used by the public share page (never generates). */
+  async getCachedRecapBanter(
+    userId: string,
+    year: number,
+  ): Promise<RecapBanterResponse | null> {
+    const row = await this.loadRecapYearRow(userId, year);
+    if (!row?.banter || (row.banterSource !== 'llm' && row.banterSource !== 'template')) {
+      return null;
+    }
+    return { text: row.banter, source: row.banterSource, cached: true };
+  }
+
+  /**
+   * Fun LLM roast of a player's year. Falls back to a template line when the
+   * lobby chat LLM is offline. Persisted on `user_recap_years`.
+   */
+  async recapBanter(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+    opts?: { force?: boolean },
+  ): Promise<RecapBanterResponse> {
+    const key = this.recapBanterKey(userId, year);
+    if (!opts?.force) {
+      const hit = await this.getCachedRecapBanter(userId, year);
+      if (hit) return hit;
+      const inflight = this.recapBanterInflight.get(key);
+      if (inflight) return inflight;
+    }
+
+    const job = this.runRecapBanter(userId, year, identity);
+    this.recapBanterInflight.set(key, job);
+    try {
+      return await job;
+    } finally {
+      this.recapBanterInflight.delete(key);
+    }
+  }
+
+  private async runRecapBanter(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+  ): Promise<RecapBanterResponse> {
+    const data = await this.recapYear(userId, year, identity);
+    if (data.hands < RECAP_MIN_HANDS) {
+      const text = fallbackRecapBanter(data);
+      await this.saveRecapBanter(userId, year, data, text, 'template');
+      return { text, source: 'template', cached: false };
+    }
+
+    let text: string | null = null;
+    let source: 'llm' | 'template' = 'template';
+    if (this.chat?.isConfigured()) {
+      const prompt = buildRecapBanterPrompt(data);
+      try {
+        const result = await this.chat.completeCustom({
+          system: prompt.system,
+          user: prompt.user,
+          provider: 'cohere',
+          temperature: 0.85,
+          maxTokens: RECAP_BANTER_MAX_TOKENS,
+          timeoutMs: RECAP_BANTER_TIMEOUT_MS,
+        });
+        text = clipRecapBanter(result.text);
+        if (text) source = 'llm';
+        else if (result.error) {
+          console.warn('[recap] banter LLM failed:', result.error);
+        }
+      } catch (err) {
+        console.warn('[recap] banter LLM error', err);
+      }
+    }
+    if (!text) {
+      text = fallbackRecapBanter(data);
+      source = 'template';
+    }
+    await this.saveRecapBanter(userId, year, data, text, source);
+    return { text, source, cached: false };
+  }
+
+  private async loadRecapYear(userId: string, year: number): Promise<RecapYearPayload | null> {
+    const row = await this.loadRecapYearRow(userId, year);
+    return row?.payload ?? null;
+  }
+
+  private async loadRecapYearRow(
+    userId: string,
+    year: number,
+  ): Promise<{
+    payload: RecapYearPayload | null;
+    banter: string | null;
+    banterSource: 'llm' | 'template' | null;
+  } | null> {
+    if (typeof this.dataSource?.query !== 'function') return null;
+    try {
+      const res = await this.dataSource.query(
+        `SELECT payload, banter, banter_source as "banterSource"
+         FROM user_recap_years WHERE user_id = $1 AND year = $2`,
+        [userId, year],
+      );
+      const row = Array.isArray(res) ? (res[0] as Record<string, unknown> | undefined) : undefined;
+      if (!row) return null;
+      const payload = parseStoredRecapPayload(row.payload);
+      const source = row.banterSource === 'llm' || row.banterSource === 'template' ? row.banterSource : null;
+      return {
+        payload,
+        banter: typeof row.banter === 'string' && row.banter.trim() ? row.banter : null,
+        banterSource: source,
+      };
+    } catch (err) {
+      console.error('[recap] load failed', err);
+      return null;
+    }
+  }
+
+  private async saveRecapPayload(
+    userId: string,
+    year: number,
+    payload: RecapYearPayload,
+  ): Promise<void> {
+    if (typeof this.dataSource?.query !== 'function') return;
+    try {
+      await this.dataSource.query(
+        `INSERT INTO user_recap_years (user_id, year, payload, updated_at)
+         VALUES ($1, $2, $3::jsonb, NOW())
+         ON CONFLICT (user_id, year) DO UPDATE SET
+           payload = EXCLUDED.payload,
+           updated_at = NOW()`,
+        [userId, year, JSON.stringify(payload)],
+      );
+    } catch (err) {
+      console.error('[recap] save payload failed', err);
+    }
+  }
+
+  private async saveRecapBanter(
+    userId: string,
+    year: number,
+    payload: RecapYearPayload,
+    banter: string,
+    source: 'llm' | 'template',
+  ): Promise<void> {
+    if (typeof this.dataSource?.query !== 'function') return;
+    try {
+      await this.dataSource.query(
+        `INSERT INTO user_recap_years (user_id, year, payload, banter, banter_source, updated_at)
+         VALUES ($1, $2, $3::jsonb, $4, $5, NOW())
+         ON CONFLICT (user_id, year) DO UPDATE SET
+           payload = EXCLUDED.payload,
+           banter = EXCLUDED.banter,
+           banter_source = EXCLUDED.banter_source,
+           updated_at = NOW()`,
+        [userId, year, JSON.stringify(payload), banter, source],
+      );
+    } catch (err) {
+      console.error('[recap] save banter failed', err);
+    }
   }
 
   /** Names and stakes for tables that already have recorded hands. */
@@ -981,6 +1230,17 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         review text NOT NULL,
         created_at timestamptz NOT NULL DEFAULT NOW(),
         PRIMARY KEY (user_id, table_id, day)
+      )
+    `);
+    await this.dataSource.query(`
+      CREATE TABLE IF NOT EXISTS user_recap_years (
+        user_id text NOT NULL,
+        year int NOT NULL,
+        payload jsonb NOT NULL,
+        banter text,
+        banter_source text,
+        updated_at timestamptz NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (user_id, year)
       )
     `);
     // Invite codes are unique only among live rooms; history must allow reuse.

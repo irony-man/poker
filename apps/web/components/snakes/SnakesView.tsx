@@ -13,7 +13,8 @@ import { MoveTimerStrip } from '@/components/TurnTimer';
 import type { ReadyRosterPlayer } from '@/components/WinHandModal';
 import type { SnakesPlayerView } from '@poker/protocol';
 import { fetchSnakesChat } from '@/lib/api';
-import { buildSnakesJoinShareText } from '@/lib/snakesLink';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
+import { buildSnakesJoinLink, buildSnakesJoinShareText } from '@/lib/snakesLink';
 import { snakesColorForSeat, snakesHexForSeat } from '@/lib/snakesBoard';
 import { useIsNarrow } from '@/lib/tableLayout';
 import { useSession } from '@/lib/store';
@@ -233,13 +234,13 @@ export function SnakesView({
     if (displayCode) {
       mobileOverflowItems.push({
         id: 'copy-link',
-        label: `Copy link · ${displayCode}`,
+        label: canNativeShare() ? `Share · ${displayCode}` : `Copy link · ${displayCode}`,
         onClick: () => {
-          void navigator.clipboard
-            .writeText(buildSnakesJoinShareText(snakesId, displayCode))
-            .catch(() => {
-              /* ignore */
-            });
+          void shareOrCopy({
+            title: 'POKR Snakes & Ladders',
+            text: buildSnakesJoinShareText(snakesId, displayCode),
+            url: buildSnakesJoinLink(snakesId, displayCode),
+          });
         },
         tone: 'accent',
       });

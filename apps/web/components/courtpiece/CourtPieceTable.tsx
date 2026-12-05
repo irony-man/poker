@@ -16,6 +16,7 @@ import { fetchCourtpieceChat } from '@/lib/api';
 import { fetchCourtpieceStats, swapCourtpiecePartners, updateCourtpieceRules } from '@/lib/api/courtpiece';
 import { cn } from '@/lib/cn';
 import { buildCourtpieceJoinLink, buildCourtpieceJoinShareText } from '@/lib/courtpieceLink';
+import { shareOrCopy } from '@/lib/share';
 import {
   BOT_DIFFICULTIES,
   CP_SUITS,
@@ -385,15 +386,11 @@ export function CourtPieceTable({
     if (!displayCode) return;
     const url = buildCourtpieceJoinLink(courtpieceId, displayCode);
     const text = buildCourtpieceJoinShareText(courtpieceId, displayCode);
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title: 'POKR Court Piece', text, url });
-        return;
-      } catch {
-        /* fall back to copy */
-      }
+    const result = await shareOrCopy({ title: 'POKR Court Piece', text, url });
+    if (result === 'copied') {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
     }
-    void copyCode();
   };
 
   /* ---------- status screens ---------- */

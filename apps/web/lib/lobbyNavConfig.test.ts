@@ -35,6 +35,7 @@ describe('normalizeLobbyNavConfig', () => {
       'public',
       'contests',
       'friends',
+      'messages',
       'games',
       'analysis',
       'learn',
@@ -81,6 +82,8 @@ describe('lobbyNavIdForPath', () => {
     expect(lobbyNavIdForPath('/public')).toBe('public');
     expect(lobbyNavIdForPath('/contests/')).toBe('contests');
     expect(lobbyNavIdForPath('/friends/requests')).toBe('friends');
+    expect(lobbyNavIdForPath('/messages')).toBe('messages');
+    expect(lobbyNavIdForPath('/messages/abc')).toBe('messages');
     expect(lobbyNavIdForPath('/chat')).toBe('chat');
     expect(lobbyNavIdForPath('/solo')).toBe('solo');
     expect(lobbyNavIdForPath('/offline')).toBe('solo');

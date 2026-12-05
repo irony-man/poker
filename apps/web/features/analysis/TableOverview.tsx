@@ -221,6 +221,53 @@ export function TableOverview({
         <Stat label="Showdowns" value={String(showdowns)} hint={won ? `you won ${hands.filter((h) => h.played.won && isShowdown(h.result, userId)).length}` : 'cards shown'} />
       </div>
 
+      <section className={`${ANALYSIS_PANEL} mb-4 p-4 sm:p-5`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-chrome text-on-chrome [--on-chrome:255_255_255]">
+              <ShellIcon name="sparkles" size={16} />
+            </span>
+            <div>
+              <h2 className="font-display text-lg font-bold text-primary">Table coach</h2>
+              <p className="text-xs text-muted">
+                {coached ? 'Saved review. Opening it again is free.' : 'A written review of how you played.'}
+              </p>
+            </div>
+          </div>
+          {coached ? (
+            <StatusChip tone="positive">
+              <ShellIcon name="check" size={12} />
+              Analyzed
+            </StatusChip>
+          ) : null}
+        </div>
+        {!coachReady ? <p className="mt-3 text-sm text-muted">Checking the saved review…</p> : null}
+        {coachError ? (
+          <StatusChip tone="danger" role="alert" className="mt-3 text-xs normal-case tracking-normal">
+            {coachError}
+          </StatusChip>
+        ) : null}
+        {coachReady && summary ? <p className="mt-3 text-sm leading-relaxed text-primary">{summary}</p> : null}
+        {coachReady && pending && !coached ? (
+          <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
+            <p className="font-semibold text-primary">Coach is reviewing this table</p>
+            <p className="mt-1 text-sm text-muted">
+              We&apos;ll notify you when the notes are ready. Re-opening this page later is free.
+            </p>
+          </div>
+        ) : null}
+        {coachReady && !coached && !pending ? (
+          <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
+            <p className="font-semibold text-primary">Coach hasn&apos;t reviewed this table</p>
+            <p className="mt-1 text-sm text-muted">Win chance and the action log are free. The coach writes a note for the table.</p>
+            <Button type="button" className="mt-3" onClick={onAnalyse}>
+              <ShellIcon name="sparkles" size={16} />
+              Run coach
+            </Button>
+          </div>
+        ) : null}
+      </section>
+
       <section className={`${ANALYSIS_PANEL} mb-4 overflow-hidden`}>
         <div className="flex flex-col gap-3 border-b border-line px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
           <div>
@@ -271,53 +318,6 @@ export function TableOverview({
         )}
       </section>
       <p className="mb-4 text-xs text-caption">{formatHandWhen(last) ? `Latest hand ${formatHandWhen(last)}` : ''}</p>
-
-      <section className={`${ANALYSIS_PANEL} mb-4 p-4 sm:p-5`}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-chrome text-on-chrome [--on-chrome:255_255_255]">
-              <ShellIcon name="sparkles" size={16} />
-            </span>
-            <div>
-              <h2 className="font-display text-lg font-bold text-primary">Table coach</h2>
-              <p className="text-xs text-muted">
-                {coached ? 'Saved review. Opening it again is free.' : 'A written review of how you played.'}
-              </p>
-            </div>
-          </div>
-          {coached ? (
-            <StatusChip tone="positive">
-              <ShellIcon name="check" size={12} />
-              Analyzed
-            </StatusChip>
-          ) : null}
-        </div>
-        {!coachReady ? <p className="mt-3 text-sm text-muted">Checking the saved review…</p> : null}
-        {coachError ? (
-          <StatusChip tone="danger" role="alert" className="mt-3 text-xs normal-case tracking-normal">
-            {coachError}
-          </StatusChip>
-        ) : null}
-        {coachReady && summary ? <p className="mt-3 text-sm leading-relaxed text-primary">{summary}</p> : null}
-        {coachReady && pending && !coached ? (
-          <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
-            <p className="font-semibold text-primary">Coach is reviewing this table</p>
-            <p className="mt-1 text-sm text-muted">
-              We&apos;ll notify you when the notes are ready. Re-opening this page later is free.
-            </p>
-          </div>
-        ) : null}
-        {coachReady && !coached && !pending ? (
-          <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
-            <p className="font-semibold text-primary">Coach hasn&apos;t reviewed this table</p>
-            <p className="mt-1 text-sm text-muted">Win chance and the action log are free. The coach writes a note for the table.</p>
-            <Button type="button" className="mt-3" onClick={onAnalyse}>
-              <ShellIcon name="sparkles" size={16} />
-              Run coach
-            </Button>
-          </div>
-        ) : null}
-      </section>
 
       {points.length > 1 ? (
         <section className={`${ANALYSIS_PANEL} mb-4 p-4 sm:p-5`}>

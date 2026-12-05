@@ -48,11 +48,12 @@ import {
   COACH_CHUNK_HANDS,
   COACH_LLM_TIMEOUT_MS,
   buildCoachPrompt,
+  buildTableSummaryPrompt,
+  coachPromptHandIds,
   coachPromptKey,
   decideCoach,
   coachMaxTokens,
   mergeCoachReviews,
-  mergeCoachSummaries,
   parseHandReviews,
   runTableCoach,
   splitCoachHands,
@@ -340,7 +341,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
 
   /**
    * Analysable hands for the viewer, redacted for analysis. Filtering happens after
-   * the query (showdown rule, opponent kind), so it scans batches until the page is
+   * the query (dealt-in + opponent kind), so it scans batches until the page is
    * full, history runs out, or the scan budget is spent.
    */
   async listAnalysisHands(
@@ -471,7 +472,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
 
   /**
    * Walks the viewer's history newest first in batches, handing analysable hands
-   * (showdown rule and opponent filter applied) to `visit` until it stops, history
+   * (dealt-in rule and opponent filter applied) to `visit` until it stops, history
    * runs out, or the scan budget is spent.
    */
   private async scanAnalysable(
@@ -691,9 +692,9 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     systemPrompt: string;
   }): Promise<{ reviews: Record<string, string>; summary: string } | null> {
     if (!this.chat) return null;
+    const handIds = coachPromptHandIds(input.hands);
     const chunks = splitCoachHands(input.hands, COACH_CHUNK_HANDS);
     const reviewParts: Array<Record<string, string>> = [];
-    const summaries: string[] = [];
     for (let i = 0; i < chunks.length; i += 1) {
       const chunk = chunks[i]!;
       const prompt = buildCoachPrompt(
@@ -713,13 +714,20 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
       const parsed = text ? parseHandReviews(text, prompt.handIds) : null;
       if (!parsed) return null;
       reviewParts.push(parsed);
-      const summary = summaryFromRaw(text);
-      if (summary) summaries.push(summary);
     }
-    return {
-      reviews: mergeCoachReviews(reviewParts),
-      summary: mergeCoachSummaries(summaries),
-    };
+    const reviews = mergeCoachReviews(reviewParts);
+    const summaryPrompt = buildTableSummaryPrompt(handIds, reviews);
+    const summaryResult = await this.chat.completeCustom({
+      system: summaryPrompt.system,
+      user: summaryPrompt.user,
+      provider: 'cohere',
+      maxTokens: 500,
+      timeoutMs: COACH_LLM_TIMEOUT_MS,
+    });
+    const summary =
+      summaryFromRaw(summaryResult.text?.trim() ?? '') ||
+      `You played ${handIds.length} hands. Review the notes below for the main leaks and adjustments.`;
+    return { reviews, summary };
   }
 
   private async notifyCoachFailed(

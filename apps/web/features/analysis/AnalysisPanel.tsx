@@ -175,8 +175,8 @@ function TableAnalysis({
 
   useEffect(() => {
     if (dismissedCoach.current) return;
-    if (requestCoach && coach.ready && !coach.coached) setConfirmOpen(true);
-  }, [coach.coached, coach.ready, requestCoach]);
+    if (requestCoach && coach.ready && !coach.coached && !coach.pending) setConfirmOpen(true);
+  }, [coach.coached, coach.pending, coach.ready, requestCoach]);
 
   const rematchId = rematch?.userId ?? '';
   useEffect(() => {
@@ -248,7 +248,7 @@ function TableAnalysis({
       {!loading && ordered.length === 0 && !error ? (
         <div className={`${ANALYSIS_PANEL} p-8 text-center`}>
           <p className="font-semibold text-primary">No hands at this table can be analysed</p>
-          <p className="mt-1 text-sm text-muted">Hands against other players need a showdown before they are saved here.</p>
+          <p className="mt-1 text-sm text-muted">Play a hand at this table and it will show up here.</p>
         </div>
       ) : null}
       {handId && !selected && (loading || nextBefore !== null) ? (
@@ -278,6 +278,7 @@ function TableAnalysis({
           userId={userId}
           review={coach.reviews[selected.row.handId]}
           coached={coach.coached}
+          pending={coach.pending}
           onAnalyse={() => setConfirmOpen(true)}
           onPrev={
             selectedIndex > 0 ? () => openHand(ordered[selectedIndex - 1]!.row.handId) : null
@@ -298,6 +299,7 @@ function TableAnalysis({
           reviews={coach.reviews}
           summary={coach.summary}
           coached={coach.coached}
+          pending={coach.pending}
           coachReady={coach.ready}
           coachError={coach.error}
           onAnalyse={() => setConfirmOpen(true)}
@@ -325,6 +327,7 @@ function TableAnalysis({
         onDone={(result) => {
           closeConfirm();
           if (result.queued) {
+            coach.markPending();
             toast.success('Analysis started. We will notify you when it is ready.');
           }
           coach.reload();

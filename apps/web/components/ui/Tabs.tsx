@@ -40,9 +40,9 @@ export function Tabs<T extends string>({
 }) {
   const trackExtra =
     variant === 'pill'
-      ? '-mx-1 overflow-x-auto px-1 pb-1'
+      ? '-mx-1 overflow-x-auto overflow-y-hidden px-1 pb-1'
       : variant === 'underline'
-        ? 'overflow-x-auto'
+        ? 'overflow-x-auto overflow-y-hidden'
         : undefined;
 
   const onKeyDown = useCallback(

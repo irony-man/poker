@@ -229,7 +229,7 @@ function Finished({
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex gap-5 overflow-x-auto border-b border-line" role="tablist">
+          <div className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist">
             {tabs.map((item) => (
               <button
                 key={item.id}
@@ -586,7 +586,7 @@ function StandingsTable({
       {places.length === 0 ? (
         <p className="mt-3 text-sm text-muted">No final places were recorded.</p>
       ) : (
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-3 overflow-x-auto overflow-y-hidden">
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead className="text-[11px] font-bold uppercase tracking-wide text-muted">
               <tr>

@@ -315,6 +315,29 @@ export function mergeCoachSummaries(parts: string[]): string {
   return unique.slice(0, 4).join(' ').slice(0, 600);
 }
 
+const TABLE_SUMMARY_SYSTEM = `You write a short, witty Texas Hold'em table summary for the player called "You".
+Tone: playful banter, lightly roasty, never mean or toxic. Keep the advice usable under the jokes.
+Reply with JSON only, no markdown and no text outside the JSON object:
+{"summary":"..."}
+summary is 2-4 fun sentences about the whole table: how You played overall, the main leak, and one adjustment.
+Use the exact hand count given. Do not invent wins, losses, or hand counts that contradict the notes.
+Never promise a win or a profit.`;
+
+/** Final whole-table summary after per-hand notes from every chunk are merged. */
+export function buildTableSummaryPrompt(
+  handIdsInOrder: string[],
+  reviews: Record<string, string>,
+): { system: string; user: string } {
+  const lines = handIdsInOrder.map((id, i) => {
+    const note = reviews[id]?.trim() || 'No note.';
+    return `Hand ${i + 1}: ${note}`;
+  });
+  return {
+    system: TABLE_SUMMARY_SYSTEM,
+    user: `You played ${handIdsInOrder.length} hands at this table. Per-hand coach notes in order:\n\n${lines.join('\n\n')}`,
+  };
+}
+
 export interface CoachSuccess {
   ok: true;
   review: string;

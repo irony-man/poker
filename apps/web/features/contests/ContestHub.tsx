@@ -247,7 +247,7 @@ export function ContestHub({
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17.5rem]">
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex gap-5 overflow-x-auto border-b border-line" role="tablist" aria-label="Contest lists">
+          <div className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist" aria-label="Contest lists">
             {tabs.map((item) => (
               <button
                 key={item.id}

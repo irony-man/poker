@@ -62,7 +62,7 @@ export function GamesLanding() {
         filter={filter}
         games={available}
         onSelect={setFilter}
-        className="flex gap-2 overflow-x-auto md:hidden"
+        className="flex gap-2 overflow-x-auto overflow-y-hidden md:hidden"
         chipClass="rounded-full border border-line"
       />
 

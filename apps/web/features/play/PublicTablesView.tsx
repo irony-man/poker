@@ -351,7 +351,7 @@ export function PublicTablesView({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex max-w-full gap-2 overflow-x-auto" role="group" aria-label="Stake">
+        <div className="flex max-w-full gap-2 overflow-x-auto overflow-y-hidden" role="group" aria-label="Stake">
           <FilterChip on={stake === 'all'} onClick={() => selectStake('all')}>
             All stakes
           </FilterChip>

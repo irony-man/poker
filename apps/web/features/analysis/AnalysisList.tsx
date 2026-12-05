@@ -28,7 +28,6 @@ import {
   tableHasOpponent,
   tableLabel,
 } from './analysisHand';
-import { AnalyseConfirm } from './AnalyseConfirm';
 import { AnalysisQuotaCard, useCoachQuota } from './TableCoach';
 
 type OpponentFilter = 'all' | 'bots' | 'players';
@@ -187,18 +186,13 @@ function EmptyTables({
   );
 }
 
-function TableLine({
-  table,
-  onAnalyse,
-}: {
-  table: AnalysisTableRow;
-  onAnalyse: (table: AnalysisTableRow) => void;
-}) {
+function TableLine({ table }: { table: AnalysisTableRow }) {
   const [open, setOpen] = useState(false);
   const playersTitleId = useId();
   const names = table.players?.map((p) => p.name) ?? [];
   const heading = playersHeadingParts(names, 3);
   const href = analysisTableHref(table.tableId);
+  const coachHref = analysisTableHref(table.tableId, true);
   const when = formatTableWhen(table.firstAt, table.lastAt);
   const wonPct = table.hands > 0 ? Math.round((table.handsWon / table.hands) * 100) : 0;
   const shown = table.players?.slice(0, 3) ?? [];
@@ -246,7 +240,7 @@ function TableLine({
               </StatusChip>
             </Link>
           ) : (
-            <Button type="button" variant="ghost" size="sm" onClick={() => onAnalyse(table)}>
+            <Button href={coachHref} variant="ghost" size="sm">
               <ShellIcon name="sparkles" size={14} />
               Analyse
             </Button>
@@ -297,7 +291,6 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
   const [range, setRange] = useState<RangeFilter>('all');
   const [search, setSearch] = useState('');
   const [menu, setMenu] = useState<'range' | 'status' | 'filters' | null>(null);
-  const [target, setTarget] = useState<AnalysisTableRow | null>(null);
   const [rematchOpen, setRematchOpen] = useState(false);
   const [friendIds, setFriendIds] = useState<Set<string> | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -602,7 +595,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
           </div>
           <div className="divide-y divide-line">
             {visible.map((table) => (
-              <TableLine key={table.tableId} table={table} onAnalyse={setTarget} />
+              <TableLine key={table.tableId} table={table} />
             ))}
           </div>
         </div>
@@ -638,27 +631,6 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
             Challenge {rematch.name}
           </Button>
         </div>
-      ) : null}
-
-      {target ? (
-        <AnalyseConfirm
-          open
-          sessionToken={sessionToken}
-          table={{
-            tableId: target.tableId,
-            opponents: target.opponents,
-            hands: target.hands,
-            players: target.players,
-            title: playersHeadingParts(target.players?.map((p) => p.name) ?? []).text,
-            when: formatTableWhen(target.firstAt, target.lastAt),
-          }}
-          onClose={() => setTarget(null)}
-          onDone={() => {
-            const id = target.tableId;
-            setTarget(null);
-            router.push(analysisTableHref(id));
-          }}
-        />
       ) : null}
 
       {rematch ? (

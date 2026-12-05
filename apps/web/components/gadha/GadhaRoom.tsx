@@ -234,7 +234,7 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
             ) : null}
             {room.error ? <p className="mb-2 text-sm text-danger">{room.error}</p> : null}
             {view.phase === 'playing' ? (
-              <div className="flex justify-center gap-1 overflow-x-auto pb-1">
+              <div className="flex justify-center gap-1 overflow-x-auto overflow-y-hidden pb-1">
                 {hand.map((card) => {
                   const can = legal.has(card);
                   return (

@@ -14,10 +14,10 @@ import {
 } from './history.service.js';
 import {
   buildCoachPrompt,
+  buildTableSummaryPrompt,
   coachPromptKey,
   coachMaxTokens,
   mergeCoachReviews,
-  mergeCoachSummaries,
   parseHandReviews,
   splitCoachHands,
   runTableCoach,
@@ -439,12 +439,17 @@ describe('runTableCoach', () => {
         { h2: 'note-2b', h3: 'note-3' },
       ]),
     ).toEqual({ h1: 'note-1', h2: 'note-2b', h3: 'note-3' });
-    expect(
-      mergeCoachSummaries([
-        'Play tighter preflop. Value bet more.',
-        'Play tighter preflop. Avoid thin river calls.',
-      ]),
-    ).toContain('Play tighter preflop.');
+  });
+
+  it('builds a whole-table summary prompt from merged hand notes', () => {
+    const prompt = buildTableSummaryPrompt(
+      ['h1', 'h2', 'h3'],
+      { h1: 'Raise more.', h2: 'Good fold.', h3: 'Value bet river.' },
+    );
+    expect(prompt.system).toContain('witty Texas Hold\'em table summary');
+    expect(prompt.user).toContain('You played 3 hands');
+    expect(prompt.user).toContain('Hand 1: Raise more.');
+    expect(prompt.user).toContain('Hand 3: Value bet river.');
   });
 
   it('allows three tables, blocks the fourth, and repeats the first for free', async () => {

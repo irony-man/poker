@@ -244,7 +244,7 @@ export function OnlineFriendsStrip({
 
   return (
     <div
-      className={`flex items-center gap-2 overflow-x-auto overscroll-contain py-1 ${className}`.trim()}
+      className={`flex items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-contain py-1 ${className}`.trim()}
       aria-label={`${online.length} online friend${online.length === 1 ? '' : 's'}`}
     >
       <span className="shrink-0 text-xs font-semibold text-on-chrome/70">

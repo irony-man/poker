@@ -8,9 +8,9 @@ import { JoinTableForm } from '@/components/JoinTableForm';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { ShellIcon } from '@/components/ShellIcon';
+import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { useLobbySession } from '@/lib/useLobbySession';
-import { cn } from '@/lib/cn';
 
 export type PlayMode = 'host' | 'join';
 
@@ -74,34 +74,21 @@ function PlayPageInner() {
           ) : null}
         </div>
         {hostVisible && joinVisible ? (
-          <div className="inline-flex rounded-xl bg-brand-soft p-1" role="tablist" aria-label="Host or join">
-            {(
-              [
-                ['host', 'Host a table', 'host'],
-                ['join', 'Join with code', 'join'],
-              ] as const
-            ).map(([id, label, icon]) => {
-              const on = active === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  id={`play-mode-${id}`}
-                  aria-selected={on}
-                  aria-controls={id === 'host' ? 'play-panel-host' : 'play-panel-join'}
-                  onClick={() => setMode(id)}
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold',
-                    on ? 'bg-sidebar text-on-chrome shadow-elev-sm' : 'text-primary',
-                  )}
-                >
-                  <ShellIcon name={icon} size={16} />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          <ChoiceRow
+            name="play-mode"
+            selected={active}
+            options={['host', 'join'] as const}
+            onSelect={setMode}
+            variant="segmented"
+            trackClassName="w-full sm:w-auto"
+            optionClassName="min-h-10 gap-2 px-3 font-display text-sm normal-case tracking-normal"
+            format={(id) => (
+              <span className="inline-flex items-center gap-2">
+                <ShellIcon name={id === 'host' ? 'host' : 'join'} size={16} />
+                {id === 'host' ? 'Host a table' : 'Join with code'}
+              </span>
+            )}
+          />
         ) : null}
       </div>
 

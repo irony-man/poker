@@ -581,7 +581,7 @@ export function FriendsPanel({
       ) : null}
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
-        <div role="tablist" aria-label="Friends, pending, and groups" className="flex min-w-0 gap-4 overflow-x-auto">
+        <div role="tablist" aria-label="Friends, pending, and groups" className="flex min-w-0 gap-4 overflow-x-auto overflow-y-hidden">
           {tabs.map((tab) => {
             const on = socialTab === tab.id;
             return (

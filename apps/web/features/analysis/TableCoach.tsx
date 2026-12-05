@@ -65,6 +65,7 @@ export function useTableCoach(sessionToken: string, tableId: string) {
   const [summary, setSummary] = useState('');
   const [reviews, setReviews] = useState<Record<string, string>>({});
   const [coached, setCoached] = useState(false);
+  const [pending, setPending] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
@@ -79,7 +80,9 @@ export function useTableCoach(sessionToken: string, tableId: string) {
         setQuota(quotaRes);
         setSummary(quotaRes.summary);
         setReviews(quotaRes.reviews);
-        setCoached(Object.keys(quotaRes.reviews).length > 0 || quotaRes.summary.length > 0);
+        const done = Object.keys(quotaRes.reviews).length > 0 || quotaRes.summary.length > 0;
+        setCoached(done);
+        if (done) setPending(false);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load the coach');
       } finally {
@@ -96,8 +99,10 @@ export function useTableCoach(sessionToken: string, tableId: string) {
     summary,
     reviews,
     coached,
+    pending,
     ready,
     error,
+    markPending: () => setPending(true),
     reload: () => setTick((n) => n + 1),
   };
 }

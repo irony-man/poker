@@ -97,6 +97,7 @@ export function HandDetail({
   userId,
   review,
   coached,
+  pending = false,
   onAnalyse,
   onPrev,
   onNext,
@@ -107,6 +108,7 @@ export function HandDetail({
   userId: string;
   review?: string | null;
   coached: boolean;
+  pending?: boolean;
   onAnalyse: () => void;
   onPrev: (() => void) | null;
   onNext: (() => void) | null;
@@ -441,6 +443,11 @@ export function HandDetail({
                 </div>
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-primary">{review}</p>
               </section>
+            ) : pending ? (
+              <section className="rounded-2xl border border-dashed border-line bg-raised p-4">
+                <p className="font-semibold text-primary">Coach is reviewing this table</p>
+                <p className="mt-1 text-sm text-muted">We&apos;ll notify you when the notes are ready.</p>
+              </section>
             ) : !coached ? (
               <section className="rounded-2xl border border-dashed border-line bg-raised p-4">
                 <p className="font-semibold text-primary">Coach hasn&apos;t reviewed this table</p>
@@ -486,7 +493,7 @@ function ByPlayer({ analysis }: { analysis: HandAnalysis }) {
     return a.seat - b.seat;
   });
   return (
-    <section className={`${ANALYSIS_PANEL} overflow-x-auto p-4`}>
+    <section className={`${ANALYSIS_PANEL} overflow-x-auto overflow-y-hidden p-4`}>
       <h2 className="font-display text-base font-bold text-primary">By player</h2>
       <table className="mt-3 w-full min-w-[18rem] text-left text-xs">
         <thead>

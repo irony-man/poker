@@ -18,7 +18,7 @@ import { setSfxMuted } from '@/lib/audio';
 import { saveKeyboardShortcuts } from '@/lib/keyboardShortcuts';
 import { loadSavedTableLayout, saveTableLayout } from '@/lib/tableLayoutPref';
 import { applyUiTheme, configureUiLooks, loadSavedUiTheme, saveUiTheme } from '@/lib/uiTheme';
-import { attachPlayFullscreen } from '@/lib/mobileFullscreen';
+import { attachPlayFullscreen, attachRecapFullscreen } from '@/lib/mobileFullscreen';
 import { ConfirmProvider } from '@/components/ConfirmPopover';
 import { AvatarPresetsLoader } from '@/components/AvatarPresetsLoader';
 import { CardThemesLoader } from '@/components/CardThemesLoader';
@@ -26,7 +26,6 @@ import { saveCardThemeId } from '@/lib/cardThemePref';
 import { SiteAnnouncementBanner } from '@/components/SiteAnnouncement';
 import { SkipLink } from '@/components/SkipLink';
 import { BotChatFab } from '@/components/BotChatFab';
-import { ApiLoadingOverlay } from '@/components/ApiLoadingOverlay';
 import { ToastViewport } from '@/components/ToastViewport';
 import { useSessionSocket } from '@/lib/ws';
 import { useNotifications } from '@/lib/notifications';
@@ -64,6 +63,11 @@ export function AppChrome({ children }: { children: ReactNode }) {
     if (!tablePlay) return;
     return attachPlayFullscreen();
   }, [tablePlay]);
+
+  useEffect(() => {
+    if (!isRecap) return;
+    return attachRecapFullscreen();
+  }, [isRecap]);
 
   const setSession = useSession((s) => s.setSession);
   const clearSession = useSession((s) => s.clearSession);
@@ -221,7 +225,6 @@ export function AppChrome({ children }: { children: ReactNode }) {
           <div className="lobby-shell">
             {children}
             <BotChatFab />
-            <ApiLoadingOverlay />
             <ToastViewport />
           </div>
         </OnlineFriendsProvider>
@@ -272,7 +275,6 @@ export function AppChrome({ children }: { children: ReactNode }) {
             </Suspense>
           </div>
           <BotChatFab />
-          <ApiLoadingOverlay />
           <ToastViewport />
         </div>
       </OnlineFriendsProvider>

@@ -8,6 +8,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { formatHandWhen } from '@/features/progress/playedHand';
 import { cn } from '@/lib/cn';
 import { shareOrCopy } from '@/lib/share';
+import { AnalyseButton } from './AnalyseButton';
 import {
   ANALYSIS_PANEL,
   collectOpponents,
@@ -161,7 +162,7 @@ export function TableOverview({
 
   return (
     <div>
-      <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <header className="my-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           {opponents[0] ? <PlayerAvatar userId={opponents[0].userId} size={48} title={opponents[0].name} /> : null}
           <div className="min-w-0">
@@ -171,9 +172,6 @@ export function TableOverview({
               {loadingMore ? ' · loading earlier hands' : ''}
             </p>
             <h1 className="truncate font-display text-3xl font-bold text-primary">{title}</h1>
-            <StatusChip tone={vsBots ? 'brass' : 'neutral'} className="mt-1">
-              {vsBots ? 'Vs bots' : 'Vs players'}
-            </StatusChip>
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -249,10 +247,7 @@ export function TableOverview({
           <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
             <p className="font-semibold text-primary">Coach hasn&apos;t reviewed this table</p>
             <p className="mt-1 text-sm text-muted">Win chance and the action log are free. The coach writes a note for the table.</p>
-            <Button type="button" className="mt-3" onClick={onAnalyse}>
-              <ShellIcon name="sparkles" size={16} />
-              Run coach
-            </Button>
+            <AnalyseButton className="mt-3" size="md" label="Run coach" onClick={onAnalyse} />
           </div>
         ) : null}
       </section>

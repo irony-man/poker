@@ -30,12 +30,16 @@ export function FriendSearchField({
   label,
   placeholder = "Search friends",
   className = "",
+  disabled = false,
+  maxLength,
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: string;
   placeholder?: string;
   className?: string;
+  disabled?: boolean;
+  maxLength?: number;
 }) {
   return (
     <div className={`relative ${className}`}>
@@ -58,15 +62,18 @@ export function FriendSearchField({
         aria-label={label ?? placeholder}
         autoComplete="off"
         spellCheck={false}
+        disabled={disabled}
+        maxLength={maxLength}
         className="!mt-0 pl-9 pr-9 [&::-webkit-search-cancel-button]:appearance-none"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange("")}
+          disabled={disabled}
           aria-label="Clear search"
           title="Clear search"
-          className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition hover:bg-sidebar/[0.06] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar/40"
+          className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition hover:bg-sidebar/[0.06] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar/40 disabled:pointer-events-none disabled:opacity-50"
         >
           <XIcon className="h-3.5 w-3.5" />
         </button>

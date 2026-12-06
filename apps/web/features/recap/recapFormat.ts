@@ -44,6 +44,18 @@ export function recapShareUrl(username: string, year: number, origin?: string): 
   return path;
 }
 
+/** Own Recap route, optionally preserving where the viewer opened it from. */
+export function recapHref(year: number, from?: string | null): string {
+  const base = `/recap/${year}`;
+  const origin = from?.trim();
+  if (!origin || !origin.startsWith('/') || origin.startsWith('//') || origin.includes('://')) {
+    return base;
+  }
+  if (origin === '/recap' || origin.startsWith('/recap/')) return base;
+  if (/^\/u\/[^/]+\/recap(\/|$)/.test(origin)) return base;
+  return `${base}?from=${encodeURIComponent(origin)}`;
+}
+
 export function recapHeadline(data: RecapYearPayload): string {
   if (data.hands <= 0) return `${data.year} at POKR`;
   if (data.netChips > 0) return `${data.hands.toLocaleString()} hands · ${formatSignedChips(data.netChips)}`;

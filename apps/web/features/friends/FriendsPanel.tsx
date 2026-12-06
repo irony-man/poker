@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NewBadge } from '@/components/NewBadge';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
 import { Button } from '@/components/ui/Button';
 import { resolvePublicImage } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
@@ -41,7 +41,8 @@ import { EmailInviteDialog } from './EmailInviteDialog';
 import { FriendLinkDialog } from './FriendLinkDialog';
 import { FriendList } from './FriendList';
 import { FriendSuggestions } from './FriendSuggestions';
-import { AddFriendIcon, CheckIcon, LinkIcon, MailIcon, SearchIcon, XIcon } from './icons';
+import { FriendSearchField } from './search';
+import { AddFriendIcon, CheckIcon, LinkIcon, MailIcon, XIcon } from './icons';
 
 type SocialTab = 'pending' | 'friends' | 'groups';
 
@@ -110,11 +111,11 @@ export function FriendsPanel({
     flash,
     refresh,
   } = useFriendsSocial({ disabled, onFriendCountChange });
-  const router = useRouter();
   const { suggestions, removeSuggestion } = useFriendSuggestions({ disabled });
   const [inviteDialog, setInviteDialog] = useState<'link' | 'email' | null>(null);
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [inviteMenu, setInviteMenu] = useState(false);
+  const inviteTriggerRef = useRef<HTMLButtonElement>(null);
   const linkInviteNew = useNewFeature('friends-link-invite');
   const closeInviteDialog = useCallback(() => setInviteDialog(null), []);
 
@@ -460,22 +461,29 @@ export function FriendsPanel({
         </Button>
       </div>
       <div className="relative sm:hidden">
-        <Button type="button" variant="chrome" disabled={disabled} onClick={() => setInviteMenu((open) => !open)}>
+        <Button
+          ref={inviteTriggerRef}
+          type="button"
+          variant="chrome"
+          disabled={disabled}
+          onClick={() => setInviteMenu((open) => !open)}
+        >
           <AddFriendIcon /> Invite
         </Button>
-        {inviteMenu ? (
-          <>
-            <button type="button" className="fixed inset-0 z-10 cursor-default" aria-label="Close invite menu" onClick={() => setInviteMenu(false)} />
-            <div className="absolute right-0 top-12 z-20 w-52 rounded-xl border border-line bg-panel p-1 shadow-elev-sm">
-              <button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("link")}>
-                <LinkIcon /> Copy friend link
-              </button>
-              <button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("email")}>
-                <MailIcon /> Invite by email
-              </button>
-            </div>
-          </>
-        ) : null}
+        <AnchoredMenu
+          open={inviteMenu}
+          onClose={() => setInviteMenu(false)}
+          anchorRef={inviteTriggerRef}
+          align="end"
+          className="w-52 rounded-xl border border-line bg-panel p-1 shadow-elev-sm"
+        >
+          <button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("link")}>
+            <LinkIcon /> Copy friend link
+          </button>
+          <button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("email")}>
+            <MailIcon /> Invite by email
+          </button>
+        </AnchoredMenu>
       </div>
       <FriendLinkDialog open={inviteDialog === "link"} onClose={closeInviteDialog} />
       <EmailInviteDialog open={inviteDialog === "email"} onClose={closeInviteDialog} />
@@ -516,20 +524,15 @@ export function FriendsPanel({
       {errorAlert}
       <div className="flex flex-col gap-2">
         <div className="flex gap-2">
-          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-raised px-3">
-            <SearchIcon className="text-muted" />
-            <span className="sr-only">Find a friend</span>
-            <input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Find by username"
-              maxLength={32}
-              disabled={disabled}
-              autoComplete="off"
-              spellCheck={false}
-              className="h-12 w-full bg-transparent text-sm text-primary outline-none placeholder:text-caption"
-            />
-          </label>
+          <FriendSearchField
+            value={searchQuery}
+            onChange={setSearchQuery}
+            label="Find a friend"
+            placeholder="Find by username"
+            maxLength={32}
+            disabled={disabled}
+            className="min-w-0 flex-1"
+          />
           <Button type="button" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} className="hidden shrink-0 sm:inline-flex">
             <AddFriendIcon /> Add friend
           </Button>
@@ -689,7 +692,6 @@ export function FriendsPanel({
             onlineOnly={onlineOnly}
             onRemoveFriend={(f) => void onRemoveFriend(f)}
             onChallenge={(id) => void onChallenge(id)}
-            onMessage={(id) => router.push(`/messages/${encodeURIComponent(id)}`)}
           />
         </div>
       ) : null}
@@ -832,14 +834,9 @@ export function FriendsPanel({
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-title-page">Friends</h1>
-            <p className="mt-1 text-sm text-muted sm:text-base">Play, challenge, message, and keep tabs on your crew.</p>
+            <p className="mt-1 text-sm text-muted sm:text-base">Play, challenge, and keep tabs on your crew.</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button href="/messages" variant="chrome">
-              Messages
-            </Button>
-            {inviteActions}
-          </div>
+          <div className="flex flex-wrap gap-2">{inviteActions}</div>
         </header>
       ) : null}
       <div className={cn("flex flex-col items-start gap-5", showRail && "lg:flex-row")}>

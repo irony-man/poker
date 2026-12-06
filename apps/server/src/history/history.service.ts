@@ -156,7 +156,26 @@ export function redactUnrevealedHoleCards(resultJson: string, viewerUserId?: str
   return JSON.stringify({ ...result, players });
 }
 
-export type AnalysisQuery = Omit<ListUserHandsQuery, 'userId'> & { opponents?: HandOpponents };
+export type AnalysisQuery = Omit<ListUserHandsQuery, 'userId'> & {
+  opponents?: HandOpponents;
+  /** Only hands/tables that include this opponent (user id or exact display name). */
+  vs?: string;
+};
+
+function analysisOpponentMatches(
+  result: HandResultPayload,
+  viewerUserId: string,
+  vs: string,
+): boolean {
+  const q = vs.trim().toLowerCase();
+  if (!q) return true;
+  return (result.players ?? []).some((p) => {
+    if (!p?.userId || p.userId === viewerUserId) return false;
+    const id = p.userId.toLowerCase();
+    const name = typeof p.name === 'string' ? p.name.trim().toLowerCase() : '';
+    return id === q || name === q;
+  });
+}
 
 export interface AnalysisTableSummary {
   tableId: string;
@@ -435,7 +454,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     const botIds = new Set<string>();
     const scan = await this.scanAnalysable(
       userId,
-      { opponents: query.opponents, since: query.since },
+      { opponents: query.opponents, since: query.since, vs: query.vs },
       (row, result) => {
         let table = byTable.get(row.tableId);
         if (!table) {
@@ -522,7 +541,8 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         const matches =
           !!result &&
           isAnalyzableHand(result, userId, row.source) &&
-          (!query.opponents || handOpponents(result, userId, row.source) === query.opponents);
+          (!query.opponents || handOpponents(result, userId, row.source) === query.opponents) &&
+          (!query.vs || analysisOpponentMatches(result, userId, query.vs));
         if (matches) {
           const next = visit(row, result);
           if (next === 'stop-before') return { exhausted: false, lastScanned, stoppedBefore: row };

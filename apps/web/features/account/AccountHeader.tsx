@@ -15,6 +15,7 @@ export function AccountHeader({
   onEdit,
   onFriends,
   onWallet,
+  tabs,
   editor,
 }: {
   profile: MeProfile;
@@ -23,6 +24,7 @@ export function AccountHeader({
   onEdit: () => void;
   onFriends: () => void;
   onWallet: (currency: 'chips' | 'whuffies') => void;
+  tabs?: ReactNode;
   editor?: ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
@@ -42,8 +44,8 @@ export function AccountHeader({
 
   return (
     <div className="flex flex-col gap-4">
-      <section className="rounded-[28px] bg-chrome p-5 text-on-chrome [--on-chrome:255_255_255] sm:p-7">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+      <section className="rounded-[28px] bg-chrome text-on-chrome [--on-chrome:255_255_255]">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4 p-5 sm:p-7">
           <div className="flex min-w-[18rem] flex-1 items-center gap-4">
           <button
             type="button"
@@ -130,6 +132,7 @@ export function AccountHeader({
             </Button>
           </div>
         </div>
+        {tabs ? <div className="px-5 sm:px-7">{tabs}</div> : null}
       </section>
       {editor}
     </div>

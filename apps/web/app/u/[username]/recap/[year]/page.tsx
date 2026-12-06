@@ -1,7 +1,7 @@
 'use client';
 
-import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { RecapEmpty, RecapStory } from '@/features/recap/RecapStory';
@@ -13,14 +13,21 @@ import {
   type RecapYearPayload,
 } from '@/lib/api';
 import { parseRecapYear } from '@poker/protocol';
+import { safeReturnPath } from '@/lib/authRedirect';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { useSession } from '@/lib/store';
 import { readStoredSession } from '@/lib/session';
 
-export default function PublicRecapPage() {
+function PublicRecapPageInner() {
   const params = useParams<{ username: string; year: string }>();
+  const searchParams = useSearchParams();
   const username = typeof params.username === 'string' ? decodeURIComponent(params.username) : '';
   const year = parseRecapYear(typeof params.year === 'string' ? params.year : '');
+  const fallbackClose = username ? `/u/${encodeURIComponent(username)}` : '/';
+  const closeHref = useMemo(
+    () => safeReturnPath(searchParams.get('from'), fallbackClose),
+    [fallbackClose, searchParams],
+  );
   const { authReady, signedIn } = useLobbySession();
   const sessionToken = useSession((s) => s.sessionToken);
   const meUsername = useSession((s) => s.username);
@@ -105,9 +112,17 @@ export default function PublicRecapPage() {
     <RecapStory
       data={data}
       isOwner={isOwner}
-      onCloseHref={isOwner ? '/analysis' : `/u/${encodeURIComponent(username)}`}
+      onCloseHref={closeHref}
       banter={banter}
       banterLoading={banterLoading}
     />
+  );
+}
+
+export default function PublicRecapPage() {
+  return (
+    <Suspense fallback={<LoadingScreen label="Loading…" />}>
+      <PublicRecapPageInner />
+    </Suspense>
   );
 }

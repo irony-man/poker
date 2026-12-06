@@ -6,8 +6,10 @@ export type { RecapBanterResponse, RecapYearPayload };
 export async function fetchMyRecap(
   sessionToken: string,
   year: number,
+  opts?: { refresh?: boolean },
 ): Promise<RecapYearPayload> {
-  return authedFetch(`/api/me/recap/${year}`, { sessionToken }) as Promise<RecapYearPayload>;
+  const qs = opts?.refresh ? '?refresh=1' : '';
+  return authedFetch(`/api/me/recap/${year}${qs}`, { sessionToken }) as Promise<RecapYearPayload>;
 }
 
 export async function fetchPublicRecap(

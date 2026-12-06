@@ -16,8 +16,9 @@ export type TabOption<T extends string> = {
 
 /**
  * Page section tabs. Prefer `underline` for profile/admin-style nav
- * (bold active label + 3px bottom bar). Use `pill` / `segmented` only
- * for compact in-panel filters.
+ * (bold active label + 3px bottom bar). Use `underlineChrome` on
+ * `bg-chrome` headers. Use `pill` / `segmented` only for compact
+ * in-panel filters.
  */
 export function Tabs<T extends string>({
   label,
@@ -30,7 +31,7 @@ export function Tabs<T extends string>({
   className = '',
 }: {
   label: string;
-  variant?: Extract<ChoiceStyle, 'segmented' | 'underline' | 'pill'>;
+  variant?: Extract<ChoiceStyle, 'segmented' | 'underline' | 'underlineChrome' | 'pill'>;
   selected: T;
   options: readonly TabOption<T>[];
   onSelect: (id: T) => void;
@@ -38,10 +39,11 @@ export function Tabs<T extends string>({
   idPrefix: string;
   className?: string;
 }) {
+  const isUnderline = variant === 'underline' || variant === 'underlineChrome';
   const trackExtra =
     variant === 'pill'
       ? '-mx-1 overflow-x-auto overflow-y-hidden px-1 pb-1'
-      : variant === 'underline'
+      : isUnderline
         ? 'overflow-x-auto overflow-y-hidden'
         : undefined;
 
@@ -99,16 +101,20 @@ export function Tabs<T extends string>({
             className={choiceOptionClass(
               variant,
               isSelected,
-              variant === 'pill' || variant === 'underline'
+              variant === 'pill' || isUnderline
                 ? 'shrink-0 whitespace-nowrap'
                 : undefined,
             )}
           >
             {tab.label}
             {tab.badge}
-            {variant === 'underline' && isSelected ? (
+            {isUnderline && isSelected ? (
               <span
-                className="absolute inset-x-0 bottom-0 h-[3px] rounded-t-sm bg-sidebar"
+                className={
+                  variant === 'underlineChrome'
+                    ? 'absolute inset-x-0 bottom-0 h-[3px] rounded-t-sm bg-on-chrome'
+                    : 'absolute inset-x-0 bottom-0 h-[3px] rounded-t-sm bg-sidebar'
+                }
                 aria-hidden
               />
             ) : null}

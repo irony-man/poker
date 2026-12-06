@@ -61,7 +61,7 @@ export function MessagesInbox({ disabled }: { disabled: boolean }) {
       <div className="rounded-2xl border border-dashed border-line px-4 py-10 text-center">
         <p className="text-sm font-semibold text-primary">No messages yet</p>
         <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted">
-          Open a friend&apos;s profile or your friends list and tap Message to start a conversation.
+          Conversations with friends will show up here.
         </p>
         <Link href="/friends" className="mt-4 inline-block text-sm font-semibold text-brass hover:underline">
           Go to friends

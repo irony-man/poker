@@ -122,13 +122,30 @@ const nextConfig: NextConfig = {
     ];
   },
   // Browser calls same-origin `/api/*`; Next proxies to the Nest server (no CORS).
+  // Admin host `/` → `/admin` lives here (not middleware): middleware rewrites are
+  // network-proxied when the server binds to 127.0.0.1 behind TLS termination
+  // (x-forwarded-proto: https), which 500s with EPROTO. Config rewrites stay internal.
   async rewrites() {
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${apiRewriteTarget}/api/:path*`,
-      },
-    ];
+    return {
+      beforeFiles: [
+        ...(adminHost
+          ? [
+              {
+                source: '/',
+                has: [{ type: 'host' as const, value: adminHost }],
+                destination: '/admin',
+              },
+            ]
+          : []),
+      ],
+      afterFiles: [
+        {
+          source: '/api/:path*',
+          destination: `${apiRewriteTarget}/api/:path*`,
+        },
+      ],
+      fallback: [],
+    };
   },
 };
 

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { fetchCoachQuota, type AnalysisTableRow, type CoachQuota, type CoachStartResponse } from '@/lib/api';
+import { AnalyseButton } from './AnalyseButton';
 import { playersHeading, ANALYSIS_PANEL } from './analysisHand';
 import { requestTableCoachOnce } from './TableCoach';
 
@@ -140,10 +141,7 @@ export function AnalyseConfirm({
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button type="button" onClick={() => void confirm()} disabled={busy || blocked || !quota}>
-            <ShellIcon name="sparkles" size={16} />
-            {busy ? 'Analysing…' : 'Analyse'}
-          </Button>
+          <AnalyseButton size="md" busy={busy} disabled={blocked || !quota} onClick={() => void confirm()} />
         </div>
     </Modal>
   );

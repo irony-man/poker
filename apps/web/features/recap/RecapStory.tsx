@@ -2,12 +2,14 @@
 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import type { RecapYearPayload } from '@poker/protocol';
 import { cn } from '@/lib/cn';
-import { canNativeShare, shareOrCopy } from '@/lib/share';
+import { exitMobileFullscreen, isMobilePlayViewport } from '@/lib/mobileFullscreen';
+import { canNativeShareFiles, copyLink, shareFile, shareOrCopy } from '@/lib/share';
 import { toast } from '@/lib/toast';
 import {
   RECAP_MIN_HANDS,
@@ -16,6 +18,11 @@ import {
   type RecapSlide,
   type RecapStatRow,
 } from './recapFormat';
+import {
+  downloadBlob,
+  recapShareImageFile,
+  recapShareImageFilename,
+} from './recapShareImage';
 
 const SLIDE_BG: Record<RecapSlide['id'], string> = {
   intro: 'from-[#1E0536] via-[#3D1766] to-[#5C1A6E]',
@@ -37,29 +44,41 @@ function StatsGrid({
   rows: RecapStatRow[];
   reduceMotion: boolean | null;
 }) {
+  const oddTail = rows.length % 2 === 1;
   return (
     <motion.ul
       initial={reduceMotion ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.08, duration: 0.4 }}
-      className="mt-6 grid w-full max-w-xl grid-cols-2 gap-3 sm:gap-4"
+      className="mt-6 grid w-full max-w-2xl grid-cols-2 gap-3 sm:gap-4"
     >
-      {rows.map((row, i) => (
-        <motion.li
-          key={row.label}
-          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.05 + i * 0.04, duration: 0.3 }}
-          className="rounded-2xl border border-white/10 bg-white/5 px-3.5 py-3 sm:px-4 sm:py-3.5"
-        >
-          <p className="font-display text-[10px] font-bold uppercase tracking-[0.16em] text-[#E6D9D7]/55 sm:text-xs">
-            {row.label}
-          </p>
-          <p className="mt-1.5 font-display text-base font-bold leading-snug text-[#E6D9D7] sm:text-lg">
-            {row.value}
-          </p>
-        </motion.li>
-      ))}
+      {rows.map((row, i) => {
+        const spanFull = oddTail && i === rows.length - 1;
+        return (
+          <motion.li
+            key={row.label}
+            initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.05 + i * 0.04, duration: 0.3 }}
+            className={cn(
+              'rounded-2xl border border-white/10 bg-white/5 px-3.5 py-3 sm:px-4 sm:py-3.5',
+              spanFull && 'col-span-2 sm:flex sm:items-baseline sm:justify-between sm:gap-4',
+            )}
+          >
+            <p className="font-display text-[10px] font-bold uppercase tracking-[0.16em] text-[#E6D9D7]/55 sm:text-xs">
+              {row.label}
+            </p>
+            <p
+              className={cn(
+                'mt-1.5 font-display text-base font-bold leading-snug text-[#E6D9D7] sm:text-lg',
+                spanFull && 'sm:mt-0',
+              )}
+            >
+              {row.value}
+            </p>
+          </motion.li>
+        );
+      })}
     </motion.ul>
   );
 }
@@ -119,6 +138,8 @@ export function RecapStory({
   onCloseHref = '/analysis',
   banter = null,
   banterLoading = false,
+  regenerating = false,
+  onRegenerate,
 }: {
   data: RecapYearPayload;
   isOwner: boolean;
@@ -126,16 +147,30 @@ export function RecapStory({
   /** LLM / template roast of the year. */
   banter?: string | null;
   banterLoading?: boolean;
+  regenerating?: boolean;
+  /** Owner-only: refresh year stats and rewrite the summary roast. */
+  onRegenerate?: () => void | Promise<void>;
 }) {
+  const router = useRouter();
   const reduceMotion = useReducedMotion();
   const slides = useMemo(() => buildRecapSlides(data, banter), [data, banter]);
   const [index, setIndex] = useState(0);
-  const [nativeShare, setNativeShare] = useState(false);
+  const [busy, setBusy] = useState<'share' | 'save' | null>(null);
+  const [mobileShare, setMobileShare] = useState(false);
   const slide = slides[Math.min(index, slides.length - 1)]!;
+  const controlsBusy = busy !== null || regenerating || banterLoading;
+
+  const closeRecap = useCallback(() => {
+    exitMobileFullscreen();
+    router.push(onCloseHref);
+  }, [onCloseHref, router]);
   const shareUrl = recapShareUrl(data.username, data.year);
+  const shareText = banter?.trim()
+    ? `${data.name}'s ${data.year} on POKR — ${banter.trim()}`
+    : `${data.name}'s ${data.year} on POKR`;
 
   useEffect(() => {
-    setNativeShare(canNativeShare());
+    setMobileShare(isMobilePlayViewport());
   }, []);
 
   useEffect(() => {
@@ -163,13 +198,67 @@ export function RecapStory({
     return () => window.removeEventListener('keydown', onKey);
   }, [go]);
 
+  async function buildImageFile(forSlide: RecapSlide = slide) {
+    return recapShareImageFile(data, { banter, slide: forSlide });
+  }
+
+  async function saveImage() {
+    if (busy) return;
+    setBusy('save');
+    try {
+      const file = await buildImageFile(slide);
+      downloadBlob(
+        file,
+        file.name || recapShareImageFilename(data.username, data.year, slide.id),
+      );
+      toast.success('Image saved');
+    } catch {
+      toast.error('Could not save image');
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function share() {
-    const text = banter?.trim()
-      ? `${data.name}'s ${data.year} on POKR — ${banter.trim()}`
-      : `${data.name}'s ${data.year} on POKR`;
-    const result = await shareOrCopy({ title: 'POKR Recap', text, url: shareUrl });
-    if (result === 'copied') toast.success('Link copied');
-    if (result === 'failed') toast.error('Could not share — copy the URL from the address bar');
+    if (busy) return;
+    setBusy('share');
+    try {
+      const payload = { title: 'POKR Recap', text: shareText, url: shareUrl };
+
+      // Desktop: copy the public Recap link only.
+      if (!isMobilePlayViewport()) {
+        const result = await copyLink(payload);
+        if (result === 'copied') toast.success('Link copied');
+        else toast.error('Could not copy — select the URL from the address bar');
+        return;
+      }
+
+      // Mobile: open the native share sheet (image when supported, else link).
+      if (canNativeShareFiles()) {
+        try {
+          const file = await buildImageFile(slide);
+          if (canNativeShareFiles([file])) {
+            const fileResult = await shareFile({
+              file,
+              title: payload.title,
+              text: payload.text,
+              url: payload.url,
+            });
+            if (fileResult === 'shared' || fileResult === 'cancelled') return;
+          }
+        } catch {
+          /* image share unavailable — fall through to link share */
+        }
+      }
+
+      const result = await shareOrCopy(payload);
+      if (result === 'copied') toast.success('Link copied');
+      if (result === 'failed') toast.error('Could not share — copy the URL from the address bar');
+    } catch {
+      toast.error('Could not share Recap');
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
@@ -208,12 +297,15 @@ export function RecapStory({
             </button>
           ))}
         </div>
-        <Link
-          href={onCloseHref}
-          className="ml-3 shrink-0 rounded-full px-3 py-1.5 font-display text-xs font-bold uppercase tracking-wider text-[#E6D9D7]/80 hover:bg-white/10"
+        <button
+          type="button"
+          aria-label="Close Recap"
+          title="Close"
+          onClick={closeRecap}
+          className="ml-3 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#E6D9D7]/80 hover:bg-white/10 hover:text-[#E6D9D7]"
         >
-          Close
-        </Link>
+          <ShellIcon name="close" size={18} />
+        </button>
       </header>
 
       <button
@@ -277,7 +369,7 @@ export function RecapStory({
                   transition={{ delay: 0.1, duration: 0.45 }}
                   className="mt-5 max-w-xl font-display text-2xl font-semibold leading-snug tracking-tight text-[#E6D9D7] sm:text-3xl"
                 >
-                  {slide.detail}
+                  {regenerating ? 'Rewriting your roast…' : slide.detail}
                 </motion.p>
               </>
             ) : (
@@ -297,9 +389,11 @@ export function RecapStory({
                   transition={{ delay: 0.15, duration: 0.4 }}
                   className="mt-5 max-w-lg text-base text-[#E6D9D7]/80 sm:text-lg"
                 >
-                  {slide.id === 'closer' && banterLoading && !banter
+                  {slide.id === 'closer' && (banterLoading || regenerating) && !banter
                     ? 'Writing your roast…'
-                    : slide.detail}
+                    : slide.id === 'closer' && regenerating
+                      ? 'Rewriting your roast…'
+                      : slide.detail}
                 </motion.p>
               </>
             )}
@@ -311,22 +405,80 @@ export function RecapStory({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
-          disabled={index === 0}
+          size="icon"
+          disabled={index === 0 || controlsBusy}
+          aria-label="Previous slide"
+          title="Back"
           onClick={() => go(-1)}
           className="!border-white/20 !bg-transparent !text-[#E6D9D7] hover:!border-white/40 hover:!bg-white/15 hover:!text-[#E6D9D7]"
         >
-          Back
+          <ShellIcon name="chevron-left" size={20} />
         </Button>
-        {slide.id === 'closer' || index === slides.length - 1 ? (
-          <Button type="button" variant="primary" size="sm" onClick={() => void share()}>
-            {nativeShare ? 'Share' : 'Copy link'}
+        <div className="flex items-center gap-2">
+          {isOwner && onRegenerate ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={controlsBusy}
+              aria-label={regenerating ? 'Regenerating summary' : 'Regenerate summary'}
+              title="Regenerate summary"
+              onClick={() => void onRegenerate()}
+              className="!border-white/20 !bg-transparent !text-[#E6D9D7] hover:!border-white/40 hover:!bg-white/15 hover:!text-[#E6D9D7]"
+            >
+              <ShellIcon
+                name="refresh"
+                size={18}
+                className={regenerating && !reduceMotion ? 'animate-spin' : undefined}
+              />
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={controlsBusy}
+            aria-label={busy === 'save' ? 'Saving image' : 'Save slide as image'}
+            title="Save image"
+            onClick={() => void saveImage()}
+            className="!border-white/20 !bg-transparent !text-[#E6D9D7] hover:!border-white/40 hover:!bg-white/15 hover:!text-[#E6D9D7]"
+          >
+            <ShellIcon name="download" size={18} />
           </Button>
-        ) : (
-          <Button type="button" variant="primary" size="sm" onClick={() => go(1)}>
-            Next
-          </Button>
-        )}
+          {slide.id === 'closer' || index === slides.length - 1 ? (
+            <Button
+              type="button"
+              variant="primary"
+              size="icon"
+              disabled={controlsBusy}
+              aria-label={
+                busy === 'share'
+                  ? mobileShare
+                    ? 'Sharing'
+                    : 'Copying link'
+                  : mobileShare
+                    ? 'Share Recap'
+                    : 'Copy Recap link'
+              }
+              title={mobileShare ? 'Share' : 'Copy link'}
+              onClick={() => void share()}
+            >
+              <ShellIcon name={mobileShare ? 'share' : 'link'} size={18} />
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="primary"
+              size="icon"
+              disabled={controlsBusy}
+              aria-label="Next slide"
+              title="Next"
+              onClick={() => go(1)}
+            >
+              <ShellIcon name="chevron-right" size={20} />
+            </Button>
+          )}
+        </div>
       </footer>
     </div>
   );

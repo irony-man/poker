@@ -31,6 +31,8 @@ import { useChipTrail, useHomeLiveData } from '@/lib/useHomeData';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
+import { recapHref } from '@/features/recap/recapFormat';
+import { enterRecapFullscreen } from '@/lib/mobileFullscreen';
 
 const DAY_MS = 86_400_000;
 
@@ -63,7 +65,7 @@ function quickStartCards(stats: HomeStats, botGroupCount: number | null): {
 } {
   const year = new Date().getUTCFullYear();
   const recap: QuickCard = {
-    href: `/recap/${year}`,
+    href: recapHref(year, '/'),
     icon: 'sparkles',
     title: 'POKR Recap',
     body: `Your ${year} at the tables — stats, highlights, and a shareable roast.`,
@@ -129,19 +131,31 @@ function quickStartCards(stats: HomeStats, botGroupCount: number | null): {
     cta: 'Review hands',
   };
   return {
-    desktop: [recap, host, join, pub, solo],
-    mobile: [recap, pub, solo, contests, analysis],
+    desktop: [recap, host, join, solo, contests, analysis],
+    mobile: [recap, host, solo, contests, analysis],
   };
 }
 
-function QuickStartCard({ card, compact }: { card: QuickCard; compact?: boolean }) {
+function QuickStartCard({
+  card,
+  compact,
+  className,
+}: {
+  card: QuickCard;
+  compact?: boolean;
+  className?: string;
+}) {
   return (
     <Link
       href={card.href}
+      onClick={() => {
+        if (card.href.includes('/recap')) enterRecapFullscreen();
+      }}
       className={cn(
         'home-card home-card-link',
         compact && 'home-card-compact',
         card.accent && 'home-card-accent',
+        className,
       )}
     >
       <span
@@ -545,12 +559,21 @@ export function HomeDashboard({
         />
         <div className="hidden gap-3 md:grid md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
           {quick.desktop.filter((c) => !c.nav || vis(c.nav)).map((c) => (
-            <QuickStartCard key={c.title} card={c} />
+            <QuickStartCard
+              key={c.title}
+              card={c}
+              className={c.accent ? 'col-span-full' : undefined}
+            />
           ))}
         </div>
         <div className="grid grid-cols-2 gap-3 md:hidden">
           {quick.mobile.filter((c) => !c.nav || vis(c.nav)).map((c) => (
-            <QuickStartCard key={c.title} card={c} compact />
+            <QuickStartCard
+              key={c.title}
+              card={c}
+              compact={!c.accent}
+              className={c.accent ? 'col-span-2' : undefined}
+            />
           ))}
         </div>
       </section>

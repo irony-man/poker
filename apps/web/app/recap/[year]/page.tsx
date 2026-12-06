@@ -1,24 +1,32 @@
 'use client';
 
-import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import { RecapEmpty, RecapStory } from '@/features/recap/RecapStory';
 import { RECAP_MIN_HANDS } from '@/features/recap/recapFormat';
 import { fetchMyRecap, fetchMyRecapBanter, type RecapYearPayload } from '@/lib/api';
 import { parseRecapYear } from '@poker/protocol';
+import { safeReturnPath } from '@/lib/authRedirect';
 import { markFeatureSeen } from '@/lib/newFeatures';
+import { toast } from '@/lib/toast';
 import { useLobbySession } from '@/lib/useLobbySession';
 
-export default function RecapYearPage() {
+function RecapYearPageInner() {
   const params = useParams<{ year: string }>();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { authReady, signedIn, sessionToken } = useLobbySession();
   const year = parseRecapYear(typeof params.year === 'string' ? params.year : '');
+  const closeHref = useMemo(
+    () => safeReturnPath(searchParams.get('from'), '/'),
+    [searchParams],
+  );
   const [data, setData] = useState<RecapYearPayload | null>(null);
   const [banter, setBanter] = useState<string | null>(null);
   const [banterLoading, setBanterLoading] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [gateOpen, setGateOpen] = useState(true);
@@ -59,6 +67,7 @@ export default function RecapYearPage() {
 
   useEffect(() => {
     if (!sessionToken || year == null || !data || data.hands < RECAP_MIN_HANDS) return;
+    if (regenerating) return;
     let cancelled = false;
     setBanterLoading(true);
     fetchMyRecapBanter(sessionToken, year, { silent: true })
@@ -74,7 +83,25 @@ export default function RecapYearPage() {
     return () => {
       cancelled = true;
     };
-  }, [sessionToken, year, data]);
+  }, [sessionToken, year, data, regenerating]);
+
+  const regenerate = useCallback(async () => {
+    if (!sessionToken || year == null || regenerating) return;
+    setRegenerating(true);
+    try {
+      const [payload, roast] = await Promise.all([
+        fetchMyRecap(sessionToken, year, { refresh: true }),
+        fetchMyRecapBanter(sessionToken, year, { force: true }),
+      ]);
+      setData(payload);
+      if (roast.text) setBanter(roast.text);
+      toast.success('Recap summary updated');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not regenerate summary');
+    } finally {
+      setRegenerating(false);
+    }
+  }, [regenerating, sessionToken, year]);
 
   if (!authReady || year == null) return <LoadingScreen label="Loading…" />;
 
@@ -110,9 +137,19 @@ export default function RecapYearPage() {
     <RecapStory
       data={data}
       isOwner
-      onCloseHref="/analysis"
+      onCloseHref={closeHref}
       banter={banter}
       banterLoading={banterLoading}
+      regenerating={regenerating}
+      onRegenerate={regenerate}
     />
+  );
+}
+
+export default function RecapYearPage() {
+  return (
+    <Suspense fallback={<LoadingScreen label="Loading…" />}>
+      <RecapYearPageInner />
+    </Suspense>
   );
 }

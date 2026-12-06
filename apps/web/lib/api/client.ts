@@ -24,50 +24,28 @@ export type AuthOptions = { sessionToken: string; silent?: boolean };
 
 export type ApiFetchInit = RequestInit & { silent?: boolean };
 
-let inflightCount = 0;
-const inflightListeners = new Set<(count: number) => void>();
-
-export function getApiInflightCount(): number {
-  return inflightCount;
-}
-
-export function subscribeApiInflight(listener: (count: number) => void): () => void {
-  inflightListeners.add(listener);
-  return () => {
-    inflightListeners.delete(listener);
-  };
-}
-
-function setInflightCount(next: number): void {
-  inflightCount = Math.max(0, next);
-  for (const listener of inflightListeners) listener(inflightCount);
-}
-
 function isAbortError(err: unknown): boolean {
   return (err as { name?: unknown } | null)?.name === 'AbortError';
 }
 
 /**
- * Browser `/api` fetch that drives the lobby chip-shuffle overlay and surfaces
- * failures as global toasts, unless `silent`. 401s are left to `expireSession`.
+ * Browser `/api` fetch that surfaces failures as global toasts, unless
+ * `silent`. 401s are left to `expireSession`.
  */
 export async function apiFetch(input: string, init?: ApiFetchInit): Promise<Response> {
   const { silent, ...rest } = init ?? {};
-  const track = !silent && typeof window !== 'undefined';
-  if (track) setInflightCount(inflightCount + 1);
+  const notify = !silent && typeof window !== 'undefined';
   try {
     const res = await fetch(input, rest);
-    if (track && !res.ok && res.status !== 401) {
+    if (notify && !res.ok && res.status !== 401) {
       void parseError(res.clone(), 'Request failed').then((msg) => toast.error(msg));
     }
     return res;
   } catch (err) {
-    if (track && !isAbortError(err)) {
+    if (notify && !isAbortError(err)) {
       toast.error('Network error — check your connection and try again.');
     }
     throw err;
-  } finally {
-    if (track) setInflightCount(inflightCount - 1);
   }
 }
 

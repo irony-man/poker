@@ -6,6 +6,7 @@ import {
   formatSignedChips,
   formatWinRate,
   recapHeadline,
+  recapHref,
   recapSharePath,
 } from './recapFormat';
 
@@ -41,6 +42,14 @@ describe('recapFormat', () => {
     expect(recapSharePath('shivam', 2025)).toBe('/u/shivam/recap/2025');
     expect(recapHeadline(base)).toContain('42');
     expect(RECAP_MIN_HANDS).toBe(10);
+  });
+
+  it('preserves a safe from path on the open href', () => {
+    expect(recapHref(2026)).toBe('/recap/2026');
+    expect(recapHref(2026, '/')).toBe('/recap/2026?from=%2F');
+    expect(recapHref(2026, '/analysis')).toBe('/recap/2026?from=%2Fanalysis');
+    expect(recapHref(2026, '/recap/2025')).toBe('/recap/2026');
+    expect(recapHref(2026, 'https://evil.example')).toBe('/recap/2026');
   });
 
   it('includes rival and omits it when missing', () => {

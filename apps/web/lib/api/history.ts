@@ -46,12 +46,15 @@ export type AnalysisHandsQuery = {
   limit?: number;
   /** Only hands vs bots (incl. offline) or vs other players. */
   opponents?: 'bots' | 'players';
+  /** Only hands/tables that include this opponent (user id or exact name). */
+  vs?: string;
 };
 
 function analysisSearch(query: AnalysisHandsQuery): string {
   const params = new URLSearchParams();
   if (query.tableId) params.set('tableId', query.tableId);
   if (query.opponents) params.set('opponents', query.opponents);
+  if (query.vs?.trim()) params.set('vs', query.vs.trim());
   if (query.since !== undefined) params.set('since', String(Math.floor(query.since)));
   if (query.before !== undefined) params.set('before', String(Math.floor(query.before)));
   if (query.limit !== undefined) params.set('limit', String(Math.floor(query.limit)));
@@ -102,7 +105,7 @@ export type AnalysisTablesSummary = {
 
 export async function fetchAnalysisTables(
   sessionToken: string,
-  query: Omit<AnalysisHandsQuery, 'tableId' | 'since'> = {},
+  query: Omit<AnalysisHandsQuery, 'tableId'> = {},
 ) {
   return authedFetch(`/api/me/analysis/tables${analysisSearch(query)}`, { sessionToken }) as Promise<{
     tables: AnalysisTableRow[];

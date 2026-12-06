@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { formatMoneyAmount } from '@/lib/currency';
 import { cn } from '@/lib/cn';
 import { formatHandWhen } from '@/features/progress/playedHand';
+import { AnalyseButton } from './AnalyseButton';
 import {
   actionVerb,
   ANALYSIS_PANEL,
@@ -454,10 +455,7 @@ export function HandDetail({
               <section className="rounded-2xl border border-dashed border-line bg-raised p-4">
                 <p className="font-semibold text-primary">Coach hasn&apos;t reviewed this table</p>
                 <p className="mt-1 text-sm text-muted">Win chance and the action log are free. The coach writes a note for the table.</p>
-                <Button type="button" className="mt-3 w-full" onClick={onAnalyse}>
-                  <ShellIcon name="sparkles" size={16} />
-                  Run coach
-                </Button>
+                <AnalyseButton className="mt-3 w-full" size="md" label="Run coach" onClick={onAnalyse} />
               </section>
             ) : (
               <section className={`${ANALYSIS_PANEL} p-4`}>

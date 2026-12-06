@@ -248,6 +248,17 @@ describe('FileHistoryStore hand counts', () => {
       before: firstPage.nextBefore!,
     });
     expect(secondPage.tables.map((t) => [t.tableId, t.hands])).toEqual([['people', 3]]);
+
+    const vsBob = await service.listAnalysisTables('alice', { vs: 'bob' });
+    expect(vsBob.tables.map((t) => t.tableId)).toEqual(['people']);
+    expect(vsBob.summary).toMatchObject({
+      tables: 1,
+      hands: 3,
+      vsPlayers: { tables: 1, hands: 3 },
+      opponents: { players: 1, bots: 0 },
+    });
+    const vsName = await service.listAnalysisTables('alice', { vs: 'Bob' });
+    expect(vsName.tables.map((t) => t.tableId)).toEqual(['people']);
   });
 
   it('counts hands the viewer won per table', async () => {

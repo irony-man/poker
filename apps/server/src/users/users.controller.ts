@@ -57,10 +57,12 @@ function analysisQueryFrom(query: Record<string, unknown>): AnalysisQuery {
     const n = Number(raw);
     return Number.isFinite(n) ? n : undefined;
   };
+  const vsRaw = typeof query.vs === 'string' ? query.vs.trim() : '';
   return {
     tableId: typeof query.tableId === 'string' && query.tableId ? query.tableId : undefined,
     opponents:
       query.opponents === 'bots' || query.opponents === 'players' ? query.opponents : undefined,
+    vs: vsRaw || undefined,
     since: num(query.since),
     before: num(query.before),
     limit: num(query.limit),

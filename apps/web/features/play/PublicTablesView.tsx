@@ -1,11 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { STAKE_PRESETS, type StakePreset } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
 import { FindSeatBar, useQuickMatch } from '@/components/QuickMatchPanel';
+import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
 import { buttonClass } from '@/components/ui/Button';
 import { SeatRing, type SeatMark } from '@/features/play/SeatRing';
 import type { ContestView, PublicTableSummary } from '@/lib/api';
@@ -267,6 +268,7 @@ export function PublicTablesView({
   const [openOnly, setOpenOnly] = useState(true);
   const [sort, setSort] = useState<SortId>('players');
   const [sortOpen, setSortOpen] = useState(false);
+  const sortTriggerRef = useRef<HTMLButtonElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const match = useQuickMatch(onFound);
 
@@ -389,6 +391,7 @@ export function PublicTablesView({
           </button>
           <div className="relative">
             <button
+              ref={sortTriggerRef}
               type="button"
               className={buttonClass('ghost', 'sm', 'min-h-10')}
               aria-expanded={sortOpen}
@@ -398,31 +401,35 @@ export function PublicTablesView({
               {sort === 'players' ? 'Most players' : 'Blinds'}
               <ShellIcon name="chevron-down" size={14} />
             </button>
-            {sortOpen ? (
-              <div className="absolute right-0 z-10 mt-1 min-w-[160px] rounded-xl border border-line bg-panel p-1 shadow-elev-md">
-                {(
-                  [
-                    ['players', 'Most players'],
-                    ['blinds', 'Blinds'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={cn(
-                      'block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold',
-                      sort === id ? 'bg-sidebar text-on-chrome' : 'text-primary hover:bg-brand-soft',
-                    )}
-                    onClick={() => {
-                      setSort(id);
-                      setSortOpen(false);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            <AnchoredMenu
+              open={sortOpen}
+              onClose={() => setSortOpen(false)}
+              anchorRef={sortTriggerRef}
+              align="end"
+              className="min-w-[160px] rounded-xl border border-line bg-panel p-1 shadow-elev-md"
+            >
+              {(
+                [
+                  ['players', 'Most players'],
+                  ['blinds', 'Blinds'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={cn(
+                    'block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold',
+                    sort === id ? 'bg-sidebar text-on-chrome' : 'text-primary hover:bg-brand-soft',
+                  )}
+                  onClick={() => {
+                    setSort(id);
+                    setSortOpen(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </AnchoredMenu>
           </div>
         </div>
       </div>

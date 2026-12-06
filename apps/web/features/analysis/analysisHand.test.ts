@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisTableRow } from '@/lib/api';
-import { summarizeTables } from './analysisHand';
+import { opponentMatches, summarizeTables, tableHasOpponent } from './analysisHand';
 
 function table(partial: Partial<AnalysisTableRow>): AnalysisTableRow {
   return {
@@ -57,5 +57,20 @@ describe('summarizeTables', () => {
     expect(summary.tables).toBe(0);
     expect(summary.hands).toBe(0);
     expect(summary.opponents).toEqual({ players: 0, bots: 0 });
+  });
+});
+
+describe('opponentMatches', () => {
+  it('matches user id or exact name, case-insensitive', () => {
+    expect(opponentMatches('u-bob', 'Bob', 'u-bob')).toBe(true);
+    expect(opponentMatches('u-bob', 'Bob', 'bob')).toBe(true);
+    expect(opponentMatches('u-bob', 'Bob', 'BOB')).toBe(true);
+    expect(opponentMatches('u-bob', 'Bob', 'alice')).toBe(false);
+    expect(tableHasOpponent(
+      table({
+        players: [{ userId: 'u-bob', name: 'Bob', isBot: false }],
+      }),
+      'u-bob',
+    )).toBe(true);
   });
 });

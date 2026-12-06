@@ -25,7 +25,8 @@ function AnalysisHome() {
   }, [router, searchParams, tableId]);
 
   if (tableId) return <LoadingScreen label="Loading…" />;
-  return <AnalysisScreen />;
+  const vs = searchParams.get('vs')?.trim() || undefined;
+  return <AnalysisScreen vs={vs} />;
 }
 
 export default function AnalysisPage() {

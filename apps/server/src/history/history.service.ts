@@ -158,7 +158,7 @@ export function redactUnrevealedHoleCards(resultJson: string, viewerUserId?: str
 
 export type AnalysisQuery = Omit<ListUserHandsQuery, 'userId'> & {
   opponents?: HandOpponents;
-  /** Only hands/tables that include this opponent (user id or exact display name). */
+  /** Only hands/tables that include this opponent (user id or display-name match). */
   vs?: string;
 };
 
@@ -173,7 +173,7 @@ function analysisOpponentMatches(
     if (!p?.userId || p.userId === viewerUserId) return false;
     const id = p.userId.toLowerCase();
     const name = typeof p.name === 'string' ? p.name.trim().toLowerCase() : '';
-    return id === q || name === q;
+    return id === q || name === q || (q.length >= 2 && name.includes(q));
   });
 }
 
@@ -395,102 +395,117 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     return { hands, nextBefore };
   }
 
-  /** Tables with analysable hands, most recently played first, plus totals over all of them. */
+  /**
+   * Tables with analysable hands, most recently played first.
+   * First page (`before` unset) also returns totals in one history scan.
+   * Later pages skip the full summary scan — clients keep the first-page summary.
+   */
   async listAnalysisTables(
     userId: string,
     query: AnalysisQuery,
-  ): Promise<{ tables: AnalysisTableSummary[]; nextBefore: number | null; summary: AnalysisTablesSummary }> {
+  ): Promise<{
+    tables: AnalysisTableSummary[];
+    nextBefore: number | null;
+    summary?: AnalysisTablesSummary;
+  }> {
     const limit = Math.min(50, Math.max(1, Math.floor(query.limit ?? 20)));
+    const wantSummary = query.before === undefined;
     const byTable = new Map<string, AnalysisTableSummary>();
-    const scan = await this.scanAnalysable(userId, query, (row, result) => {
-      let table = byTable.get(row.tableId);
-      if (!table) {
-        if (byTable.size >= limit) return 'stop-before';
-        table = {
-          tableId: row.tableId,
-          source: row.source ?? 'online',
-          opponents: handOpponents(result, userId, row.source),
-          firstAt: new Date(row.startedAt).getTime(),
-          lastAt: new Date(row.startedAt).getTime(),
-          hands: 0,
-          handsWon: 0,
-          players: [],
-          coached: false,
-        };
-        byTable.set(row.tableId, table);
-      }
-      table.hands += 1;
-      addTablePlayers(table, result, userId);
-      table.firstAt = Math.min(table.firstAt, new Date(row.startedAt).getTime());
-      if (handOpponents(result, userId, row.source) === 'players') table.opponents = 'players';
-      if (viewerWon(result, userId)) table.handsWon += 1;
-      return 'continue';
-    });
-    let nextBefore: number | null = null;
-    if (scan.stoppedBefore) nextBefore = new Date(scan.stoppedBefore.startedAt).getTime() + 1;
-    else if (!scan.exhausted && scan.lastScanned) {
-      nextBefore = new Date(scan.lastScanned.startedAt).getTime();
-    }
-    const tables = [...byTable.values()];
-    const coached = await this.coachedTableIds(
-      userId,
-      tables.map((t) => t.tableId),
-    );
-    for (const table of tables) table.coached = coached.has(table.tableId);
-    const summary = await this.summarizeAnalysisTables(userId, query);
-    return { tables, nextBefore, summary };
-  }
-
-  /**
-   * Totals over every table matching the opponent/range filters. The page
-   * cursor is ignored so loading more tables never shrinks the summary.
-   */
-  private async summarizeAnalysisTables(
-    userId: string,
-    query: AnalysisQuery,
-  ): Promise<AnalysisTablesSummary> {
-    const byTable = new Map<string, { hands: number; handsWon: number; opponents: HandOpponents }>();
+    const summaryByTable = new Map<
+      string,
+      { hands: number; handsWon: number; opponents: HandOpponents }
+    >();
     const playerIds = new Set<string>();
     const botIds = new Set<string>();
-    const scan = await this.scanAnalysable(
-      userId,
-      { opponents: query.opponents, since: query.since, vs: query.vs },
-      (row, result) => {
-        let table = byTable.get(row.tableId);
-        if (!table) {
-          table = { hands: 0, handsWon: 0, opponents: handOpponents(result, userId, row.source) };
-          byTable.set(row.tableId, table);
+    let pageFrozen = false;
+    let stoppedBeforeRow: HandHistoryRow | null = null;
+
+    const scan = await this.scanAnalysable(userId, query, (row, result) => {
+      if (wantSummary) {
+        let split = summaryByTable.get(row.tableId);
+        if (!split) {
+          split = { hands: 0, handsWon: 0, opponents: handOpponents(result, userId, row.source) };
+          summaryByTable.set(row.tableId, split);
         }
-        table.hands += 1;
-        if (handOpponents(result, userId, row.source) === 'players') table.opponents = 'players';
-        if (viewerWon(result, userId)) table.handsWon += 1;
+        split.hands += 1;
+        if (handOpponents(result, userId, row.source) === 'players') split.opponents = 'players';
+        if (viewerWon(result, userId)) split.handsWon += 1;
         for (const p of result.players ?? []) {
           if (!p?.userId || p.userId === userId) continue;
           (isBotUserId(p.userId) ? botIds : playerIds).add(p.userId);
         }
-        return 'continue';
-      },
-    );
-    const summary: AnalysisTablesSummary = {
-      tables: byTable.size,
-      hands: 0,
-      handsWon: 0,
-      analyzedTables: 0,
-      vsBots: { tables: 0, hands: 0, handsWon: 0 },
-      vsPlayers: { tables: 0, hands: 0, handsWon: 0 },
-      opponents: { players: playerIds.size, bots: botIds.size },
-      complete: scan.exhausted,
-    };
-    for (const table of byTable.values()) {
-      summary.hands += table.hands;
-      summary.handsWon += table.handsWon;
-      const split = table.opponents === 'bots' ? summary.vsBots : summary.vsPlayers;
-      split.tables += 1;
-      split.hands += table.hands;
-      split.handsWon += table.handsWon;
+      }
+
+      if (!pageFrozen) {
+        let table = byTable.get(row.tableId);
+        if (!table) {
+          if (byTable.size >= limit) {
+            pageFrozen = true;
+            stoppedBeforeRow = row;
+            return wantSummary ? 'continue' : 'stop-before';
+          }
+          table = {
+            tableId: row.tableId,
+            source: row.source ?? 'online',
+            opponents: handOpponents(result, userId, row.source),
+            firstAt: new Date(row.startedAt).getTime(),
+            lastAt: new Date(row.startedAt).getTime(),
+            hands: 0,
+            handsWon: 0,
+            players: [],
+            coached: false,
+          };
+          byTable.set(row.tableId, table);
+        }
+        table.hands += 1;
+        addTablePlayers(table, result, userId);
+        table.firstAt = Math.min(table.firstAt, new Date(row.startedAt).getTime());
+        if (handOpponents(result, userId, row.source) === 'players') table.opponents = 'players';
+        if (viewerWon(result, userId)) table.handsWon += 1;
+      }
+      return 'continue';
+    });
+
+    let nextBefore: number | null = null;
+    if (stoppedBeforeRow || scan.stoppedBefore) {
+      const edge = stoppedBeforeRow ?? scan.stoppedBefore!;
+      nextBefore = new Date(edge.startedAt).getTime() + 1;
+    } else if (!scan.exhausted && scan.lastScanned) {
+      nextBefore = new Date(scan.lastScanned.startedAt).getTime();
     }
-    summary.analyzedTables = (await this.coachedTableIds(userId, [...byTable.keys()])).size;
-    return summary;
+
+    const tables = [...byTable.values()];
+    const coachIds = wantSummary ? [...summaryByTable.keys()] : tables.map((t) => t.tableId);
+    const coached = await this.coachedTableIds(userId, coachIds);
+    for (const table of tables) table.coached = coached.has(table.tableId);
+
+    let summary: AnalysisTablesSummary | undefined;
+    if (wantSummary) {
+      summary = {
+        tables: summaryByTable.size,
+        hands: 0,
+        handsWon: 0,
+        analyzedTables: 0,
+        vsBots: { tables: 0, hands: 0, handsWon: 0 },
+        vsPlayers: { tables: 0, hands: 0, handsWon: 0 },
+        opponents: { players: playerIds.size, bots: botIds.size },
+        complete: scan.exhausted,
+      };
+      for (const table of summaryByTable.values()) {
+        summary.hands += table.hands;
+        summary.handsWon += table.handsWon;
+        const split = table.opponents === 'bots' ? summary.vsBots : summary.vsPlayers;
+        split.tables += 1;
+        split.hands += table.hands;
+        split.handsWon += table.handsWon;
+      }
+      summary.analyzedTables = [...summaryByTable.keys()].reduce(
+        (n, id) => n + (coached.has(id) ? 1 : 0),
+        0,
+      );
+    }
+
+    return { tables, nextBefore, summary };
   }
 
   /** Tables that already have a saved coaching review, on any day. */
@@ -1241,6 +1256,55 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     await this.dataSource.query(
       `CREATE INDEX IF NOT EXISTS hand_history_contest_idx ON hand_history (contest_id)`,
     );
+    // Side table for O(log n) "hands for user" lookups (analysis / together / counts).
+    await this.dataSource.query(`
+      CREATE TABLE IF NOT EXISTS hand_history_players (
+        hand_id text NOT NULL,
+        user_id text NOT NULL,
+        started_at timestamptz NOT NULL,
+        PRIMARY KEY (hand_id, user_id)
+      )
+    `);
+    await this.dataSource.query(
+      `CREATE INDEX IF NOT EXISTS hand_history_players_user_started_idx
+       ON hand_history_players (user_id, started_at DESC)`,
+    );
+    await this.dataSource.query(`
+      CREATE TABLE IF NOT EXISTS app_migrations (
+        id text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT NOW()
+      )
+    `);
+    const migrated = (await this.dataSource.query(
+      `INSERT INTO app_migrations (id) VALUES ('hand_history_players_v1')
+       ON CONFLICT (id) DO NOTHING
+       RETURNING id`,
+    )) as { id: string }[] | { rows?: { id: string }[] };
+    const migratedRows = Array.isArray(migrated)
+      ? migrated
+      : Array.isArray(migrated?.rows)
+        ? migrated.rows
+        : [];
+    if (migratedRows.length > 0) {
+      await this.dataSource.query(`
+        INSERT INTO hand_history_players (hand_id, user_id, started_at)
+        SELECT h.id, p.user_id, h.started_at
+        FROM hand_history h
+        CROSS JOIN LATERAL (
+          SELECT DISTINCT elem->>'userId' AS user_id
+          FROM jsonb_array_elements(
+            CASE
+              WHEN h.result_json IS NULL THEN '[]'::jsonb
+              WHEN jsonb_typeof(h.result_json::jsonb -> 'players') = 'array'
+                THEN h.result_json::jsonb -> 'players'
+              ELSE '[]'::jsonb
+            END
+          ) elem
+          WHERE COALESCE(elem->>'userId', '') <> ''
+        ) p
+        ON CONFLICT DO NOTHING
+      `);
+    }
     await this.dataSource.query(`
       CREATE TABLE IF NOT EXISTS hand_coach_reviews (
         user_id text NOT NULL,

@@ -391,10 +391,11 @@ export class FileHistoryStore implements HandHistoryStore {
   }
 }
 
-function pgHandSelect(): string {
-  return `id, table_id as "tableId", hand_id as "handId", contest_id as "contestId",
-          COALESCE(source, 'online') as "source", started_at as "startedAt",
-          ended_at as "endedAt", result_json as "resultJson"`;
+function pgHandSelect(alias?: string): string {
+  const a = alias ? `${alias}.` : '';
+  return `${a}id, ${a}table_id as "tableId", ${a}hand_id as "handId", ${a}contest_id as "contestId",
+          COALESCE(${a}source, 'online') as "source", ${a}started_at as "startedAt",
+          ${a}ended_at as "endedAt", ${a}result_json as "resultJson"`;
 }
 
 function pgChatSelect(): string {
@@ -456,23 +457,44 @@ export class PostgresHistoryStore implements HandHistoryStore {
   }
 
   async recordHand(input: RecordHandInput): Promise<boolean> {
+    const handId = nanoid(12);
+    const startedAt = new Date(input.startedAt);
     const res = await this.pool.query(
       `INSERT INTO hand_history (id, table_id, hand_id, contest_id, source, started_at, ended_at, result_json)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
        ON CONFLICT (table_id, hand_id) DO NOTHING
        RETURNING id`,
       [
-        nanoid(12),
+        handId,
         input.tableId,
         input.handId,
         input.contestId ?? null,
         input.source ?? 'online',
-        new Date(input.startedAt),
+        startedAt,
         new Date(input.endedAt),
         JSON.stringify(input.result),
       ],
     );
-    return Array.isArray(res.rows) && res.rows.length > 0;
+    const inserted = Array.isArray(res.rows) && res.rows.length > 0;
+    if (inserted) {
+      const userIds = playerUserIdsFromResult(input.result);
+      if (userIds.length > 0) {
+        const values: unknown[] = [];
+        const placeholders: string[] = [];
+        for (const userId of userIds) {
+          const i = values.length;
+          placeholders.push(`($${i + 1}, $${i + 2}, $${i + 3})`);
+          values.push(handId, userId, startedAt);
+        }
+        await this.pool.query(
+          `INSERT INTO hand_history_players (hand_id, user_id, started_at)
+           VALUES ${placeholders.join(', ')}
+           ON CONFLICT DO NOTHING`,
+          values,
+        );
+      }
+    }
+    return inserted;
   }
 
   async recordChat(input: RecordChatInput): Promise<void> {
@@ -514,20 +536,12 @@ export class PostgresHistoryStore implements HandHistoryStore {
 
   async listHandsForUser(userId: string, limit = 50): Promise<HandHistoryRow[]> {
     const res = await this.pool.query(
-      `SELECT ${pgHandSelect()}
-       FROM hand_history h
-       WHERE EXISTS (
-         SELECT 1 FROM jsonb_array_elements(
-           CASE
-             WHEN h.result_json IS NULL THEN '[]'::jsonb
-             WHEN jsonb_typeof(h.result_json::jsonb -> 'players') = 'array'
-               THEN h.result_json::jsonb -> 'players'
-             ELSE '[]'::jsonb
-           END
-         ) p
-         WHERE p->>'userId' = $1
-       )
-       ORDER BY started_at DESC LIMIT $2`,
+      `SELECT ${pgHandSelect('h')}
+       FROM hand_history_players p
+       JOIN hand_history h ON h.id = p.hand_id
+       WHERE p.user_id = $1
+       ORDER BY p.started_at DESC
+       LIMIT $2`,
       [userId, limit],
     );
     return res.rows;
@@ -535,61 +549,41 @@ export class PostgresHistoryStore implements HandHistoryStore {
 
   async listHandsForUserPage(query: ListUserHandsQuery): Promise<HandHistoryRow[]> {
     const params: unknown[] = [query.userId];
-    const where: string[] = [];
+    const where: string[] = ['p.user_id = $1'];
     if (query.tableId) {
       params.push(query.tableId);
       where.push(`h.table_id = $${params.length}`);
     }
     if (query.since !== undefined) {
       params.push(new Date(query.since));
-      where.push(`h.started_at >= $${params.length}`);
+      where.push(`p.started_at >= $${params.length}`);
     }
     if (query.before !== undefined) {
       params.push(new Date(query.before));
-      where.push(`h.started_at < $${params.length}`);
+      where.push(`p.started_at < $${params.length}`);
     }
     params.push(clampUserHandsLimit(query.limit));
     const res = await this.pool.query(
-      `SELECT ${pgHandSelect()}
-       FROM hand_history h
-       WHERE EXISTS (
-         SELECT 1 FROM jsonb_array_elements(
-           CASE
-             WHEN h.result_json IS NULL THEN '[]'::jsonb
-             WHEN jsonb_typeof(h.result_json::jsonb -> 'players') = 'array'
-               THEN h.result_json::jsonb -> 'players'
-             ELSE '[]'::jsonb
-           END
-         ) p
-         WHERE p->>'userId' = $1
-       )
-       ${where.map((w) => `AND ${w}`).join('\n       ')}
-       ORDER BY started_at DESC LIMIT $${params.length}`,
+      `SELECT ${pgHandSelect('h')}
+       FROM hand_history_players p
+       JOIN hand_history h ON h.id = p.hand_id
+       WHERE ${where.join('\n         AND ')}
+       ORDER BY p.started_at DESC
+       LIMIT $${params.length}`,
       params,
     );
     return res.rows;
   }
 
   async listHandsForUsers(userIdA: string, userIdB: string, limit = 50): Promise<HandHistoryRow[]> {
-    const playersJson = `
-           CASE
-             WHEN h.result_json IS NULL THEN '[]'::jsonb
-             WHEN jsonb_typeof(h.result_json::jsonb -> 'players') = 'array'
-               THEN h.result_json::jsonb -> 'players'
-             ELSE '[]'::jsonb
-           END`;
     const res = await this.pool.query(
-      `SELECT ${pgHandSelect()}
-       FROM hand_history h
-       WHERE EXISTS (
-         SELECT 1 FROM jsonb_array_elements(${playersJson}) p
-         WHERE p->>'userId' = $1
-       )
-       AND EXISTS (
-         SELECT 1 FROM jsonb_array_elements(${playersJson}) p
-         WHERE p->>'userId' = $2
-       )
-       ORDER BY started_at DESC LIMIT $3`,
+      `SELECT ${pgHandSelect('h')}
+       FROM hand_history_players a
+       JOIN hand_history_players b ON b.hand_id = a.hand_id
+       JOIN hand_history h ON h.id = a.hand_id
+       WHERE a.user_id = $1 AND b.user_id = $2
+       ORDER BY a.started_at DESC
+       LIMIT $3`,
       [userIdA, userIdB, limit],
     );
     return res.rows;
@@ -656,17 +650,7 @@ export class PostgresHistoryStore implements HandHistoryStore {
 
   async countHandsForUser(userId: string): Promise<number> {
     const res = await this.pool.query(
-      `SELECT COUNT(DISTINCT h.id)::int AS n
-       FROM hand_history h
-       CROSS JOIN LATERAL jsonb_array_elements(
-         CASE
-           WHEN h.result_json IS NULL THEN '[]'::jsonb
-           WHEN jsonb_typeof(h.result_json::jsonb -> 'players') = 'array'
-             THEN h.result_json::jsonb -> 'players'
-           ELSE '[]'::jsonb
-         END
-       ) p
-       WHERE p->>'userId' = $1`,
+      `SELECT COUNT(*)::int AS n FROM hand_history_players WHERE user_id = $1`,
       [userId],
     );
     return Number(res.rows[0]?.n ?? 0);
@@ -674,18 +658,7 @@ export class PostgresHistoryStore implements HandHistoryStore {
 
   async countHandsByUser(): Promise<Map<string, number>> {
     const res = await this.pool.query(
-      `SELECT p->>'userId' AS user_id, COUNT(DISTINCT h.id)::int AS n
-       FROM hand_history h
-       CROSS JOIN LATERAL jsonb_array_elements(
-         CASE
-           WHEN h.result_json IS NULL THEN '[]'::jsonb
-           WHEN jsonb_typeof(h.result_json::jsonb -> 'players') = 'array'
-             THEN h.result_json::jsonb -> 'players'
-           ELSE '[]'::jsonb
-         END
-       ) p
-       WHERE COALESCE(p->>'userId', '') <> ''
-       GROUP BY 1`,
+      `SELECT user_id, COUNT(*)::int AS n FROM hand_history_players GROUP BY user_id`,
     );
     const counts = new Map<string, number>();
     for (const row of res.rows as { user_id: string; n: number }[]) {

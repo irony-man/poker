@@ -102,6 +102,37 @@ export function analysisTableHref(tableId: string, coach = false): string {
   return coach ? `${path}?coach=1` : path;
 }
 
+/** Profile → Analysis: filter by stable id, show username via `as`. */
+export function analysisVsHref(opts: { userId?: string; username?: string }): string {
+  const vs = opts.userId?.trim() || opts.username?.trim();
+  if (!vs) return '/analysis';
+  const params = new URLSearchParams({ vs });
+  const as = opts.username?.trim();
+  if (as && as !== vs) params.set('as', as);
+  return `/analysis?${params}`;
+}
+
+/**
+ * Label for a `?vs=` filter: prefer a name from loaded tables, then the
+ * optional `as` query (username from the profile link), never a raw user id.
+ */
+export function vsDisplayLabel(
+  vs: string | undefined,
+  players: Array<{ userId: string; name: string }>,
+  as?: string,
+): string {
+  const key = vs?.trim();
+  if (!key) return '';
+  for (const p of players) {
+    if (opponentMatches(p.userId, p.name, key)) return p.name;
+  }
+  const alias = as?.trim();
+  if (alias) return alias;
+  // Usernames are [a-zA-Z0-9._]+; ids often include `-` or other chars.
+  if (/[^a-zA-Z0-9._]/.test(key)) return 'player';
+  return key;
+}
+
 export function tableLabel(table: Pick<AnalysisTableRow, 'source' | 'opponents'>): string {
   if (table.source === 'offline') return 'Offline vs bots';
   return table.opponents === 'bots' ? 'Table vs bots' : 'Table with players';
@@ -287,7 +318,7 @@ export function opponentMatches(userId: string | null | undefined, name: string 
   if (!q) return false;
   const id = (userId ?? '').toLowerCase();
   const label = (name ?? '').toLowerCase();
-  return id === q || label === q;
+  return id === q || label === q || (q.length >= 2 && label.includes(q));
 }
 
 export function tableHasOpponent(table: AnalysisTableRow, vs: string): boolean {

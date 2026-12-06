@@ -269,7 +269,7 @@ export default function ContestPage() {
       : '';
 
   return (
-    <div className="lobby-fade-up mx-auto w-full max-w-6xl">
+    <div className="lobby-fade-up w-full">
       <p className="text-xs text-muted">
         <Link href="/contests" className="font-semibold text-primary">Contests</Link>
         <span aria-hidden> › </span>

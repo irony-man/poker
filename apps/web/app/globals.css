@@ -189,6 +189,11 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   color: rgb(var(--text-primary));
 }
 
+/* Shared content column — Home and every lobby page share this width. */
+.lobby-content {
+  @apply mx-auto flex w-full min-h-0 min-w-0 max-w-[1180px] flex-col;
+}
+
 @keyframes lobby-fade-up {
   from {
     opacity: 0;
@@ -2484,7 +2489,7 @@ html[data-ui-theme='v3'] .notify-card {
  * Semantic tokens only; Glass gets dark frost via .surface-card-like rules below.
  * ============================================================ */
 .home-page {
-  @apply mx-auto flex w-full min-w-0 max-w-[1180px] flex-col gap-6 pb-6 md:gap-8;
+  @apply flex w-full min-w-0 flex-col gap-6 pb-6 md:gap-8;
 }
 
 .home-hero {
@@ -2799,6 +2804,18 @@ html[data-ui-theme='v2'] .home-hero .btn-ghost {
 
 .home-card .home-skel.h-9 {
   @apply rounded-[10px];
+}
+
+/* Sidebar rail skeleton (Suspense fallback) — on-chrome bars on dark chrome. */
+.sidebar-skel {
+  @apply block animate-pulse;
+  background-color: rgb(var(--on-chrome) / 0.12);
+}
+
+/* Mobile tab bar skeleton — ink bars on paper / glass bar. */
+.tabbar-skel {
+  @apply block animate-pulse;
+  background-color: rgb(var(--text-primary) / 0.1);
 }
 
 /* —— Glass shell: dark translucent bottom tab bar (tokens in theme.css) —— */

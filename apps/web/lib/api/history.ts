@@ -46,7 +46,7 @@ export type AnalysisHandsQuery = {
   limit?: number;
   /** Only hands vs bots (incl. offline) or vs other players. */
   opponents?: 'bots' | 'players';
-  /** Only hands/tables that include this opponent (user id or exact name). */
+  /** Only hands/tables that include this opponent (user id or display-name match). */
   vs?: string;
 };
 
@@ -106,8 +106,13 @@ export type AnalysisTablesSummary = {
 export async function fetchAnalysisTables(
   sessionToken: string,
   query: Omit<AnalysisHandsQuery, 'tableId'> = {},
+  opts?: { signal?: AbortSignal; silent?: boolean },
 ) {
-  return authedFetch(`/api/me/analysis/tables${analysisSearch(query)}`, { sessionToken }) as Promise<{
+  return authedFetch(`/api/me/analysis/tables${analysisSearch(query)}`, {
+    sessionToken,
+    signal: opts?.signal,
+    silent: opts?.silent,
+  }) as Promise<{
     tables: AnalysisTableRow[];
     nextBefore: number | null;
     summary?: AnalysisTablesSummary;

@@ -118,13 +118,14 @@ export async function failFromResponse(res: Response, fallback: string): Promise
 
 export async function authedFetch(
   path: string,
-  options: AuthOptions & { method?: string; body?: unknown },
+  options: AuthOptions & { method?: string; body?: unknown; signal?: AbortSignal },
 ) {
   const res = await apiFetch(`${apiBase()}${path}`, {
     method: options.method ?? 'GET',
     headers: sessionHeaders(options.sessionToken),
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     silent: options.silent,
+    signal: options.signal,
   });
   if (!res.ok) await failFromResponse(res, 'Request failed');
   return res.json();

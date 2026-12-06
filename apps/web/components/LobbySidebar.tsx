@@ -25,7 +25,7 @@ import {
   isLobbyNavActive,
 } from '@/lib/lobbyNav';
 import { GamepadIcon } from '@/components/games/GamepadIcon';
-import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav, useLobbyShellReady } from '@/lib/useLobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
@@ -48,6 +48,67 @@ export const SIDEBAR_NAV_META: Record<LobbyNavId, { label: string; icon: ShellIc
 
 function navItemClass(active: boolean, extra?: string) {
   return cn('nav-sidebar-item', active && 'nav-sidebar-item-active', extra);
+}
+
+/** Placeholder rows while search params suspend or Admin → Sidebar config loads. */
+const SIDEBAR_SKELETON_GROUPS: { id: string; labels: string[] }[] = [
+  { id: 'play', labels: ['w-2/3', 'w-3/5', 'w-1/2', 'w-3/5', 'w-2/5'] },
+  { id: 'compete', labels: ['w-1/2'] },
+  { id: 'social', labels: ['w-2/5', 'w-1/2'] },
+  { id: 'improve', labels: ['w-1/2', 'w-2/5'] },
+];
+
+/** Desktop lobby sidebar chrome while search params / shell hydrate. */
+export function LobbySidebarSkeleton() {
+  return (
+    <aside className="lobby-sidebar sidebar-rail" aria-busy="true" aria-label="Loading sidebar">
+      <div className="flex shrink-0 items-center justify-between px-6 pb-1 pt-6" aria-hidden>
+        <Link href="/" className="sidebar-brand" aria-label="POKR home">
+          <Image
+            src={imageAssetUrl('pokr-logo.webp')}
+            alt="POKR"
+            width={160}
+            height={48}
+            className="h-8 w-auto object-contain object-left"
+            priority
+          />
+        </Link>
+        <span className="sidebar-skel h-8 w-8 rounded-lg" />
+      </div>
+
+      <nav className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 pb-2" aria-hidden>
+        {SIDEBAR_SKELETON_GROUPS.map((group) => (
+          <div key={group.id} className="flex flex-col gap-0.5 pt-3">
+            <span className="sidebar-skel mx-3 mb-1.5 h-3 w-14 rounded-full" />
+            <ul className="flex flex-col gap-0.5">
+              {group.labels.map((labelW, i) => (
+                <li key={i} className="flex min-h-10 items-center gap-3 rounded-[10px] px-3">
+                  <span className="sidebar-skel h-5 w-5 shrink-0 rounded-md" />
+                  <span className={cn('sidebar-skel h-4 rounded-full', labelW)} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      <div className="sidebar-footer" aria-hidden>
+        <div className="sidebar-card gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="sidebar-skel h-10 w-10 shrink-0 rounded-full" />
+            <span className="min-w-0 flex-1 space-y-2">
+              <span className="sidebar-skel block h-3.5 w-24 rounded-full" />
+              <span className="sidebar-skel block h-3 w-16 rounded-full" />
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <span className="sidebar-skel h-8 rounded-[10px]" />
+            <span className="sidebar-skel h-8 rounded-[10px]" />
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
 }
 
 /** Desktop lobby sidebar: brand, grouped nav, profile chip with balances, footer. */
@@ -74,11 +135,13 @@ export function LobbySidebar({
   const avatarUrl = useSession((s) => s.avatarUrl);
   // Friends badge = incoming friend requests only (real social data); hidden at 0.
   const { incomingCount } = useOnlineFriends();
+  const shellReady = useLobbyShellReady();
   const lobbyNav = useLobbyNav();
   const gameCatalog = useGameCatalog();
   const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
   // Only "Host a table" carries a NEW pill in the shell (designer review, v2).
   const hostBotGroupsNew = useNewFeature('host-bot-groups');
+  const learnNew = useNewFeature('learn');
   const [savedAvatarId, setSavedAvatarId] = useState(0);
   const avatarId = sessionAvatarId ?? savedAvatarId;
   const [hotOfflineGroups, setHotOfflineGroups] = useState<{ id: string; name: string }[]>([]);
@@ -111,13 +174,16 @@ export function LobbySidebar({
     };
   }, []);
 
+  if (!shellReady) {
+    return <LobbySidebarSkeleton />;
+  }
+
   const handle = (username ?? displayName ?? '').trim();
 
   const profileActive = pathname === '/profile' || pathname.startsWith('/profile/');
   const adminActive = pathname === '/admin' || pathname.startsWith('/admin/');
   const homeActive = isLobbyNavActive(pathname, '/');
   const courtPieceActive = isCourtPieceNavActive(pathname);
-  const learnNew = useNewFeature('learn');
   const navGroups = groupedLobbyNav(lobbyNav);
 
   return (

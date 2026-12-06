@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
@@ -29,6 +29,7 @@ import {
   summarizeTables,
   tableHasOpponent,
   tableLabel,
+  vsDisplayLabel,
 } from './analysisHand';
 import { NewBadge } from '@/components/NewBadge';
 import { recapHref } from '@/features/recap/recapFormat';
@@ -42,6 +43,16 @@ type RangeFilter = 'all' | '7' | '30';
 
 const PAGE = 20;
 
+/** Debounce search so each keystroke doesn't hit the analysis API. */
+function useDebouncedValue(value: string, ms: number): string {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(value), ms);
+    return () => window.clearTimeout(t);
+  }, [value, ms]);
+  return debounced;
+}
+
 function usePagedTables(
   sessionToken: string,
   opponents: OpponentFilter,
@@ -54,11 +65,15 @@ function usePagedTables(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
   const vsKey = vs?.trim() || undefined;
 
   const load = useCallback(
     async (before?: number) => {
       const id = ++requestId.current;
+      abortRef.current?.abort();
+      const ac = new AbortController();
+      abortRef.current = ac;
       setLoading(true);
       setError(null);
       if (before === undefined) {
@@ -73,13 +88,20 @@ function usePagedTables(
         vs: vsKey,
       };
       try {
-        const res = await fetchAnalysisTables(sessionToken, query);
-        if (id !== requestId.current) return;
+        const res = await fetchAnalysisTables(sessionToken, query, {
+          signal: ac.signal,
+          // Aborted/superseded searches shouldn't spam toasts.
+          silent: true,
+        });
+        if (id !== requestId.current || ac.signal.aborted) return;
         setItems((prev) => (before === undefined ? res.tables : mergeTables(prev, res.tables)));
-        setSummary(res.summary ?? null);
+        // First page returns summary; later pages skip the expensive full scan.
+        if (res.summary) setSummary(res.summary);
+        else if (before === undefined) setSummary(null);
         setNextBefore(res.nextBefore);
       } catch (err) {
-        if (id !== requestId.current) return;
+        if (id !== requestId.current || ac.signal.aborted) return;
+        if ((err as { name?: string } | null)?.name === 'AbortError') return;
         setError(err instanceof Error ? err.message : 'Could not load analysis');
       } finally {
         if (id === requestId.current) setLoading(false);
@@ -90,6 +112,9 @@ function usePagedTables(
 
   useEffect(() => {
     void load();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [load]);
 
   return {
@@ -263,7 +288,6 @@ function TableLine({ table }: { table: AnalysisTableRow }) {
         <span className="shrink-0">
           {table.coached ? (
             <StatusChip tone="positive">
-              <ShellIcon name="check" size={12} />
               Analyzed
             </StatusChip>
           ) : (
@@ -306,23 +330,31 @@ function TableLine({ table }: { table: AnalysisTableRow }) {
 
 export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const vsAs = searchParams.get('as')?.trim() || undefined;
   const quota = useCoachQuota(sessionToken);
   const recapNew = useNewFeature('recap');
   const [filter, setFilter] = useState<OpponentFilter>('all');
   const [status, setStatus] = useState<StatusFilter>('any');
   const [range, setRange] = useState<RangeFilter>('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [menu, setMenu] = useState<'range' | 'status' | 'filters' | null>(null);
   const [rematchOpen, setRematchOpen] = useState(false);
   const [friendIds, setFriendIds] = useState<Set<string> | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const rangeTriggerRef = useRef<HTMLButtonElement>(null);
   const statusTriggerRef = useRef<HTMLButtonElement>(null);
+
+  // Search drives the API `vs` filter (≥2 chars). Profile deep-links use URL `vs` when search is empty.
+  const searchVs = debouncedSearch.trim().length >= 2 ? debouncedSearch.trim() : undefined;
+  const apiVs = searchVs || vs;
+
   const { items, summary: allSummary, nextBefore, loading, error, loadMore } = usePagedTables(
     sessionToken,
     filter,
     range,
-    vs,
+    apiVs,
   );
 
   useEffect(() => {
@@ -335,25 +367,19 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
   }, [menu]);
 
   const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return items.filter((table) => {
       // Server already scopes by `vs`; keep a client guard for older responses.
-      if (vs && !tableHasOpponent(table, vs)) return false;
-      if (q && !(table.players ?? []).some((p) => p.name.toLowerCase().includes(q))) return false;
+      if (apiVs && !tableHasOpponent(table, apiVs)) return false;
       if (status === 'analysed' && !table.coached) return false;
       if (status === 'open' && table.coached) return false;
       return true;
     });
-  }, [items, search, status, vs]);
+  }, [items, status, apiVs]);
 
   const vsLabel = useMemo(() => {
-    if (!vs) return '';
-    for (const table of items) {
-      const hit = table.players?.find((p) => tableHasOpponent({ ...table, players: [p] }, vs));
-      if (hit) return hit.name;
-    }
-    return vs;
-  }, [items, vs]);
+    const players = items.flatMap((table) => table.players ?? []);
+    return vsDisplayLabel(apiVs, players, searchVs ? undefined : vsAs);
+  }, [items, apiVs, searchVs, vsAs]);
 
   const humans = useMemo(() => {
     const map = new Map<string, { userId: string; name: string }>();
@@ -365,7 +391,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
     }
     return [...map.values()];
   }, [visible]);
-  const rematch = (filter === 'players' || Boolean(vs)) && humans.length === 1 ? humans[0]! : null;
+  const rematch = (filter === 'players' || Boolean(apiVs)) && humans.length === 1 ? humans[0]! : null;
 
   useEffect(() => {
     if (!rematch) return;
@@ -382,10 +408,8 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
     };
   }, [rematch, sessionToken]);
 
-  // Search/status filters only exist on this page, so while one is on the
-  // summary covers the matching tables loaded so far. Otherwise it is the
-  // server total (including `vs` / range / opponents), including ones not loaded yet.
-  const clientFiltered = Boolean(search.trim() || status !== 'any');
+  // Status is still client-only; search/`vs` go through the API so summary is complete.
+  const clientFiltered = status !== 'any';
   const summary = !clientFiltered && allSummary ? allSummary : summarizeTables(visible);
   const hands = summary.hands;
   const won = summary.handsWon;
@@ -402,7 +426,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
     ? nextBefore
       ? 'matching · loaded so far'
       : 'matching tables'
-    : vs
+    : apiVs
       ? summary.complete
         ? `vs ${vsLabel || 'player'} · all tables`
         : `vs ${vsLabel || 'player'} · recent tables`
@@ -418,28 +442,28 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
   const filteredEmpty = !showSkeleton && !error && !serverEmpty && visible.length === 0;
 
   const clearVs = () => {
-    router.replace('/analysis');
+    setSearch('');
+    if (vs) router.replace('/analysis');
   };
+
+  const onSearchChange = (value: string) => {
+    setSearch(value);
+  };
+
+  // Once search is live (≥2 chars), drop a profile deep-link so the API uses the typed query.
+  useEffect(() => {
+    if (searchVs && vs) router.replace('/analysis');
+  }, [searchVs, vs, router]);
 
   return (
     <div>
       <header className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
-          <h1 className="font-title-page">{vs ? `Analysis vs ${vsLabel || 'player'}` : 'Hand analysis'}</h1>
+          <h1 className="font-title-page">{apiVs ? `Analysis vs ${vsLabel || 'player'}` : 'Hand analysis'}</h1>
           <p className="mt-2 text-sm text-muted sm:text-base">
-            {vs
+            {apiVs
               ? `Tables and hands where you played against ${vsLabel || 'this player'}. Open one to see each hand, your win chance and the coach’s notes.`
               : 'Every table you play is saved here. Open one to see each hand, your win chance and the coach’s notes.'}
-          </p>
-          <p className="mt-3">
-            <Link
-              href={recapHref(new Date().getUTCFullYear(), '/analysis')}
-              onClick={() => enterRecapFullscreen()}
-              className="inline-flex items-center gap-2 font-display text-sm font-semibold text-brand-hover underline-offset-2 hover:underline"
-            >
-              POKR Recap
-              {recapNew ? <NewBadge /> : null}
-            </Link>
           </p>
         </div>
         {quota ? <AnalysisQuotaCard quota={quota} /> : null}
@@ -494,7 +518,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
               {filter === id && !error ? <span className="text-on-chrome/80">{visible.length}</span> : null}
             </button>
           ))}
-          {vs ? (
+          {apiVs ? (
             <button type="button" className={chipClass(true)} onClick={clearVs}>
               Vs {vsLabel}
               <ShellIcon name="close" size={14} />
@@ -506,7 +530,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
             <span className="sr-only">Search opponents</span>
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search opponents"
               className="h-10 w-full rounded-full border border-line bg-panel px-4 text-sm text-primary"
             />
@@ -644,7 +668,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
       ) : null}
 
       {serverEmpty ? <EmptyTables filter={filter} searched={false} /> : null}
-      {filteredEmpty ? <EmptyTables filter={filter} searched={Boolean(search.trim() || vs || status !== 'any')} /> : null}
+      {filteredEmpty ? <EmptyTables filter={filter} searched={Boolean(apiVs || status !== 'any')} /> : null}
 
       {visible.length > 0 ? (
         <div className={`${ANALYSIS_PANEL} overflow-hidden`}>

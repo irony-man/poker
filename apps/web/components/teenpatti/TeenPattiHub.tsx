@@ -108,7 +108,7 @@ export function TeenPattiHub() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-8">
+    <div className="flex w-full flex-col gap-6 pb-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-bold text-primary">Teen Patti</h1>

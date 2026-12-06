@@ -45,6 +45,8 @@ export function AnalysisScreen({
   const tableParams = new URLSearchParams();
   if (since) tableParams.set('since', String(since));
   if (vs) tableParams.set('vs', vs);
+  const vsAs = searchParams.get('as')?.trim();
+  if (vs && vsAs) tableParams.set('as', vsAs);
   const tableQs = tableParams.toString();
   const tableHref = tableId
     ? `/analysis/${encodeURIComponent(tableId)}${tableQs ? `?${tableQs}` : ''}`

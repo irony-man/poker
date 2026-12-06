@@ -241,13 +241,15 @@ describe('FileHistoryStore hand counts', () => {
     const firstPage = await service.listAnalysisTables('alice', { limit: 1 });
     expect(firstPage.tables.map((t) => t.tableId)).toEqual(['bots']);
     // The summary covers every table, not just the page that came back.
-    expect(firstPage.summary.tables).toBe(2);
-    expect(firstPage.summary.hands).toBe(263);
+    expect(firstPage.summary?.tables).toBe(2);
+    expect(firstPage.summary?.hands).toBe(263);
     const secondPage = await service.listAnalysisTables('alice', {
       limit: 1,
       before: firstPage.nextBefore!,
     });
     expect(secondPage.tables.map((t) => [t.tableId, t.hands])).toEqual([['people', 3]]);
+    // Pagination skips the full summary scan; clients keep the first-page totals.
+    expect(secondPage.summary).toBeUndefined();
 
     const vsBob = await service.listAnalysisTables('alice', { vs: 'bob' });
     expect(vsBob.tables.map((t) => t.tableId)).toEqual(['people']);
@@ -259,6 +261,9 @@ describe('FileHistoryStore hand counts', () => {
     });
     const vsName = await service.listAnalysisTables('alice', { vs: 'Bob' });
     expect(vsName.tables.map((t) => t.tableId)).toEqual(['people']);
+    const vsPartial = await service.listAnalysisTables('alice', { vs: 'bo' });
+    expect(vsPartial.tables.map((t) => t.tableId)).toEqual(['people']);
+    expect(vsPartial.summary).toMatchObject({ tables: 1, hands: 3 });
   });
 
   it('counts hands the viewer won per table', async () => {

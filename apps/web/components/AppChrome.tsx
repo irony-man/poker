@@ -2,8 +2,8 @@
 
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { LobbySidebar } from '@/components/LobbySidebar';
-import { LobbyBottomNav } from '@/components/LobbyBottomNav';
+import { LobbySidebar, LobbySidebarSkeleton } from '@/components/LobbySidebar';
+import { LobbyBottomNav, LobbyBottomNavSkeleton } from '@/components/LobbyBottomNav';
 import { MobileAppBar } from '@/components/MobileShell';
 import { OnlineFriendsProvider } from '@/components/OnlineFriends';
 import {
@@ -239,7 +239,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
       <OnlineFriendsProvider signedIn={signedIn}>
         <div className="lobby-shell">
           <SkipLink />
-          <Suspense fallback={null}>
+          <Suspense fallback={<LobbySidebarSkeleton />}>
             <LobbySidebar
               signedIn={signedIn}
               displayName={displayName}
@@ -267,10 +267,13 @@ export function AppChrome({ children }: { children: ReactNode }) {
               }
             >
               {!isBotChat ? <SiteAnnouncementBanner /> : null}
-              {children}
+              {/* Same max width as Home for every lobby page. */}
+              <div className={isBotChat ? 'flex min-h-0 flex-1 flex-col' : 'lobby-content flex-1'}>
+                {children}
+              </div>
             </main>
 
-            <Suspense fallback={null}>
+            <Suspense fallback={<LobbyBottomNavSkeleton />}>
               <LobbyBottomNav />
             </Suspense>
           </div>

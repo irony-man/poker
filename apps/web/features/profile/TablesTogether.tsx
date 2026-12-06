@@ -8,6 +8,7 @@ import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { AnalyseButton, analyseOpenerHref } from '@/features/analysis/AnalyseButton';
+import { analysisVsHref } from '@/features/analysis/analysisHand';
 import {
   fetchMyTables,
   fetchTablesTogether,
@@ -269,11 +270,7 @@ export function TablesTogether({
           {mode === 'own' ? 'Your recent tables' : 'Tables together'}
         </h3>
         <Link
-          href={
-            mode === 'own'
-              ? '/analysis'
-              : `/analysis?vs=${encodeURIComponent(userId || username || '')}`
-          }
+          href={mode === 'own' ? '/analysis' : analysisVsHref({ userId, username })}
           className="inline-flex items-center gap-1.5 text-sm font-bold text-primary"
         >
           <ShellIcon name="analysis" size={14} />

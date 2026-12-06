@@ -256,7 +256,7 @@ export function ContestHub({
         )
       ) : null}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17.5rem]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,18rem)]">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist" aria-label="Contest lists">
             {tabs.map((item) => (
@@ -322,7 +322,7 @@ export function ContestHub({
           {error ? <StatusChip tone="danger">{error}</StatusChip> : null}
 
           {loading ? (
-            <div className="grid gap-3 sm:grid-cols-2" aria-hidden>
+            <div className="grid gap-3 lg:grid-cols-2" aria-hidden>
               {[0, 1].map((key) => <div key={key} className="h-44 animate-pulse rounded-[24px] bg-raised" />)}
             </div>
           ) : unsupported ? (
@@ -377,7 +377,7 @@ export function ContestHub({
                 {yours.length === 0 ? (
                   <p className="text-sm text-muted">Contests you host or join will sit here.</p>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 lg:grid-cols-2">
                     {yours.map((contest) => (
                       <ContestCard key={contest.id} contest={contest} userId={userId} host={hostName(contest, userId, friends)} />
                     ))}
@@ -386,7 +386,7 @@ export function ContestHub({
               </Section>
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 lg:grid-cols-2">
               {visible.map((contest) => (
                 <ContestCard key={contest.id} contest={contest} userId={userId} host={hostName(contest, userId, friends)} />
               ))}
@@ -394,7 +394,7 @@ export function ContestHub({
           )}
 
           <form
-            className="surface-card flex flex-col items-start gap-3 p-4"
+            className="surface-card flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-end sm:justify-between"
             onSubmit={(event) => {
               event.preventDefault();
               const roomCode = code.trim();
@@ -407,11 +407,13 @@ export function ContestHub({
             }}
           >
             <RoomCodeInput label="Contest code" value={code} onChange={setCode} />
-            <Button type="submit" disabled={!/^\d{4,8}$/.test(code)}>Join with code</Button>
+            <Button type="submit" disabled={!/^\d{4,8}$/.test(code)} className="sm:mb-0.5">
+              Join with code
+            </Button>
           </form>
         </div>
 
-        <aside className="flex flex-col gap-3">
+        <aside className="grid gap-3 sm:grid-cols-2 xl:flex xl:flex-col">
           {signedIn ? (
             <section className="surface-card p-4">
               <h2 className="text-sm font-bold text-primary">Your record</h2>
@@ -534,8 +536,8 @@ function ContestCard({ contest, userId, host }: { contest: ContestView; userId: 
           <ShellIcon name={contest.mode === 'rounds' ? 'cards' : 'trophy'} size={18} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-lg font-bold text-primary">{contest.name}</p>
-          <p className="text-xs text-muted">
+          <p className="break-words font-display text-lg font-bold leading-snug text-primary">{contest.name}</p>
+          <p className="mt-0.5 text-xs leading-5 text-muted">
             {contestModeLabel(contest.mode)} · {contest.smallBlind}/{contest.bigBlind} · host {host}
           </p>
         </div>

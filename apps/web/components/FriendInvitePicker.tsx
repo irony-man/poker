@@ -256,7 +256,7 @@ export function FriendInvitePicker({
           className={
             previewLimit
               ? "mt-2.5 space-y-1 pr-0.5"
-              : "mt-2.5 max-h-44 space-y-1 overflow-y-auto pr-0.5"
+              : "mt-2.5 max-h-44 space-y-1 overflow-y-auto overscroll-contain pr-2"
           }
           aria-label={title ?? "Friends to invite"}
         >

@@ -24,7 +24,7 @@ export function StakeCards({
     : STAKE_PRESETS.map((s) => s.id);
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" role="radiogroup" aria-label="Stakes">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup" aria-label="Stakes">
       {options.map((id) => {
         const on = id === selected;
         const preset = STAKE_PRESETS.find((s) => s.id === id);

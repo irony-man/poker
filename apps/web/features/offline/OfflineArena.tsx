@@ -97,7 +97,7 @@ export function OfflineArena({
         </p>
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">
         <form
           id="offline-arena"
           onSubmit={deal}
@@ -112,7 +112,7 @@ export function OfflineArena({
                   </h2>
                   <p className="text-xs text-muted">Choosing one selects that lineup.</p>
                 </div>
-                <div className="flex gap-3 overflow-x-auto overflow-y-hidden pb-1">
+                <div className="flex gap-3 overflow-x-auto overflow-y-hidden pb-1 lg:overflow-visible">
                   {featured.map((group) => (
                     <FeaturedLineup
                       key={group.id}
@@ -128,7 +128,7 @@ export function OfflineArena({
             </>
           ) : null}
 
-          <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h2 className="font-display text-base font-bold text-primary">
                 {sizeStep > 0 ? `${sizeStep} · Table size` : 'Table size'}
@@ -143,7 +143,7 @@ export function OfflineArena({
               options={SEAT_OPTIONS}
               onSelect={onSeats}
               variant="segmented"
-              trackClassName="w-full sm:w-auto"
+              trackClassName="w-full lg:w-auto"
               optionClassName="min-h-10 min-w-9 px-2 font-display text-base normal-case tracking-normal"
             />
           </section>
@@ -151,7 +151,7 @@ export function OfflineArena({
           <div className="border-t border-line" />
 
           <section className="flex flex-col gap-3">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex min-w-0 flex-col gap-2">
                 <h2 className="font-display text-base font-bold text-primary">
                   {opponentStep > 0 ? `${opponentStep} · Opponents` : 'Opponents'}
@@ -173,7 +173,7 @@ export function OfflineArena({
                 ) : null}
               </div>
               {rows.length > 1 ? (
-                <p className="max-w-sm text-xs text-muted lg:text-right">
+                <p className="max-w-sm text-xs text-muted xl:text-right">
                   Lineups are grouped by type. The table seats the one you pick.
                 </p>
               ) : null}
@@ -185,7 +185,7 @@ export function OfflineArena({
               <div
                 role="radiogroup"
                 aria-label={activeRow.label.name}
-                className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4"
+                className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
               >
                 {activeRow.groups.map((group) => (
                   <LineupCard
@@ -205,7 +205,7 @@ export function OfflineArena({
         </form>
 
         <aside className="flex flex-col gap-4">
-          <section className="surface-card hidden flex-col gap-4 p-5 sm:p-6 lg:flex">
+          <section className="surface-card hidden flex-col gap-4 p-5 sm:p-6 xl:flex">
             <h2 className="font-display text-lg font-bold text-primary">Ready to deal</h2>
             <FeltPreview
               seats={seats}
@@ -235,7 +235,7 @@ export function OfflineArena({
         </aside>
       </div>
 
-      <div className="sticky bottom-[-5rem] z-10 -mx-4 border-t border-line bg-page px-4 py-3 sm:bottom-[-6rem] md:-mx-10 md:px-10 lg:hidden">
+      <div className="sticky bottom-[-5rem] z-10 -mx-4 border-t border-line bg-page px-4 py-3 sm:bottom-[-6rem] md:-mx-10 md:px-10 xl:hidden">
         <div className="mb-2 flex items-baseline justify-between gap-3 text-xs text-muted">
           <span className="min-w-0 truncate">
             {selected ? `${selected.name} · ${sizeLabel}` : sizeLabel}
@@ -417,15 +417,20 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 
 function ResumeCard({ detail, onResume }: { detail: string; onResume: () => void }) {
   return (
-    <section className="surface-card flex flex-col gap-3 p-5 sm:p-6">
-      <div className="flex gap-2.5">
+    <section className="surface-card flex flex-col gap-3 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between xl:flex-col xl:items-stretch">
+      <div className="flex min-w-0 gap-2.5">
         <RefreshIcon />
         <div className="min-w-0">
           <h2 className="text-[15px] font-bold text-primary">Resume last game</h2>
           <p className="mt-0.5 text-sm text-muted">{detail}</p>
         </div>
       </div>
-      <Button type="button" variant="ghost" className="w-full" onClick={onResume}>
+      <Button
+        type="button"
+        variant="ghost"
+        className="w-full shrink-0 lg:w-auto xl:w-full"
+        onClick={onResume}
+      >
         Resume
       </Button>
     </section>

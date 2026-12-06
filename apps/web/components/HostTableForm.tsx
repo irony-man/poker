@@ -184,7 +184,7 @@ export function HostTableForm({
   } · Anyone with the code can join`;
 
   return (
-    <form onSubmit={onCreate} className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <form onSubmit={onCreate} className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">
       <div className="surface-card flex flex-col gap-7 p-5 sm:p-7">
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
@@ -193,7 +193,7 @@ export function HostTableForm({
           </div>
           <StakeCards selected={hostStakeId} onSelect={selectStake} disabled={locked} allowCustom />
           {isCustom ? (
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-3">
               {(
                 [
                   ['smallBlind', 'Small blind'],
@@ -228,7 +228,7 @@ export function HostTableForm({
 
         <div className="border-t border-line" />
 
-        <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="font-display text-base font-bold text-primary">2 · Seats</h2>
             <p className="text-xs text-muted">6-handed is the sweet spot for friends</p>
@@ -240,7 +240,7 @@ export function HostTableForm({
             onSelect={setMaxSeats}
             disabled={locked}
             variant="segmented"
-            trackClassName="w-full sm:w-auto"
+            trackClassName="w-full lg:w-auto"
             optionClassName="min-h-10 min-w-9 px-2 font-display text-base normal-case tracking-normal"
           />
         </section>
@@ -332,7 +332,7 @@ export function HostTableForm({
         </section>
       </div>
 
-      <aside className="surface-card flex flex-col gap-4 p-5 sm:p-6 lg:sticky lg:top-6">
+      <aside className="surface-card flex flex-col gap-4 p-5 sm:p-6 xl:sticky xl:top-6">
         <h2 className="font-display text-lg font-bold text-primary">Your table</h2>
         <div className="flex justify-center py-1">
           <SeatRing

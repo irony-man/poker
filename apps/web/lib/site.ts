@@ -113,7 +113,7 @@ export const HOME_FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: 'Do I need to download an app?',
     answer:
-      'No install is required. Open pokr.site in a modern browser on desktop or mobile. An Android app is also available for lobby and table play.',
+      'No install is required. Open pokr.site in a modern browser on desktop or mobile..',
   },
   {
     question: "How do I play Texas Hold'em with friends?",
@@ -133,7 +133,7 @@ export const HOME_FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: 'Who can use pokr.site?',
     answer:
-      'You must meet the minimum age in our Terms (typically 18+) and follow fair-play rules. See the Terms and Privacy pages for eligibility and data use.',
+      'You must meet the minimum age in our Terms (18+) and follow fair-play rules. See the Terms and Privacy pages for eligibility and data use.',
   },
 ];
 

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -109,6 +110,26 @@ export function SeatFriendMenu({
 
   useModalFocus({ open, containerRef: panelRef, onClose });
 
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    const margin = 8;
+    const clamp = () => {
+      panel.style.transform = 'translateX(-50%)';
+      const rect = panel.getBoundingClientRect();
+      let shift = 0;
+      if (rect.left < margin) shift = margin - rect.left;
+      else if (rect.right > window.innerWidth - margin) shift = window.innerWidth - margin - rect.right;
+      panel.style.transform = shift ? `translateX(calc(-50% + ${shift}px))` : 'translateX(-50%)';
+    };
+    clamp();
+    window.addEventListener('resize', clamp);
+    return () => {
+      window.removeEventListener('resize', clamp);
+      panel.style.transform = '';
+    };
+  }, [open, name, isFriend, incoming, outbound]);
+
   useEffect(() => {
     if (!open) {
       setError(null);
@@ -178,7 +199,8 @@ export function SeatFriendMenu({
       aria-label={`Friend actions for ${name}`}
       tabIndex={-1}
       onClick={(e) => e.stopPropagation()}
-      className="absolute left-1/2 top-full z-50 mt-1 w-[8.25rem] -translate-x-1/2 rounded-lg border border-white/15 bg-sidebar/95 p-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.55)] backdrop-blur-sm"
+      style={{ transform: 'translateX(-50%)' }}
+      className="absolute left-1/2 top-full z-50 mt-1 w-[8.25rem] rounded-lg border border-white/15 bg-sidebar/95 p-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.55)] backdrop-blur-sm"
     >
       <p className="truncate px-1 pb-1 text-[11px] font-bold text-on-chrome">{name}</p>
 

@@ -586,6 +586,22 @@
   backdrop-filter: blur(18px);
 }
 
+/* Glass: gold/teal chips keep their tint fill — lift the dark ink to the bright tint. */
+:global(html[data-ui-theme='v3']) .teamGold,
+:global(html[data-ui-theme='v3']) .vsGold {
+  color: #f3d98f;
+}
+:global(html[data-ui-theme='v3']) .teamTeal,
+:global(html[data-ui-theme='v3']) .vsTeal,
+:global(html[data-ui-theme='v3']) .openSeatsPill,
+:global(html[data-ui-theme='v3']) .pillBtn[aria-pressed='true'],
+:global(html[data-ui-theme='v3']) .rpBoxTeal {
+  color: var(--cp-teal-300);
+}
+:global(html[data-ui-theme='v3']) .badgeGold {
+  color: rgb(var(--accent-ink));
+}
+
 /* ---------- table ---------- */
 .table {
   position: relative;
@@ -1973,7 +1989,7 @@
 
 /* ---------- hub v2 (frames 20 / 20M / 20bM / 28a) ---------- */
 .gameSwitch { flex-shrink: 0; background: rgb(var(--brand-soft)); }
-.gameSwitch .segItem { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: rgb(var(--accent-ink)); }
+.gameSwitch .segItem { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: rgb(var(--text-primary)); }
 .gameSwitch .segItem[aria-current='page'] { background: rgb(var(--bar)); color: rgb(var(--accent-ink)); font-weight: 700; box-shadow: var(--shadow-soft); }
 .segSm .segItem { height: 30px; font-size: 12px; padding: 0 12px; }
 .segScroll { overflow-x: auto; scrollbar-width: none; }

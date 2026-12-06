@@ -5,6 +5,7 @@ export type LobbyNavId =
   | 'public'
   | 'contests'
   | 'friends'
+  | 'messages'
   | 'chat'
   | 'solo'
   | 'games'
@@ -24,6 +25,7 @@ export const LOBBY_NAV_IDS: readonly LobbyNavId[] = [
   'public',
   'contests',
   'friends',
+  'messages',
   'chat',
   'solo',
   'games',
@@ -37,6 +39,7 @@ export const DEFAULT_LOBBY_NAV: LobbyNavConfig = [
   { id: 'public', visible: true },
   { id: 'contests', visible: true },
   { id: 'friends', visible: true },
+  { id: 'messages', visible: true },
   { id: 'chat', visible: false },
   { id: 'solo', visible: true },
   { id: 'games', visible: true },
@@ -86,6 +89,7 @@ export type MobileTabId =
   | 'public'
   | 'contests'
   | 'friends'
+  | 'messages'
   | 'chat'
   | 'offline'
   | 'games'
@@ -97,6 +101,7 @@ export const MOBILE_TAB_IDS: readonly MobileTabId[] = [
   'public',
   'contests',
   'friends',
+  'messages',
   'chat',
   'offline',
   'games',
@@ -158,6 +163,7 @@ export function lobbyNavIdForPath(pathname: string, search = ''): LobbyNavId | n
   if (underPath(path, '/public')) return 'public';
   if (underPath(path, '/contests')) return 'contests';
   if (underPath(path, '/friends')) return 'friends';
+  if (underPath(path, '/messages')) return 'messages';
   if (underPath(path, '/chat')) return 'chat';
   if (underPath(path, '/solo') || underPath(path, '/offline')) return 'solo';
   if (underPath(path, '/games')) return 'games';

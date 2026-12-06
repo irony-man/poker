@@ -1,16 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { STAKE_PRESETS, type StakePreset } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
 import { FindSeatBar, useQuickMatch } from '@/components/QuickMatchPanel';
+import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
 import { buttonClass } from '@/components/ui/Button';
 import { SeatRing, type SeatMark } from '@/features/play/SeatRing';
-import type { PublicTableSummary } from '@/lib/api';
+import type { ContestView, PublicTableSummary } from '@/lib/api';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
+import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
 import { plural } from '@/lib/homeData';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
@@ -28,6 +30,18 @@ function blindsOf(table: PublicTableSummary): { sb: number; bb: number } | null 
   const bb = table.config?.bigBlind ?? preset?.bigBlind;
   if (sb == null || bb == null) return null;
   return { sb, bb };
+}
+
+/** Contests carry blinds + buy-in, not a stakeId; map back to a preset so the stake filter applies. */
+function contestStakeId(contest: ContestView): string | null {
+  return (
+    STAKE_PRESETS.find(
+      (s) =>
+        s.buyIn === contest.entryFee &&
+        s.smallBlind === contest.smallBlind &&
+        s.bigBlind === contest.bigBlind,
+    )?.id ?? null
+  );
 }
 
 function stakeLabel(table: PublicTableSummary): string {
@@ -137,8 +151,92 @@ function TableCard({
   );
 }
 
+function ContestCard({
+  contest,
+  signedIn,
+  userId,
+}: {
+  contest: ContestView;
+  signedIn: boolean;
+  userId: string | null;
+}) {
+  const registered = Boolean(userId && contest.entrants.some((e) => e.userId === userId));
+  const full = contest.entrants.length >= contest.fieldSize;
+  const filled = Math.min(
+    100,
+    Math.round((contest.entrants.length / Math.max(1, contest.fieldSize)) * 100),
+  );
+  const host =
+    contest.entrants.find((e) => e.userId === contest.hostUserId)?.name ??
+    (userId && contest.hostUserId === userId ? 'you' : 'the host');
+  const href = `/contest/${contest.id}`;
+
+  return (
+    <article className="surface-card flex flex-col gap-3 p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-chrome text-on-chrome [--on-chrome:255_255_255]">
+          <ShellIcon name={contest.mode === 'rounds' ? 'cards' : 'trophy'} size={18} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-lg font-bold text-primary">{contest.name}</p>
+          <p className="text-xs text-muted">
+            {contestModeLabel(contest.mode)} · {contest.smallBlind}/{contest.bigBlind} · host {host}
+          </p>
+        </div>
+        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-xs font-semibold text-muted">
+          Public contest
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-5 text-sm">
+        <div>
+          <p className="text-xs text-muted">Buy-in</p>
+          <p className="font-semibold tabular-nums text-primary">
+            {contest.entryFee > 0 ? formatMoneyLabel(contest.entryFee) : 'Free'}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-muted">Prize pool</p>
+          <p className="font-semibold tabular-nums text-primary">{formatMoneyLabel(contest.prizePool)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted">Players</p>
+          <p className="font-semibold tabular-nums text-primary">
+            {contest.entrants.length} / {contest.fieldSize}
+          </p>
+        </div>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-raised">
+        <div className="h-full rounded-full bg-sidebar" style={{ width: `${filled}%` }} />
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted">
+          {full ? 'Full — waiting for the host to start' : 'Starts when the host starts it'}
+        </p>
+        {registered ? (
+          <Link href={href} className={buttonClass('primary', 'md', 'min-h-11 sm:min-w-[140px]')}>
+            Registered · View
+          </Link>
+        ) : signedIn ? (
+          <Link href={href} className={buttonClass('primary', 'md', 'min-h-11 sm:min-w-[140px]')}>
+            {full ? 'View' : 'Register'}
+          </Link>
+        ) : (
+          <Link
+            href={authHref('sign-in', href)}
+            className={buttonClass('primary', 'md', 'min-h-11 sm:min-w-[140px]')}
+          >
+            Sign in to register
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}
+
 export function PublicTablesView({
   tables,
+  contests,
+  userId,
   loaded,
   error,
   signedIn,
@@ -148,6 +246,9 @@ export function PublicTablesView({
   onFound,
 }: {
   tables: PublicTableSummary[] | null;
+  /** Public contests open for registration; null while not yet loaded. */
+  contests?: ContestView[] | null;
+  userId?: string | null;
   loaded: boolean;
   error: string | null;
   signedIn: boolean;
@@ -167,6 +268,7 @@ export function PublicTablesView({
   const [openOnly, setOpenOnly] = useState(true);
   const [sort, setSort] = useState<SortId>('players');
   const [sortOpen, setSortOpen] = useState(false);
+  const sortTriggerRef = useRef<HTMLButtonElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const match = useQuickMatch(onFound);
 
@@ -190,6 +292,13 @@ export function PublicTablesView({
     );
     return rows;
   }, [list, stake, openOnly, sort]);
+
+  const visibleContests = useMemo(() => {
+    let rows = (contests ?? []).filter((c) => !c.isPrivate && c.status === 'registering');
+    if (stake !== 'all') rows = rows.filter((c) => contestStakeId(c) === stake);
+    if (openOnly) rows = rows.filter((c) => c.entrants.length < c.fieldSize);
+    return [...rows].sort((a, b) => b.entrants.length - a.entrants.length);
+  }, [contests, stake, openOnly]);
 
   function selectStake(next: string) {
     setStake(next);
@@ -244,7 +353,7 @@ export function PublicTablesView({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex max-w-full gap-2 overflow-x-auto" role="group" aria-label="Stake">
+        <div className="flex max-w-full gap-2 overflow-x-auto overflow-y-hidden" role="group" aria-label="Stake">
           <FilterChip on={stake === 'all'} onClick={() => selectStake('all')}>
             All stakes
           </FilterChip>
@@ -282,6 +391,7 @@ export function PublicTablesView({
           </button>
           <div className="relative">
             <button
+              ref={sortTriggerRef}
               type="button"
               className={buttonClass('ghost', 'sm', 'min-h-10')}
               aria-expanded={sortOpen}
@@ -291,31 +401,35 @@ export function PublicTablesView({
               {sort === 'players' ? 'Most players' : 'Blinds'}
               <ShellIcon name="chevron-down" size={14} />
             </button>
-            {sortOpen ? (
-              <div className="absolute right-0 z-10 mt-1 min-w-[160px] rounded-xl border border-line bg-panel p-1 shadow-elev-md">
-                {(
-                  [
-                    ['players', 'Most players'],
-                    ['blinds', 'Blinds'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={cn(
-                      'block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold',
-                      sort === id ? 'bg-sidebar text-on-chrome' : 'text-primary hover:bg-brand-soft',
-                    )}
-                    onClick={() => {
-                      setSort(id);
-                      setSortOpen(false);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            <AnchoredMenu
+              open={sortOpen}
+              onClose={() => setSortOpen(false)}
+              anchorRef={sortTriggerRef}
+              align="end"
+              className="min-w-[160px] rounded-xl border border-line bg-panel p-1 shadow-elev-md"
+            >
+              {(
+                [
+                  ['players', 'Most players'],
+                  ['blinds', 'Blinds'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={cn(
+                    'block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold',
+                    sort === id ? 'bg-sidebar text-on-chrome' : 'text-primary hover:bg-brand-soft',
+                  )}
+                  onClick={() => {
+                    setSort(id);
+                    setSortOpen(false);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </AnchoredMenu>
           </div>
         </div>
       </div>
@@ -340,11 +454,43 @@ export function PublicTablesView({
         onSit={(stakeId) => void match.sitDown(stakeId, onStartMatch)}
       />
 
+      {visibleContests.length > 0 ? (
+        <section aria-label="Public contests" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className="font-display text-xl font-bold text-primary">Public contests</h2>
+              <p className="mt-1 text-sm text-muted">
+                Not instant seats — register now, the host starts it, winner takes the pot.
+              </p>
+            </div>
+            <Link href="/contests" className="link-sidebar text-sm font-semibold">
+              All contests
+            </Link>
+          </div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            {visibleContests.map((contest) => (
+              <ContestCard
+                key={contest.id}
+                contest={contest}
+                signedIn={signedIn}
+                userId={userId ?? null}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {!loaded && !error ? (
         <p className="text-sm text-muted">Loading public tables…</p>
       ) : visible.length === 0 ? (
         <div className="surface-empty-lg text-sm text-muted">
-          {list.length === 0 ? 'No public tables are open right now.' : 'No tables match these filters.'}
+          {visibleContests.length > 0
+            ? list.length === 0
+              ? 'No public cash tables are open right now — the contests above are open for registration.'
+              : 'No cash tables match these filters.'
+            : list.length === 0
+              ? 'No public tables are open right now.'
+              : 'No tables match these filters.'}
         </div>
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">

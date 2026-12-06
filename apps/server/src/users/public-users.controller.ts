@@ -8,7 +8,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { UsernameSchema } from '@poker/protocol';
+import { UsernameSchema, parseRecapYear } from '@poker/protocol';
 import type { Request } from 'express';
 import { AuthService } from '../auth/auth.service.js';
 import type { User } from '../auth/auth.types.js';
@@ -172,5 +172,43 @@ export class PublicUsersController {
       query: parseTogetherQuery(query),
       headsUpTableIds: (ids, metas) => this.friends.headsUpTableIds(ids, metas),
     });
+  }
+
+  @Get('users/:username/recap/:year')
+  async publicRecap(
+    @Param('username') rawUsername: string,
+    @Param('year') rawYear: string,
+  ) {
+    const parsed = UsernameSchema.safeParse(rawUsername);
+    if (!parsed.success) throw new NotFoundException({ error: 'User not found' });
+    const year = parseRecapYear(rawYear);
+    if (year == null) throw new BadRequestException({ error: 'Invalid year' });
+    const user = this.auth.getUserByUsername(parsed.data);
+    if (!user) throw new NotFoundException({ error: 'User not found' });
+    const saved = await this.history.loadPublicRecapYear(user.id, year, {
+      username: user.username,
+      name: user.name,
+      avatarId: user.avatarId,
+      avatarUrl: user.avatarUrl,
+    });
+    if (!saved) throw new NotFoundException({ error: 'Recap not found' });
+    return saved;
+  }
+
+  /** Saved roast only — never triggers an LLM call or hand scan. */
+  @Get('users/:username/recap/:year/banter')
+  async publicRecapBanter(
+    @Param('username') rawUsername: string,
+    @Param('year') rawYear: string,
+  ) {
+    const parsed = UsernameSchema.safeParse(rawUsername);
+    if (!parsed.success) throw new NotFoundException({ error: 'User not found' });
+    const year = parseRecapYear(rawYear);
+    if (year == null) throw new BadRequestException({ error: 'Invalid year' });
+    const user = this.auth.getUserByUsername(parsed.data);
+    if (!user) throw new NotFoundException({ error: 'User not found' });
+    const cached = await this.history.getCachedRecapBanter(user.id, year);
+    if (!cached) return { text: null as string | null, source: null, cached: false };
+    return cached;
   }
 }

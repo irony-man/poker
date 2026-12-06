@@ -1,12 +1,24 @@
 import type { Metadata } from 'next';
 import { HomeDashboard } from '@/components/HomeDashboard';
+import { resolveHomeFeaturesForSeo } from '@/lib/homeFeatures';
+import { fetchLobbyNav } from '@/lib/lobbyNavServer';
+import { fetchPublicSiteServer, SITE_REVALIDATE_SECONDS } from '@/lib/siteServer';
 import { homeFaqJsonLd, homeJsonLd } from '@/lib/site';
+
+/** Next requires a literal here; keep in sync with `SITE_REVALIDATE_SECONDS`. */
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   alternates: { canonical: '/' },
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [site, lobbyNav] = await Promise.all([
+    fetchPublicSiteServer(SITE_REVALIDATE_SECONDS),
+    fetchLobbyNav(SITE_REVALIDATE_SECONDS),
+  ]);
+  const initialFeatures = resolveHomeFeaturesForSeo(site, lobbyNav, 'v1');
+
   return (
     <>
       <script
@@ -17,7 +29,11 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(homeFaqJsonLd()) }}
       />
-      <HomeDashboard />
+      <HomeDashboard
+        initialFeatures={initialFeatures}
+        initialHomeFeatures={site.homeFeatures}
+        initialHomeFeaturesByTheme={site.homeFeaturesByTheme}
+      />
     </>
   );
 }

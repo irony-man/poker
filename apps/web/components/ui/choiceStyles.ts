@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn';
 
-export type ChoiceStyle = 'chip' | 'segmented' | 'pill' | 'underline';
+export type ChoiceStyle = 'chip' | 'segmented' | 'pill' | 'underline' | 'underlineChrome';
 
 const option = {
   chip: {
@@ -22,13 +22,21 @@ const option = {
     selected:
       'relative inline-flex items-center gap-2 py-3.5 text-sm font-display font-bold tracking-wide transition text-sidebar disabled:opacity-50',
   },
+  /** Underline tabs on `bg-chrome` surfaces (profile header). */
+  underlineChrome: {
+    idle: 'relative inline-flex items-center gap-2 py-3.5 text-sm font-display font-bold tracking-wide transition text-on-chrome/55 hover:text-on-chrome disabled:opacity-50',
+    selected:
+      'relative inline-flex items-center gap-2 py-3.5 text-sm font-display font-bold tracking-wide transition text-on-chrome disabled:opacity-50',
+  },
 } as const;
 
 const track = {
   chip: 'flex flex-wrap gap-2',
   segmented: 'flex rounded-xl border border-sidebar/20 bg-raised/80 p-1',
   pill: 'flex flex-nowrap items-center gap-1.5',
-  underline: 'flex flex-nowrap gap-6 overflow-x-auto border-t border-sidebar/10',
+  underline: 'flex flex-nowrap gap-6 overflow-x-auto overflow-y-hidden border-t border-sidebar/10',
+  underlineChrome:
+    'flex flex-nowrap gap-6 overflow-x-auto overflow-y-hidden border-t border-on-chrome/15',
 } as const;
 
 export function choiceTrackClass(style: ChoiceStyle, className = ''): string {
@@ -52,4 +60,17 @@ const card = {
 
 export function choiceCardClass(selected: boolean, className = ''): string {
   return cn(selected ? card.selected : card.idle, className);
+}
+
+/**
+ * Lobby setup select cards (Host stakes, Offline lineups): soft brand fill +
+ * border, no text invert. Pair with a check mark when selected.
+ */
+const softCard = {
+  idle: 'border-line bg-panel hover:border-line-strong',
+  selected: 'border-sidebar bg-brand-soft shadow-elev-sm',
+} as const;
+
+export function choiceSoftCardClass(selected: boolean, className = ''): string {
+  return cn(selected ? softCard.selected : softCard.idle, className);
 }

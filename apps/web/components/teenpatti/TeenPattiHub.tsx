@@ -108,7 +108,7 @@ export function TeenPattiHub() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-8">
+    <div className="flex w-full flex-col gap-6 pb-8">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-bold text-primary">Teen Patti</h1>
@@ -261,7 +261,7 @@ export function TeenPattiHub() {
         <ol className="mt-4 grid gap-3 sm:grid-cols-2">
           {RANKS.map((rank, index) => (
             <li key={rank.name} className="flex items-center gap-3 rounded-2xl border border-line bg-page p-3">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sidebar text-xs font-bold text-on-chrome [--on-chrome:255_255_255]">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-sidebar text-xs font-bold text-on-chrome">
                 {index + 1}
               </span>
               <span className="flex gap-1" aria-hidden>

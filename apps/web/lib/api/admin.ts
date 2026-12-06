@@ -67,8 +67,12 @@ export interface AdminRoomSettings {
   inactivityMinutes: number;
   /** Tables one player may analyse per day. */
   analysisDailyLimit: number;
+  /** System prompt for the analysis coach LLM. */
+  analysisCoachPrompt: string;
   publicTable: AdminPublicTableTimings;
 }
+
+export const MAX_ANALYSIS_COACH_PROMPT_CHARS = 8_000;
 
 export type BotPersonalityId =
   | 'balanced'

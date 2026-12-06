@@ -2,8 +2,8 @@
 
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { LobbySidebar } from '@/components/LobbySidebar';
-import { LobbyBottomNav } from '@/components/LobbyBottomNav';
+import { LobbySidebar, LobbySidebarSkeleton } from '@/components/LobbySidebar';
+import { LobbyBottomNav, LobbyBottomNavSkeleton } from '@/components/LobbyBottomNav';
 import { MobileAppBar } from '@/components/MobileShell';
 import { OnlineFriendsProvider } from '@/components/OnlineFriends';
 import {
@@ -18,7 +18,7 @@ import { setSfxMuted } from '@/lib/audio';
 import { saveKeyboardShortcuts } from '@/lib/keyboardShortcuts';
 import { loadSavedTableLayout, saveTableLayout } from '@/lib/tableLayoutPref';
 import { applyUiTheme, configureUiLooks, loadSavedUiTheme, saveUiTheme } from '@/lib/uiTheme';
-import { attachPlayFullscreen } from '@/lib/mobileFullscreen';
+import { attachPlayFullscreen, attachRecapFullscreen } from '@/lib/mobileFullscreen';
 import { ConfirmProvider } from '@/components/ConfirmPopover';
 import { AvatarPresetsLoader } from '@/components/AvatarPresetsLoader';
 import { CardThemesLoader } from '@/components/CardThemesLoader';
@@ -26,11 +26,11 @@ import { saveCardThemeId } from '@/lib/cardThemePref';
 import { SiteAnnouncementBanner } from '@/components/SiteAnnouncement';
 import { SkipLink } from '@/components/SkipLink';
 import { BotChatFab } from '@/components/BotChatFab';
-import { ApiLoadingOverlay } from '@/components/ApiLoadingOverlay';
 import { ToastViewport } from '@/components/ToastViewport';
 import { useSessionSocket } from '@/lib/ws';
 import { useNotifications } from '@/lib/notifications';
-import { getPushState, registerServiceWorker } from '@/lib/push';
+import { useDms } from '@/lib/dmsStore';
+import { getPushState, registerServiceWorker, requestNotificationPermissionOnLoad } from '@/lib/push';
 
 /** App shell: lobby sidebar + main, or immersive play with no chrome. */
 export function AppChrome({ children }: { children: ReactNode }) {
@@ -47,8 +47,12 @@ export function AppChrome({ children }: { children: ReactNode }) {
     (pathname.startsWith('/court-piece/') && pathname !== '/court-piece') ||
     (pathname.startsWith('/gadha-ladan/') && pathname !== '/gadha-ladan') ||
     pathname.startsWith('/teen-patti/play');
-  /** Full-bleed play only — contest lobby uses sidebar + scrollable main like other tools. */
-  const immersive = tablePlay;
+  const isRecap =
+    pathname === '/recap' ||
+    pathname.startsWith('/recap/') ||
+    /\/u\/[^/]+\/recap(\/|$)/.test(pathname);
+  /** Full-bleed play / story — contest lobby uses sidebar + scrollable main like other tools. */
+  const immersive = tablePlay || isRecap;
   // On the admin subdomain the URL is `/` (rewritten to /admin), so check the rendered segment too.
   const isAdminRoute =
     layoutSegment === 'admin' || pathname === '/admin' || pathname.startsWith('/admin/');
@@ -59,6 +63,11 @@ export function AppChrome({ children }: { children: ReactNode }) {
     if (!tablePlay) return;
     return attachPlayFullscreen();
   }, [tablePlay]);
+
+  useEffect(() => {
+    if (!isRecap) return;
+    return attachRecapFullscreen();
+  }, [isRecap]);
 
   const setSession = useSession((s) => s.setSession);
   const clearSession = useSession((s) => s.clearSession);
@@ -85,6 +94,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!sessionToken) {
       useNotifications.getState().reset();
+      useDms.getState().reset();
       return;
     }
     void registerServiceWorker();
@@ -92,6 +102,11 @@ export function AppChrome({ children }: { children: ReactNode }) {
     void useNotifications.getState().loadPreferences(sessionToken);
     void getPushState().then((s) => useNotifications.getState().setPushState(s));
   }, [sessionToken]);
+
+  // Ask notification access on first site open in this tab session.
+  useEffect(() => {
+    void requestNotificationPermissionOnLoad();
+  }, []);
 
   useEffect(() => {
     const stored = readStoredSession();
@@ -210,7 +225,6 @@ export function AppChrome({ children }: { children: ReactNode }) {
           <div className="lobby-shell">
             {children}
             <BotChatFab />
-            <ApiLoadingOverlay />
             <ToastViewport />
           </div>
         </OnlineFriendsProvider>
@@ -225,7 +239,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
       <OnlineFriendsProvider signedIn={signedIn}>
         <div className="lobby-shell">
           <SkipLink />
-          <Suspense fallback={null}>
+          <Suspense fallback={<LobbySidebarSkeleton />}>
             <LobbySidebar
               signedIn={signedIn}
               displayName={displayName}
@@ -247,21 +261,23 @@ export function AppChrome({ children }: { children: ReactNode }) {
                 isBotChat
                   ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-0'
                   : // Redesign main gutter: 16px on phones, 32px × 40px from tablet up.
-                    `flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-20 pt-4 sm:pb-24 md:px-10 md:pt-8 ${
+                    `flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-20 pt-4 sm:pb-24 md:px-10 md:pt-8 ${
                       isHome ? 'xl:px-12' : ''
                     }`
               }
             >
               {!isBotChat ? <SiteAnnouncementBanner /> : null}
-              {children}
+              {/* Same max width as Home for every lobby page. */}
+              <div className={isBotChat ? 'flex min-h-0 flex-1 flex-col' : 'lobby-content flex-1'}>
+                {children}
+              </div>
             </main>
 
-            <Suspense fallback={null}>
+            <Suspense fallback={<LobbyBottomNavSkeleton />}>
               <LobbyBottomNav />
             </Suspense>
           </div>
           <BotChatFab />
-          <ApiLoadingOverlay />
           <ToastViewport />
         </div>
       </OnlineFriendsProvider>

@@ -128,7 +128,7 @@ export function HowToPlay() {
         <ol className="mt-3 flex flex-col gap-3">
           {RANKS.map((rank, index) => (
             <li key={rank.name} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-page p-3">
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-sidebar text-xs font-bold text-on-chrome [--on-chrome:255_255_255]">
+              <span className="grid h-7 w-7 place-items-center rounded-full bg-sidebar text-xs font-bold text-on-chrome">
                 {index + 1}
               </span>
               <span className="flex gap-1" aria-hidden>

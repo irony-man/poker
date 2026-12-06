@@ -20,12 +20,15 @@ function AnalysisHome() {
     if (hand) params.set('hand', hand);
     const vs = searchParams.get('vs');
     if (vs) params.set('vs', vs);
+    const vsAs = searchParams.get('as');
+    if (vs && vsAs) params.set('as', vsAs);
     const qs = params.toString();
     router.replace(`/analysis/${encodeURIComponent(tableId)}${qs ? `?${qs}` : ''}`);
   }, [router, searchParams, tableId]);
 
   if (tableId) return <LoadingScreen label="Loading…" />;
-  return <AnalysisScreen />;
+  const vs = searchParams.get('vs')?.trim() || undefined;
+  return <AnalysisScreen vs={vs} />;
 }
 
 export default function AnalysisPage() {

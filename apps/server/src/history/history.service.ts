@@ -12,8 +12,12 @@ import {
 } from '@poker/engine';
 import { AuthService } from '../auth/auth.service.js';
 import { BotChatService } from '../bot/bot-chat.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { SiteConfigService } from '../site-config/site-config.service.js';
-import { clampAnalysisDailyLimit } from '../site-config/site-config.types.js';
+import {
+  clampAnalysisDailyLimit,
+  DEFAULT_ANALYSIS_COACH_PROMPT,
+} from '../site-config/site-config.types.js';
 import { isBotUserId } from '../bot.js';
 import { dataSourceAsQueryable } from '../database/queryable.js';
 import type { TableMeta } from '../rooms/room.js';
@@ -26,6 +30,22 @@ import {
   type TogetherQuery,
   type TogetherTableMeta,
 } from './tables-together.js';
+import {
+  buildRecapYear,
+  parseStoredRecapPayload,
+  togetherHandsFromRows,
+  withRecapIdentity,
+  type RecapIdentity,
+} from './recap.js';
+import {
+  RECAP_BANTER_MAX_TOKENS,
+  RECAP_BANTER_TIMEOUT_MS,
+  buildRecapBanterPrompt,
+  clipRecapBanter,
+  fallbackRecapBanter,
+} from './recap-banter.js';
+import type { RecapBanterResponse, RecapYearPayload } from '@poker/protocol';
+import { RECAP_MIN_HANDS, recapYearBounds } from '@poker/protocol';
 import {
   FileHistoryStore,
   PostgresHistoryStore,
@@ -41,7 +61,19 @@ import {
   writeSchemaDoc,
 } from './history.store.js';
 import {
+  COACH_CHUNK_HANDS,
+  COACH_LLM_TIMEOUT_MS,
+  buildCoachPrompt,
+  buildTableSummaryPrompt,
+  coachPromptHandIds,
+  coachPromptKey,
+  decideCoach,
+  coachMaxTokens,
+  mergeCoachReviews,
+  parseHandReviews,
   runTableCoach,
+  splitCoachHands,
+  summaryFromRaw,
   utcCoachDay,
   type CoachOutcome,
   type CoachQuota,
@@ -56,6 +88,34 @@ class CoachSlotDenied extends Error {
     super('coach-limit');
   }
 }
+
+export type CoachQueueOutcome =
+  | {
+      ok: true;
+      queued: true;
+      cached: false;
+      limit: number;
+      used: number;
+      remaining: number;
+    }
+  | {
+      ok: true;
+      queued: false;
+      cached: true;
+      limit: number;
+      used: number;
+      remaining: number;
+      reviews: Record<string, string>;
+      summary: string;
+    }
+  | {
+      ok: false;
+      code: 'limit' | 'empty' | 'llm' | 'unconfigured';
+      message: string;
+      limit: number;
+      used: number;
+      remaining: number;
+    };
 
 export interface HandHistorySummary {
   id: string;
@@ -96,7 +156,26 @@ export function redactUnrevealedHoleCards(resultJson: string, viewerUserId?: str
   return JSON.stringify({ ...result, players });
 }
 
-export type AnalysisQuery = Omit<ListUserHandsQuery, 'userId'> & { opponents?: HandOpponents };
+export type AnalysisQuery = Omit<ListUserHandsQuery, 'userId'> & {
+  opponents?: HandOpponents;
+  /** Only hands/tables that include this opponent (user id or display-name match). */
+  vs?: string;
+};
+
+function analysisOpponentMatches(
+  result: HandResultPayload,
+  viewerUserId: string,
+  vs: string,
+): boolean {
+  const q = vs.trim().toLowerCase();
+  if (!q) return true;
+  return (result.players ?? []).some((p) => {
+    if (!p?.userId || p.userId === viewerUserId) return false;
+    const id = p.userId.toLowerCase();
+    const name = typeof p.name === 'string' ? p.name.trim().toLowerCase() : '';
+    return id === q || name === q || (q.length >= 2 && name.includes(q));
+  });
+}
 
 export interface AnalysisTableSummary {
   tableId: string;
@@ -230,6 +309,8 @@ export function summarizeHand(row: HandHistoryRow): HandHistorySummary {
 @Injectable()
 export class HistoryService implements HandHistoryStore, OnModuleInit {
   private store!: HandHistoryStore;
+  private readonly coachJobs = new Set<string>();
+  private readonly recapBanterInflight = new Map<string, Promise<RecapBanterResponse>>();
 
   constructor(
     private readonly config: ConfigService,
@@ -237,6 +318,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     @InjectDataSource() private readonly dataSource: DataSource,
     @Optional() private readonly chat?: BotChatService,
     @Optional() private readonly siteConfig?: SiteConfigService,
+    @Optional() private readonly notifications?: NotificationsService,
   ) {
     this.store = new PostgresHistoryStore(dataSourceAsQueryable(this.dataSource));
   }
@@ -295,7 +377,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
 
   /**
    * Analysable hands for the viewer, redacted for analysis. Filtering happens after
-   * the query (showdown rule, opponent kind), so it scans batches until the page is
+   * the query (dealt-in + opponent kind), so it scans batches until the page is
    * full, history runs out, or the scan budget is spent.
    */
   async listAnalysisHands(
@@ -313,102 +395,117 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     return { hands, nextBefore };
   }
 
-  /** Tables with analysable hands, most recently played first, plus totals over all of them. */
+  /**
+   * Tables with analysable hands, most recently played first.
+   * First page (`before` unset) also returns totals in one history scan.
+   * Later pages skip the full summary scan — clients keep the first-page summary.
+   */
   async listAnalysisTables(
     userId: string,
     query: AnalysisQuery,
-  ): Promise<{ tables: AnalysisTableSummary[]; nextBefore: number | null; summary: AnalysisTablesSummary }> {
+  ): Promise<{
+    tables: AnalysisTableSummary[];
+    nextBefore: number | null;
+    summary?: AnalysisTablesSummary;
+  }> {
     const limit = Math.min(50, Math.max(1, Math.floor(query.limit ?? 20)));
+    const wantSummary = query.before === undefined;
     const byTable = new Map<string, AnalysisTableSummary>();
-    const scan = await this.scanAnalysable(userId, query, (row, result) => {
-      let table = byTable.get(row.tableId);
-      if (!table) {
-        if (byTable.size >= limit) return 'stop-before';
-        table = {
-          tableId: row.tableId,
-          source: row.source ?? 'online',
-          opponents: handOpponents(result, userId, row.source),
-          firstAt: new Date(row.startedAt).getTime(),
-          lastAt: new Date(row.startedAt).getTime(),
-          hands: 0,
-          handsWon: 0,
-          players: [],
-          coached: false,
-        };
-        byTable.set(row.tableId, table);
-      }
-      table.hands += 1;
-      addTablePlayers(table, result, userId);
-      table.firstAt = Math.min(table.firstAt, new Date(row.startedAt).getTime());
-      if (handOpponents(result, userId, row.source) === 'players') table.opponents = 'players';
-      if (viewerWon(result, userId)) table.handsWon += 1;
-      return 'continue';
-    });
-    let nextBefore: number | null = null;
-    if (scan.stoppedBefore) nextBefore = new Date(scan.stoppedBefore.startedAt).getTime() + 1;
-    else if (!scan.exhausted && scan.lastScanned) {
-      nextBefore = new Date(scan.lastScanned.startedAt).getTime();
-    }
-    const tables = [...byTable.values()];
-    const coached = await this.coachedTableIds(
-      userId,
-      tables.map((t) => t.tableId),
-    );
-    for (const table of tables) table.coached = coached.has(table.tableId);
-    const summary = await this.summarizeAnalysisTables(userId, query);
-    return { tables, nextBefore, summary };
-  }
-
-  /**
-   * Totals over every table matching the opponent/range filters. The page
-   * cursor is ignored so loading more tables never shrinks the summary.
-   */
-  private async summarizeAnalysisTables(
-    userId: string,
-    query: AnalysisQuery,
-  ): Promise<AnalysisTablesSummary> {
-    const byTable = new Map<string, { hands: number; handsWon: number; opponents: HandOpponents }>();
+    const summaryByTable = new Map<
+      string,
+      { hands: number; handsWon: number; opponents: HandOpponents }
+    >();
     const playerIds = new Set<string>();
     const botIds = new Set<string>();
-    const scan = await this.scanAnalysable(
-      userId,
-      { opponents: query.opponents, since: query.since },
-      (row, result) => {
-        let table = byTable.get(row.tableId);
-        if (!table) {
-          table = { hands: 0, handsWon: 0, opponents: handOpponents(result, userId, row.source) };
-          byTable.set(row.tableId, table);
+    let pageFrozen = false;
+    let stoppedBeforeRow: HandHistoryRow | null = null;
+
+    const scan = await this.scanAnalysable(userId, query, (row, result) => {
+      if (wantSummary) {
+        let split = summaryByTable.get(row.tableId);
+        if (!split) {
+          split = { hands: 0, handsWon: 0, opponents: handOpponents(result, userId, row.source) };
+          summaryByTable.set(row.tableId, split);
         }
-        table.hands += 1;
-        if (handOpponents(result, userId, row.source) === 'players') table.opponents = 'players';
-        if (viewerWon(result, userId)) table.handsWon += 1;
+        split.hands += 1;
+        if (handOpponents(result, userId, row.source) === 'players') split.opponents = 'players';
+        if (viewerWon(result, userId)) split.handsWon += 1;
         for (const p of result.players ?? []) {
           if (!p?.userId || p.userId === userId) continue;
           (isBotUserId(p.userId) ? botIds : playerIds).add(p.userId);
         }
-        return 'continue';
-      },
-    );
-    const summary: AnalysisTablesSummary = {
-      tables: byTable.size,
-      hands: 0,
-      handsWon: 0,
-      analyzedTables: 0,
-      vsBots: { tables: 0, hands: 0, handsWon: 0 },
-      vsPlayers: { tables: 0, hands: 0, handsWon: 0 },
-      opponents: { players: playerIds.size, bots: botIds.size },
-      complete: scan.exhausted,
-    };
-    for (const table of byTable.values()) {
-      summary.hands += table.hands;
-      summary.handsWon += table.handsWon;
-      const split = table.opponents === 'bots' ? summary.vsBots : summary.vsPlayers;
-      split.tables += 1;
-      split.hands += table.hands;
-      split.handsWon += table.handsWon;
+      }
+
+      if (!pageFrozen) {
+        let table = byTable.get(row.tableId);
+        if (!table) {
+          if (byTable.size >= limit) {
+            pageFrozen = true;
+            stoppedBeforeRow = row;
+            return wantSummary ? 'continue' : 'stop-before';
+          }
+          table = {
+            tableId: row.tableId,
+            source: row.source ?? 'online',
+            opponents: handOpponents(result, userId, row.source),
+            firstAt: new Date(row.startedAt).getTime(),
+            lastAt: new Date(row.startedAt).getTime(),
+            hands: 0,
+            handsWon: 0,
+            players: [],
+            coached: false,
+          };
+          byTable.set(row.tableId, table);
+        }
+        table.hands += 1;
+        addTablePlayers(table, result, userId);
+        table.firstAt = Math.min(table.firstAt, new Date(row.startedAt).getTime());
+        if (handOpponents(result, userId, row.source) === 'players') table.opponents = 'players';
+        if (viewerWon(result, userId)) table.handsWon += 1;
+      }
+      return 'continue';
+    });
+
+    let nextBefore: number | null = null;
+    if (stoppedBeforeRow || scan.stoppedBefore) {
+      const edge = stoppedBeforeRow ?? scan.stoppedBefore!;
+      nextBefore = new Date(edge.startedAt).getTime() + 1;
+    } else if (!scan.exhausted && scan.lastScanned) {
+      nextBefore = new Date(scan.lastScanned.startedAt).getTime();
     }
-    summary.analyzedTables = (await this.coachedTableIds(userId, [...byTable.keys()])).size;
-    return summary;
+
+    const tables = [...byTable.values()];
+    const coachIds = wantSummary ? [...summaryByTable.keys()] : tables.map((t) => t.tableId);
+    const coached = await this.coachedTableIds(userId, coachIds);
+    for (const table of tables) table.coached = coached.has(table.tableId);
+
+    let summary: AnalysisTablesSummary | undefined;
+    if (wantSummary) {
+      summary = {
+        tables: summaryByTable.size,
+        hands: 0,
+        handsWon: 0,
+        analyzedTables: 0,
+        vsBots: { tables: 0, hands: 0, handsWon: 0 },
+        vsPlayers: { tables: 0, hands: 0, handsWon: 0 },
+        opponents: { players: playerIds.size, bots: botIds.size },
+        complete: scan.exhausted,
+      };
+      for (const table of summaryByTable.values()) {
+        summary.hands += table.hands;
+        summary.handsWon += table.handsWon;
+        const split = table.opponents === 'bots' ? summary.vsBots : summary.vsPlayers;
+        split.tables += 1;
+        split.hands += table.hands;
+        split.handsWon += table.handsWon;
+      }
+      summary.analyzedTables = [...summaryByTable.keys()].reduce(
+        (n, id) => n + (coached.has(id) ? 1 : 0),
+        0,
+      );
+    }
+
+    return { tables, nextBefore, summary };
   }
 
   /** Tables that already have a saved coaching review, on any day. */
@@ -426,7 +523,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
 
   /**
    * Walks the viewer's history newest first in batches, handing analysable hands
-   * (showdown rule and opponent filter applied) to `visit` until it stops, history
+   * (dealt-in rule and opponent filter applied) to `visit` until it stops, history
    * runs out, or the scan budget is spent.
    */
   private async scanAnalysable(
@@ -459,7 +556,8 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         const matches =
           !!result &&
           isAnalyzableHand(result, userId, row.source) &&
-          (!query.opponents || handOpponents(result, userId, row.source) === query.opponents);
+          (!query.opponents || handOpponents(result, userId, row.source) === query.opponents) &&
+          (!query.vs || analysisOpponentMatches(result, userId, query.vs));
         if (matches) {
           const next = visit(row, result);
           if (next === 'stop-before') return { exhausted: false, lastScanned, stoppedBefore: row };
@@ -519,6 +617,238 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
       opts.now ?? Date.now(),
       rows.length >= HAND_SCAN_CAP,
     );
+  }
+
+  /**
+   * Calendar-year poker Recap summary.
+   * Serves the DB snapshot when present unless `refresh` is set; otherwise
+   * scans hands, upserts, and returns the fresh payload.
+   */
+  async recapYear(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+    opts?: { refresh?: boolean },
+  ): Promise<RecapYearPayload> {
+    if (!opts?.refresh) {
+      const stored = await this.loadRecapYear(userId, year);
+      if (stored) return withRecapIdentity(stored, identity);
+    }
+    const computed = await this.computeRecapYear(userId, year, identity);
+    await this.saveRecapPayload(userId, year, computed);
+    return computed;
+  }
+
+  /** Public reopen: DB snapshot only (no hand scan). */
+  async loadPublicRecapYear(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+  ): Promise<RecapYearPayload | null> {
+    const stored = await this.loadRecapYear(userId, year);
+    return stored ? withRecapIdentity(stored, identity) : null;
+  }
+
+  private async computeRecapYear(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+  ): Promise<RecapYearPayload> {
+    const { since, before: yearBefore } = recapYearBounds(year);
+    const rows: HandHistoryRow[] = [];
+    let before: number | undefined = yearBefore;
+    let truncated = false;
+    while (rows.length < HAND_SCAN_CAP) {
+      const batch = await this.listHandsForUserPage({
+        userId,
+        since,
+        before,
+        limit: Math.min(200, HAND_SCAN_CAP - rows.length),
+      });
+      if (batch.length === 0) break;
+      rows.push(...batch);
+      if (batch.length < 200) break;
+      const oldest = batch[batch.length - 1]!;
+      before = new Date(oldest.startedAt).getTime();
+      if (rows.length >= HAND_SCAN_CAP) {
+        truncated = true;
+        break;
+      }
+    }
+    const hands = togetherHandsFromRows(rows);
+    const metas = await this.tableMetaByIds(hands.map((hand) => hand.tableId));
+    return buildRecapYear({
+      year,
+      viewerId: userId,
+      identity,
+      hands,
+      tables: metas,
+      truncated,
+    });
+  }
+
+  private recapBanterKey(userId: string, year: number): string {
+    return `${userId}:${year}`;
+  }
+
+  /** Cached roast from DB — used by the public share page (never generates). */
+  async getCachedRecapBanter(
+    userId: string,
+    year: number,
+  ): Promise<RecapBanterResponse | null> {
+    const row = await this.loadRecapYearRow(userId, year);
+    if (!row?.banter || (row.banterSource !== 'llm' && row.banterSource !== 'template')) {
+      return null;
+    }
+    return { text: row.banter, source: row.banterSource, cached: true };
+  }
+
+  /**
+   * Fun LLM roast of a player's year. Falls back to a template line when the
+   * lobby chat LLM is offline. Persisted on `user_recap_years`.
+   */
+  async recapBanter(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+    opts?: { force?: boolean },
+  ): Promise<RecapBanterResponse> {
+    const key = this.recapBanterKey(userId, year);
+    if (!opts?.force) {
+      const hit = await this.getCachedRecapBanter(userId, year);
+      if (hit) return hit;
+      const inflight = this.recapBanterInflight.get(key);
+      if (inflight) return inflight;
+    }
+
+    const job = this.runRecapBanter(userId, year, identity);
+    this.recapBanterInflight.set(key, job);
+    try {
+      return await job;
+    } finally {
+      this.recapBanterInflight.delete(key);
+    }
+  }
+
+  private async runRecapBanter(
+    userId: string,
+    year: number,
+    identity: RecapIdentity,
+  ): Promise<RecapBanterResponse> {
+    const data = await this.recapYear(userId, year, identity);
+    if (data.hands < RECAP_MIN_HANDS) {
+      const text = fallbackRecapBanter(data);
+      await this.saveRecapBanter(userId, year, data, text, 'template');
+      return { text, source: 'template', cached: false };
+    }
+
+    let text: string | null = null;
+    let source: 'llm' | 'template' = 'template';
+    if (this.chat?.isConfigured()) {
+      const prompt = buildRecapBanterPrompt(data);
+      try {
+        const result = await this.chat.completeCustom({
+          system: prompt.system,
+          user: prompt.user,
+          provider: 'cohere',
+          temperature: 0.85,
+          maxTokens: RECAP_BANTER_MAX_TOKENS,
+          timeoutMs: RECAP_BANTER_TIMEOUT_MS,
+        });
+        text = clipRecapBanter(result.text);
+        if (text) source = 'llm';
+        else if (result.error) {
+          console.warn('[recap] banter LLM failed:', result.error);
+        }
+      } catch (err) {
+        console.warn('[recap] banter LLM error', err);
+      }
+    }
+    if (!text) {
+      text = fallbackRecapBanter(data);
+      source = 'template';
+    }
+    await this.saveRecapBanter(userId, year, data, text, source);
+    return { text, source, cached: false };
+  }
+
+  private async loadRecapYear(userId: string, year: number): Promise<RecapYearPayload | null> {
+    const row = await this.loadRecapYearRow(userId, year);
+    return row?.payload ?? null;
+  }
+
+  private async loadRecapYearRow(
+    userId: string,
+    year: number,
+  ): Promise<{
+    payload: RecapYearPayload | null;
+    banter: string | null;
+    banterSource: 'llm' | 'template' | null;
+  } | null> {
+    if (typeof this.dataSource?.query !== 'function') return null;
+    try {
+      const res = await this.dataSource.query(
+        `SELECT payload, banter, banter_source as "banterSource"
+         FROM user_recap_years WHERE user_id = $1 AND year = $2`,
+        [userId, year],
+      );
+      const row = Array.isArray(res) ? (res[0] as Record<string, unknown> | undefined) : undefined;
+      if (!row) return null;
+      const payload = parseStoredRecapPayload(row.payload);
+      const source = row.banterSource === 'llm' || row.banterSource === 'template' ? row.banterSource : null;
+      return {
+        payload,
+        banter: typeof row.banter === 'string' && row.banter.trim() ? row.banter : null,
+        banterSource: source,
+      };
+    } catch (err) {
+      console.error('[recap] load failed', err);
+      return null;
+    }
+  }
+
+  private async saveRecapPayload(
+    userId: string,
+    year: number,
+    payload: RecapYearPayload,
+  ): Promise<void> {
+    if (typeof this.dataSource?.query !== 'function') return;
+    try {
+      await this.dataSource.query(
+        `INSERT INTO user_recap_years (user_id, year, payload, updated_at)
+         VALUES ($1, $2, $3::jsonb, NOW())
+         ON CONFLICT (user_id, year) DO UPDATE SET
+           payload = EXCLUDED.payload,
+           updated_at = NOW()`,
+        [userId, year, JSON.stringify(payload)],
+      );
+    } catch (err) {
+      console.error('[recap] save payload failed', err);
+    }
+  }
+
+  private async saveRecapBanter(
+    userId: string,
+    year: number,
+    payload: RecapYearPayload,
+    banter: string,
+    source: 'llm' | 'template',
+  ): Promise<void> {
+    if (typeof this.dataSource?.query !== 'function') return;
+    try {
+      await this.dataSource.query(
+        `INSERT INTO user_recap_years (user_id, year, payload, banter, banter_source, updated_at)
+         VALUES ($1, $2, $3::jsonb, $4, $5, NOW())
+         ON CONFLICT (user_id, year) DO UPDATE SET
+           payload = EXCLUDED.payload,
+           banter = EXCLUDED.banter,
+           banter_source = EXCLUDED.banter_source,
+           updated_at = NOW()`,
+        [userId, year, JSON.stringify(payload), banter, source],
+      );
+    } catch (err) {
+      console.error('[recap] save banter failed', err);
+    }
   }
 
   /** Names and stakes for tables that already have recorded hands. */
@@ -626,11 +956,196 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     return clampAnalysisDailyLimit(this.siteConfig?.getRoomSettings().analysisDailyLimit);
   }
 
+  private analysisCoachPrompt(): string {
+    return this.siteConfig?.getRoomSettings().analysisCoachPrompt
+      ?? DEFAULT_ANALYSIS_COACH_PROMPT;
+  }
+
+  private coachJobKey(userId: string, tableId: string): string {
+    return `${userId}:${tableId}`;
+  }
+
+  private isCoachConfigured(): boolean {
+    return !!this.chat && !this.chat.configurationError('cohere');
+  }
+
+  private async runCoachChunks(input: {
+    userId: string;
+    hands: HandHistoryRow[];
+    truncated: boolean;
+    systemPrompt: string;
+  }): Promise<{ reviews: Record<string, string>; summary: string } | null> {
+    if (!this.chat) return null;
+    const handIds = coachPromptHandIds(input.hands);
+    const chunks = splitCoachHands(input.hands, COACH_CHUNK_HANDS);
+    const reviewParts: Array<Record<string, string>> = [];
+    for (let i = 0; i < chunks.length; i += 1) {
+      const chunk = chunks[i]!;
+      const prompt = buildCoachPrompt(
+        chunk,
+        input.userId,
+        input.truncated && i === 0,
+        input.systemPrompt,
+      );
+      const result = await this.chat.completeCustom({
+        system: prompt.system,
+        user: prompt.user,
+        provider: 'cohere',
+        maxTokens: coachMaxTokens(chunk.length),
+        timeoutMs: COACH_LLM_TIMEOUT_MS,
+      });
+      const text = result.text?.trim() ?? '';
+      const parsed = text ? parseHandReviews(text, prompt.handIds) : null;
+      if (!parsed) return null;
+      reviewParts.push(parsed);
+    }
+    const reviews = mergeCoachReviews(reviewParts);
+    const summaryPrompt = buildTableSummaryPrompt(handIds, reviews);
+    const summaryResult = await this.chat.completeCustom({
+      system: summaryPrompt.system,
+      user: summaryPrompt.user,
+      provider: 'cohere',
+      maxTokens: 500,
+      timeoutMs: COACH_LLM_TIMEOUT_MS,
+    });
+    const summary =
+      summaryFromRaw(summaryResult.text?.trim() ?? '') ||
+      `You played ${handIds.length} hands. Review the notes below for the main leaks and adjustments.`;
+    return { reviews, summary };
+  }
+
+  private async notifyCoachFailed(
+    userId: string,
+    tableId: string,
+    day: string,
+    key: string,
+  ): Promise<void> {
+    if (!this.notifications) return;
+    await this.notifications.notify(userId, {
+      type: 'analysis_failed',
+      title: 'Analysis could not finish',
+      body: 'The coach hit a snag on this table. Open it and try again.',
+      href: `/analysis/${encodeURIComponent(tableId)}`,
+      dedupeKey: `analysis_failed:${tableId}:${day}:${key}`,
+    });
+  }
+
+  private async processQueuedCoach(input: {
+    userId: string;
+    tableId: string;
+    day: string;
+    limit: number;
+    key: string;
+    hands: HandHistoryRow[];
+    truncated: boolean;
+  }): Promise<void> {
+    try {
+      const chunked = await this.runCoachChunks({
+        userId: input.userId,
+        hands: input.hands,
+        truncated: input.truncated,
+        systemPrompt: this.analysisCoachPrompt(),
+      });
+      if (!chunked) {
+        await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key);
+        return;
+      }
+      const review = JSON.stringify({
+        key: input.key,
+        summary: chunked.summary,
+        hands: chunked.reviews,
+      });
+      await this.saveCoachReviewGuarded(
+        {
+          userId: input.userId,
+          tableId: input.tableId,
+          day: input.day,
+          handsKey: input.key,
+          review,
+        },
+        input.limit,
+      );
+      if (this.notifications) {
+        await this.notifications.notify(input.userId, {
+          type: 'analysis_ready',
+          title: 'Analysis is ready',
+          body: 'Your table coach review is done. Tap to open it.',
+          href: `/analysis/${encodeURIComponent(input.tableId)}`,
+          dedupeKey: `analysis_ready:${input.tableId}:${input.day}:${input.key}`,
+        });
+      }
+    } catch (err) {
+      if (err instanceof CoachSlotDenied) throw err;
+      console.error('[history] queued coach failed', err);
+      await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key);
+    }
+  }
+
+  async queueCoachTable(
+    userId: string,
+    tableId: string,
+    now = new Date(),
+  ): Promise<CoachQueueOutcome> {
+    const day = utcCoachDay(now);
+    const limit = this.analysisDailyLimit();
+    const rows = await this.listCoachReviews(userId, day);
+    const quota = () => coachQuota(rows, limit);
+    const page = await this.listAnalysisHands(userId, { tableId, limit: 30 });
+    if (page.hands.length === 0) {
+      const q = quota();
+      return { ok: false, code: 'empty', message: 'No hands at this table can be coached.', ...q };
+    }
+    const key = coachPromptKey(page.hands);
+    const decision = decideCoach(rows, tableId, key, limit);
+    if (decision.kind === 'blocked') {
+      const q = quota();
+      return {
+        ok: false,
+        code: 'limit',
+        message: `You can coach ${limit} tables a day. Try again tomorrow.`,
+        ...q,
+      };
+    }
+    if (decision.kind === 'cached') {
+      const q = quota();
+      return {
+        ok: true,
+        queued: false,
+        cached: true,
+        reviews: reviewsFromStored(decision.review),
+        summary: summaryFromStored(decision.review),
+        ...q,
+      };
+    }
+    if (!this.isCoachConfigured()) {
+      const q = quota();
+      return { ok: false, code: 'unconfigured', message: 'Coaching is not configured.', ...q };
+    }
+    const jobKey = this.coachJobKey(userId, tableId);
+    if (!this.coachJobs.has(jobKey)) {
+      this.coachJobs.add(jobKey);
+      void this.processQueuedCoach({
+        userId,
+        tableId,
+        day,
+        limit,
+        key,
+        hands: page.hands,
+        truncated: page.nextBefore !== null,
+      }).finally(() => {
+        this.coachJobs.delete(jobKey);
+      });
+    }
+    const q = quota();
+    return { ok: true, queued: true, cached: false, ...q };
+  }
+
   async coachTable(userId: string, tableId: string, now = new Date()): Promise<CoachOutcome> {
     const day = utcCoachDay(now);
     const limit = this.analysisDailyLimit();
     const rows = await this.listCoachReviews(userId, day);
     const page = await this.listAnalysisHands(userId, { tableId, limit: 30 });
+    const handCount = page.hands.length;
     try {
       return await runTableCoach({
         userId,
@@ -640,11 +1155,18 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         truncated: page.nextBefore !== null,
         rows,
         limit,
+        systemPrompt: this.analysisCoachPrompt(),
         configured: !!this.chat && !this.chat.configurationError('cohere'),
         save: (row) => this.saveCoachReviewGuarded(row, limit),
         complete: (system, user) =>
           this.chat
-            ? this.chat.completeCustom({ system, user, provider: 'cohere' })
+            ? this.chat.completeCustom({
+                system,
+                user,
+                provider: 'cohere',
+                maxTokens: coachMaxTokens(handCount),
+                timeoutMs: COACH_LLM_TIMEOUT_MS,
+              })
             : Promise.resolve({ text: null, error: 'Coaching is not configured' }),
       });
     } catch (err) {
@@ -734,6 +1256,55 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     await this.dataSource.query(
       `CREATE INDEX IF NOT EXISTS hand_history_contest_idx ON hand_history (contest_id)`,
     );
+    // Side table for O(log n) "hands for user" lookups (analysis / together / counts).
+    await this.dataSource.query(`
+      CREATE TABLE IF NOT EXISTS hand_history_players (
+        hand_id text NOT NULL,
+        user_id text NOT NULL,
+        started_at timestamptz NOT NULL,
+        PRIMARY KEY (hand_id, user_id)
+      )
+    `);
+    await this.dataSource.query(
+      `CREATE INDEX IF NOT EXISTS hand_history_players_user_started_idx
+       ON hand_history_players (user_id, started_at DESC)`,
+    );
+    await this.dataSource.query(`
+      CREATE TABLE IF NOT EXISTS app_migrations (
+        id text PRIMARY KEY,
+        applied_at timestamptz NOT NULL DEFAULT NOW()
+      )
+    `);
+    const migrated = (await this.dataSource.query(
+      `INSERT INTO app_migrations (id) VALUES ('hand_history_players_v1')
+       ON CONFLICT (id) DO NOTHING
+       RETURNING id`,
+    )) as { id: string }[] | { rows?: { id: string }[] };
+    const migratedRows = Array.isArray(migrated)
+      ? migrated
+      : Array.isArray(migrated?.rows)
+        ? migrated.rows
+        : [];
+    if (migratedRows.length > 0) {
+      await this.dataSource.query(`
+        INSERT INTO hand_history_players (hand_id, user_id, started_at)
+        SELECT h.id, p.user_id, h.started_at
+        FROM hand_history h
+        CROSS JOIN LATERAL (
+          SELECT DISTINCT elem->>'userId' AS user_id
+          FROM jsonb_array_elements(
+            CASE
+              WHEN h.result_json IS NULL THEN '[]'::jsonb
+              WHEN jsonb_typeof(h.result_json::jsonb -> 'players') = 'array'
+                THEN h.result_json::jsonb -> 'players'
+              ELSE '[]'::jsonb
+            END
+          ) elem
+          WHERE COALESCE(elem->>'userId', '') <> ''
+        ) p
+        ON CONFLICT DO NOTHING
+      `);
+    }
     await this.dataSource.query(`
       CREATE TABLE IF NOT EXISTS hand_coach_reviews (
         user_id text NOT NULL,
@@ -743,6 +1314,17 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         review text NOT NULL,
         created_at timestamptz NOT NULL DEFAULT NOW(),
         PRIMARY KEY (user_id, table_id, day)
+      )
+    `);
+    await this.dataSource.query(`
+      CREATE TABLE IF NOT EXISTS user_recap_years (
+        user_id text NOT NULL,
+        year int NOT NULL,
+        payload jsonb NOT NULL,
+        banter text,
+        banter_source text,
+        updated_at timestamptz NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (user_id, year)
       )
     `);
     // Invite codes are unique only among live rooms; history must allow reuse.

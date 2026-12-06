@@ -47,7 +47,7 @@ export function LearnFrame({
     >
       {children}
       {back || next ? (
-        <div className="sticky bottom-0 z-10 -mx-4 mt-6 flex items-center justify-between gap-3 border-t border-line bg-page px-4 py-3 md:static md:mx-0 md:border-0 md:bg-transparent md:px-0">
+        <div className="sticky bottom-[-5rem] z-10 -mx-4 mb-[-5rem] mt-6 flex items-center justify-between gap-3 border-t border-line bg-page px-4 py-3 sm:bottom-[-6rem] sm:mb-[-6rem] md:static md:bottom-auto md:mx-0 md:mb-0 md:border-0 md:bg-transparent md:px-0">
           {back ? (
             <Link href={back.href} className={buttonClass('ghost')}>
               <ShellIcon name="chevron-right" className="rotate-180" size={16} />

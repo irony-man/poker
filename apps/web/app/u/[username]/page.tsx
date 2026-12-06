@@ -1,12 +1,13 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
+import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ChallengeDialog } from '@/features/profile/ChallengeDialog';
@@ -24,6 +25,7 @@ import {
 } from '@/lib/api';
 import { publicProfileHref } from '@/lib/publicProfile';
 import { readStoredSession } from '@/lib/session';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
 
@@ -171,12 +173,16 @@ function PublicProfilePageInner() {
 
   const copyLink = async () => {
     const url = `${window.location.origin}${returnPath}`;
-    try {
-      await navigator.clipboard.writeText(url);
+    const result = await shareOrCopy({
+      url,
+      title: profile ? `${profile.username} on POKR` : 'POKR profile',
+      text: profile ? `Check out ${profile.username} on POKR` : undefined,
+    });
+    if (result === 'copied') {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setError('Could not copy the profile link');
+    } else if (result === 'failed') {
+      setError('Could not share the profile link');
     }
     setMenuOpen(false);
   };
@@ -228,64 +234,77 @@ function PublicProfilePageInner() {
             </div>
           ) : null}
 
-          <section className="surface-card flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
-            <PlayerAvatar
-              avatarId={profile.avatarId}
-              avatarUrl={profile.avatarUrl}
-              userId={profile.id}
-              size={104}
-              title={profile.username}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="font-display text-3xl font-bold text-primary sm:text-[34px]">{profile.username}</h1>
-                <span
-                  className={`inline-flex items-center gap-1.5 text-sm font-bold ${profile.online || profile.playing ? 'text-positive' : 'text-muted'}`}
-                >
-                  <span className={`h-2 w-2 rounded-full ${profile.online || profile.playing ? 'bg-positive' : 'bg-muted'}`} />
-                  {presence}
-                </span>
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Stat label="Chips" value={<MoneyAmount amount={profile.chipBalance} showChips className="font-display text-xl font-bold" />} />
-                <Stat
-                  label="Whuffies"
-                  value={
-                    <span className="inline-flex items-center gap-1 font-display text-xl font-bold">
-                      <CurrencyIcon size="em" />
-                      {profile.whuffieBalance.toLocaleString('en-US')}
-                    </span>
-                  }
-                />
-                <Stat label="Hands played" value={<span className="font-display text-xl font-bold">{profile.handsPlayed.toLocaleString('en-US')}</span>} />
-                <Stat label="Friends" value={<span className="font-display text-xl font-bold">{profile.friendCount.toLocaleString('en-US')}</span>} />
-              </div>
-              <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted">
-                <ShellIcon name="calendar" size={14} />
-                {joined ? `Joined ${joined}` : 'Joined'} · Play money only · chips and Whuffies
-              </p>
-            </div>
-            <div className="flex flex-wrap items-start gap-2">
-              <FriendActions
-                profile={profile}
-                signedIn={signedIn}
-                busy={busy}
-                menuOpen={menuOpen}
-                copied={copied}
-                onAdd={() => void onAddFriend()}
-                onCancelRequest={() => void onCancelRequest()}
-                onAccept={() => void onRespond(true)}
-                onDecline={() => void onRespond(false)}
-                onUnfriend={() => void onUnfriend()}
-                onCopy={() => void copyLink()}
-                onToggleMenu={() => setMenuOpen((open) => !open)}
-                onChallenge={() => {
-                  if (requireSignIn('Sign in to challenge', `Heads-up with ${profile.username}. Play chips only.`)) return;
-                  setChallengeOpen(true);
-                }}
-                onCancelChallenge={() => void onCancelChallenge()}
-                onSignIn={() => setGate({ title: 'Sign in to add friend' })}
+          <section className="surface-card flex flex-col gap-5 p-5 sm:p-7">
+            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+              <PlayerAvatar
+                avatarId={profile.avatarId}
+                avatarUrl={profile.avatarUrl}
+                userId={profile.id}
+                size={104}
+                title={profile.username}
               />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="font-display text-3xl font-bold text-primary sm:text-[34px]">{profile.username}</h1>
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-sm font-bold ${profile.online || profile.playing ? 'text-positive' : 'text-muted'}`}
+                  >
+                    <span className={`h-2 w-2 rounded-full ${profile.online || profile.playing ? 'bg-positive' : 'bg-muted'}`} />
+                    {presence}
+                  </span>
+                </div>
+                <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted">
+                  <ShellIcon name="calendar" size={14} />
+                  {joined ? `Joined ${joined}` : 'Joined'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-start gap-2">
+                <FriendActions
+                  profile={profile}
+                  signedIn={signedIn}
+                  busy={busy}
+                  menuOpen={menuOpen}
+                  copied={copied}
+                  onAdd={() => void onAddFriend()}
+                  onCancelRequest={() => void onCancelRequest()}
+                  onAccept={() => void onRespond(true)}
+                  onDecline={() => void onRespond(false)}
+                  onUnfriend={() => void onUnfriend()}
+                  onCopy={() => void copyLink()}
+                  onToggleMenu={() => setMenuOpen((open) => !open)}
+                  onCloseMenu={() => setMenuOpen(false)}
+                  onChallenge={() => {
+                    if (requireSignIn('Sign in to challenge', `Heads-up with ${profile.username}. Play chips only.`)) return;
+                    setChallengeOpen(true);
+                  }}
+                  onCancelChallenge={() => void onCancelChallenge()}
+                  onSignIn={() => setGate({ title: 'Sign in to add friend' })}
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-x-5 gap-y-3">
+              <Stat
+                label="Chips"
+                value={
+                  <MoneyAmount
+                    amount={profile.chipBalance}
+                    showChips
+                    chipsClassName="!h-6 sm:!h-7"
+                    className="font-display text-xl font-bold"
+                  />
+                }
+              />
+              <Stat
+                label="Whuffies"
+                value={
+                  <span className="inline-flex items-center gap-1 font-display text-xl font-bold">
+                    <CurrencyIcon size="em" />
+                    {profile.whuffieBalance.toLocaleString('en-US')}
+                  </span>
+                }
+              />
+              <Stat label="Hands played" value={<span className="font-display text-xl font-bold">{profile.handsPlayed.toLocaleString('en-US')}</span>} />
+              <Stat label="Friends" value={<span className="font-display text-xl font-bold">{profile.friendCount.toLocaleString('en-US')}</span>} />
             </div>
           </section>
 
@@ -293,6 +312,7 @@ function PublicProfilePageInner() {
             <TablesTogether
               mode="together"
               username={profile.username}
+              userId={profile.id}
               sessionToken={token}
               onChallenge={profile.relationship === 'friends' ? () => setChallengeOpen(true) : undefined}
             />
@@ -363,9 +383,9 @@ function PublicProfilePageInner() {
 
 function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-[9rem] flex-1 basis-[9rem]">
       <p className="text-xs font-bold uppercase tracking-wide text-caption">{label}</p>
-      <div className="mt-0.5 text-primary">{value}</div>
+      <div className="mt-1 text-primary">{value}</div>
     </div>
   );
 }
@@ -383,6 +403,7 @@ function FriendActions({
   onUnfriend,
   onCopy,
   onToggleMenu,
+  onCloseMenu,
   onChallenge,
   onCancelChallenge,
   onSignIn,
@@ -399,10 +420,13 @@ function FriendActions({
   onUnfriend: () => void;
   onCopy: () => void;
   onToggleMenu: () => void;
+  onCloseMenu: () => void;
   onChallenge: () => void;
   onCancelChallenge: () => void;
   onSignIn: () => void;
 }) {
+  const friendsTriggerRef = useRef<HTMLButtonElement>(null);
+
   if (!signedIn) {
     return (
       <>
@@ -446,21 +470,25 @@ function FriendActions({
     return (
       <>
         <div className="relative">
-          <Button type="button" variant="ghost" onClick={onToggleMenu}>
+          <Button ref={friendsTriggerRef} type="button" variant="ghost" onClick={onToggleMenu}>
             <ShellIcon name="check" size={16} />
             Friends
             <ShellIcon name="chevron-down" size={14} />
           </Button>
-          {menuOpen ? (
-            <div className="absolute right-0 z-20 mt-1 min-w-48 rounded-2xl border border-line-strong bg-panel p-1.5 shadow-elev-md">
-              <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold" onClick={onCopy}>
-                {copied ? 'Link copied' : 'Copy profile link'}
-              </button>
-              <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold text-danger" onClick={onUnfriend}>
-                Unfriend
-              </button>
-            </div>
-          ) : null}
+          <AnchoredMenu
+            open={menuOpen}
+            onClose={onCloseMenu}
+            anchorRef={friendsTriggerRef}
+            align="start"
+            className="min-w-48 rounded-2xl border border-line-strong bg-panel p-1.5 shadow-elev-md"
+          >
+            <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold" onClick={onCopy}>
+              {copied ? 'Link copied' : canNativeShare() ? 'Share profile' : 'Copy profile link'}
+            </button>
+            <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold text-danger" onClick={onUnfriend}>
+              Unfriend
+            </button>
+          </AnchoredMenu>
         </div>
         {profile.outgoingChallengeId ? (
           <>

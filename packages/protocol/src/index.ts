@@ -15,3 +15,5 @@ export * from './game-catalog.js';
 export * from './ui-looks.js';
 export * from './wallet.js';
 export * from './notifications.js';
+export * from './dms.js';
+export * from './recap.js';

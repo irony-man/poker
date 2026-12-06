@@ -44,6 +44,25 @@ export async function getPushState(): Promise<PushState> {
   }
 }
 
+/**
+ * Ask for browser notification permission once per tab session when visiting the site.
+ * Browsers only show a real prompt while permission is "default".
+ */
+export async function requestNotificationPermissionOnLoad(): Promise<NotificationPermission | null> {
+  if (!isPushSupported()) return null;
+  if (Notification.permission !== 'default') return Notification.permission;
+  if (typeof sessionStorage !== 'undefined') {
+    const promptKey = 'push.permissionPromptedThisSession';
+    if (sessionStorage.getItem(promptKey) === '1') return Notification.permission;
+    sessionStorage.setItem(promptKey, '1');
+  }
+  try {
+    return await Notification.requestPermission();
+  } catch {
+    return null;
+  }
+}
+
 function subscriptionJson(sub: PushSubscription): { endpoint: string; keys: { p256dh: string; auth: string } } | null {
   const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
   if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return null;

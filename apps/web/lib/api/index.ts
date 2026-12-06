@@ -140,12 +140,21 @@ export {
   requestTableCoach,
   type AnalysisHandsQuery,
   type AnalysisTablesSummary,
+  type CoachStartResponse,
   type CoachQuota,
   type AnalysisTableRow,
   type UploadHandPayload,
   type MyHandRow,
 } from './history';
 export { fetchWalletTrail, type WalletTrailQuery } from './wallet';
+export {
+  fetchMyRecap,
+  fetchMyRecapBanter,
+  fetchPublicRecap,
+  fetchPublicRecapBanter,
+  type RecapBanterResponse,
+  type RecapYearPayload,
+} from './recap';
 export {
   listNotifications,
   fetchUnreadCount,
@@ -160,6 +169,14 @@ export {
   type NotificationDto,
   type NotificationPreferences,
 } from './notifications';
+export {
+  listDmConversations,
+  fetchDmThread,
+  sendDm,
+  markDmRead,
+  type DmConversation,
+  type DmMessage,
+} from './dms';
 export { fetchBotBanterLine } from './botBanter';
 export {
   streamBotChat,
@@ -214,6 +231,7 @@ export {
   patchAdminUiLooks,
   MAX_BOT_CHAT_STARTERS,
   MAX_BOT_CHAT_STARTER_CHARS,
+  MAX_ANALYSIS_COACH_PROMPT_CHARS,
   fetchAdminEconomy,
   patchAdminEconomy,
   fetchAdminRoomSettings,

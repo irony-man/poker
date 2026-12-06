@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { formatHandWhen } from '@/features/progress/playedHand';
 import { cn } from '@/lib/cn';
+import { shareOrCopy } from '@/lib/share';
+import { AnalyseButton } from './AnalyseButton';
 import {
   ANALYSIS_PANEL,
   collectOpponents,
@@ -80,6 +82,7 @@ export function TableOverview({
   reviews,
   summary,
   coached,
+  pending,
   coachReady,
   coachError,
   onAnalyse,
@@ -96,6 +99,7 @@ export function TableOverview({
   reviews: Record<string, string>;
   summary: string;
   coached: boolean;
+  pending?: boolean;
   coachReady: boolean;
   coachError: string | null;
   onAnalyse: () => void;
@@ -150,33 +154,15 @@ export function TableOverview({
     .map((hand, index) => ({ hand, number: handNumbers?.[index] ?? index + 1 }))
     .filter(({ hand }) => passes(hand, userId, filter));
 
-  const notes = hands.flatMap((hand, index) => {
-    const text = reviews[hand.row.handId];
-    if (!text) return [];
-    return [{ n: handNumbers?.[index] ?? index + 1, text, net: money[index]?.net ?? null, id: hand.row.handId }];
-  });
-
   const share = async () => {
-    const url = window.location.href;
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ url });
-        return;
-      } catch {
-        return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+    const result = await shareOrCopy({ url: window.location.href, title: 'POKR hand analysis' });
+    if (result === 'copied') setCopied(true);
+    else if (result === 'failed') setCopied(false);
   };
 
   return (
     <div>
-      <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <header className="my-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           {opponents[0] ? <PlayerAvatar userId={opponents[0].userId} size={48} title={opponents[0].name} /> : null}
           <div className="min-w-0">
@@ -186,9 +172,6 @@ export function TableOverview({
               {loadingMore ? ' · loading earlier hands' : ''}
             </p>
             <h1 className="truncate font-display text-3xl font-bold text-primary">{title}</h1>
-            <StatusChip tone={vsBots ? 'brass' : 'neutral'} className="mt-1">
-              {vsBots ? 'Vs bots' : 'Vs players'}
-            </StatusChip>
           </div>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -252,48 +235,30 @@ export function TableOverview({
           </StatusChip>
         ) : null}
         {coachReady && summary ? <p className="mt-3 text-sm leading-relaxed text-primary">{summary}</p> : null}
-        {coachReady && !coached ? (
+        {coachReady && pending && !coached ? (
+          <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
+            <p className="font-semibold text-primary">Coach is reviewing this table</p>
+            <p className="mt-1 text-sm text-muted">
+              This page updates when the notes are ready. You&apos;ll also get a notification if you leave.
+            </p>
+          </div>
+        ) : null}
+        {coachReady && !coached && !pending ? (
           <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
             <p className="font-semibold text-primary">Coach hasn&apos;t reviewed this table</p>
             <p className="mt-1 text-sm text-muted">Win chance and the action log are free. The coach writes a note for the table.</p>
-            <Button type="button" className="mt-3" onClick={onAnalyse}>
-              <ShellIcon name="sparkles" size={16} />
-              Run coach
-            </Button>
+            <AnalyseButton className="mt-3" size="md" label="Run coach" onClick={onAnalyse} />
           </div>
-        ) : null}
-        {notes.length > 0 ? (
-          <ul className="mt-4 divide-y divide-line rounded-xl border border-line">
-            {notes.map((note) => (
-              <li key={note.id}>
-                <button type="button" className="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-raised" onClick={() => onOpenHand(note.id)}>
-                  <span className="font-mono text-xs font-bold text-muted">#{note.n}</span>
-                  <span className="min-w-0 flex-1 text-sm text-primary">{note.text}</span>
-                  {note.net != null ? <SignedChips amount={note.net} className="shrink-0 text-sm" /> : null}
-                </button>
-              </li>
-            ))}
-          </ul>
         ) : null}
       </section>
 
-      {points.length > 1 ? (
-        <section className={`${ANALYSIS_PANEL} mb-4 p-4 sm:p-5`}>
-          <div className="mb-2 flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-lg font-bold text-primary">Net chips over hands</h2>
-            <p className="text-xs text-muted">Bars are each hand. The line is the running total.</p>
-          </div>
-          <NetChart points={points} />
-          {known.length !== hands.length ? (
-            <p className="text-xs text-muted">Hands without a chip total are left out.</p>
-          ) : null}
-        </section>
-      ) : null}
-
-      <section className={`${ANALYSIS_PANEL} overflow-hidden`}>
+      <section className={`${ANALYSIS_PANEL} mb-4 overflow-hidden`}>
         <div className="flex flex-col gap-3 border-b border-line px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-          <h2 className="font-display text-lg font-bold text-primary">Hands · {hands.length}</h2>
-          <div className="flex gap-1 overflow-x-auto">
+          <div>
+            <h2 className="font-display text-lg font-bold text-primary">Hands · {hands.length}</h2>
+            {when ? <p className="text-xs text-muted">{when}</p> : null}
+          </div>
+          <div className="flex gap-1 overflow-x-auto overflow-y-hidden">
             {(
               [
                 ['all', 'All'],
@@ -336,7 +301,20 @@ export function TableOverview({
           </ul>
         )}
       </section>
-      <p className="mt-2 text-xs text-caption">{formatHandWhen(last) ? `Latest hand ${formatHandWhen(last)}` : ''}</p>
+      <p className="mb-4 text-xs text-caption">{formatHandWhen(last) ? `Latest hand ${formatHandWhen(last)}` : ''}</p>
+
+      {points.length > 1 ? (
+        <section className={`${ANALYSIS_PANEL} mb-4 p-4 sm:p-5`}>
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 className="font-display text-lg font-bold text-primary">Net chips over hands</h2>
+            <p className="text-xs text-muted">Bars are each hand. The line is the running total.</p>
+          </div>
+          <NetChart points={points} />
+          {known.length !== hands.length ? (
+            <p className="text-xs text-muted">Hands without a chip total are left out.</p>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }

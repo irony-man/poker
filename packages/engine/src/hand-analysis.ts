@@ -164,22 +164,21 @@ function dealtSeats(result: HandResultPayload): DealtSeat[] {
 }
 
 /**
- * Bot hands (every opponent a bot, or an offline game) are always analysable.
- * Hands against people need a showdown with at least two hands revealed.
+ * Any hand the viewer was dealt into with at least one opponent is analysable —
+ * including folds that never reached showdown. Bot/offline hands keep full hole
+ * cards; vs people, unrevealed opponents stay redacted.
  */
 export function isAnalyzableHand(
   result: HandResultPayload | null | undefined,
   viewerUserId: string,
   source?: string | null,
 ): boolean {
+  void source;
   if (!result) return false;
   const seats = dealtSeats(result);
   const viewer = seats.find((s) => s.userId === viewerUserId);
   if (!viewer?.hole) return false;
-  const opponents = seats.filter((s) => s !== viewer);
-  if (opponents.length === 0) return false;
-  if (handOpponents(result, viewerUserId, source) === 'bots') return true;
-  return seats.filter((s) => s.revealed).length >= 2;
+  return seats.some((s) => s !== viewer);
 }
 
 export type HandOpponents = 'bots' | 'players';

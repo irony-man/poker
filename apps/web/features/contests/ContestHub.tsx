@@ -9,12 +9,14 @@ import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
+import { Select, type SelectOption } from '@/components/ui/Select';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import { createContest, listContestBrowse, listFriends, listMyContests, type FriendProfile } from '@/lib/api';
 import { authHref } from '@/lib/authRedirect';
 import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
+import { shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 
 type TabId = 'upcoming' | 'live' | 'past' | 'mine';
@@ -210,10 +212,14 @@ export function ContestHub({
           <p className="mt-1 text-sm text-muted">Chip buy-ins. Winner takes the pot. Every finisher earns a Whuffie.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {signedIn ? <Button href="/contests/manage" variant="chrome">Manage contests</Button> : null}
-          <button type="button" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-sidebar px-4 text-sm font-bold text-on-chrome" onClick={() => openHost()}>
+          {signedIn ? (
+            <Button href="/contests/manage" variant="ghost" className="h-11">
+              Manage contests
+            </Button>
+          ) : null}
+          <Button type="button" className="h-11" onClick={() => openHost()}>
             + Create contest
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -226,7 +232,12 @@ export function ContestHub({
             registered={Boolean(userId && featured.entrants.some((entrant) => entrant.userId === userId))}
             onShare={() => {
               const link = `${window.location.origin}/contest/${featured.id}`;
-              void navigator.clipboard.writeText(link).then(() => {
+              void shareOrCopy({
+                url: link,
+                title: featured.name,
+                text: `Join ${featured.name} on POKR`,
+              }).then((result) => {
+                if (result !== 'copied') return;
                 setCopied(true);
                 window.setTimeout(() => setCopied(false), 1600);
               });
@@ -245,9 +256,9 @@ export function ContestHub({
         )
       ) : null}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17.5rem]">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,18rem)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex gap-5 overflow-x-auto border-b border-line" role="tablist" aria-label="Contest lists">
+          <div className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist" aria-label="Contest lists">
             {tabs.map((item) => (
               <button
                 key={item.id}
@@ -264,25 +275,41 @@ export function ContestHub({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect label="Access" value={access} onChange={(value) => setAccess(value as AccessFilter)}>
-              <option value="all">Public and private</option>
-              <option value="public">Public</option>
-              <option value="private">Private</option>
-            </FilterSelect>
-            <FilterSelect label="Format" value={format} onChange={(value) => setFormat(value as FormatFilter)}>
-              <option value="all">All formats</option>
-              <option value="chips">Knockout</option>
-              <option value="rounds">Rounds</option>
-              <option value="rebuy">Rebuy</option>
-              <option value="sng">Sit & Go</option>
-              <option value="turbo">Turbo</option>
-            </FilterSelect>
-            <FilterSelect label="Buy-in" value={buyIn} onChange={setBuyIn}>
-              <option value="any">Any buy-in</option>
-              {STAKE_PRESETS.map((stake) => (
-                <option key={stake.id} value={stake.id}>{formatMoneyLabel(stake.buyIn)}</option>
-              ))}
-            </FilterSelect>
+            <FilterSelect
+              label="Access"
+              value={access}
+              onChange={setAccess}
+              options={[
+                { value: 'all', label: 'Public and private' },
+                { value: 'public', label: 'Public' },
+                { value: 'private', label: 'Private' },
+              ]}
+            />
+            <FilterSelect
+              label="Format"
+              value={format}
+              onChange={setFormat}
+              options={[
+                { value: 'all', label: 'All formats' },
+                { value: 'chips', label: 'Knockout' },
+                { value: 'rounds', label: 'Rounds' },
+                { value: 'rebuy', label: 'Rebuy' },
+                { value: 'sng', label: 'Sit & Go' },
+                { value: 'turbo', label: 'Turbo' },
+              ]}
+            />
+            <FilterSelect
+              label="Buy-in"
+              value={buyIn}
+              onChange={setBuyIn}
+              options={[
+                { value: 'any', label: 'Any buy-in' },
+                ...STAKE_PRESETS.map((stake) => ({
+                  value: stake.id,
+                  label: formatMoneyLabel(stake.buyIn),
+                })),
+              ]}
+            />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -295,7 +322,7 @@ export function ContestHub({
           {error ? <StatusChip tone="danger">{error}</StatusChip> : null}
 
           {loading ? (
-            <div className="grid gap-3 sm:grid-cols-2" aria-hidden>
+            <div className="grid gap-3 lg:grid-cols-2" aria-hidden>
               {[0, 1].map((key) => <div key={key} className="h-44 animate-pulse rounded-[24px] bg-raised" />)}
             </div>
           ) : unsupported ? (
@@ -350,7 +377,7 @@ export function ContestHub({
                 {yours.length === 0 ? (
                   <p className="text-sm text-muted">Contests you host or join will sit here.</p>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 lg:grid-cols-2">
                     {yours.map((contest) => (
                       <ContestCard key={contest.id} contest={contest} userId={userId} host={hostName(contest, userId, friends)} />
                     ))}
@@ -359,7 +386,7 @@ export function ContestHub({
               </Section>
             </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-3 lg:grid-cols-2">
               {visible.map((contest) => (
                 <ContestCard key={contest.id} contest={contest} userId={userId} host={hostName(contest, userId, friends)} />
               ))}
@@ -367,7 +394,7 @@ export function ContestHub({
           )}
 
           <form
-            className="surface-card flex flex-col items-start gap-3 p-4"
+            className="surface-card flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-end sm:justify-between"
             onSubmit={(event) => {
               event.preventDefault();
               const roomCode = code.trim();
@@ -380,11 +407,13 @@ export function ContestHub({
             }}
           >
             <RoomCodeInput label="Contest code" value={code} onChange={setCode} />
-            <Button type="submit" disabled={!/^\d{4,8}$/.test(code)}>Join with code</Button>
+            <Button type="submit" disabled={!/^\d{4,8}$/.test(code)} className="sm:mb-0.5">
+              Join with code
+            </Button>
           </form>
         </div>
 
-        <aside className="flex flex-col gap-3">
+        <aside className="grid gap-3 sm:grid-cols-2 xl:flex xl:flex-col">
           {signedIn ? (
             <section className="surface-card p-4">
               <h2 className="text-sm font-bold text-primary">Your record</h2>
@@ -414,7 +443,9 @@ export function ContestHub({
               {signedIn ? '+ Create a contest' : 'Sign in to host'}
             </button>
             {signedIn ? (
-              <Button href="/contests/manage" variant="chrome" className="mt-2 w-full">Manage my contests</Button>
+              <Button href="/contests/manage" variant="chrome" className="mt-2 h-11 w-full px-4 text-sm">
+                Manage my contests
+              </Button>
             ) : null}
           </section>
         </aside>
@@ -442,29 +473,26 @@ export function ContestHub({
   );
 }
 
-function FilterSelect({
+function FilterSelect<T extends string>({
   label,
   value,
   onChange,
-  children,
+  options,
 }: {
   label: string;
-  value: string;
-  onChange: (value: string) => void;
-  children: ReactNode;
+  value: T;
+  onChange: (value: T) => void;
+  options: readonly SelectOption<T>[];
 }) {
   return (
-    <label className="text-[11px] font-bold uppercase tracking-wide text-caption">
-      <span className="sr-only">{label}</span>
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-10 rounded-full border border-line-strong bg-panel px-3 text-sm font-semibold normal-case tracking-normal text-primary"
-      >
-        {children}
-      </select>
-    </label>
+    <Select
+      size="sm"
+      aria-label={label}
+      value={value}
+      onChange={onChange}
+      options={options}
+      className="h-10 w-auto min-w-[8.5rem] rounded-full"
+    />
   );
 }
 
@@ -508,8 +536,8 @@ function ContestCard({ contest, userId, host }: { contest: ContestView; userId: 
           <ShellIcon name={contest.mode === 'rounds' ? 'cards' : 'trophy'} size={18} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-lg font-bold text-primary">{contest.name}</p>
-          <p className="text-xs text-muted">
+          <p className="break-words font-display text-lg font-bold leading-snug text-primary">{contest.name}</p>
+          <p className="mt-0.5 text-xs leading-5 text-muted">
             {contestModeLabel(contest.mode)} · {contest.smallBlind}/{contest.bigBlind} · host {host}
           </p>
         </div>
@@ -716,11 +744,17 @@ export function HostDialog({
         </fieldset>
         <label className="mt-4 block text-xs font-bold uppercase tracking-wide text-caption">
           Seats
-          <select value={fieldSize} onChange={(event) => setFieldSize(Number(event.target.value))} className="mt-1 h-11 w-full rounded-xl border border-line-strong bg-panel px-3 text-sm text-primary">
-            {[2, 3, 4, 5, 6, 7, 8, 9].map((size) => (
-              <option key={size} value={size}>{size}</option>
-            ))}
-          </select>
+          <Select
+            size="sm"
+            aria-label="Seats"
+            value={String(fieldSize)}
+            onChange={(value) => setFieldSize(Number(value))}
+            options={[2, 3, 4, 5, 6, 7, 8, 9].map((size) => ({
+              value: String(size),
+              label: String(size),
+            }))}
+            className="mt-1 h-11"
+          />
         </label>
         <fieldset className="mt-4">
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Buy-in</legend>
@@ -735,11 +769,17 @@ export function HostDialog({
         {mode === 'rounds' ? (
           <label className="mt-4 block text-xs font-bold uppercase tracking-wide text-caption">
             Hands
-            <select value={handLimit} onChange={(event) => setHandLimit(Number(event.target.value))} className="mt-1 h-11 w-full rounded-xl border border-line-strong bg-panel px-3 text-sm text-primary">
-              {[10, 15, 20, 30, 50].map((count) => (
-                <option key={count} value={count}>{count}</option>
-              ))}
-            </select>
+            <Select
+              size="sm"
+              aria-label="Hands"
+              value={String(handLimit)}
+              onChange={(value) => setHandLimit(Number(value))}
+              options={[10, 15, 20, 30, 50].map((count) => ({
+                value: String(count),
+                label: String(count),
+              }))}
+              className="mt-1 h-11"
+            />
           </label>
         ) : null}
         <fieldset className="mt-4">

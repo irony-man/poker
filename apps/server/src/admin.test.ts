@@ -295,6 +295,21 @@ describe('site config + runtime economy', () => {
     expect((await site.setRoomSettings({ analysisDailyLimit: -3 })).analysisDailyLimit).toBe(0);
   });
 
+  it('defaults and persists the analysis coach prompt', async () => {
+    const before = site.getRoomSettings().analysisCoachPrompt;
+    expect(before).toContain("Texas Hold'em coach");
+    const custom = 'You are a custom coach.\nReply with JSON only.';
+    expect((await site.setRoomSettings({ analysisCoachPrompt: custom })).analysisCoachPrompt).toBe(
+      custom,
+    );
+    expect((await site.setRoomSettings({ analysisCoachPrompt: '   ' })).analysisCoachPrompt).toBe(
+      before,
+    );
+    const reloaded = new SiteConfigStore(dir);
+    await reloaded.init();
+    expect(reloaded.getRoomSettings().analysisCoachPrompt).toBe(before);
+  });
+
   it('defaults, merges, clamps, and persists public table timings', async () => {
     expect(site.getRoomSettings().publicTable).toEqual({
       botFillSeconds: 15,

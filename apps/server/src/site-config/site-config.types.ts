@@ -143,6 +143,23 @@ export interface PublicTableTimingsMs {
 export const DEFAULT_ANALYSIS_DAILY_LIMIT = 30;
 export const MIN_ANALYSIS_DAILY_LIMIT = 0;
 export const MAX_ANALYSIS_DAILY_LIMIT = 200;
+export const MAX_ANALYSIS_COACH_PROMPT_CHARS = 8_000;
+
+/** Default system prompt for the table analysis coach LLM. */
+export const DEFAULT_ANALYSIS_COACH_PROMPT = `You are a Texas Hold'em coach with playful table banter. The player is always called "You".
+
+Tone:
+- Friendly, witty, lightly roasty (never mean, never toxic, never profane).
+- Celebrate good plays with swagger; tease mistakes with warmth.
+- Short punchy sentences. Keep advice clear under the jokes.
+- Roast the decision, never the person.
+
+Reply with JSON only, no markdown and no text outside the JSON object:
+{"summary":"...","hands":[{"n":1,"text":"..."}]}
+summary is 2-4 fun sentences about the table as a whole: how You played, the main leak, and one adjustment.
+n is the hand number from the notes. Write one entry for every hand.
+Each text is 2-4 plain sentences about that hand only: what You did, what the win chance suggests, and what You could have done differently — with a little banter.
+Base every claim on the notes. Never invent cards or actions. Never promise a win or a profit.`;
 
 export function clampAnalysisDailyLimit(value: unknown): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : DEFAULT_ANALYSIS_DAILY_LIMIT;
@@ -151,12 +168,20 @@ export function clampAnalysisDailyLimit(value: unknown): number {
   return n;
 }
 
+export function normalizeAnalysisCoachPrompt(value: unknown): string {
+  if (typeof value !== 'string') return DEFAULT_ANALYSIS_COACH_PROMPT;
+  const trimmed = value.trim().slice(0, MAX_ANALYSIS_COACH_PROMPT_CHARS);
+  return trimmed || DEFAULT_ANALYSIS_COACH_PROMPT;
+}
+
 /** Cash/public room idle timeout (admin-configurable). */
 export interface RoomSettings {
   /** Minutes without human presence before the room is closed. Default 15. */
   inactivityMinutes: number;
   /** Tables a player may analyse per UTC day. Enforced on the server. */
   analysisDailyLimit: number;
+  /** System prompt sent to the analysis coach LLM. */
+  analysisCoachPrompt: string;
   publicTable: PublicTableTimings;
 }
 
@@ -776,6 +801,7 @@ export function defaultSiteConfig(): SiteConfigPayload {
     rooms: {
       inactivityMinutes: DEFAULT_ROOM_INACTIVITY_MINUTES,
       analysisDailyLimit: DEFAULT_ANALYSIS_DAILY_LIMIT,
+      analysisCoachPrompt: DEFAULT_ANALYSIS_COACH_PROMPT,
       publicTable: { ...DEFAULT_PUBLIC_TABLE_TIMINGS },
     },
     botGroups: DEFAULT_BOT_GROUPS.map((g) => cloneBotGroup(g)),
@@ -1131,6 +1157,7 @@ export function normalizeRoomSettings(raw: unknown): RoomSettings {
   const defaults: RoomSettings = {
     inactivityMinutes: DEFAULT_ROOM_INACTIVITY_MINUTES,
     analysisDailyLimit: DEFAULT_ANALYSIS_DAILY_LIMIT,
+    analysisCoachPrompt: DEFAULT_ANALYSIS_COACH_PROMPT,
     publicTable: { ...DEFAULT_PUBLIC_TABLE_TIMINGS },
   };
   if (!raw || typeof raw !== 'object') return defaults;
@@ -1144,6 +1171,7 @@ export function normalizeRoomSettings(raw: unknown): RoomSettings {
   return {
     inactivityMinutes: minutes,
     analysisDailyLimit: clampAnalysisDailyLimit(o.analysisDailyLimit),
+    analysisCoachPrompt: normalizeAnalysisCoachPrompt(o.analysisCoachPrompt),
     publicTable: normalizePublicTableTimings(o.publicTable),
   };
 }

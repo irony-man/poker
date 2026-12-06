@@ -2,7 +2,6 @@
 
 import { PlayingCard } from '@/components/PlayingCard';
 import { ShellIcon } from '@/components/ShellIcon';
-import { StatusChip } from '@/components/ui/StatusChip';
 import { formatHandWhen } from '@/features/progress/playedHand';
 import { handEnding, viewerMoney, type AnalysisHandRow } from './analysisHand';
 import { SignedChips } from './SignedChips';
@@ -28,15 +27,16 @@ export function HandAnalysisCard({
   const won = played.won;
   const resultLabel = won ? 'You won' : played.winnerName ? `${played.winnerName} won` : 'Hand complete';
   const handName = played.handName && played.handName !== 'Uncontested' ? played.handName : null;
+  const note = review?.trim() || null;
 
   return (
     <li className="border-b border-line last:border-b-0">
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-3 px-3 py-3 text-left transition hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar/40 sm:px-4"
+        className="flex w-full items-start gap-3 px-3 py-3 text-left transition hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar/40 sm:px-4"
       >
-        <div className="flex shrink-0 gap-0.5">
+        <div className="flex shrink-0 gap-0.5 pt-0.5">
           <PlayingCard code={played.holeCards?.[0]} faceDown={!played.holeCards} size="xs" dealDelay={0} />
           <PlayingCard code={played.holeCards?.[1]} faceDown={!played.holeCards} size="xs" dealDelay={0} />
         </div>
@@ -51,14 +51,10 @@ export function HandAnalysisCard({
           <p className="mt-0.5 truncate text-xs text-muted">
             {when || 'Unknown time'} · {ending.note}
           </p>
+          {note ? <p className="mt-1.5 text-sm leading-snug text-primary">{note}</p> : null}
         </div>
-        {review ? (
-          <StatusChip tone="brass" className="hidden shrink-0 sm:inline-flex">
-            Key hand
-          </StatusChip>
-        ) : null}
-        {money ? <SignedChips amount={money.net} className="shrink-0 text-sm" /> : null}
-        <ShellIcon name="chevron-right" size={16} className="shrink-0 text-muted" />
+        {money ? <SignedChips amount={money.net} className="shrink-0 pt-0.5 text-sm" /> : null}
+        <ShellIcon name="chevron-right" size={16} className="mt-1 shrink-0 text-muted" />
       </button>
     </li>
   );

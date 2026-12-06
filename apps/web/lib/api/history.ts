@@ -46,12 +46,15 @@ export type AnalysisHandsQuery = {
   limit?: number;
   /** Only hands vs bots (incl. offline) or vs other players. */
   opponents?: 'bots' | 'players';
+  /** Only hands/tables that include this opponent (user id or display-name match). */
+  vs?: string;
 };
 
 function analysisSearch(query: AnalysisHandsQuery): string {
   const params = new URLSearchParams();
   if (query.tableId) params.set('tableId', query.tableId);
   if (query.opponents) params.set('opponents', query.opponents);
+  if (query.vs?.trim()) params.set('vs', query.vs.trim());
   if (query.since !== undefined) params.set('since', String(Math.floor(query.since)));
   if (query.before !== undefined) params.set('before', String(Math.floor(query.before)));
   if (query.limit !== undefined) params.set('limit', String(Math.floor(query.limit)));
@@ -102,9 +105,14 @@ export type AnalysisTablesSummary = {
 
 export async function fetchAnalysisTables(
   sessionToken: string,
-  query: Omit<AnalysisHandsQuery, 'tableId' | 'since'> = {},
+  query: Omit<AnalysisHandsQuery, 'tableId'> = {},
+  opts?: { signal?: AbortSignal; silent?: boolean },
 ) {
-  return authedFetch(`/api/me/analysis/tables${analysisSearch(query)}`, { sessionToken }) as Promise<{
+  return authedFetch(`/api/me/analysis/tables${analysisSearch(query)}`, {
+    sessionToken,
+    signal: opts?.signal,
+    silent: opts?.silent,
+  }) as Promise<{
     tables: AnalysisTableRow[];
     nextBefore: number | null;
     summary?: AnalysisTablesSummary;
@@ -118,6 +126,19 @@ export type CoachQuota = {
   reviews: Record<string, string>;
   summary: string;
 };
+
+export type CoachStartResponse =
+  | { ok: true; queued: true; cached: false; limit: number; used: number; remaining: number }
+  | {
+      ok: true;
+      queued: false;
+      cached: true;
+      limit: number;
+      used: number;
+      remaining: number;
+      reviews: Record<string, string>;
+      summary: string;
+    };
 
 export async function fetchCoachQuota(sessionToken: string, tableId?: string) {
   const qs = tableId ? `?tableId=${encodeURIComponent(tableId)}` : '';
@@ -133,7 +154,7 @@ export async function requestTableCoach(sessionToken: string, tableId: string) {
     method: 'POST',
     body: { tableId },
     silent: true,
-  }) as Promise<CoachQuota & { cached: boolean }>;
+  }) as Promise<CoachStartResponse>;
 }
 
 export async function fetchMyHands(sessionToken: string, limit = 50) {

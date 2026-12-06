@@ -18,7 +18,7 @@ import { isGameVisible } from '@poker/protocol';
 import { mobileOverflowNav, type MobileBottomIcon } from '@/lib/lobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
-import { useGameCatalog, useLobbyNav, useMobileTabBar } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav, useLobbyShellReady, useMobileTabBar } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { useSheetSwipe } from '@/lib/useSheetSwipe';
 import { NotificationBell } from '@/components/NotificationBell';
@@ -29,6 +29,7 @@ const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; tit
   public: { icon: 'public', title: 'Public tables', sub: 'Drop into an open table' },
   offline: { icon: 'offline', title: 'Offline arena', sub: 'Practise against bots · no chips at risk' },
   analysis: { icon: 'analysis', title: 'Hand analysis', sub: 'Review your tables and hands' },
+  messages: { icon: 'chat', title: 'Messages', sub: 'Private chats with friends' },
   chat: { icon: 'chat', title: 'Chat', sub: 'Ask the Pokr assistant' },
   learn: { icon: 'help', title: 'Learn poker', sub: 'Rankings, quiz and a coached hand' },
 };
@@ -297,6 +298,32 @@ function MoreSheet({
   );
 }
 
+/** Placeholder while Admin → Sidebar config loads — keeps the chrome height. */
+export function MobileAppBarSkeleton() {
+  return (
+    <header
+      className="lobby-appbar relative z-30 flex shrink-0 flex-col md:hidden"
+      aria-busy="true"
+      aria-label="Loading app bar"
+    >
+      <div className="flex h-14 items-center gap-2 pl-4 pr-2.5" aria-hidden>
+        <Link href="/" className="flex min-w-0 flex-1 items-center" aria-label="POKR home">
+          <Image
+            src={imageAssetUrl('pokr-logo.webp')}
+            alt="POKR"
+            width={120}
+            height={36}
+            className="h-7 w-auto object-contain"
+            priority
+          />
+        </Link>
+        <span className="sidebar-skel h-9 w-24 rounded-full" />
+        <span className="sidebar-skel h-11 w-11 rounded-xl" />
+      </div>
+    </header>
+  );
+}
+
 /** Mobile app bar: logo, wallet pill (or Sign in), More menu; online friends strip underneath. */
 export function MobileAppBar({
   signedIn,
@@ -308,6 +335,7 @@ export function MobileAppBar({
   onLogout: () => void;
 }) {
   const pathname = usePathname();
+  const shellReady = useLobbyShellReady();
   const [moreOpen, setMoreOpen] = useState(false);
   const [howToOpen, setHowToOpen] = useState(false);
   const closeMore = useCallback(() => setMoreOpen(false), []);
@@ -320,6 +348,10 @@ export function MobileAppBar({
     setMoreOpen(false);
     setHowToOpen(false);
   }, [pathname]);
+
+  if (!shellReady) {
+    return <MobileAppBarSkeleton />;
+  }
 
   return (
     <header className="lobby-appbar relative z-30 flex shrink-0 flex-col md:hidden">

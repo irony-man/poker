@@ -1,10 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ShellIcon } from '@/components/ShellIcon';
-import { fetchCoachQuota, requestTableCoach, type CoachQuota } from '@/lib/api';
+import { fetchCoachQuota, requestTableCoach, type CoachQuota, type CoachStartResponse } from '@/lib/api';
+import { useNotifications } from '@/lib/notifications';
+import { toast } from '@/lib/toast';
 
-const coachInflight = new Map<string, Promise<CoachQuota & { cached: boolean }>>();
+const coachInflight = new Map<string, Promise<CoachStartResponse>>();
 
 export function requestTableCoachOnce(sessionToken: string, tableId: string) {
   const key = `${sessionToken}:${tableId}`;
@@ -15,6 +17,10 @@ export function requestTableCoachOnce(sessionToken: string, tableId: string) {
   });
   coachInflight.set(key, pending);
   return pending;
+}
+
+function tableCoachHref(tableId: string) {
+  return `/analysis/${encodeURIComponent(tableId)}`;
 }
 
 /** Daily coach slots for the list header. Hidden when the quota call fails. */
@@ -59,19 +65,32 @@ export function AnalysisQuotaCard({ quota }: { quota: CoachQuota }) {
   );
 }
 
-/** Loads a saved review. The confirm dialog is what spends a daily analysis. */
+/** Loads a saved review. Completions arrive over the session socket as notifications. */
 export function useTableCoach(sessionToken: string, tableId: string) {
   const [quota, setQuota] = useState<CoachQuota | null>(null);
   const [summary, setSummary] = useState('');
   const [reviews, setReviews] = useState<Record<string, string>>({});
   const [coached, setCoached] = useState(false);
+  const [pending, setPending] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const ignoreNoteIds = useRef(new Set<string>());
+  const handledNoteId = useRef<string | null>(null);
+  const href = tableCoachHref(tableId);
+  // Socket pushes `notification_created` into this store when the coach finishes.
+  const coachNoteKey = useNotifications((s) => {
+    const note = s.items.find(
+      (item) =>
+        (item.type === 'analysis_ready' || item.type === 'analysis_failed') &&
+        item.href === href &&
+        !ignoreNoteIds.current.has(item.id),
+    );
+    return note ? `${note.type}:${note.id}` : '';
+  });
 
   useEffect(() => {
     let cancelled = false;
-    setError(null);
     void (async () => {
       try {
         const quotaRes = await fetchCoachQuota(sessionToken, tableId);
@@ -79,7 +98,17 @@ export function useTableCoach(sessionToken: string, tableId: string) {
         setQuota(quotaRes);
         setSummary(quotaRes.summary);
         setReviews(quotaRes.reviews);
-        setCoached(Object.keys(quotaRes.reviews).length > 0 || quotaRes.summary.length > 0);
+        const done = Object.keys(quotaRes.reviews).length > 0 || quotaRes.summary.length > 0;
+        setCoached(done);
+        if (done) {
+          setError(null);
+          setPending((was) => {
+            if (was) toast.success('Your table coach review is ready.');
+            return false;
+          });
+        } else {
+          setError(null);
+        }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Could not load the coach');
       } finally {
@@ -91,13 +120,40 @@ export function useTableCoach(sessionToken: string, tableId: string) {
     };
   }, [sessionToken, tableId, tick]);
 
+  useEffect(() => {
+    if (!pending || !coachNoteKey) return;
+    const sep = coachNoteKey.indexOf(':');
+    const type = coachNoteKey.slice(0, sep);
+    const id = coachNoteKey.slice(sep + 1);
+    if (!id || id === handledNoteId.current) return;
+    handledNoteId.current = id;
+    if (type === 'analysis_ready') {
+      setTick((n) => n + 1);
+      return;
+    }
+    setPending(false);
+    setError('The coach hit a snag on this table. Try again.');
+    toast.error('Analysis could not finish');
+  }, [coachNoteKey, pending]);
+
   return {
     quota,
     summary,
     reviews,
     coached,
+    pending,
     ready,
     error,
+    markPending: () => {
+      ignoreNoteIds.current = new Set(
+        useNotifications
+          .getState()
+          .items.filter((n) => n.type === 'analysis_ready' || n.type === 'analysis_failed')
+          .map((n) => n.id),
+      );
+      handledNoteId.current = null;
+      setPending(true);
+    },
     reload: () => setTick((n) => n + 1),
   };
 }

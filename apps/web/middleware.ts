@@ -57,6 +57,10 @@ async function loadNavGate(): Promise<NavGate | null> {
 /**
  * Admin subdomain routing (see lib/adminHost), then admin-hidden lobby sections
  * (Admin → Sidebar) return 404.
+ *
+ * Admin host `/` → `/admin` is handled by next.config `beforeFiles` (not
+ * `NextResponse.rewrite`): middleware rewrites are network-proxied when the
+ * server binds to `127.0.0.1` behind TLS termination, which 500s with EPROTO.
  */
 export async function middleware(req: NextRequest) {
   const host = requestHost(req.headers.get('x-forwarded-host'), req.headers.get('host'));
@@ -65,9 +69,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(route.url, route.permanent ? 308 : 307);
   }
   if (route.kind === 'rewrite') {
-    const url = req.nextUrl.clone();
-    url.pathname = route.pathname;
-    return NextResponse.rewrite(url);
+    return NextResponse.next();
   }
 
   const id = lobbyNavIdForPath(req.nextUrl.pathname, req.nextUrl.search);

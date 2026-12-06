@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { NotificationDto, NotificationPreferences } from '@poker/protocol';
+import { useConfirm } from '@/components/ConfirmPopover';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
@@ -18,6 +19,174 @@ const CATEGORY_DOT: Record<NotificationDto['category'], string> = {
   system: 'bg-patina',
 };
 
+const CLEAR_WIDTH = 88;
+const CLEAR_OPEN_PX = 40;
+const CLEAR_AXIS_LOCK_PX = 8;
+
+function NotificationRow({
+  n,
+  sessionToken,
+  revealed,
+  onReveal,
+  onNavigate,
+}: {
+  n: NotificationDto;
+  sessionToken: string;
+  revealed: boolean;
+  onReveal: (id: string | null) => void;
+  onNavigate?: () => void;
+}) {
+  const router = useRouter();
+  const confirm = useConfirm();
+  const markRead = useNotifications((s) => s.markRead);
+  const remove = useNotifications((s) => s.remove);
+  const [offsetX, setOffsetX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const gesture = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origin: number;
+    axis: 'undecided' | 'h' | 'v';
+  } | null>(null);
+  const offsetRef = useRef(0);
+  const suppressClick = useRef(false);
+  offsetRef.current = offsetX;
+
+  useEffect(() => {
+    if (dragging) return;
+    setOffsetX(revealed ? -CLEAR_WIDTH : 0);
+  }, [revealed, dragging]);
+
+  async function clearWithConfirm() {
+    onReveal(null);
+    setOffsetX(0);
+    const ok = await confirm({
+      title: 'Clear this notification?',
+      description: n.title,
+      confirmLabel: 'Clear',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    void remove(n.id, sessionToken);
+  }
+
+  function openRow() {
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
+    if (revealed || offsetRef.current < 0) {
+      onReveal(null);
+      setOffsetX(0);
+      return;
+    }
+    void markRead(n.id, sessionToken);
+    onNavigate?.();
+    if (n.href) router.push(n.href);
+  }
+
+  function onPointerDown(e: ReactPointerEvent<HTMLLIElement>) {
+    if (e.pointerType === 'mouse') return;
+    if (e.pointerType === 'pen' && e.button !== 0) return;
+    gesture.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origin: offsetRef.current,
+      axis: 'undecided',
+    };
+  }
+
+  function onPointerMove(e: ReactPointerEvent<HTMLLIElement>) {
+    const g = gesture.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    if (g.axis === 'undecided') {
+      if (Math.abs(dx) < CLEAR_AXIS_LOCK_PX && Math.abs(dy) < CLEAR_AXIS_LOCK_PX) return;
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        g.axis = 'v';
+        gesture.current = null;
+        return;
+      }
+      g.axis = 'h';
+      suppressClick.current = true;
+      setDragging(true);
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    if (g.axis !== 'h') return;
+    const next = Math.min(0, Math.max(-CLEAR_WIDTH, g.origin + dx));
+    setOffsetX(next);
+  }
+
+  function endGesture(e: ReactPointerEvent<HTMLLIElement>) {
+    const g = gesture.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    gesture.current = null;
+    if (g.axis !== 'h') return;
+    setDragging(false);
+    const open = offsetRef.current <= -CLEAR_OPEN_PX;
+    setOffsetX(open ? -CLEAR_WIDTH : 0);
+    onReveal(open ? n.id : null);
+  }
+
+  return (
+    <li
+      className="relative overflow-hidden"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endGesture}
+      onPointerCancel={(e) => {
+        if (gesture.current?.pointerId !== e.pointerId) return;
+        gesture.current = null;
+        setDragging(false);
+        setOffsetX(revealed ? -CLEAR_WIDTH : 0);
+      }}
+    >
+      <button
+        type="button"
+        tabIndex={revealed ? 0 : -1}
+        aria-hidden={!revealed}
+        aria-label={`Clear notification: ${n.title}`}
+        className="absolute inset-y-0 right-0 flex items-center justify-center bg-danger text-sm font-semibold text-on-chrome"
+        style={{ width: CLEAR_WIDTH }}
+        onClick={() => void clearWithConfirm()}
+      >
+        Clear
+      </button>
+      <div
+        className="group relative z-[1] flex gap-2.5 bg-page px-3 py-2.5"
+        style={{
+          // Page fill + unread tint stays opaque so Clear does not show through.
+          backgroundImage: n.readAt
+            ? undefined
+            : 'linear-gradient(rgb(var(--brand-soft) / 0.4), rgb(var(--brand-soft) / 0.4))',
+          transform: `translateX(${offsetX}px)`,
+          transition: dragging ? 'none' : 'transform 180ms ease-out',
+          touchAction: 'pan-y',
+        }}
+      >
+        <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', CATEGORY_DOT[n.category])} aria-hidden />
+        <button type="button" className="min-w-0 flex-1 text-left" onClick={openRow}>
+          <span className="block truncate text-sm font-semibold leading-snug text-primary">{n.title}</span>
+          <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted">{n.body}</span>
+          <span className="mt-0.5 block text-[11px] text-muted">{formatRelativeTime(n.createdAt)}</span>
+        </button>
+        <button
+          type="button"
+          aria-label={`Clear notification: ${n.title}`}
+          className="hidden h-7 w-7 shrink-0 rounded-full text-muted transition hover:bg-white/70 hover:text-sidebar sm:inline-flex sm:items-center sm:justify-center sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+          onClick={() => void clearWithConfirm()}
+        >
+          ×
+        </button>
+      </div>
+    </li>
+  );
+}
+
 export function NotificationList({
   onNavigate,
   compact = false,
@@ -25,14 +194,12 @@ export function NotificationList({
   onNavigate?: () => void;
   compact?: boolean;
 }) {
-  const router = useRouter();
   const sessionToken = useSession((s) => s.sessionToken);
   const items = useNotifications((s) => s.items);
   const loading = useNotifications((s) => s.loading);
   const nextCursor = useNotifications((s) => s.nextCursor);
-  const markRead = useNotifications((s) => s.markRead);
-  const remove = useNotifications((s) => s.remove);
   const fetchMore = useNotifications((s) => s.fetchMore);
+  const [revealedId, setRevealedId] = useState<string | null>(null);
 
   if (!sessionToken) {
     return <p className="px-4 py-8 text-center text-sm text-muted">Sign in to see notifications.</p>;
@@ -52,30 +219,14 @@ export function NotificationList({
     <div>
       <ul className="divide-y divide-line/60">
         {items.map((n) => (
-          <li key={n.id} className={cn('group flex gap-2.5 px-3 py-2.5', !n.readAt && 'bg-brand-soft/40')}>
-            <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', CATEGORY_DOT[n.category])} aria-hidden />
-            <button
-              type="button"
-              className="min-w-0 flex-1 text-left"
-              onClick={() => {
-                void markRead(n.id, sessionToken);
-                onNavigate?.();
-                if (n.href) router.push(n.href);
-              }}
-            >
-              <span className="block truncate text-sm font-semibold leading-snug text-primary">{n.title}</span>
-              <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted">{n.body}</span>
-              <span className="mt-0.5 block text-[11px] text-muted">{formatRelativeTime(n.createdAt)}</span>
-            </button>
-            <button
-              type="button"
-              aria-label={`Delete notification: ${n.title}`}
-              className="h-7 w-7 shrink-0 rounded-full text-muted opacity-0 transition hover:bg-white/70 hover:text-sidebar group-hover:opacity-100 focus:opacity-100"
-              onClick={() => void remove(n.id, sessionToken)}
-            >
-              ×
-            </button>
-          </li>
+          <NotificationRow
+            key={n.id}
+            n={n}
+            sessionToken={sessionToken}
+            revealed={revealedId === n.id}
+            onReveal={setRevealedId}
+            onNavigate={onNavigate}
+          />
         ))}
       </ul>
       {!compact && nextCursor ? (
@@ -197,10 +348,15 @@ export function NotificationBell({
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      // Confirm dialog is portaled; keep the bell panel open while deciding.
+      if (target?.closest?.('[role="alertdialog"]')) return;
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      if (document.querySelector('[role="alertdialog"]')) return;
+      setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -208,7 +364,7 @@ export function NotificationBell({
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open ]);
+  }, [open]);
 
   if (!sessionToken) return null;
 

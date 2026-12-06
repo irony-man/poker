@@ -3,6 +3,7 @@
 import { STAKE_PRESETS } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
 import { CUSTOM_STAKE_ID } from '@/components/StakeChoiceRow';
+import { choiceSoftCardClass } from '@/components/ui/choiceStyles';
 import { formatMoneyLabel } from '@/lib/currency';
 import { cn } from '@/lib/cn';
 
@@ -23,7 +24,7 @@ export function StakeCards({
     : STAKE_PRESETS.map((s) => s.id);
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" role="radiogroup" aria-label="Stakes">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" role="radiogroup" aria-label="Stakes">
       {options.map((id) => {
         const on = id === selected;
         const preset = STAKE_PRESETS.find((s) => s.id === id);
@@ -35,11 +36,9 @@ export function StakeCards({
             aria-checked={on}
             disabled={disabled}
             onClick={() => onSelect(id)}
-            className={cn(
+            className={choiceSoftCardClass(
+              on,
               'flex min-h-[108px] flex-col items-start gap-1 rounded-2xl border p-3 text-left transition disabled:opacity-50',
-              on
-                ? 'border-sidebar bg-brand-soft shadow-elev-sm'
-                : 'border-line bg-panel hover:border-line-strong',
             )}
           >
             <span className="flex w-full items-center justify-between gap-2">

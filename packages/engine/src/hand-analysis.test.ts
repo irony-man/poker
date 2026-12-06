@@ -266,7 +266,7 @@ describe('analyzeHand', () => {
     expect(analysis.streets[1]!.players.find((p) => p.seat === 2)!.folded).toBe(true);
   });
 
-  it('rejects hands against people without a showdown', () => {
+  it('allows hands against people without a showdown', () => {
     const noShow: HandResultPayload = {
       community: [],
       players: [
@@ -278,7 +278,7 @@ describe('analyzeHand', () => {
         { type: 'action', seat: 1, action: 'fold', amount: 0 },
       ],
     };
-    expect(isAnalyzableHand(noShow, 'u1', 'online')).toBe(false);
+    expect(isAnalyzableHand(noShow, 'u1', 'online')).toBe(true);
   });
 
   it('classifies opponents as bots or players', () => {

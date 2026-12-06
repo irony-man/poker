@@ -1,11 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PlayingCard } from '@/components/PlayingCard';
 import { ShellIcon } from '@/components/ShellIcon';
+import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
+import { AnalyseButton, analyseOpenerHref } from '@/features/analysis/AnalyseButton';
+import { analysisVsHref } from '@/features/analysis/analysisHand';
 import {
   fetchMyTables,
   fetchTablesTogether,
@@ -110,11 +113,14 @@ function bestOwner(owner: string | null, opponentName: string | null): string {
 export function TablesTogether({
   mode,
   username,
+  userId,
   sessionToken,
   onChallenge,
 }: {
   mode: 'together' | 'own';
   username?: string;
+  /** Stable id for Analysis `?vs=` filtering (preferred over username). */
+  userId?: string;
   sessionToken: string;
   onChallenge?: () => void;
 }) {
@@ -127,6 +133,8 @@ export function TablesTogether({
   const [dateOpen, setDateOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
   const [moreFilters, setMoreFilters] = useState(false);
+  const dateTriggerRef = useRef<HTMLButtonElement>(null);
+  const typeTriggerRef = useRef<HTMLButtonElement>(null);
   const [payload, setPayload] = useState<TablesTogetherPayload | null>(null);
   const [tables, setTables] = useState<TableSession[]>([]);
   const [loading, setLoading] = useState(true);
@@ -261,7 +269,10 @@ export function TablesTogether({
         <h3 className="font-display text-xl font-bold text-primary">
           {mode === 'own' ? 'Your recent tables' : 'Tables together'}
         </h3>
-        <Link href={mode === 'own' ? '/analysis' : `/analysis?vs=${encodeURIComponent(username ?? '')}`} className="inline-flex items-center gap-1.5 text-sm font-bold text-primary">
+        <Link
+          href={mode === 'own' ? '/analysis' : analysisVsHref({ userId, username })}
+          className="inline-flex items-center gap-1.5 text-sm font-bold text-primary"
+        >
           <ShellIcon name="analysis" size={14} />
           Open in Analysis
         </Link>
@@ -269,25 +280,34 @@ export function TablesTogether({
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
-          <button type="button" className={filterChipClass(false)} onClick={() => { setDateOpen((v) => !v); setTypeOpen(false); }}>
+          <button
+            ref={dateTriggerRef}
+            type="button"
+            className={filterChipClass(false)}
+            onClick={() => { setDateOpen((v) => !v); setTypeOpen(false); }}
+          >
             <ShellIcon name="calendar" size={16} />
             {rangeLabel}
             <ShellIcon name="chevron-down" size={14} />
           </button>
-          {dateOpen ? (
-            <div className="absolute left-0 z-20 mt-1 min-w-44 rounded-2xl border border-line-strong bg-panel p-2 shadow-elev-md">
-              {RANGES.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={cn('flex h-10 w-full items-center rounded-lg px-3 text-sm font-semibold', item.id === range ? 'bg-raised' : '')}
-                  onClick={() => { setRange(item.id); setDateOpen(false); }}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <AnchoredMenu
+            open={dateOpen}
+            onClose={() => setDateOpen(false)}
+            anchorRef={dateTriggerRef}
+            align="start"
+            className="min-w-44 rounded-2xl border border-line-strong bg-panel p-2 shadow-elev-md"
+          >
+            {RANGES.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={cn('flex h-10 w-full items-center rounded-lg px-3 text-sm font-semibold', item.id === range ? 'bg-raised' : '')}
+                onClick={() => { setRange(item.id); setDateOpen(false); }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </AnchoredMenu>
         </div>
         <div className="hidden h-10 items-center rounded-xl bg-raised p-1 sm:flex" role="group" aria-label="Who won">
           {([
@@ -310,25 +330,34 @@ export function TablesTogether({
         </button>
         <div className={cn('contents', moreFilters ? '' : 'max-sm:hidden')}>
           <div className="relative">
-            <button type="button" className={filterChipClass(false)} onClick={() => { setTypeOpen((v) => !v); setDateOpen(false); }}>
+            <button
+              ref={typeTriggerRef}
+              type="button"
+              className={filterChipClass(false)}
+              onClick={() => { setTypeOpen((v) => !v); setDateOpen(false); }}
+            >
               <ShellIcon name="filter" size={16} />
               {typeLabel}
               <ShellIcon name="chevron-down" size={14} />
             </button>
-            {typeOpen ? (
-              <div className="absolute left-0 z-20 mt-1 min-w-44 rounded-2xl border border-line-strong bg-panel p-2 shadow-elev-md">
-                {TYPES.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={cn('flex h-10 w-full items-center rounded-lg px-3 text-sm font-semibold', item.id === type ? 'bg-raised' : '')}
-                    onClick={() => { setType(item.id ?? 'all'); setTypeOpen(false); }}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            <AnchoredMenu
+              open={typeOpen}
+              onClose={() => setTypeOpen(false)}
+              anchorRef={typeTriggerRef}
+              align="start"
+              className="min-w-44 rounded-2xl border border-line-strong bg-panel p-2 shadow-elev-md"
+            >
+              {TYPES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={cn('flex h-10 w-full items-center rounded-lg px-3 text-sm font-semibold', item.id === type ? 'bg-raised' : '')}
+                  onClick={() => { setType(item.id ?? 'all'); setTypeOpen(false); }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </AnchoredMenu>
           </div>
           <button
             type="button"
@@ -483,62 +512,90 @@ function TableCard({
   const kind = KIND_LABEL[table.kind];
   const wonLabel = table.winner === 'you' ? 'You won' : table.winner === 'them' ? `${table.opponentName ?? 'They'} won` : 'Tie';
   return (
-    <article className={cn('rounded-[18px] border border-line bg-panel p-4', open && 'border-2 border-line-strong shadow-elev-sm')}>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-chrome text-on-chrome [--on-chrome:255_255_255]">
-          <ShellIcon name="cards" size={22} />
-        </div>
-        <div className="min-w-[12rem] flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <b className="text-[17px] text-primary">{titleFor(table)}</b>
-            {kind ? <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-bold text-muted">{kind}</span> : null}
+    <article
+      role="button"
+      tabIndex={0}
+      aria-expanded={open}
+      aria-label={open ? `Hide hands for ${titleFor(table)}` : `Show hands for ${titleFor(table)}`}
+      onClick={onToggle}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onToggle();
+        }
+      }}
+      className={cn(
+        'cursor-pointer rounded-[18px] border border-line bg-panel p-3.5 text-left outline-none transition sm:p-4',
+        'hover:border-line-strong focus-visible:ring-2 focus-visible:ring-sidebar/40',
+        open && 'border-2 border-line-strong shadow-elev-sm',
+      )}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <b className="text-[15px] leading-snug text-primary sm:text-[17px]">{titleFor(table)}</b>
+              {kind ? <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-bold text-muted">{kind}</span> : null}
+            </div>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted">
+              {sessionWhen(table)} · <b>{table.sharedHands} {sharedLabel ? 'shared ' : ''}{table.sharedHands === 1 ? 'hand' : 'hands'}</b>
+            </p>
           </div>
-          <p className="text-xs text-muted">
-            {sessionWhen(table)} · <b>{table.sharedHands} {sharedLabel ? 'shared ' : ''}{table.sharedHands === 1 ? 'hand' : 'hands'}</b>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-        <NetBlock label="You" amount={table.viewerNet} />
-        {table.opponentName ? <NetBlock label={table.opponentName} amount={table.opponentNet ?? 0} /> : null}
-        <span
-          className={cn(
-            'inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-extrabold',
-            table.winner === 'you' ? 'bg-positive/15 text-positive' : table.winner === 'them' ? 'bg-brand-soft text-primary' : 'bg-raised text-muted',
-          )}
-        >
-          <ShellIcon name="trophy" size={13} />
-          {wonLabel}
-        </span>
-        <Link href={`/analysis/${encodeURIComponent(table.tableId)}`} className="btn-ghost inline-flex h-10 items-center gap-1.5 px-3 text-sm">
-          <ShellIcon name="analysis" size={16} />
-          Analyze
-        </Link>
-        <button type="button" className="btn-ghost h-10 w-10 px-0" aria-expanded={open} aria-label={open ? 'Hide hands' : 'Show hands'} onClick={onToggle}>
-          <ShellIcon name="chevron-down" size={18} className={open ? 'rotate-180' : ''} />
-        </button>
-        </div>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 pl-0 text-[13px] text-muted sm:pl-16">
-        <span className="inline-flex items-center gap-1.5">
-          <ShellIcon name="trophy" size={14} />
-          Hands won · you {table.viewerHandsWon}
-          {table.opponentName ? ` · ${table.opponentName} ${table.opponentHandsWon}` : ''}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <img src="/chips-stack.webp" alt="" className="h-3.5 w-auto" />
-          Biggest pot {table.biggestPot.toLocaleString('en-US')}
-        </span>
-        {table.bestHandName ? (
-          <span className="inline-flex items-center gap-1.5">
-            <ShellIcon name="sparkles" size={14} />
-            Best hand · {table.bestHandName} ({bestOwner(table.bestHandOwner, table.opponentName)})
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-muted" aria-hidden>
+            <ShellIcon name="chevron-down" size={18} className={cn('transition-transform', open && 'rotate-180')} />
           </span>
-        ) : null}
+        </div>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2 sm:col-start-1 sm:row-start-1">
+            <NetBlock label="You" amount={table.viewerNet} />
+            {table.opponentName ? <NetBlock label={table.opponentName} amount={table.opponentNet ?? 0} /> : null}
+            <span
+              className={cn(
+                'inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-extrabold',
+                table.winner === 'you' ? 'bg-positive/15 text-positive' : table.winner === 'them' ? 'bg-brand-soft text-primary' : 'bg-raised text-muted',
+              )}
+            >
+              <ShellIcon name="trophy" size={13} />
+              {wonLabel}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-1.5 text-[13px] text-muted sm:col-span-2 sm:row-start-2 sm:flex-row sm:flex-wrap sm:gap-x-5 sm:gap-y-1">
+            <span className="inline-flex items-center gap-1.5">
+              <ShellIcon name="trophy" size={14} />
+              Hands won · you {table.viewerHandsWon}
+              {table.opponentName ? ` · ${table.opponentName} ${table.opponentHandsWon}` : ''}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <img src="/chips-stack.webp" alt="" className="h-3.5 w-auto" />
+              Biggest pot {table.biggestPot.toLocaleString('en-US')}
+            </span>
+            {table.bestHandName ? (
+              <span className="inline-flex items-center gap-1.5">
+                <ShellIcon name="sparkles" size={14} />
+                Best hand · {table.bestHandName} ({bestOwner(table.bestHandOwner, table.opponentName)})
+              </span>
+            ) : null}
+          </div>
+
+          <span
+            className="w-full sm:col-start-2 sm:row-start-1 sm:w-auto sm:shrink-0"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <AnalyseButton href={analyseOpenerHref(table.tableId)} className="w-full justify-center sm:w-auto" />
+          </span>
+        </div>
       </div>
       {open ? (
-        <ul className="mt-3 flex flex-col gap-2">
+        <ul
+          className="mt-3 flex flex-col gap-2"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
           {table.hands.map((hand) => (
-            <HandRow key={hand.id} hand={hand} tableId={table.tableId} />
+            <HandRow key={hand.id} hand={hand} />
           ))}
         </ul>
       ) : null}
@@ -555,7 +612,7 @@ function NetBlock({ label, amount }: { label: string; amount: number }) {
   );
 }
 
-function HandRow({ hand, tableId }: { hand: TogetherHand; tableId: string }) {
+function HandRow({ hand }: { hand: TogetherHand }) {
   const headline = hand.foldedName
     ? `${hand.foldedName} folded`
     : hand.winner === 'you'
@@ -569,7 +626,7 @@ function HandRow({ hand, tableId }: { hand: TogetherHand; tableId: string }) {
         <p className="text-[11px] font-extrabold tracking-wider text-caption">#{hand.number}</p>
         <p className="text-xs text-muted">{clock(hand.startedAt)}</p>
       </div>
-      <div className="min-w-[120px]">
+      <div className="min-w-[120px] flex-1">
         <p className="text-sm font-bold text-primary">{headline}</p>
         {hand.handName ? <p className="text-xs text-muted">{hand.handName}</p> : null}
       </div>
@@ -577,12 +634,6 @@ function HandRow({ hand, tableId }: { hand: TogetherHand; tableId: string }) {
       {hand.otherName ? <CardRun label={hand.otherName} cards={hand.otherCards} /> : null}
       {hand.board.length > 0 ? <CardRun label="Board" cards={hand.board} /> : null}
       <Net amount={hand.viewerNet} />
-      <Link
-        href={`/analysis/${encodeURIComponent(tableId)}?hand=${encodeURIComponent(hand.handId)}`}
-        className="btn-ghost ml-auto inline-flex h-9 items-center px-3 text-xs"
-      >
-        Analyze
-      </Link>
     </li>
   );
 }

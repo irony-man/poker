@@ -59,17 +59,27 @@ function exitFs(): Promise<void> {
   return Promise.resolve();
 }
 
-/** Fire from a user-gesture handler before async work when entering play. */
-export function enterMobileFullscreen(): void {
-  if (typeof window === 'undefined' || !isMobilePlayViewport()) return;
+function enterFullscreen(mobileOnly: boolean): void {
+  if (typeof window === 'undefined') return;
+  if (mobileOnly && !isMobilePlayViewport()) return;
   if (fullscreenElement()) return;
   const root = document.documentElement;
   void requestFs(root).catch(() => {
-    /* iOS / policy — fall through; play shell still uses full dvh */
+    /* iOS / policy — fall through; immersive shell still uses full dvh */
   });
 }
 
-/** Leave fullscreen when navigating out of play routes. */
+/** Fire from a user-gesture handler before async work when entering play. */
+export function enterMobileFullscreen(): void {
+  enterFullscreen(true);
+}
+
+/** Recap / story immersive — mobile fullscreen only. */
+export function enterRecapFullscreen(): void {
+  enterFullscreen(true);
+}
+
+/** Leave fullscreen when navigating out of play / recap routes. */
 export function exitMobileFullscreen(): void {
   if (typeof window === 'undefined') return;
   void exitFs().catch(() => {
@@ -77,23 +87,19 @@ export function exitMobileFullscreen(): void {
   });
 }
 
-/**
- * On play routes: grab fullscreen on the next user gesture if not already full,
- * and exit when the effect cleans up (route leave).
- */
-export function attachPlayFullscreen(): () => void {
+function attachImmersiveFullscreen(mobileOnly: boolean): () => void {
   if (typeof window === 'undefined') {
     return () => undefined;
   }
-  if (!isMobilePlayViewport()) {
+  if (mobileOnly && !isMobilePlayViewport()) {
     return () => undefined;
   }
 
   // Try immediately (works only with an active user activation from navigation).
-  enterMobileFullscreen();
+  enterFullscreen(mobileOnly);
 
   const onGesture = () => {
-    enterMobileFullscreen();
+    enterFullscreen(mobileOnly);
   };
 
   // Capture first interactions so join/sit/buttons complete the fullscreen
@@ -116,4 +122,17 @@ export function attachPlayFullscreen(): () => void {
     document.removeEventListener('webkitfullscreenchange', onChange as EventListener);
     exitMobileFullscreen();
   };
+}
+
+/**
+ * On play routes: grab fullscreen on the next user gesture if not already full,
+ * and exit when the effect cleans up (route leave).
+ */
+export function attachPlayFullscreen(): () => void {
+  return attachImmersiveFullscreen(true);
+}
+
+/** Recap story: fullscreen on mobile while the route is open. */
+export function attachRecapFullscreen(): () => void {
+  return attachImmersiveFullscreen(true);
 }

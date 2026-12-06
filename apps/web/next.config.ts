@@ -70,6 +70,10 @@ const adminHost = (() => {
 const nextConfig: NextConfig = {
   transpilePackages: ['@poker/protocol', '@poker/engine', '@poker/gadha-engine', '@poker/teenpatti-engine', '@letele/playing-cards'],
   poweredByHeader: false,
+  // Table analysis coach LLM can take >30s on large tables; default rewrite proxy is 30s.
+  experimental: {
+    proxyTimeout: 180_000,
+  },
   images: {
     remotePatterns: [
       {
@@ -118,13 +122,30 @@ const nextConfig: NextConfig = {
     ];
   },
   // Browser calls same-origin `/api/*`; Next proxies to the Nest server (no CORS).
+  // Admin host `/` → `/admin` lives here (not middleware): middleware rewrites are
+  // network-proxied when the server binds to 127.0.0.1 behind TLS termination
+  // (x-forwarded-proto: https), which 500s with EPROTO. Config rewrites stay internal.
   async rewrites() {
-    return [
-      {
-        source: '/api/:path*',
-        destination: `${apiRewriteTarget}/api/:path*`,
-      },
-    ];
+    return {
+      beforeFiles: [
+        ...(adminHost
+          ? [
+              {
+                source: '/',
+                has: [{ type: 'host' as const, value: adminHost }],
+                destination: '/admin',
+              },
+            ]
+          : []),
+      ],
+      afterFiles: [
+        {
+          source: '/api/:path*',
+          destination: `${apiRewriteTarget}/api/:path*`,
+        },
+      ],
+      fallback: [],
+    };
   },
 };
 

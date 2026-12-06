@@ -5,7 +5,12 @@ import { useRouter } from 'next/navigation';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { PublicTablesView } from '@/features/play/PublicTablesView';
-import { listPublicTables, type PublicTableSummary } from '@/lib/api';
+import {
+  listPublicContests,
+  listPublicTables,
+  type ContestView,
+  type PublicTableSummary,
+} from '@/lib/api';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { useSession } from '@/lib/store';
@@ -37,11 +42,39 @@ function usePublicTableList(): {
   return { tables, loaded: tables != null, error: tables ? null : error };
 }
 
+/**
+ * Public contests are not cash tables: `/api/tables` never returns them, so
+ * this page must read `/api/contests` (registering + public only, server-side)
+ * separately, mirroring the WS `publicContests` sync in the store.
+ */
+function usePublicContestList(): { contests: ContestView[] | null } {
+  const storeContests = useSession((s) => s.publicContests);
+  const [rest, setRest] = useState<ContestView[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listPublicContests({ silent: true })
+      .then((r) => {
+        if (!cancelled) setRest(r.contests ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setRest([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { contests: storeContests.length > 0 ? storeContests : rest };
+}
+
 function PublicTablesInner() {
   const router = useRouter();
   const { authReady, signedIn, ensureSession } = useLobbySession();
   const balance = useSession((s) => s.chipBalance);
+  const userId = useSession((s) => s.userId);
   const { tables, loaded, error } = usePublicTableList();
+  const { contests } = usePublicContestList();
 
   async function sit(table: PublicTableSummary) {
     await ensureSession();
@@ -59,6 +92,8 @@ function PublicTablesInner() {
     <LobbyPageShell signedIn={signedIn} requireAuth={false}>
       <PublicTablesView
         tables={tables}
+        contests={contests}
+        userId={userId}
         loaded={loaded}
         error={error}
         signedIn={signedIn}

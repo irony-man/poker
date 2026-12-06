@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysisTableRow } from '@/lib/api';
-import { summarizeTables } from './analysisHand';
+import {
+  analysisVsHref,
+  opponentMatches,
+  summarizeTables,
+  tableHasOpponent,
+  vsDisplayLabel,
+} from './analysisHand';
 
 function table(partial: Partial<AnalysisTableRow>): AnalysisTableRow {
   return {
@@ -57,5 +63,43 @@ describe('summarizeTables', () => {
     expect(summary.tables).toBe(0);
     expect(summary.hands).toBe(0);
     expect(summary.opponents).toEqual({ players: 0, bots: 0 });
+  });
+});
+
+describe('opponentMatches', () => {
+  it('matches user id, exact name, or name substring (≥2 chars)', () => {
+    expect(opponentMatches('u-bob', 'Bob', 'u-bob')).toBe(true);
+    expect(opponentMatches('u-bob', 'Bob', 'bob')).toBe(true);
+    expect(opponentMatches('u-bob', 'Bob', 'BOB')).toBe(true);
+    expect(opponentMatches('u-bob', 'Bobby', 'obb')).toBe(true);
+    expect(opponentMatches('u-bob', 'Bob', 'b')).toBe(false);
+    expect(opponentMatches('u-bob', 'Bob', 'alice')).toBe(false);
+    expect(tableHasOpponent(
+      table({
+        players: [{ userId: 'u-bob', name: 'Bob', isBot: false }],
+      }),
+      'u-bob',
+    )).toBe(true);
+  });
+});
+
+describe('analysisVsHref', () => {
+  it('filters by user id and passes username as display alias', () => {
+    expect(analysisVsHref({ userId: 'xbHT3ygD1-cf', username: 'ana' })).toBe(
+      '/analysis?vs=xbHT3ygD1-cf&as=ana',
+    );
+    expect(analysisVsHref({ username: 'ana' })).toBe('/analysis?vs=ana');
+    expect(analysisVsHref({})).toBe('/analysis');
+  });
+});
+
+describe('vsDisplayLabel', () => {
+  it('prefers table name, then as, and never shows raw ids', () => {
+    expect(
+      vsDisplayLabel('xbHT3ygD1-cf', [{ userId: 'xbHT3ygD1-cf', name: 'Ana' }], 'ana'),
+    ).toBe('Ana');
+    expect(vsDisplayLabel('xbHT3ygD1-cf', [], 'ana')).toBe('ana');
+    expect(vsDisplayLabel('xbHT3ygD1-cf', [])).toBe('player');
+    expect(vsDisplayLabel('ana', [])).toBe('ana');
   });
 });

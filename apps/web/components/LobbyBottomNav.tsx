@@ -9,7 +9,7 @@ import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
 import { authHref } from '@/lib/authRedirect';
 import { loadSavedAvatarId } from '@/lib/avatars';
 import { isMobileNavActive, mobileTabBar, type MobileBottomIcon } from '@/lib/lobbyNav';
-import { useLobbyNav, useMobileTabBar } from '@/lib/useLobbyNav';
+import { useLobbyNav, useLobbyShellReady, useMobileTabBar } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { GamepadIcon } from '@/components/games/GamepadIcon';
@@ -20,11 +20,40 @@ const TAB_ICON: Partial<Record<MobileBottomIcon, ShellIconName>> = {
   public: 'public',
   contests: 'contests',
   friends: 'friends',
+  messages: 'chat',
   chat: 'chat',
   offline: 'offline',
   analysis: 'analysis',
   learn: 'help',
 };
+
+/** Home + up to 3 admin shortcuts + Profile — matches the default bar slot count. */
+const TABBAR_SKELETON_SLOTS = 5;
+
+/** Placeholder while Admin → Sidebar / mobile tab config loads. */
+export function LobbyBottomNavSkeleton() {
+  return (
+    <nav
+      className="lobby-tabbar z-20 shrink-0 md:hidden"
+      aria-busy="true"
+      aria-label="Loading mobile lobby"
+      style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }}
+    >
+      <ul className="flex items-stretch px-1.5 pt-1.5" aria-hidden>
+        {Array.from({ length: TABBAR_SKELETON_SLOTS }, (_, i) => (
+          <li key={i} className="flex flex-1">
+            <span className="tabbar-item pointer-events-none">
+              <span className="tabbar-icon">
+                <span className="tabbar-skel h-[22px] w-[22px] rounded-md" />
+              </span>
+              <span className="tabbar-skel mt-0.5 h-2.5 w-10 rounded-full" />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 /** Mobile tab bar: Home · admin-picked shortcuts (Admin → Sidebar) · Profile. The rest lives in More. */
 export function LobbyBottomNav() {
@@ -35,6 +64,7 @@ export function LobbyBottomNav() {
   const avatarUrl = useSession((s) => s.avatarUrl);
   // Only Friends carries a badge on the tab bar: the real incoming-request count, hidden at 0.
   const { incomingCount } = useOnlineFriends();
+  const shellReady = useLobbyShellReady();
   const lobbyNav = useLobbyNav();
   const mobileTabs = useMobileTabBar();
   const [savedAvatarId, setSavedAvatarId] = useState(0);
@@ -45,6 +75,10 @@ export function LobbyBottomNav() {
     if (!signedIn) return;
     setSavedAvatarId(loadSavedAvatarId());
   }, [signedIn, userId, pathname, sessionAvatarId]);
+
+  if (!shellReady) {
+    return <LobbyBottomNavSkeleton />;
+  }
 
   return (
     <nav

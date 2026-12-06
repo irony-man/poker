@@ -216,7 +216,7 @@ export function GadhaTable({ id }: { id: string }) {
               </p>
             </div>
             {error ? <p className="mb-2 text-sm text-danger">{error}</p> : null}
-            <div className="flex justify-center gap-1 overflow-x-auto pb-1">
+            <div className="flex justify-center gap-1 overflow-x-auto overflow-y-hidden pb-1">
               {sortHand(human.hand).map((card) => {
                 const can = legal.has(card);
                 return (

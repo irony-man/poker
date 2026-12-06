@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
 import { Button } from '@/components/ui/Button';
 
 export type OverflowItem = {
@@ -33,23 +34,7 @@ export function TableOverflowMenu({
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    const onPointer = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('pointerdown', onPointer);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('pointerdown', onPointer);
-    };
-  }, [open]);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   if (items.length === 0 && !footer) return null;
 
@@ -58,8 +43,9 @@ export function TableOverflowMenu({
   const destructive = items.filter((i) => i.tone === 'danger');
 
   return (
-    <div ref={rootRef} className="relative">
+    <div className="relative">
       <Button
+        ref={triggerRef}
         type="button"
         variant="chrome"
         size="icon"
@@ -73,48 +59,49 @@ export function TableOverflowMenu({
       >
         ⋯
       </Button>
-      {open && (
-        <div
-          id={panelId}
-          role="menu"
-          className="absolute right-0 top-[calc(100%+0.4rem)] z-50 min-w-[13rem] overflow-hidden rounded-xl border border-line bg-panel py-1 text-primary shadow-[0_14px_40px_rgba(0,0,0,0.28)]"
-        >
-          {primary.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => {
-                item.onClick();
-                setOpen(false);
-              }}
-              className={itemClass(item.tone)}
-            >
-              {item.label}
-            </button>
-          ))}
-          {destructive.length > 0 && primary.length > 0 ? (
-            <div className="my-1 border-t border-sidebar/10" role="separator" />
-          ) : null}
-          {destructive.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => {
-                item.onClick();
-                setOpen(false);
-              }}
-              className={itemClass('danger')}
-            >
-              {item.label}
-            </button>
-          ))}
-          {footer ? <div className="border-t border-sidebar/10 px-3 py-2">{footer}</div> : null}
-        </div>
-      )}
+      <AnchoredMenu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        align="end"
+        id={panelId}
+        className="min-w-[13rem] overflow-hidden rounded-xl border border-line bg-panel py-1 text-primary shadow-[0_14px_40px_rgba(0,0,0,0.28)]"
+      >
+        {primary.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="menuitem"
+            disabled={item.disabled}
+            onClick={() => {
+              item.onClick();
+              setOpen(false);
+            }}
+            className={itemClass(item.tone)}
+          >
+            {item.label}
+          </button>
+        ))}
+        {destructive.length > 0 && primary.length > 0 ? (
+          <div className="my-1 border-t border-sidebar/10" role="separator" />
+        ) : null}
+        {destructive.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="menuitem"
+            disabled={item.disabled}
+            onClick={() => {
+              item.onClick();
+              setOpen(false);
+            }}
+            className={itemClass('danger')}
+          >
+            {item.label}
+          </button>
+        ))}
+        {footer ? <div className="border-t border-sidebar/10 px-3 py-2">{footer}</div> : null}
+      </AnchoredMenu>
     </div>
   );
 }

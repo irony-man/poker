@@ -12,6 +12,7 @@ export type NotificationType =
   | 'friend_accepted'
   | 'challenge_invite'
   | 'challenge_accepted'
+  | 'dm_message'
   | 'contest_registered'
   | 'contest_starting'
   | 'contest_started'
@@ -20,6 +21,8 @@ export type NotificationType =
   | 'table_invite'
   | 'your_turn'
   | 'wallet_credit'
+  | 'analysis_ready'
+  | 'analysis_failed'
   | 'announcement'
   | 'security_password_changed'
   | 'security_email_verified'
@@ -30,6 +33,7 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
   friend_accepted: 'social',
   challenge_invite: 'social',
   challenge_accepted: 'social',
+  dm_message: 'social',
   contest_registered: 'game',
   contest_starting: 'game',
   contest_started: 'game',
@@ -38,6 +42,8 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
   table_invite: 'social',
   your_turn: 'game',
   wallet_credit: 'game',
+  analysis_ready: 'game',
+  analysis_failed: 'game',
   announcement: 'system',
   security_password_changed: 'system',
   security_email_verified: 'system',

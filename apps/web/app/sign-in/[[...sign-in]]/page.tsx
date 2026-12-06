@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FormEvent, Suspense, useState } from 'react';
+import { FormEvent, Suspense, useEffect, useState } from 'react';
 import type { AuthSession } from '@poker/protocol';
 import { GoogleAuthPanel } from '@/components/GoogleAuthPanel';
 import { LegalLinks } from '@/components/LegalLinks';
@@ -17,12 +17,14 @@ import { authHref, safeReturnPath } from '@/lib/authRedirect';
 import { loadSavedAvatarId, saveAvatarId } from '@/lib/avatars';
 import { writeStoredSession } from '@/lib/session';
 import { useSession } from '@/lib/store';
+import { useLobbySession } from '@/lib/useLobbySession';
 import { usePageCopy } from '@/lib/usePageCopy';
 
 function SignInForm() {
   const router = useRouter();
   const search = useSearchParams();
   const setSession = useSession((s) => s.setSession);
+  const { authReady, signedIn } = useLobbySession();
   const pageCopy = usePageCopy('signIn');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -30,6 +32,10 @@ function SignInForm() {
   const [error, setError] = useState<string | null>(null);
   const [choosingUsername, setChoosingUsername] = useState(false);
   const returnTo = safeReturnPath(search.get('next'));
+
+  useEffect(() => {
+    if (authReady && signedIn) router.replace('/');
+  }, [authReady, router, signedIn]);
 
   function finishSignIn(session: AuthSession) {
     const avatarId = session.avatarId ?? loadSavedAvatarId();
@@ -51,6 +57,10 @@ function SignInForm() {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (!authReady || signedIn) {
+    return <LoadingScreen compact label="Loading…" />;
   }
 
   return (

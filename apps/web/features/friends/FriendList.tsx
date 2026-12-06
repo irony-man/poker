@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { AnchoredMenu } from "@/components/ui/AnchoredMenu";
 import { Button } from "@/components/ui/Button";
 import type { FriendProfile } from "@/lib/api";
 import { publicProfileHref } from "@/lib/publicProfile";
@@ -139,21 +140,12 @@ function FriendRow({
   onRemoveFriend: (friend: FriendProfile) => void;
   onChallenge: (friendUserId: string) => void;
 }) {
-  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const handle = friend.username ?? friend.name;
   const removing = busy === `remove-${friend.userId}`;
   const challenging = busy === `challenge-${friend.userId}`;
   const status =
     friend.online === true ? "Online" : friend.online === false ? "Offline" : null;
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onDoc(e: MouseEvent) {
-      if (!menuRef.current?.contains(e.target as Node)) onCloseMenu();
-    }
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [menuOpen, onCloseMenu]);
 
   return (
     <li className="flex items-center gap-3 py-3">
@@ -189,8 +181,9 @@ function FriendRow({
         <ChallengeIcon className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">{challenging ? "Starting…" : "Challenge"}</span>
       </Button>
-      <div className="relative shrink-0" ref={menuRef}>
+      <div className="relative shrink-0">
         <button
+          ref={triggerRef}
           type="button"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
@@ -201,22 +194,26 @@ function FriendRow({
         >
           <DotsIcon />
         </button>
-        {menuOpen ? (
-          <div role="menu" className="absolute right-0 top-11 z-20 min-w-36 rounded-xl border border-line bg-panel p-1 shadow-elev-sm">
-            <button
-              type="button"
-              role="menuitem"
-              disabled={disabled || removing || challenging}
-              onClick={() => {
-                onCloseMenu();
-                onRemoveFriend(friend);
-              }}
-              className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-danger hover:bg-danger/10 disabled:opacity-40"
-            >
-              {removing ? "Removing…" : "Remove"}
-            </button>
-          </div>
-        ) : null}
+        <AnchoredMenu
+          open={menuOpen}
+          onClose={onCloseMenu}
+          anchorRef={triggerRef}
+          align="end"
+          className="min-w-36 rounded-xl border border-line bg-panel p-1 shadow-elev-sm"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            disabled={disabled || removing || challenging}
+            onClick={() => {
+              onCloseMenu();
+              onRemoveFriend(friend);
+            }}
+            className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-danger hover:bg-danger/10 disabled:opacity-40"
+          >
+            {removing ? "Removing…" : "Remove"}
+          </button>
+        </AnchoredMenu>
       </div>
     </li>
   );

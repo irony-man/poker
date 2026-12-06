@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { formatMoneyAmount } from '@/lib/currency';
 import { cn } from '@/lib/cn';
 import { formatHandWhen } from '@/features/progress/playedHand';
+import { AnalyseButton } from './AnalyseButton';
 import {
   actionVerb,
   ANALYSIS_PANEL,
@@ -97,6 +98,7 @@ export function HandDetail({
   userId,
   review,
   coached,
+  pending = false,
   onAnalyse,
   onPrev,
   onNext,
@@ -107,6 +109,7 @@ export function HandDetail({
   userId: string;
   review?: string | null;
   coached: boolean;
+  pending?: boolean;
   onAnalyse: () => void;
   onPrev: (() => void) | null;
   onNext: (() => void) | null;
@@ -441,14 +444,18 @@ export function HandDetail({
                 </div>
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-primary">{review}</p>
               </section>
+            ) : pending ? (
+              <section className="rounded-2xl border border-dashed border-line bg-raised p-4">
+                <p className="font-semibold text-primary">Coach is reviewing this table</p>
+                <p className="mt-1 text-sm text-muted">
+                  This page updates when the notes are ready. You&apos;ll also get a notification if you leave.
+                </p>
+              </section>
             ) : !coached ? (
               <section className="rounded-2xl border border-dashed border-line bg-raised p-4">
                 <p className="font-semibold text-primary">Coach hasn&apos;t reviewed this table</p>
                 <p className="mt-1 text-sm text-muted">Win chance and the action log are free. The coach writes a note for the table.</p>
-                <Button type="button" className="mt-3 w-full" onClick={onAnalyse}>
-                  <ShellIcon name="sparkles" size={16} />
-                  Run coach
-                </Button>
+                <AnalyseButton className="mt-3 w-full" size="md" label="Run coach" onClick={onAnalyse} />
               </section>
             ) : (
               <section className={`${ANALYSIS_PANEL} p-4`}>
@@ -486,7 +493,7 @@ function ByPlayer({ analysis }: { analysis: HandAnalysis }) {
     return a.seat - b.seat;
   });
   return (
-    <section className={`${ANALYSIS_PANEL} overflow-x-auto p-4`}>
+    <section className={`${ANALYSIS_PANEL} overflow-x-auto overflow-y-hidden p-4`}>
       <h2 className="font-display text-base font-bold text-primary">By player</h2>
       <table className="mt-3 w-full min-w-[18rem] text-left text-xs">
         <thead>

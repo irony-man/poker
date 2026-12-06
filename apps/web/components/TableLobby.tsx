@@ -11,6 +11,7 @@ import { cancelFriendChallenge, resendFriendChallenge, type BotGroupLabels, type
 import { imageAssetUrl } from '@/lib/assets';
 import { formatMoneyAmount } from '@/lib/currency';
 import { useSession } from '@/lib/store';
+import { canNativeShare as deviceCanShare, shareOrCopy } from '@/lib/share';
 import { buildTableJoinLink, buildTableJoinShareText } from '@/lib/tableLink';
 import { useIsNarrow } from '@/lib/tableLayout';
 import {
@@ -145,9 +146,7 @@ export function TableLobby({
   const botsModalRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setCanNativeShare(
-      typeof navigator !== 'undefined' && typeof navigator.share === 'function',
-    );
+    setCanNativeShare(deviceCanShare());
   }, []);
 
   const startCountdownEndsAt = table.startCountdownEndsAt ?? null;
@@ -194,16 +193,21 @@ export function TableLobby({
   };
 
   const handleNativeShare = async () => {
-    if (!inviteCode || typeof navigator === 'undefined' || !navigator.share) return;
-    try {
-      await navigator.share({
-        title: `${table.name || 'POKR table'}`,
-        text: buildTableJoinShareText(table.tableId, inviteCode),
-        url: buildTableJoinLink(table.tableId, inviteCode),
-      });
-    } catch {
-      /* user canceled share sheet */
+    if (!inviteCode) return;
+    const result = await shareOrCopy({
+      title: table.name || 'POKR table',
+      text: buildTableJoinShareText(table.tableId, inviteCode),
+      url: buildTableJoinLink(table.tableId, inviteCode),
+    });
+    if (result === 'copied') setCopiedWhat('link');
+  };
+
+  const openShare = () => {
+    if (narrow && canNativeShare) {
+      void handleNativeShare();
+      return;
     }
+    setShareOpen(true);
   };
 
   const focusInviteSection = () => {
@@ -615,7 +619,7 @@ export function TableLobby({
                 <button
                   type="button"
                   className="tl-code-share"
-                  onClick={() => setShareOpen(true)}
+                  onClick={openShare}
                 >
                   <ShellIcon name="share" className="h-3.5 w-3.5" />
                   <span>Share</span>
@@ -669,7 +673,7 @@ export function TableLobby({
                 <button
                   type="button"
                   className="tl-m-share-btn"
-                  onClick={() => setShareOpen(true)}
+                  onClick={openShare}
                 >
                   <ShellIcon name="share" className="h-4 w-4" />
                   <span>Share invite</span>

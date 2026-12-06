@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
+import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { StatusChip } from '@/components/ui/StatusChip';
+import { AnalyseButton } from '@/features/analysis/AnalyseButton';
 import { ChallengeDialog } from '@/features/profile/ChallengeDialog';
 import {
   fetchAnalysisTables,
@@ -27,8 +29,12 @@ import {
   summarizeTables,
   tableHasOpponent,
   tableLabel,
+  vsDisplayLabel,
 } from './analysisHand';
-import { AnalyseConfirm } from './AnalyseConfirm';
+import { NewBadge } from '@/components/NewBadge';
+import { recapHref } from '@/features/recap/recapFormat';
+import { enterRecapFullscreen } from '@/lib/mobileFullscreen';
+import { useNewFeature } from '@/lib/useNewFeature';
 import { AnalysisQuotaCard, useCoachQuota } from './TableCoach';
 
 type OpponentFilter = 'all' | 'bots' | 'players';
@@ -37,17 +43,37 @@ type RangeFilter = 'all' | '7' | '30';
 
 const PAGE = 20;
 
-function usePagedTables(sessionToken: string, opponents: OpponentFilter, range: RangeFilter) {
+/** Debounce search so each keystroke doesn't hit the analysis API. */
+function useDebouncedValue(value: string, ms: number): string {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(value), ms);
+    return () => window.clearTimeout(t);
+  }, [value, ms]);
+  return debounced;
+}
+
+function usePagedTables(
+  sessionToken: string,
+  opponents: OpponentFilter,
+  range: RangeFilter,
+  vs?: string,
+) {
   const [items, setItems] = useState<AnalysisTableRow[]>([]);
   const [summary, setSummary] = useState<AnalysisTablesSummary | null>(null);
   const [nextBefore, setNextBefore] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+  const vsKey = vs?.trim() || undefined;
 
   const load = useCallback(
     async (before?: number) => {
       const id = ++requestId.current;
+      abortRef.current?.abort();
+      const ac = new AbortController();
+      abortRef.current = ac;
       setLoading(true);
       setError(null);
       if (before === undefined) {
@@ -59,28 +85,36 @@ function usePagedTables(sessionToken: string, opponents: OpponentFilter, range: 
         limit: PAGE,
         opponents: opponents === 'all' ? undefined : opponents,
         since: range === 'all' ? undefined : sinceDaysAgo(range === '7' ? 7 : 30),
+        vs: vsKey,
       };
       try {
-        const res = await fetchAnalysisTables(
-          sessionToken,
-          query as Omit<AnalysisHandsQuery, 'tableId' | 'since'>,
-        );
-        if (id !== requestId.current) return;
+        const res = await fetchAnalysisTables(sessionToken, query, {
+          signal: ac.signal,
+          // Aborted/superseded searches shouldn't spam toasts.
+          silent: true,
+        });
+        if (id !== requestId.current || ac.signal.aborted) return;
         setItems((prev) => (before === undefined ? res.tables : mergeTables(prev, res.tables)));
-        setSummary(res.summary ?? null);
+        // First page returns summary; later pages skip the expensive full scan.
+        if (res.summary) setSummary(res.summary);
+        else if (before === undefined) setSummary(null);
         setNextBefore(res.nextBefore);
       } catch (err) {
-        if (id !== requestId.current) return;
+        if (id !== requestId.current || ac.signal.aborted) return;
+        if ((err as { name?: string } | null)?.name === 'AbortError') return;
         setError(err instanceof Error ? err.message : 'Could not load analysis');
       } finally {
         if (id === requestId.current) setLoading(false);
       }
     },
-    [opponents, range, sessionToken],
+    [opponents, range, sessionToken, vsKey],
   );
 
   useEffect(() => {
     void load();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [load]);
 
   return {
@@ -107,13 +141,15 @@ function SkeletonList() {
     <div className={`${ANALYSIS_PANEL} divide-y divide-line`} aria-hidden>
         {Array.from({ length: 7 }).map((_, i) => (
           <div key={i} className="flex items-center gap-3 px-4 py-4">
-            <div className="flex -space-x-2">
-              {Array.from({ length: 3 }).map((__, j) => (
-                <span key={j} className="h-8 w-8 rounded-full bg-raised" />
-              ))}
+            <div className="flex items-center gap-2">
+              <span className="h-7 w-7 rounded-full bg-raised" />
+              <div className="flex -space-x-2">
+                {Array.from({ length: 3 }).map((__, j) => (
+                  <span key={j} className="h-8 w-8 rounded-full bg-raised" />
+                ))}
+              </div>
             </div>
             <div className="h-3 flex-1 rounded-full bg-raised" />
-            <span className="h-6 w-16 rounded-full bg-raised" />
             <span className="h-3 w-8 rounded bg-raised" />
             <span className="h-8 w-20 rounded-full bg-raised" />
           </div>
@@ -187,75 +223,78 @@ function EmptyTables({
   );
 }
 
-function TableLine({
-  table,
-  onAnalyse,
-}: {
-  table: AnalysisTableRow;
-  onAnalyse: (table: AnalysisTableRow) => void;
-}) {
+function TableLine({ table }: { table: AnalysisTableRow }) {
   const [open, setOpen] = useState(false);
   const playersTitleId = useId();
   const names = table.players?.map((p) => p.name) ?? [];
   const heading = playersHeadingParts(names, 3);
   const href = analysisTableHref(table.tableId);
+  const coachHref = analysisTableHref(table.tableId, true);
+  const rowHref = table.coached ? href : coachHref;
   const when = formatTableWhen(table.firstAt, table.lastAt);
   const wonPct = table.hands > 0 ? Math.round((table.handsWon / table.hands) * 100) : 0;
   const shown = table.players?.slice(0, 3) ?? [];
 
   return (
     <>
-      <div className="flex items-center gap-3 px-3 py-3 transition hover:bg-raised sm:px-4">
-        <Link href={href} className="flex w-[4.5rem] shrink-0 -space-x-2">
-          {shown.map((p) => (
-            <PlayerAvatar key={p.userId} userId={p.userId} size={32} className="ring-2 ring-panel" title={p.name} />
-          ))}
-        </Link>
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-baseline gap-1">
-            <Link href={href} className="truncate text-sm font-bold text-primary" title={names.join(', ') || undefined}>
+      <Link
+        href={rowHref}
+        className="flex items-center gap-3 px-3 py-3 transition hover:bg-raised sm:px-4"
+        title={table.opponents === 'bots' ? 'Vs bots' : 'Vs players'}
+      >
+        <span className="flex shrink-0 items-center gap-2">
+          <span
+            className={cn(
+              'inline-flex h-7 w-7 items-center justify-center rounded-full',
+              table.opponents === 'bots' ? 'bg-brass/15 text-brass' : 'bg-raised text-muted',
+            )}
+            aria-hidden
+          >
+            <ShellIcon name={table.opponents === 'bots' ? 'offline' : 'user'} size={14} />
+          </span>
+          <span className="flex -space-x-2">
+            {shown.map((p) => (
+              <PlayerAvatar key={p.userId} userId={p.userId} size={32} className="ring-2 ring-panel" title={p.name} />
+            ))}
+          </span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0 items-baseline gap-1">
+            <span className="truncate text-sm font-bold text-primary" title={names.join(', ') || undefined}>
               {names.length ? heading.text : tableLabel(table)}
-            </Link>
+            </span>
             {heading.more > 0 ? (
-              <button type="button" className="shrink-0 font-bold text-brass" onClick={() => setOpen(true)}>
+              <button
+                type="button"
+                className="shrink-0 font-bold text-brass"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setOpen(true);
+                }}
+              >
                 +{heading.more} more
               </button>
             ) : null}
-          </div>
-          <Link href={href} className="mt-0.5 block truncate text-xs text-muted">
-            {when || 'Unknown time'}
-          </Link>
-        </div>
-        <Link href={href} className="hidden shrink-0 md:inline-flex">
-          <StatusChip tone={table.opponents === 'bots' ? 'brass' : 'neutral'}>
-            {table.opponents === 'bots' ? 'Vs bots' : 'Vs players'}
-          </StatusChip>
-        </Link>
-        <Link href={href} className="hidden w-14 shrink-0 text-center text-sm font-semibold tabular-nums text-primary md:block">
+          </span>
+          <span className="mt-0.5 block truncate text-xs text-muted">{when || 'Unknown time'}</span>
+        </span>
+        <span className="hidden w-14 shrink-0 text-center text-sm font-semibold tabular-nums text-primary md:block">
           {table.hands}
-        </Link>
-        <Link href={href} className="hidden w-24 shrink-0 text-center text-sm tabular-nums text-primary md:block">
+        </span>
+        <span className="hidden w-24 shrink-0 text-center text-sm tabular-nums text-primary md:block">
           {table.handsWon} ({wonPct}%)
-        </Link>
-        <div className="shrink-0">
+        </span>
+        <span className="shrink-0">
           {table.coached ? (
-            <Link href={href}>
-              <StatusChip tone="positive">
-                <ShellIcon name="check" size={12} />
-                Analyzed
-              </StatusChip>
-            </Link>
+            <StatusChip tone="positive">
+              Analyzed
+            </StatusChip>
           ) : (
-            <Button type="button" variant="ghost" size="sm" onClick={() => onAnalyse(table)}>
-              <ShellIcon name="sparkles" size={14} />
-              Analyse
-            </Button>
+            <AnalyseButton decorative />
           )}
-        </div>
-        <Link href={href} className="shrink-0 text-muted" aria-label="Open table">
-          <ShellIcon name="chevron-right" size={16} />
-        </Link>
-      </div>
+        </span>
+      </Link>
       {open ? (
         <Modal
           open={open}
@@ -291,20 +330,35 @@ function TableLine({
 
 export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const vsAs = searchParams.get('as')?.trim() || undefined;
   const quota = useCoachQuota(sessionToken);
+  const recapNew = useNewFeature('recap');
   const [filter, setFilter] = useState<OpponentFilter>('all');
   const [status, setStatus] = useState<StatusFilter>('any');
   const [range, setRange] = useState<RangeFilter>('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [menu, setMenu] = useState<'range' | 'status' | 'filters' | null>(null);
-  const [target, setTarget] = useState<AnalysisTableRow | null>(null);
   const [rematchOpen, setRematchOpen] = useState(false);
   const [friendIds, setFriendIds] = useState<Set<string> | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const { items, summary: allSummary, nextBefore, loading, error, loadMore } = usePagedTables(sessionToken, filter, range);
+  const rangeTriggerRef = useRef<HTMLButtonElement>(null);
+  const statusTriggerRef = useRef<HTMLButtonElement>(null);
+
+  // Search drives the API `vs` filter (≥2 chars). Profile deep-links use URL `vs` when search is empty.
+  const searchVs = debouncedSearch.trim().length >= 2 ? debouncedSearch.trim() : undefined;
+  const apiVs = searchVs || vs;
+
+  const { items, summary: allSummary, nextBefore, loading, error, loadMore } = usePagedTables(
+    sessionToken,
+    filter,
+    range,
+    apiVs,
+  );
 
   useEffect(() => {
-    if (!menu) return;
+    if (menu !== 'filters') return;
     const onDoc = (event: MouseEvent) => {
       if (!menuRef.current?.contains(event.target as Node)) setMenu(null);
     };
@@ -313,24 +367,19 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
   }, [menu]);
 
   const visible = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return items.filter((table) => {
-      if (vs && !tableHasOpponent(table, vs)) return false;
-      if (q && !(table.players ?? []).some((p) => p.name.toLowerCase().includes(q))) return false;
+      // Server already scopes by `vs`; keep a client guard for older responses.
+      if (apiVs && !tableHasOpponent(table, apiVs)) return false;
       if (status === 'analysed' && !table.coached) return false;
       if (status === 'open' && table.coached) return false;
       return true;
     });
-  }, [items, search, status, vs]);
+  }, [items, status, apiVs]);
 
   const vsLabel = useMemo(() => {
-    if (!vs) return '';
-    for (const table of items) {
-      const hit = table.players?.find((p) => tableHasOpponent({ ...table, players: [p] }, vs));
-      if (hit) return hit.name;
-    }
-    return vs;
-  }, [items, vs]);
+    const players = items.flatMap((table) => table.players ?? []);
+    return vsDisplayLabel(apiVs, players, searchVs ? undefined : vsAs);
+  }, [items, apiVs, searchVs, vsAs]);
 
   const humans = useMemo(() => {
     const map = new Map<string, { userId: string; name: string }>();
@@ -342,7 +391,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
     }
     return [...map.values()];
   }, [visible]);
-  const rematch = (filter === 'players' || Boolean(vs)) && humans.length === 1 ? humans[0]! : null;
+  const rematch = (filter === 'players' || Boolean(apiVs)) && humans.length === 1 ? humans[0]! : null;
 
   useEffect(() => {
     if (!rematch) return;
@@ -359,10 +408,8 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
     };
   }, [rematch, sessionToken]);
 
-  // Search/status/opponent filters only exist on this page, so while one is on
-  // the summary covers the matching tables loaded so far. Otherwise it is the
-  // server total over every table, including ones not loaded yet.
-  const clientFiltered = Boolean(search.trim() || status !== 'any' || vs);
+  // Status is still client-only; search/`vs` go through the API so summary is complete.
+  const clientFiltered = status !== 'any';
   const summary = !clientFiltered && allSummary ? allSummary : summarizeTables(visible);
   const hands = summary.hands;
   const won = summary.handsWon;
@@ -379,28 +426,44 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
     ? nextBefore
       ? 'matching · loaded so far'
       : 'matching tables'
-    : range === '7'
-      ? 'last 7 days · all tables'
-      : range === '30'
-        ? 'last 30 days · all tables'
-        : summary.complete
-          ? 'all saved tables'
-          : 'most recent tables';
+    : apiVs
+      ? summary.complete
+        ? `vs ${vsLabel || 'player'} · all tables`
+        : `vs ${vsLabel || 'player'} · recent tables`
+      : range === '7'
+        ? 'last 7 days · all tables'
+        : range === '30'
+          ? 'last 30 days · all tables'
+          : summary.complete
+            ? 'all saved tables'
+            : 'most recent tables';
   const showSkeleton = loading && items.length === 0;
   const serverEmpty = !loading && items.length === 0 && !error;
   const filteredEmpty = !showSkeleton && !error && !serverEmpty && visible.length === 0;
 
   const clearVs = () => {
-    router.replace('/analysis');
+    setSearch('');
+    if (vs) router.replace('/analysis');
   };
+
+  const onSearchChange = (value: string) => {
+    setSearch(value);
+  };
+
+  // Once search is live (≥2 chars), drop a profile deep-link so the API uses the typed query.
+  useEffect(() => {
+    if (searchVs && vs) router.replace('/analysis');
+  }, [searchVs, vs, router]);
 
   return (
     <div>
       <header className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
-          <h1 className="font-title-page">Hand analysis</h1>
+          <h1 className="font-title-page">{apiVs ? `Analysis vs ${vsLabel || 'player'}` : 'Hand analysis'}</h1>
           <p className="mt-2 text-sm text-muted sm:text-base">
-            Every table you play is saved here. Open one to see each hand, your win chance and the coach&apos;s notes.
+            {apiVs
+              ? `Tables and hands where you played against ${vsLabel || 'this player'}. Open one to see each hand, your win chance and the coach’s notes.`
+              : 'Every table you play is saved here. Open one to see each hand, your win chance and the coach’s notes.'}
           </p>
         </div>
         {quota ? <AnalysisQuotaCard quota={quota} /> : null}
@@ -455,7 +518,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
               {filter === id && !error ? <span className="text-on-chrome/80">{visible.length}</span> : null}
             </button>
           ))}
-          {vs ? (
+          {apiVs ? (
             <button type="button" className={chipClass(true)} onClick={clearVs}>
               Vs {vsLabel}
               <ShellIcon name="close" size={14} />
@@ -467,68 +530,86 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
             <span className="sr-only">Search opponents</span>
             <input
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search opponents"
               className="h-10 w-full rounded-full border border-line bg-panel px-4 text-sm text-primary"
             />
           </label>
           <div className="relative hidden sm:block">
-            <button type="button" className={chipClass(false)} onClick={() => setMenu(menu === 'range' ? null : 'range')}>
+            <button
+              ref={rangeTriggerRef}
+              type="button"
+              className={chipClass(false)}
+              onClick={() => setMenu(menu === 'range' ? null : 'range')}
+            >
               <ShellIcon name="calendar" size={15} />
               {range === '7' ? 'Last 7 days' : range === '30' ? 'Last 30 days' : 'Any time'}
             </button>
-            {menu === 'range' ? (
-              <div className="absolute right-0 z-20 mt-1 min-w-40 rounded-2xl border border-line bg-panel p-1 shadow-elev-md">
-                {(
-                  [
-                    ['all', 'Any time'],
-                    ['7', 'Last 7 days'],
-                    ['30', 'Last 30 days'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised"
-                    onClick={() => {
-                      setRange(id);
-                      setMenu(null);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            <AnchoredMenu
+              open={menu === 'range'}
+              onClose={() => setMenu(null)}
+              anchorRef={rangeTriggerRef}
+              align="end"
+              className="min-w-40 rounded-2xl border border-line bg-panel p-1 shadow-elev-md"
+            >
+              {(
+                [
+                  ['all', 'Any time'],
+                  ['7', 'Last 7 days'],
+                  ['30', 'Last 30 days'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised"
+                  onClick={() => {
+                    setRange(id);
+                    setMenu(null);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </AnchoredMenu>
           </div>
           <div className="relative hidden sm:block">
-            <button type="button" className={chipClass(false)} onClick={() => setMenu(menu === 'status' ? null : 'status')}>
+            <button
+              ref={statusTriggerRef}
+              type="button"
+              className={chipClass(false)}
+              onClick={() => setMenu(menu === 'status' ? null : 'status')}
+            >
               <ShellIcon name="filter" size={15} />
               {status === 'analysed' ? 'Analyzed' : status === 'open' ? 'Not analysed' : 'Any status'}
             </button>
-            {menu === 'status' ? (
-              <div className="absolute right-0 z-20 mt-1 min-w-44 rounded-2xl border border-line bg-panel p-1 shadow-elev-md">
-                {(
-                  [
-                    ['any', 'Any status'],
-                    ['analysed', 'Analyzed'],
-                    ['open', 'Not analysed'],
-                  ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised"
-                    onClick={() => {
-                      setStatus(id);
-                      setMenu(null);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
+            <AnchoredMenu
+              open={menu === 'status'}
+              onClose={() => setMenu(null)}
+              anchorRef={statusTriggerRef}
+              align="end"
+              className="min-w-44 rounded-2xl border border-line bg-panel p-1 shadow-elev-md"
+            >
+              {(
+                [
+                  ['any', 'Any status'],
+                  ['analysed', 'Analyzed'],
+                  ['open', 'Not analysed'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised"
+                  onClick={() => {
+                    setStatus(id);
+                    setMenu(null);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </AnchoredMenu>
           </div>
           <button type="button" className={`${chipClass(false)} sm:hidden`} onClick={() => setMenu(menu === 'filters' ? null : 'filters')}>
             <ShellIcon name="filter" size={15} />
@@ -587,14 +668,13 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
       ) : null}
 
       {serverEmpty ? <EmptyTables filter={filter} searched={false} /> : null}
-      {filteredEmpty ? <EmptyTables filter={filter} searched={Boolean(search.trim() || vs || status !== 'any')} /> : null}
+      {filteredEmpty ? <EmptyTables filter={filter} searched={Boolean(apiVs || status !== 'any')} /> : null}
 
       {visible.length > 0 ? (
         <div className={`${ANALYSIS_PANEL} overflow-hidden`}>
           <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-caption md:flex">
-            <span className="w-[4.5rem]" />
+            <span className="w-[6.25rem]" />
             <span className="flex-1">Table</span>
-            <span className="w-24 text-center">Type</span>
             <span className="w-14 text-center">Hands</span>
             <span className="w-24 text-center">Won</span>
             <span className="w-28 text-center">Coach</span>
@@ -602,7 +682,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
           </div>
           <div className="divide-y divide-line">
             {visible.map((table) => (
-              <TableLine key={table.tableId} table={table} onAnalyse={setTarget} />
+              <TableLine key={table.tableId} table={table} />
             ))}
           </div>
         </div>
@@ -638,27 +718,6 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
             Challenge {rematch.name}
           </Button>
         </div>
-      ) : null}
-
-      {target ? (
-        <AnalyseConfirm
-          open
-          sessionToken={sessionToken}
-          table={{
-            tableId: target.tableId,
-            opponents: target.opponents,
-            hands: target.hands,
-            players: target.players,
-            title: playersHeadingParts(target.players?.map((p) => p.name) ?? []).text,
-            when: formatTableWhen(target.firstAt, target.lastAt),
-          }}
-          onClose={() => setTarget(null)}
-          onDone={() => {
-            const id = target.tableId;
-            setTarget(null);
-            router.push(analysisTableHref(id));
-          }}
-        />
       ) : null}
 
       {rematch ? (

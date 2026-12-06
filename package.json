@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w @poker/engine -w @poker/ludo-engine -w @poker/snakes-engine -w @poker/memory-engine -w @poker/courtpiece-engine -w @poker/gadha-engine -w @poker/teenpatti-engine -w @poker/protocol -w @poker/db -w @poker/server -w @poker/web",
+    "build": "npm run build -w @poker/protocol -w @poker/engine -w @poker/ludo-engine -w @poker/snakes-engine -w @poker/memory-engine -w @poker/courtpiece-engine -w @poker/gadha-engine -w @poker/teenpatti-engine -w @poker/db -w @poker/server -w @poker/web",
     "build:web": "npm run build -w @poker/web",
     "dev": "npm run dev -w @poker/server & npm run dev -w @poker/web",
     "dev:server": "npm run dev -w @poker/server",

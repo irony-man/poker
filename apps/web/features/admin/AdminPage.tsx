@@ -236,6 +236,7 @@ function AdminPageInner() {
   const [roomSettings, setRoomSettings] = useState<AdminRoomSettings>({
     inactivityMinutes: 15,
     analysisDailyLimit: 30,
+    analysisCoachPrompt: '',
     publicTable: {
       botFillSeconds: 15,
       nextHandSeconds: 10,
@@ -363,7 +364,10 @@ function AdminPageInner() {
         chatStarters.starters?.length ? chatStarters.starters : [...BOT_CHAT_STARTER_PROMPTS],
       );
       setEconomy(eco);
-      setRoomSettings(rooms);
+      setRoomSettings({
+        ...rooms,
+        analysisCoachPrompt: rooms.analysisCoachPrompt ?? '',
+      });
       setSounds({
         enabled: soundCfg.enabled !== false,
         urls: { ...DEFAULT_TABLE_SOUND_URLS, ...soundCfg.urls },
@@ -555,6 +559,7 @@ function AdminPageInner() {
         patchAdminRoomSettings(token, {
           inactivityMinutes: Math.floor(Number(roomSettings.inactivityMinutes)),
           analysisDailyLimit: Math.floor(Number(roomSettings.analysisDailyLimit)),
+          analysisCoachPrompt: roomSettings.analysisCoachPrompt,
           publicTable: {
             botFillSeconds: Math.floor(Number(roomSettings.publicTable.botFillSeconds)),
             nextHandSeconds: Math.floor(Number(roomSettings.publicTable.nextHandSeconds)),

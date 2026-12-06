@@ -78,9 +78,9 @@ export default function ManageContestsPage() {
       error={error}
     >
       <div className="mb-4 flex justify-end">
-        <button type="button" className="inline-flex h-11 items-center rounded-xl bg-sidebar px-4 text-sm font-bold text-on-chrome" onClick={() => openCreate()}>
+        <Button type="button" className="h-11" onClick={() => openCreate()}>
           + Create contest
-        </button>
+        </Button>
       </div>
 
       {!signedIn ? (
@@ -97,9 +97,9 @@ export default function ManageContestsPage() {
           <p className="mt-2 max-w-md text-sm text-muted">
             Set a format and a chip buy-in. The host starts the contest. Winner takes the pot. A calendar and repeating contests are not available.
           </p>
-          <button type="button" className="mt-5 inline-flex h-11 items-center rounded-xl bg-sidebar px-4 text-sm font-bold text-on-chrome" onClick={() => openCreate()}>
+          <Button type="button" className="mt-5 h-11" onClick={() => openCreate()}>
             + Create contest
-          </button>
+          </Button>
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -114,9 +114,18 @@ export default function ManageContestsPage() {
                   {contestModeLabel(contest.mode)} · {contest.status} · {contest.entrants.length}/{contest.fieldSize} · {contest.isPrivate ? 'Private' : 'Public'}
                 </p>
               </div>
-              <Button href={`/contest/${contest.id}`} variant="ghost">Open</Button>
+              <Button href={`/contest/${contest.id}`} variant="ghost" className="h-11">
+                Open
+              </Button>
               {contest.status === 'registering' ? (
-                <Button type="button" variant="dangerQuiet" onClick={() => setPending(contest)}>Cancel</Button>
+                <Button
+                  type="button"
+                  variant="dangerQuiet"
+                  className="h-11"
+                  onClick={() => setPending(contest)}
+                >
+                  Cancel
+                </Button>
               ) : contest.status === 'running' ? (
                 <span className="text-xs text-muted">A live contest cannot be cancelled</span>
               ) : null}
@@ -168,14 +177,15 @@ export default function ManageContestsPage() {
                   setBusy(true);
                   void cancelContest(pending.id, { sessionToken: token })
                     .then((result) => {
-                      setRows((current) => current.map((row) => (row.id === result.contest.id ? result.contest : row)));
+                      // /api/contests/mine omits cancelled contests — drop it here too.
+                      setRows((current) => current.filter((row) => row.id !== result.contest.id));
                       setPending(null);
                     })
                     .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not cancel'))
                     .finally(() => setBusy(false));
                 }}
               >
-                {busy ? 'Cancelling…' : 'Cancel contest'}
+                {busy ? 'Cancelling…' : 'Cancel Contest'}
               </Button>
             </div>
         </Modal>

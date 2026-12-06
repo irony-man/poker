@@ -130,6 +130,7 @@ const EconomyBody = z.object({
 const RoomSettingsBody = z.object({
   inactivityMinutes: z.number().int().min(1).max(24 * 60).optional(),
   analysisDailyLimit: z.number().int().min(0).max(200).optional(),
+  analysisCoachPrompt: z.string().max(8_000).optional(),
   publicTable: z
     .object({
       botFillSeconds: z.number().int().positive().optional(),

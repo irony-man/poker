@@ -48,7 +48,7 @@ export function LearnHub() {
           </Link>
         </div>
 
-        <section className="rounded-xl bg-chrome p-5 text-cream shadow-elev-md sm:p-6">
+        <section className="learn-hero rounded-xl bg-chrome p-5 text-cream shadow-elev-md sm:p-6">
           <p className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1 text-xs font-semibold text-brass">
             <ShellIcon name="cards" size={14} />
             No-Limit Hold&apos;em · for beginners

@@ -652,6 +652,43 @@ function ProfilePageInner() {
             onEdit={openAvatarEditor}
             onFriends={() => selectTab('friends')}
             onWallet={(currency) => selectTab('wallet', currency)}
+            tabs={
+              <Tabs
+                label="Profile sections"
+                variant="underlineChrome"
+                idPrefix="profile-tab"
+                selected={tab}
+                onSelect={selectTab}
+                options={[
+                  { id: 'overview', label: 'Overview', panelId: 'profile-panel-overview' },
+                  { id: 'wallet', label: 'Wallet', panelId: 'profile-panel-wallet' },
+                  { id: 'hands', label: 'Hands', panelId: 'profile-panel-hands' },
+                  { id: 'tables', label: 'Tables', panelId: 'profile-panel-tables' },
+                  {
+                    id: 'theme',
+                    label: 'Theme',
+                    panelId: 'profile-panel-theme',
+                    badge: themeNew ? <NewBadge /> : null,
+                  },
+                  { id: 'shortcuts', label: 'Shortcuts', panelId: 'profile-panel-shortcuts' },
+                  {
+                    id: 'notifications',
+                    label: 'Notifications',
+                    panelId: 'profile-panel-notifications',
+                  },
+                  { id: 'contests', label: 'Contests', panelId: 'profile-panel-contests' },
+                  {
+                    id: 'friends',
+                    label: 'Friends',
+                    panelId: 'profile-panel-friends',
+                    badge:
+                      pendingCount > 0 ? (
+                        <PendingCountBadge count={pendingCount} />
+                      ) : null,
+                  },
+                ]}
+              />
+            }
             editor={
               editingAvatar ? (
                 <div className="rounded-2xl border border-line bg-panel p-4">
@@ -686,39 +723,6 @@ function ProfilePageInner() {
                 </div>
               ) : null
             }
-          />
-
-          <Tabs
-            label="Profile sections"
-            variant="underline"
-            idPrefix="profile-tab"
-            selected={tab}
-            onSelect={selectTab}
-            className="border-b border-line"
-            options={[
-              { id: 'overview', label: 'Overview', panelId: 'profile-panel-overview' },
-              { id: 'wallet', label: 'Wallet', panelId: 'profile-panel-wallet' },
-              { id: 'hands', label: 'Hands', panelId: 'profile-panel-hands' },
-              { id: 'tables', label: 'Tables', panelId: 'profile-panel-tables' },
-              {
-                id: 'theme',
-                label: 'Theme',
-                panelId: 'profile-panel-theme',
-                badge: themeNew ? <NewBadge tone="light" /> : null,
-              },
-              { id: 'shortcuts', label: 'Shortcuts', panelId: 'profile-panel-shortcuts' },
-              { id: 'notifications', label: 'Notifications', panelId: 'profile-panel-notifications' },
-              { id: 'contests', label: 'Contests', panelId: 'profile-panel-contests' },
-              {
-                id: 'friends',
-                label: 'Friends',
-                panelId: 'profile-panel-friends',
-                badge:
-                  pendingCount > 0 ? (
-                    <PendingCountBadge count={pendingCount} tone="light" />
-                  ) : null,
-              },
-            ]}
           />
 
           {tab === 'overview' ? (
@@ -1434,7 +1438,6 @@ function ProfilePageInner() {
                   Manage on Friends page
                 </Button>
               </div>
-              <div className="rounded-2xl border border-line bg-panel p-4 sm:p-5">
               <FriendsPanel
                 variant="embedded"
                 disabled={!signedIn}
@@ -1464,7 +1467,6 @@ function ProfilePageInner() {
                   router.push(`/court-piece/${courtpieceId}?invite=${inviteCode}`);
                 }}
               />
-              </div>
             </section>
           )}
         </div>

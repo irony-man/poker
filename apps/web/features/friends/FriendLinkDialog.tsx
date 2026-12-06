@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { getFriendLink } from '@/lib/api';
+import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 import { toast } from '@/lib/toast';
+import { useIsNarrow } from '@/lib/tableLayout';
 import { InviteDialog } from './InviteDialog';
 import {
   CheckIcon,
@@ -46,14 +48,15 @@ function ShareButton({
 
 export function FriendLinkDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const sessionToken = useSession((s) => s.sessionToken);
+  const narrow = useIsNarrow();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [canNativeShare, setCanNativeShare] = useState(false);
+  const [nativeShare, setNativeShare] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | null>(null);
 
   useEffect(() => {
-    setCanNativeShare(typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+    setNativeShare(canNativeShare());
     return () => {
       if (copiedTimer.current) window.clearTimeout(copiedTimer.current);
     };
@@ -92,16 +95,15 @@ export function FriendLinkDialog({ open, onClose }: { open: boolean; onClose: ()
     }
   }
 
-  async function nativeShare() {
+  async function nativeShareLink() {
     if (!url) return;
-    try {
-      await navigator.share({ title: 'Pokr', text: SHARE_TEXT, url });
-    } catch {
-      /* user cancelled */
-    }
+    const result = await shareOrCopy({ title: 'Pokr', text: SHARE_TEXT, url });
+    if (result === 'copied') toast.success('Link copied');
+    if (result === 'failed') toast.error('Could not share. Select the link and copy it manually.');
   }
 
   const text = url ? `${SHARE_TEXT} ${url}` : '';
+  const useDeviceShare = narrow && nativeShare;
 
   return (
     <InviteDialog
@@ -140,40 +142,50 @@ export function FriendLinkDialog({ open, onClose }: { open: boolean; onClose: ()
             {error}
           </p>
         ) : null}
-        <div className="mt-5 grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
-          <ShareButton
-            label="WhatsApp"
-            icon={<WhatsAppIcon className="text-[#25D366]" />}
-            onClick={() => url && openShareWindow(`https://wa.me/?text=${encodeURIComponent(text)}`)}
-          />
-          <ShareButton
-            label="Share"
-            icon={<FacebookIcon className="text-[#1877F2]" />}
-            onClick={() =>
-              url &&
-              openShareWindow(
-                `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
-              )
-            }
-          />
-          <ShareButton
-            label="Post"
-            icon={<XBrandIcon className="text-primary" />}
-            onClick={() =>
-              url &&
-              openShareWindow(
-                `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}&url=${encodeURIComponent(url)}`,
-              )
-            }
-          />
-          {canNativeShare ? (
+        {useDeviceShare ? (
+          <div className="mt-5">
             <ShareButton
-              label="More"
+              label="Share"
               icon={<ShareIcon className="h-5 w-5" />}
-              onClick={() => void nativeShare()}
+              onClick={() => void nativeShareLink()}
             />
-          ) : null}
-        </div>
+          </div>
+        ) : (
+          <div className="mt-5 grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
+            <ShareButton
+              label="WhatsApp"
+              icon={<WhatsAppIcon className="text-[#25D366]" />}
+              onClick={() => url && openShareWindow(`https://wa.me/?text=${encodeURIComponent(text)}`)}
+            />
+            <ShareButton
+              label="Share"
+              icon={<FacebookIcon className="text-[#1877F2]" />}
+              onClick={() =>
+                url &&
+                openShareWindow(
+                  `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`,
+                )
+              }
+            />
+            <ShareButton
+              label="Post"
+              icon={<XBrandIcon className="text-primary" />}
+              onClick={() =>
+                url &&
+                openShareWindow(
+                  `https://x.com/intent/post?text=${encodeURIComponent(SHARE_TEXT)}&url=${encodeURIComponent(url)}`,
+                )
+              }
+            />
+            {nativeShare ? (
+              <ShareButton
+                label="More"
+                icon={<ShareIcon className="h-5 w-5" />}
+                onClick={() => void nativeShareLink()}
+              />
+            ) : null}
+          </div>
+        )}
       </div>
     </InviteDialog>
   );

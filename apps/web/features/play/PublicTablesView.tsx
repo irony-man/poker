@@ -80,11 +80,13 @@ function TableCard({
   signedIn,
   busy,
   onSit,
+  onGuestSit,
 }: {
   table: PublicTableSummary;
   signedIn: boolean;
   busy: boolean;
   onSit: (table: PublicTableSummary) => void;
+  onGuestSit: (context: { label: string; blinds: string; returnTo: string }) => void;
 }) {
   const open = Math.max(0, table.maxSeats - table.seatedCount);
   const blinds = blindsOf(table);
@@ -133,17 +135,24 @@ function TableCard({
             type="button"
             disabled={busy}
             onClick={() => onSit(table)}
-            className={buttonClass('primary', 'md', 'min-h-11 w-full sm:w-auto sm:min-w-[140px]')}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:opacity-50 sm:w-auto sm:min-w-[140px]"
           >
             {action}
           </button>
         ) : (
-          <Link
-            href={authHref('sign-in', returnTo)}
-            className={buttonClass('primary', 'md', 'min-h-11 w-full sm:w-auto sm:min-w-[140px]')}
+          <button
+            type="button"
+            onClick={() =>
+              onGuestSit({
+                label: stakeLabel(table),
+                blinds: blinds ? `${blinds.sb}/${blinds.bb}` : table.name,
+                returnTo,
+              })
+            }
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 sm:w-auto sm:min-w-[140px]"
           >
             {signInLabel}
-          </Link>
+          </button>
         )}
         {empty && !full ? <p className="text-xs text-muted">Be the first to sit</p> : null}
       </div>
@@ -259,10 +268,10 @@ export function PublicTablesView({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initial = searchParams.get('stake');
+  const initial = searchParams.get('stake') ?? searchParams.get('table');
   const [stake, setStake] = useState(initial && initial.length > 0 ? initial : 'all');
   useEffect(() => {
-    const next = searchParams.get('stake');
+    const next = searchParams.get('stake') ?? searchParams.get('table');
     setStake(next && next.length > 0 ? next : 'all');
   }, [searchParams]);
   const [openOnly, setOpenOnly] = useState(true);
@@ -270,6 +279,7 @@ export function PublicTablesView({
   const [sortOpen, setSortOpen] = useState(false);
   const sortTriggerRef = useRef<HTMLButtonElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [guestGate, setGuestGate] = useState<{ label: string; blinds: string; returnTo: string } | null>(null);
   const match = useQuickMatch(onFound);
 
   const list = tables ?? [];
@@ -339,21 +349,25 @@ export function PublicTablesView({
       </header>
 
       {!signedIn ? (
-        <p className="text-sm text-muted">
-          A free account is required to take a seat.{' '}
-          <Link href={authHref('sign-up', '/public')} className="link-sidebar font-semibold">
-            Create free account
-          </Link>{' '}
-          or{' '}
-          <Link href={authHref('sign-in', '/public')} className="link-sidebar font-semibold">
-            sign in
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8C15A]/50 bg-[#FDF6E3] px-4 py-3 text-sm">
+          <p className="font-medium text-primary">
+            <span className="font-semibold">Watching is free.</span> Sign in or create a free account to take a seat.
+          </p>
+          <Link
+            href={authHref('sign-up', '/public')}
+            className="inline-flex h-9 items-center justify-center rounded-[10px] bg-[#E8C15A] px-3.5 text-xs font-semibold text-[#1E0536] shadow-[0_2px_0_#B8902F] transition hover:brightness-105"
+          >
+            Join free
           </Link>
-          .
-        </p>
+        </div>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex max-w-full gap-2 overflow-x-auto overflow-y-hidden" role="group" aria-label="Stake">
+        <div
+          className="flex max-w-full gap-1 overflow-x-auto overflow-y-hidden rounded-xl border border-line bg-brand-soft/60 p-1"
+          role="group"
+          aria-label="Stake"
+        >
           <FilterChip on={stake === 'all'} onClick={() => selectStake('all')}>
             All stakes
           </FilterChip>
@@ -377,7 +391,7 @@ export function PublicTablesView({
             <span
               className={cn(
                 'relative h-6 w-11 rounded-full transition',
-                openOnly ? 'bg-sidebar' : 'bg-line-strong/40',
+                openOnly ? 'bg-positive' : 'bg-line-strong/40',
               )}
             >
               <span
@@ -452,6 +466,7 @@ export function PublicTablesView({
         balance={balance}
         searchingStake={match.searchingStake}
         onSit={(stakeId) => void match.sitDown(stakeId, onStartMatch)}
+        onGuestSit={setGuestGate}
       />
 
       {visibleContests.length > 0 ? (
@@ -501,6 +516,7 @@ export function PublicTablesView({
               signedIn={signedIn}
               busy={busyId === table.tableId}
               onSit={(t) => void sit(t)}
+              onGuestSit={setGuestGate}
             />
           ))}
         </div>
@@ -514,6 +530,75 @@ export function PublicTablesView({
         onStart={onStartMatch}
         match={match}
       />
+
+      {guestGate ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+          <button
+            type="button"
+            aria-label="Close sign in sheet"
+            className="absolute inset-0 bg-overlay/60"
+            onClick={() => setGuestGate(null)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="public-gate-title"
+            className="relative z-10 w-full max-w-md rounded-t-[28px] border border-line bg-panel p-5 shadow-elev-md sm:rounded-[24px] sm:p-6"
+            style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong/40 sm:hidden" aria-hidden />
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="public-gate-title" className="font-display text-xl font-bold text-primary">
+                  Sign in to sit down
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  Free account · 1,000 starter chips · no real money.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuestGate(null)}
+                aria-label="Close"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-raised text-primary hover:bg-brand-soft"
+              >
+                <ShellIcon name="close" size={18} />
+              </button>
+            </div>
+            <div className="mt-4 rounded-xl border border-line bg-brand-soft/60 px-3.5 py-2.5 text-xs font-semibold text-primary">
+              After you sign in: {guestGate.label} · {guestGate.blinds} · take a seat
+            </div>
+            <div className="mt-4 flex flex-col gap-2.5">
+              <Link
+                href={authHref('sign-up', guestGate.returnTo)}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
+              >
+                Create free account
+              </Link>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link
+                  href={authHref('sign-in', guestGate.returnTo)}
+                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-3 text-sm font-semibold text-primary hover:bg-brand-soft"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href={authHref('sign-in', guestGate.returnTo)}
+                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-3 text-sm font-semibold text-primary hover:bg-brand-soft"
+                >
+                  Google
+                </Link>
+              </div>
+              <Link
+                href="/solo"
+                className="mt-1 text-center text-xs font-semibold text-muted underline-offset-4 hover:text-primary hover:underline"
+              >
+                Not now — play offline as a guest
+              </Link>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -524,12 +609,14 @@ function StakePresets({
   balance,
   searchingStake,
   onSit,
+  onGuestSit,
 }: {
   presets: StakePreset[];
   signedIn: boolean;
   balance: number | null;
   searchingStake: string | null;
   onSit: (stakeId: string) => void;
+  onGuestSit: (context: { label: string; blinds: string; returnTo: string }) => void;
 }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -551,17 +638,24 @@ function StakePresets({
                   type="button"
                   disabled={short || searchingStake != null}
                   onClick={() => onSit(preset.id)}
-                  className={buttonClass('primary', 'md', 'min-h-11 w-full')}
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-sidebar px-3 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
                 >
                   {label}
                 </button>
               ) : (
-                <Link
-                  href={authHref('sign-in', `/public?stake=${encodeURIComponent(preset.id)}`)}
-                  className={buttonClass('primary', 'md', 'min-h-11 w-full')}
+                <button
+                  type="button"
+                  onClick={() =>
+                    onGuestSit({
+                      label: `${preset.label} Stakes`,
+                      blinds: `${preset.smallBlind}/${preset.bigBlind}`,
+                      returnTo: `/public?stake=${encodeURIComponent(preset.id)}`,
+                    })
+                  }
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-sidebar px-3 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90"
                 >
                   Sign in to sit
-                </Link>
+                </button>
               )}
             </article>
           );
@@ -585,8 +679,8 @@ function FilterChip({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        'shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold',
-        on ? 'bg-sidebar text-on-chrome' : 'bg-brand-soft text-primary',
+        'shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition',
+        on ? 'bg-panel text-primary shadow-sm' : 'text-muted hover:text-primary',
       )}
     >
       {children}

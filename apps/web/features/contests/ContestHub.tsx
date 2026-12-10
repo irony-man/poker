@@ -12,7 +12,14 @@ import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import { Select, type SelectOption } from '@/components/ui/Select';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
-import { createContest, listContestBrowse, listFriends, listMyContests, type FriendProfile } from '@/lib/api';
+import {
+  createContest,
+  listContestBrowse,
+  listFriends,
+  listMyContests,
+  listSocialContests,
+  type FriendProfile,
+} from '@/lib/api';
 import { authHref } from '@/lib/authRedirect';
 import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
@@ -97,15 +104,28 @@ export function ContestHub({
       signedIn && sessionToken
         ? listMyContests({ sessionToken, silent: true }).catch(() => ({ contests: [] as ContestView[] }))
         : Promise.resolve({ contests: [] as ContestView[] });
+    const socialReq =
+      signedIn && sessionToken
+        ? listSocialContests({ sessionToken, silent: true }).catch(() => ({
+            invited: [] as ContestView[],
+            friends: [] as ContestView[],
+          }))
+        : Promise.resolve({ invited: [] as ContestView[], friends: [] as ContestView[] });
     const friendReq =
       signedIn && sessionToken
         ? listFriends({ sessionToken, silent: true }).then((result) => result.friends).catch(() => [] as FriendProfile[])
         : Promise.resolve([] as FriendProfile[]);
-    void Promise.all([browseReq, mineReq, friendReq])
-      .then(([pub, own, people]) => {
+    void Promise.all([browseReq, mineReq, socialReq, friendReq])
+      .then(([pub, own, social, people]) => {
         if (cancelled) return;
-        setBrowse(pub.contests);
-        setMine(own.contests);
+        const mergedBrowse = new Map<string, ContestView>();
+        for (const c of pub.contests) mergedBrowse.set(c.id, c);
+        for (const c of social.friends) mergedBrowse.set(c.id, c);
+        const mergedMine = new Map<string, ContestView>();
+        for (const c of own.contests) mergedMine.set(c.id, c);
+        for (const c of social.invited) mergedMine.set(c.id, c);
+        setBrowse([...mergedBrowse.values()]);
+        setMine([...mergedMine.values()]);
         setFriends(people);
         setError(null);
       })

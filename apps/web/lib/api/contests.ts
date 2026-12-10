@@ -62,6 +62,13 @@ export async function listMyContests(options: AuthOptions) {
   return authedFetch('/api/contests/mine', options) as Promise<{ contests: ContestView[] }>;
 }
 
+export async function listSocialContests(options: AuthOptions) {
+  return authedFetch('/api/contests/social', options) as Promise<{
+    invited: ContestView[];
+    friends: ContestView[];
+  }>;
+}
+
 export async function resolveContestInvite(code: string) {
   const res = await apiFetch(`${apiBase()}/api/contests/invite/${code}`);
   if (!res.ok) throw new Error('Contest not found');

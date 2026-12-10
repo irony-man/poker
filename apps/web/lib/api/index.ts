@@ -92,6 +92,7 @@ export {
   listPublicContests,
   listContestBrowse,
   listMyContests,
+  listSocialContests,
   resolveContestInvite,
   getContest,
   getContestHands,

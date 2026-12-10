@@ -688,43 +688,6 @@ function ProfilePageInner() {
             onEdit={openAvatarEditor}
             onFriends={() => selectTab('friends')}
             onWallet={(currency) => selectTab('wallet', currency)}
-            tabs={
-              <Tabs
-                label="Profile sections"
-                variant="underlineChrome"
-                idPrefix="profile-tab"
-                selected={tab}
-                onSelect={selectTab}
-                options={[
-                  { id: 'overview', label: 'Overview', panelId: 'profile-panel-overview' },
-                  { id: 'wallet', label: 'Wallet', panelId: 'profile-panel-wallet' },
-                  { id: 'hands', label: 'Hands', panelId: 'profile-panel-hands' },
-                  { id: 'tables', label: 'Tables', panelId: 'profile-panel-tables' },
-                  {
-                    id: 'theme',
-                    label: 'Theme',
-                    panelId: 'profile-panel-theme',
-                    badge: themeNew ? <NewBadge /> : null,
-                  },
-                  { id: 'shortcuts', label: 'Shortcuts', panelId: 'profile-panel-shortcuts' },
-                  {
-                    id: 'notifications',
-                    label: 'Notifications',
-                    panelId: 'profile-panel-notifications',
-                  },
-                  { id: 'contests', label: 'Contests', panelId: 'profile-panel-contests' },
-                  {
-                    id: 'friends',
-                    label: 'Friends',
-                    panelId: 'profile-panel-friends',
-                    badge:
-                      pendingCount > 0 ? (
-                        <PendingCountBadge count={pendingCount} />
-                      ) : null,
-                  },
-                ]}
-              />
-            }
             editor={
               editingAvatar ? (
                 <div className="rounded-2xl border border-line bg-panel p-4">
@@ -760,6 +723,39 @@ function ProfilePageInner() {
               ) : null
             }
           />
+
+          <div className="overflow-x-auto rounded-[16px] border border-line bg-panel px-2 py-1 shadow-elev-sm">
+            <Tabs
+              label="Profile sections"
+              variant="underline"
+              idPrefix="profile-tab"
+              selected={tab}
+              onSelect={selectTab}
+              options={[
+                { id: 'overview', label: 'Overview', panelId: 'profile-panel-overview' },
+                { id: 'wallet', label: 'Wallet', panelId: 'profile-panel-wallet' },
+                { id: 'hands', label: 'Hands', panelId: 'profile-panel-hands' },
+                { id: 'tables', label: 'Tables', panelId: 'profile-panel-tables' },
+                { id: 'theme', label: 'Theme', panelId: 'profile-panel-theme' },
+                { id: 'shortcuts', label: 'Shortcuts', panelId: 'profile-panel-shortcuts' },
+                {
+                  id: 'notifications',
+                  label: 'Notifications',
+                  panelId: 'profile-panel-notifications',
+                },
+                { id: 'contests', label: 'Contests', panelId: 'profile-panel-contests' },
+                {
+                  id: 'friends',
+                  label: 'Friends',
+                  panelId: 'profile-panel-friends',
+                  badge:
+                    pendingCount > 0 ? (
+                      <PendingCountBadge count={pendingCount} />
+                    ) : null,
+                },
+              ]}
+            />
+          </div>
 
           {tab === 'overview' ? (
             <div

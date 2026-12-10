@@ -15,11 +15,14 @@ export function LobbyPageShell({
   error,
   fillHeight = false,
   breadcrumb,
+  headerAction,
   children,
 }: {
   title?: string;
   /** Trail shown above the H1 on nested pages. */
   breadcrumb?: ReactNode;
+  /** Optional action aligned with the page title. */
+  headerAction?: ReactNode;
   /** Optional supporting line under the H1 (full-width page header). */
   subtitle?: string;
   requireAuth?: boolean;
@@ -35,10 +38,11 @@ export function LobbyPageShell({
     <div className={cn('lobby-page-intro', fillHeight && 'lobby-page-fill h-full min-h-0')}>
       <header className={cn("w-full shrink-0", title && subtitle ? "mb-4 sm:mb-5" : "mb-0")}>
         {breadcrumb}
-        {title && (
-          <h1 className="font-title-page">
-            {title}
-          </h1>
+        {(title || headerAction) && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {title ? <h1 className="font-title-page">{title}</h1> : <span />}
+            {headerAction ? <div className="shrink-0">{headerAction}</div> : null}
+          </div>
         )}
         {subtitle && (
           <p className="font-prose-muted mt-2 max-w-2xl sm:mt-2.5 sm:text-base">

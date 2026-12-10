@@ -330,6 +330,29 @@ export async function fetchMe(
   return normalizeMe((await res.json()) as MeProfile);
 }
 
+export async function fetchLearnProgress(sessionToken: string) {
+  const res = await apiFetch(`${apiBase()}/api/me/learn`, {
+    headers: sessionHeaders(sessionToken),
+    silent: true,
+  });
+  if (!res.ok) throw new Error('Failed to load learn progress');
+  return res.json() as Promise<{ progress: Record<string, unknown> }>;
+}
+
+export async function saveLearnProgress(
+  sessionToken: string,
+  progress: Record<string, unknown>,
+) {
+  const res = await apiFetch(`${apiBase()}/api/me/learn`, {
+    method: 'PUT',
+    headers: sessionHeaders(sessionToken),
+    body: JSON.stringify({ progress }),
+    silent: true,
+  });
+  if (!res.ok) throw new Error('Failed to save learn progress');
+  return res.json() as Promise<{ progress: Record<string, unknown> }>;
+}
+
 export async function updateMe(
   sessionToken: string,
   body: {

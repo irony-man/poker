@@ -7,26 +7,6 @@ import { LEGAL_DOC_PATHS } from '@poker/protocol';
 import { imageAssetUrl } from '@/lib/assets';
 import { LEGAL_MIN_AGE } from '@/lib/site';
 
-function returnToDescription(returnTo: string, mode: 'sign-in' | 'sign-up'): string {
-  const verb = mode === 'sign-up' ? 'Create an account' : 'Sign in';
-  if (returnTo === '/profile' || returnTo.startsWith('/profile/')) {
-    return `${verb} to view your profile`;
-  }
-  if (returnTo === '/friends' || returnTo.startsWith('/friends/')) {
-    return `${verb} to see your friends`;
-  }
-  if (returnTo === '/contests' || returnTo.startsWith('/contest')) {
-    return `${verb} to join this contest`;
-  }
-  if (returnTo.startsWith('/table/')) {
-    return `${verb} to join this table`;
-  }
-  if (returnTo === '/analysis' || returnTo.startsWith('/analysis/')) {
-    return `${verb} to view hand analysis`;
-  }
-  return `${verb} to continue`;
-}
-
 function PokerTableIllustration() {
   return (
     <svg
@@ -193,7 +173,6 @@ export function AuthSplitShell({
   mode: 'sign-in' | 'sign-up';
   title: string;
   subtitle: string;
-  returnTo: string;
   heroTitle?: string;
   heroSubtitle?: string;
   children: ReactNode;

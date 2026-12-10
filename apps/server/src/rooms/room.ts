@@ -69,6 +69,7 @@ import {
   DEFAULT_PUBLIC_TABLE_TIMINGS_MS,
   type PublicTableTimingsMs,
 } from '../site-config/site-config.types.js';
+import { shouldUseStreamingDeal } from './streaming-deal.js';
 
 export interface TournamentTableRules {
   contestId: string;
@@ -229,8 +230,10 @@ export class Room {
    */
   private idleSince: number | null = null;
   private closed = false;
-  /** Serialize buy-in sits so autoSit + client sit cannot interleave across awaits. */
+  /** Serialize seat & stack mutations (autoSit, sit, topUp, kick) FIFO per room. */
   private sitChain: Promise<void> = Promise.resolve();
+  /** Seats currently awaiting buy-in I/O inside sitUnlocked (blocks sync bot/invite steals). */
+  private pendingSeats = new Set<number>();
   /** Fired when public table seated count changes (lobby push). */
   private onSeatingChange: (() => void) | null = null;
   private lastLobbySeats = -1;
@@ -252,6 +255,8 @@ export class Room {
   /** Optional in-house LLM for elaborate banter (null → templates only). */
   private banterLlm: BotBanterLlmService | null = null;
   private exploitLlm: PlayerExploitLlmService | null = null;
+  /** True when this user has streaming mode on (allowlisted accounts only). */
+  private streamingEnabled: (userId: string) => boolean = () => false;
   /** Admin bot group id (e.g. station-crushers) for adaptive exploit + LLM refresh. */
   private botGroupId: string | null = null;
   private exploitCounters = new Map<string, TendencyCounters>();
@@ -511,6 +516,10 @@ export class Room {
 
   setExploitLlm(llm: PlayerExploitLlmService | null): void {
     this.exploitLlm = llm;
+  }
+
+  setStreamingEnabled(enabled: (userId: string) => boolean): void {
+    this.streamingEnabled = enabled;
   }
 
   private usesAdaptiveExploit(): boolean {
@@ -1004,12 +1013,30 @@ export class Room {
   }
 
   /**
-   * Seat a newly joined player at the first empty seat.
+   * Seat a newly joined player at the first empty seat (FIFO serialized).
    * Restores reserved chips after a kick when present; otherwise table buy-in.
    * No-op if already seated, spectating, or the table is full.
    */
-  async autoSit(userId: string, name: string): Promise<{ ok: boolean; error?: string }> {
+  autoSit(userId: string, name: string): Promise<{ ok: boolean; error?: string }> {
+    return this.enqueueSit(() => this.autoSitUnlocked(userId, name));
+  }
+
+  private enqueueSit<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.sitChain.then(fn);
+    this.sitChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private async autoSitUnlocked(
+    userId: string,
+    name: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (this.closed) return { ok: false, error: 'Table closed' };
     if (this.seatOf(userId) !== null) return { ok: true };
+    if (this.isTournament()) return { ok: false, error: 'Tournament seats are assigned' };
     const reserved = this.invitedSeatByUser.get(userId);
     const reservedOpen =
       reserved !== undefined && this.state.players[reserved]?.status === 'empty'
@@ -1017,14 +1044,17 @@ export class Room {
         : null;
     const empty = reservedOpen ?? this.state.players.find((p) => p.status === 'empty');
     if (!empty) return { ok: false, error: 'Table full' };
-    return this.sit(userId, name, empty.seat, this.config.buyIn);
+    return this.sitUnlocked(userId, name, empty.seat, this.config.buyIn);
   }
 
   /** Reserve open lobby seats for pending table invites (first-fit, no double-book). */
   assignInviteSeats(userIds: readonly string[]): Record<string, number> {
     const reserved = new Set(this.invitedSeatByUser.values());
     const taken = new Set(
-      this.state.players.filter((p) => p.userId).map((p) => p.seat).concat([...reserved]),
+      this.state.players
+        .filter((p) => p.userId)
+        .map((p) => p.seat)
+        .concat([...reserved, ...this.pendingSeats]),
     );
     const open = this.state.players
       .filter((p) => p.status === 'empty' && !taken.has(p.seat))
@@ -1341,7 +1371,9 @@ export class Room {
     const joined: string[] = [];
 
     for (let i = 0; i < toAdd; i++) {
-      const emptySeats = this.state.players.filter((p) => p.status === 'empty').map((p) => p.seat);
+      const emptySeats = this.state.players
+        .filter((p) => p.status === 'empty' && !this.pendingSeats.has(p.seat))
+        .map((p) => p.seat);
       if (emptySeats.length === 0) break;
 
       let nextSeat = emptySeats[0]!;
@@ -1814,7 +1846,18 @@ export class Room {
     this.handChat = [];
     const handId = nanoid(10);
     this.handStartedAt = Date.now();
-    const result = startHand(this.state, this.config, handId, (n) => randomBytes(n));
+    const seatedUserIds = this.state.players
+      .filter((p) => p.userId && p.stack > 0 && p.status !== 'sittingOut' && p.status !== 'empty')
+      .map((p) => p.userId!);
+    const streaming = shouldUseStreamingDeal({
+      tournament: this.isTournament(),
+      matchmade: Boolean(this.meta.matchmade),
+      seatedUserIds,
+      enabled: (userId) => this.streamingEnabled(userId),
+    });
+    const result = startHand(this.state, this.config, handId, (n) => randomBytes(n), {
+      streaming,
+    });
     if (!result.ok) return { ok: false, error: result.error };
     this.state = result.state;
     this.dealtIn = new Set(
@@ -1829,7 +1872,17 @@ export class Room {
   }
 
   /** Host removes a seated player between hands (cash only). */
-  async kickPlayer(hostId: string, seat: number): Promise<{ ok: boolean; error?: string }> {
+  kickPlayer(hostId: string, seat: number): Promise<{ ok: boolean; error?: string }> {
+    return this.enqueueSit(() => this.kickPlayerUnlocked(hostId, seat));
+  }
+
+  private async kickPlayerUnlocked(
+    hostId: string,
+    seat: number,
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (this.closed) {
+      return { ok: false, error: 'Table closed' };
+    }
     if (this.isTournament()) {
       return { ok: false, error: 'Cannot kick in tournament' };
     }
@@ -1886,19 +1939,14 @@ export class Room {
     return { ok: true };
   }
 
-  async sit(
+  sit(
     userId: string,
     name: string,
     seat: number,
     buyIn: number,
   ): Promise<{ ok: boolean; error?: string }> {
-    // Queue sits so join_table autoSit and client sit cannot both pass seatOf across awaits.
-    const run = this.sitChain.then(() => this.sitUnlocked(userId, name, seat, buyIn));
-    this.sitChain = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
+    // Queue sits so concurrent joins/sits run strictly first-come, first-served.
+    return this.enqueueSit(() => this.sitUnlocked(userId, name, seat, buyIn));
   }
 
   private async sitUnlocked(
@@ -1908,6 +1956,7 @@ export class Room {
     buyIn: number,
   ): Promise<{ ok: boolean; error?: string }> {
     if (!this.rateLimit(`${userId}:sit`)) return { ok: false, error: 'Rate limited' };
+    if (this.closed) return { ok: false, error: 'Table closed' };
     // Idempotent same-seat retry: server autoSit + client fallback often race on one seat.
     const existingSeat = this.seatOf(userId);
     if (existingSeat !== null) {
@@ -1917,89 +1966,101 @@ export class Room {
     if (this.isTournament()) {
       return { ok: false, error: 'Tournament seats are assigned' };
     }
+    const targetSeat = this.state.players[seat];
+    if (!targetSeat) {
+      return { ok: false, error: 'Invalid seat' };
+    }
+    if (targetSeat.status !== 'empty' || this.pendingSeats.has(seat)) {
+      return { ok: false, error: 'Seat taken' };
+    }
 
-    let reserved: number | null = null;
+    this.pendingSeats.add(seat);
     try {
-      reserved = await this.chips.take(this.meta.id, userId);
-    } catch (err) {
-      console.error('[chips] failed to load reserved stack', err);
-    }
-
-    // 0 / non-finite holds are not rebuy credits — debit a full table buy-in instead.
-    // (NaN fails `<= 0`, so it previously skipped debit and seated stack NaN → UI 0.)
-    if (reserved == null || !Number.isFinite(reserved) || reserved <= 0) {
-      reserved = null;
-    }
-
-    const stack = reserved ?? buyIn;
-    if (!Number.isFinite(stack) || stack <= 0) {
-      return { ok: false, error: 'Invalid buy-in' };
-    }
-    if (reserved == null && buyIn !== this.config.buyIn) {
-      return { ok: false, error: 'Buy-in must match table buy-in' };
-    }
-
-    const paid = reserved == null && this.usesWallet(userId) ? stack : 0;
-    if (paid > 0) {
+      let reserved: number | null = null;
       try {
-        const debited = await this.wallet.debit(userId, paid, 'buy_in', this.meta.id);
-        this.notifyWallet(userId, debited.balance);
+        reserved = await this.chips.take(this.meta.id, userId);
       } catch (err) {
-        if (err instanceof WalletError && err.code === 'insufficient') {
-          return { ok: false, error: 'Not enough chips for this buy-in' };
-        }
-        console.error('[wallet] table buy-in failed', this.meta.id, userId, err);
-        return { ok: false, error: 'Could not take the buy-in' };
+        console.error('[chips] failed to load reserved stack', err);
       }
-    }
 
-    // Give back whatever this attempt took (reserved stack or wallet buy-in).
-    const undoAttempt = async (context: string): Promise<void> => {
-      if (reserved != null) {
+      // 0 / non-finite holds are not rebuy credits — debit a full table buy-in instead.
+      // (NaN fails `<= 0`, so it previously skipped debit and seated stack NaN → UI 0.)
+      if (reserved == null || !Number.isFinite(reserved) || reserved <= 0) {
+        reserved = null;
+      }
+
+      const stack = reserved ?? buyIn;
+      if (!Number.isFinite(stack) || stack <= 0) {
+        return { ok: false, error: 'Invalid buy-in' };
+      }
+      if (reserved == null && buyIn !== this.config.buyIn) {
+        return { ok: false, error: 'Buy-in must match table buy-in' };
+      }
+
+      const paid = reserved == null && this.usesWallet(userId) ? stack : 0;
+      if (paid > 0) {
         try {
-          await this.chips.reserve(this.meta.id, userId, reserved);
+          const debited = await this.wallet.debit(userId, paid, 'buy_in', this.meta.id);
+          this.notifyWallet(userId, debited.balance);
         } catch (err) {
-          console.error(`[chips] failed to restore reserved stack after ${context}`, err);
+          if (err instanceof WalletError && err.code === 'insufficient') {
+            return { ok: false, error: 'Not enough chips for this buy-in' };
+          }
+          console.error('[wallet] table buy-in failed', this.meta.id, userId, err);
+          return { ok: false, error: 'Could not take the buy-in' };
         }
       }
-      if (paid > 0) await this.refundBuyIn(userId, paid);
-    };
 
-    if (this.closed) {
-      await undoAttempt('table closed');
-      return { ok: false, error: 'Table closed' };
-    }
+      // Give back whatever this attempt took (reserved stack or wallet buy-in).
+      const undoAttempt = async (context: string): Promise<void> => {
+        if (reserved != null) {
+          try {
+            await this.chips.reserve(this.meta.id, userId, reserved);
+          } catch (err) {
+            console.error(`[chips] failed to restore reserved stack after ${context}`, err);
+          }
+        }
+        if (paid > 0) await this.refundBuyIn(userId, paid);
+      };
 
-    // Re-check after awaits: a queued peer sit may have seated us already.
-    const seatedAfterAwait = this.seatOf(userId);
-    if (seatedAfterAwait !== null) {
-      await undoAttempt('concurrent sit');
-      if (seatedAfterAwait === seat) return { ok: true };
-      return { ok: false, error: 'Already seated' };
-    }
+      if (this.closed) {
+        await undoAttempt('table closed');
+        return { ok: false, error: 'Table closed' };
+      }
 
-    const result = sitDown(this.state, seat, userId, name, stack);
-    if (!result.ok) {
-      await undoAttempt('sit failure');
-      // Lost a same-seat race to our own sit — treat as success after undoing this attempt.
-      if (this.seatOf(userId) === seat) return { ok: true };
-      return { ok: false, error: result.error };
+      // Re-check after awaits: a queued peer sit may have seated us already.
+      const seatedAfterAwait = this.seatOf(userId);
+      if (seatedAfterAwait !== null) {
+        await undoAttempt('concurrent sit');
+        if (seatedAfterAwait === seat) return { ok: true };
+        return { ok: false, error: 'Already seated' };
+      }
+
+      const result = sitDown(this.state, seat, userId, name, stack);
+      if (!result.ok) {
+        await undoAttempt('sit failure');
+        // Lost a same-seat race to our own sit — treat as success after undoing this attempt.
+        if (this.seatOf(userId) === seat) return { ok: true };
+        return { ok: false, error: result.error };
+      }
+      this.state = result.state;
+      const conn = this.connections.get(userId);
+      if (conn) this.avatarByUser.set(userId, clampAvatarId(conn.avatarId));
+      else if (!this.avatarByUser.has(userId)) {
+        this.avatarByUser.set(userId, avatarIdFromUserId(userId));
+      }
+      this.seatedAtByUser.set(userId, Date.now());
+      this.invitedSeatByUser.delete(userId);
+      this.recordStake(userId, stack);
+      this.gameHands.set(userId, 0);
+      this.refreshIdleClock();
+      this.onHumanSeated(userId);
+      void this.afterStateChange();
+      this.maybeAutoStart();
+      return { ok: true };
+    } finally {
+      this.pendingSeats.delete(seat);
     }
-    this.state = result.state;
-    const conn = this.connections.get(userId);
-    if (conn) this.avatarByUser.set(userId, clampAvatarId(conn.avatarId));
-    else if (!this.avatarByUser.has(userId)) {
-      this.avatarByUser.set(userId, avatarIdFromUserId(userId));
-    }
-    this.seatedAtByUser.set(userId, Date.now());
-    this.invitedSeatByUser.delete(userId);
-    this.recordStake(userId, stack);
-    this.gameHands.set(userId, 0);
-    this.refreshIdleClock();
-    this.onHumanSeated(userId);
-    void this.afterStateChange();
-    this.maybeAutoStart();
-    return { ok: true };
   }
 
   stand(userId: string, seat: number): { ok: boolean; error?: string } {
@@ -2083,7 +2144,18 @@ export class Room {
     }
   }
 
-  async doTopUp(userId: string, seat: number, amount: number): Promise<{ ok: boolean; error?: string }> {
+  doTopUp(userId: string, seat: number, amount: number): Promise<{ ok: boolean; error?: string }> {
+    return this.enqueueSit(() => this.doTopUpUnlocked(userId, seat, amount));
+  }
+
+  private async doTopUpUnlocked(
+    userId: string,
+    seat: number,
+    amount: number,
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (this.closed) {
+      return { ok: false, error: 'Table closed' };
+    }
     if (this.isTournament() && !this.meta.tournament?.allowTopUp) {
       return { ok: false, error: 'No top-up in this contest' };
     }
@@ -2500,6 +2572,7 @@ export class RoomManager {
   private onPublicLobbyChange: (() => void) | null = null;
   private banterLlm: BotBanterLlmService | null = null;
   private exploitLlm: PlayerExploitLlmService | null = null;
+  private streamingEnabled: (userId: string) => boolean = () => false;
 
   constructor(
     kv: KvStore,
@@ -2561,6 +2634,13 @@ export class RoomManager {
     this.exploitLlm = llm;
     for (const room of this.rooms.values()) {
       room.setExploitLlm(llm);
+    }
+  }
+
+  setStreamingEnabled(enabled: (userId: string) => boolean): void {
+    this.streamingEnabled = enabled;
+    for (const room of this.rooms.values()) {
+      room.setStreamingEnabled(enabled);
     }
   }
 
@@ -2635,6 +2715,7 @@ export class RoomManager {
     room.setTurnHook(this.turnHook);
     room.setTableGameRules(this.tableGameRules);
     room.setStakeStore(this.stakes);
+    room.setStreamingEnabled(this.streamingEnabled);
     this.rooms.set(id, room);
     this.byInvite.set(inviteCode, id);
     void this.history.recordTable(meta).catch((err) => {

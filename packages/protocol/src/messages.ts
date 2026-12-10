@@ -925,6 +925,8 @@ export const UpdateMeBodySchema = z
     tableLayout: TableLayoutSchema.optional(),
     /** Mute table SFX (deal / action / win). */
     sfxMuted: z.boolean().optional(),
+    /** Livelier deals on private tables. Honored only for allowlisted accounts. */
+    streamingMode: z.boolean().optional(),
     /** Remappable table keyboard shortcuts (merged with defaults). */
     keyboardShortcuts: z.record(z.string(), z.string()).optional(),
   })
@@ -937,10 +939,11 @@ export const UpdateMeBodySchema = z
       body.uiTheme !== undefined ||
       body.tableLayout !== undefined ||
       body.sfxMuted !== undefined ||
+      body.streamingMode !== undefined ||
       body.keyboardShortcuts !== undefined,
     {
       message:
-        'At least one of avatarId, avatarUrl, tableColorId, cardThemeId, uiTheme, tableLayout, sfxMuted, or keyboardShortcuts is required',
+        'At least one of avatarId, avatarUrl, tableColorId, cardThemeId, uiTheme, tableLayout, sfxMuted, streamingMode, or keyboardShortcuts is required',
     },
   );
 

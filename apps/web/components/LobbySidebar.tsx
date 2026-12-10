@@ -25,6 +25,7 @@ import {
   isLobbyNavActive,
 } from '@/lib/lobbyNav';
 import { GamepadIcon } from '@/components/games/GamepadIcon';
+import { adminTestingLinks, isAdminTestingLinkActive } from '@/lib/adminTestingNav';
 import { useGameCatalog, useLobbyNav, useLobbyShellReady } from '@/lib/useLobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { useSession } from '@/lib/store';
@@ -185,6 +186,7 @@ export function LobbySidebar({
   const homeActive = isLobbyNavActive(pathname, '/');
   const courtPieceActive = isCourtPieceNavActive(pathname);
   const navGroups = groupedLobbyNav(lobbyNav);
+  const testingLinks = isAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
 
   return (
     <aside className="lobby-sidebar sidebar-rail" aria-label="Sidebar">
@@ -319,6 +321,37 @@ export function LobbySidebar({
             </ul>
           </div>
         ))}
+
+        {testingLinks.length > 0 ? (
+          <div className="flex flex-col gap-0.5 pt-3">
+            <p className="sidebar-nav-kicker" id="sidebar-group-testing">
+              Testing
+            </p>
+            <ul className="flex flex-col gap-0.5" aria-labelledby="sidebar-group-testing">
+              {testingLinks.map((link) => {
+                const active = isAdminTestingLinkActive(link, pathname, search);
+                return (
+                  <li key={link.id}>
+                    <Link
+                      href={link.href}
+                      aria-current={active ? 'page' : undefined}
+                      className={navItemClass(active)}
+                      title={`${link.label} is hidden from players`}
+                    >
+                      {link.navId === 'games' || link.gameId ? (
+                        <GamepadIcon />
+                      ) : (
+                        <ShellIcon name={link.icon} />
+                      )}
+                      <span className="flex-1">{link.label}</span>
+                      <span className="text-[10px] font-bold uppercase tracking-wide text-brass">Test</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
 
         {signedIn && isAdmin ? (
           <div className="flex flex-col gap-0.5 pt-3">

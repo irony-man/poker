@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as argon2 from 'argon2';
 import { nanoid } from 'nanoid';
-import { USERNAME_MAX, UsernameSchema } from '@poker/protocol';
+import { USERNAME_MAX, UsernameSchema, canUseStreamingMode } from '@poker/protocol';
 import type { Queryable } from '../database/queryable.js';
 import type { KvStore } from '../kv/kv.store.js';
 import { avatarIdFromUserId, clampAvatarId } from '../avatars.js';
@@ -169,6 +169,7 @@ function normalizeUser(
     uiTheme: clampUiTheme(u.uiTheme),
     tableLayout: clampTableLayout(u.tableLayout),
     sfxMuted: clampSfxMuted(u.sfxMuted),
+    streamingMode: canUseStreamingMode(u.username) && u.streamingMode === true,
     keyboardShortcuts: clampUserKeyboardShortcuts(u.keyboardShortcuts),
     chipBalance: normalizeNonNegInt(u.chipBalance, fallbackChips),
     whuffieBalance: normalizeNonNegInt(u.whuffieBalance, fallbackWhuffies),
@@ -442,6 +443,9 @@ export class AuthStore {
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS sfx_muted boolean NOT NULL DEFAULT false`,
     );
     await this.pool.query(
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS streaming_mode boolean NOT NULL DEFAULT false`,
+    );
+    await this.pool.query(
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS keyboard_shortcuts jsonb NOT NULL DEFAULT '{}'::jsonb`,
     );
     await this.pool.query(
@@ -491,7 +495,7 @@ export class AuthStore {
       `CREATE INDEX IF NOT EXISTS auth_email_tokens_user_idx ON auth_email_tokens (user_id)`,
     );
     const result = await this.pool.query(
-      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, keyboard_shortcuts, chip_balance, whuffie_balance, hands_played, is_admin, created_at
+      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, streaming_mode, keyboard_shortcuts, chip_balance, whuffie_balance, hands_played, is_admin, created_at
        FROM users
        WHERE username IS NOT NULL AND (password_hash IS NOT NULL OR google_sub IS NOT NULL OR instagram_id IS NOT NULL)`,
     );
@@ -515,6 +519,7 @@ export class AuthStore {
       ui_theme?: string | null;
       table_layout?: string | null;
       sfx_muted?: boolean | null;
+      streaming_mode?: boolean | null;
       keyboard_shortcuts?: Record<string, string> | null;
       chip_balance?: number | null;
       whuffie_balance?: number | null;
@@ -547,6 +552,7 @@ export class AuthStore {
         uiTheme: clampUiTheme(row.ui_theme),
         tableLayout: clampTableLayout(row.table_layout),
         sfxMuted: clampSfxMuted(row.sfx_muted),
+        streamingMode: canUseStreamingMode(row.username) && row.streaming_mode === true,
         keyboardShortcuts: clampUserKeyboardShortcuts(row.keyboard_shortcuts),
         chipBalance: normalizeNonNegInt(row.chip_balance, STARTING_CHIP_GRANT),
         whuffieBalance: normalizeNonNegInt(row.whuffie_balance, STARTING_WHUFFIE_GRANT),
@@ -791,6 +797,7 @@ export class AuthStore {
       uiTheme: this.defaultUiThemeProvider(),
       tableLayout: DEFAULT_TABLE_LAYOUT,
       sfxMuted: false,
+      streamingMode: false,
       keyboardShortcuts: clampUserKeyboardShortcuts({}),
       chipBalance: this.startingGrant(),
       whuffieBalance: this.startingWhuffies(),
@@ -1512,6 +1519,21 @@ export class AuthStore {
     if (this.pool) {
       await this.pool.query(`UPDATE users SET sfx_muted = $1 WHERE id = $2`, [
         user.sfxMuted,
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
+  async setStreamingMode(userId: string, streamingMode: boolean): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user || !canUseStreamingMode(user.username)) return null;
+    user.streamingMode = streamingMode === true;
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET streaming_mode = $1 WHERE id = $2`, [
+        user.streamingMode,
         userId,
       ]);
     } else {

@@ -15,14 +15,15 @@ export class BotChatController {
     private readonly site: SiteConfigService,
   ) {}
 
-  private assertChatEnabled(): void {
+  private assertChatEnabled(user: User): void {
+    if (user.isAdmin === true) return;
     if (!this.site.isLobbyNavVisible('chat')) throw new NotFoundException();
   }
 
   @Get('providers')
   @UseGuards(SessionAuthGuard)
-  listProviders(@CurrentUser() _user: User) {
-    this.assertChatEnabled();
+  listProviders(@CurrentUser() user: User) {
+    this.assertChatEnabled(user);
     const providers = this.chat.listProviders();
     const preferred = defaultBotChatProvider();
     return {
@@ -40,7 +41,7 @@ export class BotChatController {
     @Body() body: unknown,
     @Res() res: Response,
   ): Promise<void> {
-    this.assertChatEnabled();
+    this.assertChatEnabled(_user);
     const parsed = parseBotChatBody(body);
     if (!parsed.ok) {
       res.status(400).json({ error: parsed.error });

@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpException,
@@ -22,6 +23,7 @@ import {
   GoogleLinkBodySchema,
   SetEmailBodySchema,
   UpdateMeBodySchema,
+  canUseStreamingMode,
   clampKeyboardShortcuts,
   parseRecapYear,
   resolveUiLook,
@@ -87,6 +89,9 @@ function toMeProfile(
     uiTheme: resolveUiLook(uiLooks, user.uiTheme),
     tableLayout: clampTableLayout(user.tableLayout),
     sfxMuted: user.sfxMuted === true,
+    ...(canUseStreamingMode(user.username)
+      ? { streamingMode: user.streamingMode === true }
+      : {}),
     keyboardShortcuts: clampKeyboardShortcuts(user.keyboardShortcuts ?? {}),
     email: user.email,
     emailVerified: user.emailVerified,
@@ -449,6 +454,12 @@ export class UsersController {
     }
     if (parsed.data.sfxMuted !== undefined) {
       updated = await this.auth.setSfxMuted(user.id, parsed.data.sfxMuted);
+    }
+    if (parsed.data.streamingMode !== undefined) {
+      if (!canUseStreamingMode(user.username)) {
+        throw new ForbiddenException({ error: 'Streaming mode is not available on this account' });
+      }
+      updated = await this.auth.setStreamingMode(user.id, parsed.data.streamingMode);
     }
     if (parsed.data.keyboardShortcuts !== undefined) {
       updated = await this.auth.setKeyboardShortcuts(

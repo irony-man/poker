@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
-import { GAME_FILTERS, filterCount, filterGames, visibleGames, type GameEntry, type GameFilter } from '@/lib/gamesCatalog';
+import { isGameVisible } from '@poker/protocol';
+import { GAME_FILTERS, filterCount, filterGames, GAMES, visibleGames, type GameEntry, type GameFilter } from '@/lib/gamesCatalog';
+import { useSession } from '@/lib/store';
 import { useGameCatalog } from '@/lib/useLobbyNav';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { GamepadIcon } from './GamepadIcon';
@@ -18,7 +20,8 @@ export function GamesLanding() {
   const [filter, setFilter] = useState<GameFilter>('all');
   const [rulesFor, setRulesFor] = useState<GameEntry | null>(null);
   const catalog = useGameCatalog();
-  const available = visibleGames(catalog);
+  const isAdmin = useSession((s) => s.isAdmin);
+  const available = isAdmin ? [...GAMES] : visibleGames(catalog);
   const games = filterGames(filter, available);
 
   return (
@@ -82,7 +85,15 @@ export function GamesLanding() {
             ) : null}
           </div>
         ) : (
-          games.map((g) => <GameCard key={g.id} game={g} signedIn={signedIn} onRules={() => setRulesFor(g)} />)
+          games.map((g) => (
+            <GameCard
+              key={g.id}
+              game={g}
+              signedIn={signedIn}
+              testing={isAdmin && !isGameVisible(catalog, g.id)}
+              onRules={() => setRulesFor(g)}
+            />
+          ))
         )}
       </div>
 
@@ -103,13 +114,10 @@ export function GamesLanding() {
         </section>
       ) : null}
 
-      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs text-caption">
-        <span>© {new Date().getFullYear()} pokr.site · Play money only — chips and Whuffies have no cash value. 18+</span>
-        <nav aria-label="Legal" className="flex gap-4">
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/terms">Terms</Link>
-        </nav>
-      </footer>
+      <nav aria-label="Legal" className="flex gap-4 border-t border-line pt-3 text-xs text-caption">
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/terms">Terms</Link>
+      </nav>
 
       <RulesDialog game={rulesFor} onClose={() => setRulesFor(null)} signedIn={signedIn} />
     </div>
@@ -155,7 +163,17 @@ function FilterGroup({
   );
 }
 
-function GameCard({ game, signedIn, onRules }: { game: GameEntry; signedIn: boolean; onRules: () => void }) {
+function GameCard({
+  game,
+  signedIn,
+  testing = false,
+  onRules,
+}: {
+  game: GameEntry;
+  signedIn: boolean;
+  testing?: boolean;
+  onRules: () => void;
+}) {
   return (
     <article className="flex flex-col gap-3.5 rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm transition hover:-translate-y-0.5 md:p-5" aria-labelledby={`game-${game.id}`}>
       <GameArt id={game.id} />
@@ -164,6 +182,9 @@ function GameCard({ game, signedIn, onRules }: { game: GameEntry; signedIn: bool
         <h2 id={`game-${game.id}`} className="min-w-0 flex-1 font-display text-xl font-semibold">
           {game.title}
         </h2>
+        {testing ? (
+          <span className="shrink-0 rounded-full bg-brass/25 px-2 py-0.5 text-xs font-bold text-primary">Testing</span>
+        ) : null}
         <span className="shrink-0 rounded-full bg-brand-soft px-2 py-0.5 text-xs font-bold text-primary">{game.badge}</span>
       </div>
       <p className="line-clamp-2 text-sm leading-5 text-muted">{game.description}</p>

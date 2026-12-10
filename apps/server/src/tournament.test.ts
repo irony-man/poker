@@ -874,4 +874,24 @@ describe('TournamentManager persistence', () => {
     expect(wallet.credits).toHaveLength(0);
     expect(wallet.whuffieCredits).toHaveLength(0);
   });
+
+  it('concurrent register assigns remaining slots first-come, first-served without extra debits', async () => {
+    const created = await tournaments.create({
+      ...baseOpts,
+      mode: 'chips',
+      fieldSize: 2,
+      entryFee: 500,
+    });
+    const debitsBefore = wallet.debits.length;
+    const [r1, r2] = await Promise.all([
+      tournaments.register(created.id, 'p2', 'Bob'),
+      tournaments.register(created.id, 'p3', 'Cara'),
+    ]);
+    expect(r1.ok).toBe(true);
+    expect(r2.ok).toBe(false);
+    expect(r2.error).toBe('Contest full');
+    expect(tournaments.get(created.id)?.entrants.map((e) => e.userId)).toEqual(['host', 'p2']);
+    expect(wallet.debits.length - debitsBefore).toBe(1);
+    expect(wallet.credits).toHaveLength(0);
+  });
 });

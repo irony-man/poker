@@ -1,4 +1,5 @@
 export * from './cards.js';
+export * from './streaming-deal.js';
 export * from './eval.js';
 export * from './pots.js';
 export * from './hand.js';

@@ -11,6 +11,7 @@ import { ShellIcon } from '@/components/ShellIcon';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { useSession } from '@/lib/store';
 
 export type PlayMode = 'host' | 'join';
 
@@ -24,8 +25,9 @@ function PlayPageInner() {
   const mode = parsePlayMode(searchParams.get('mode'));
   const { authReady, signedIn, sessionToken, ensureSession } = useLobbySession();
   const lobbyNav = useLobbyNav();
-  const hostVisible = isLobbyNavVisible(lobbyNav, 'host');
-  const joinVisible = isLobbyNavVisible(lobbyNav, 'join');
+  const isAdmin = useSession((s) => s.isAdmin);
+  const hostVisible = isAdmin || isLobbyNavVisible(lobbyNav, 'host');
+  const joinVisible = isAdmin || isLobbyNavVisible(lobbyNav, 'join');
   const [error, setError] = useState<string | null>(null);
 
   const setMode = useCallback(

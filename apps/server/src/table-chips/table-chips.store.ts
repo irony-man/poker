@@ -45,9 +45,19 @@ export class FileTableChipStore implements TableChipStore {
   private file: string;
   private loaded = false;
   private balances: BalanceMap = {};
+  private chain: Promise<void> = Promise.resolve();
 
   constructor(dir = path.join(process.cwd(), 'data')) {
     this.file = path.join(dir, 'table-chip-balances.json');
+  }
+
+  private enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.chain.then(fn);
+    this.chain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
   }
 
   private async ensure(): Promise<void> {
@@ -66,22 +76,26 @@ export class FileTableChipStore implements TableChipStore {
     await writeFile(this.file, JSON.stringify(this.balances), 'utf8');
   }
 
-  async reserve(tableId: string, userId: string, stack: number): Promise<void> {
-    await this.ensure();
-    const amount = Number.isFinite(stack) ? Math.max(0, Math.floor(stack)) : 0;
-    this.balances[key(tableId, userId)] = amount;
-    await this.persist();
+  reserve(tableId: string, userId: string, stack: number): Promise<void> {
+    return this.enqueue(async () => {
+      await this.ensure();
+      const amount = Number.isFinite(stack) ? Math.max(0, Math.floor(stack)) : 0;
+      this.balances[key(tableId, userId)] = amount;
+      await this.persist();
+    });
   }
 
-  async take(tableId: string, userId: string): Promise<number | null> {
-    await this.ensure();
-    const k = key(tableId, userId);
-    if (!(k in this.balances)) return null;
-    const stack = this.balances[k]!;
-    delete this.balances[k];
-    await this.persist();
-    if (!Number.isFinite(stack)) return null;
-    return stack;
+  take(tableId: string, userId: string): Promise<number | null> {
+    return this.enqueue(async () => {
+      await this.ensure();
+      const k = key(tableId, userId);
+      if (!(k in this.balances)) return null;
+      const stack = this.balances[k]!;
+      delete this.balances[k];
+      await this.persist();
+      if (!Number.isFinite(stack)) return null;
+      return stack;
+    });
   }
 }
 

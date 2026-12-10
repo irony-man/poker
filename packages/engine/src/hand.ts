@@ -1,5 +1,6 @@
 import type { Card } from './cards.js';
 import { cardToString, createDeck, shuffle } from './cards.js';
+import { buildStreamingDeck } from './streaming-deal.js';
 import { evaluateBestHand, categoryOf, HAND_CATEGORY_NAMES } from './eval.js';
 import { awardPots, buildSidePots, type PotAward, type PotLayer } from './pots.js';
 
@@ -359,11 +360,17 @@ function resetHandFields(state: HandState, handId: string, config: TableConfig):
   }
 }
 
+export interface StartHandOptions {
+  /** Deal a livelier deck: more premium hands, draws, and coolers. */
+  streaming?: boolean;
+}
+
 export function startHand(
   state: HandState,
   config: TableConfig,
   handId: string,
   randomBytes: (n: number) => Uint8Array,
+  options?: StartHandOptions,
 ): ApplyResult {
   const s = cloneState(state);
   const events: EngineEvent[] = [];
@@ -374,7 +381,6 @@ export function startHand(
 
   resetHandFields(s, handId, config);
   s.street = 'preflop';
-  s.deck = shuffle(createDeck(), randomBytes);
 
   // Move button among players who will play
   s.dealerButton = nextOccupiedSeat(s, s.dealerButton, (p) => p.status === 'active');
@@ -397,6 +403,11 @@ export function startHand(
   if (s.players[s.sbSeat]!.bet > s.currentBet) s.currentBet = s.players[s.sbSeat]!.bet;
   s.lastRaiseSize = config.bigBlind;
   s.minRaiseTo = s.currentBet + config.bigBlind;
+
+  const dealtCount = s.players.filter((p) => p.status === 'active' || p.status === 'allin').length;
+  s.deck = options?.streaming
+    ? buildStreamingDeck(dealtCount, randomBytes)
+    : shuffle(createDeck(), randomBytes);
 
   events.push({ type: 'hand_started', handId });
   events.push({

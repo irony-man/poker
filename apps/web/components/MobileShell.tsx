@@ -15,6 +15,7 @@ import { imageAssetUrl } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
 import { loadSavedAvatarId } from '@/lib/avatars';
 import { isGameVisible } from '@poker/protocol';
+import { adminTestingLinks } from '@/lib/adminTestingNav';
 import { mobileOverflowNav, type MobileBottomIcon } from '@/lib/lobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
@@ -113,6 +114,7 @@ function MoreSheet({
   const lobbyNav = useLobbyNav();
   const mobileTabs = useMobileTabBar();
   const gameCatalog = useGameCatalog();
+  const isAdmin = useSession((s) => s.isAdmin);
   const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
   const userId = useSession((s) => s.userId);
   const username = useSession((s) => s.username);
@@ -142,6 +144,7 @@ function MoreSheet({
   if (!open) return null;
 
   const overflow = mobileOverflowNav(lobbyNav, mobileTabs);
+  const testingLinks = isAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end md:hidden">
@@ -254,6 +257,21 @@ function MoreSheet({
             />
           ) : null}
         </div>
+
+        {testingLinks.length > 0 ? (
+          <div className="sheet-card mb-3 overflow-hidden">
+            <p className="px-4 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-muted">Testing</p>
+            {testingLinks.map((link) => (
+              <SheetRow
+                key={link.id}
+                href={link.href}
+                icon={link.icon}
+                title={link.label}
+                sub="Hidden from players"
+              />
+            ))}
+          </div>
+        ) : null}
 
         <div className="sheet-card mb-3 overflow-hidden">
           <button type="button" className="sheet-row w-full text-left" onClick={onHowToPlay}>

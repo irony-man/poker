@@ -106,6 +106,8 @@ export class TournamentManager {
   private persistence: ContestPersistence | null = null;
   /** Serializes snapshot writes so a slow save never overwrites a newer one. */
   private saveChain: Promise<void> = Promise.resolve();
+  /** Per-contest FIFO queue for register / unregister / start / cancel. */
+  private contestChains = new Map<string, Promise<void>>();
 
   constructor(rooms: RoomManager, wallet: WalletStore = new UnlimitedWalletStore()) {
     this.rooms = rooms;
@@ -375,7 +377,31 @@ export class TournamentManager {
     return view;
   }
 
-  async register(
+  private enqueueContest<T>(contestId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.contestChains.get(contestId) ?? Promise.resolve();
+    const run = prev.then(fn);
+    const tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.contestChains.set(contestId, tail);
+    void tail.finally(() => {
+      if (this.contestChains.get(contestId) === tail) {
+        this.contestChains.delete(contestId);
+      }
+    });
+    return run;
+  }
+
+  register(
+    contestId: string,
+    userId: string,
+    name: string,
+  ): Promise<{ ok: boolean; error?: string; contest?: ContestView }> {
+    return this.enqueueContest(contestId, () => this.registerUnlocked(contestId, userId, name));
+  }
+
+  private async registerUnlocked(
     contestId: string,
     userId: string,
     name: string,
@@ -426,7 +452,14 @@ export class TournamentManager {
     return { ok: true, contest: this.toView(c) };
   }
 
-  async unregister(
+  unregister(
+    contestId: string,
+    userId: string,
+  ): Promise<{ ok: boolean; error?: string; contest?: ContestView }> {
+    return this.enqueueContest(contestId, () => this.unregisterUnlocked(contestId, userId));
+  }
+
+  private async unregisterUnlocked(
     contestId: string,
     userId: string,
   ): Promise<{ ok: boolean; error?: string; contest?: ContestView }> {
@@ -438,18 +471,14 @@ export class TournamentManager {
       return { ok: true, contest: this.toView(c) };
     }
 
-    const entrant = c.entrants.find((e) => e.userId === userId)!;
-    c.entrants = c.entrants.filter((e) => e.userId !== userId);
-    if (c.entryPaid.delete(userId)) {
+    if (c.entryPaid.has(userId)) {
       const refunded = await this.creditEntry(c.id, c.entryFee, userId);
       if (!refunded) {
-        c.entryPaid.add(userId);
-        if (c.status === 'registering' && !c.entrants.some((e) => e.userId === userId)) {
-          c.entrants.push(entrant);
-        }
         return { ok: false, error: 'Could not refund the entry fee. Please try again.' };
       }
+      c.entryPaid.delete(userId);
     }
+    c.entrants = c.entrants.filter((e) => e.userId !== userId);
     this.broadcast(c.id);
     this.notifyListChange(c);
     return { ok: true, contest: this.toView(c) };
@@ -504,19 +533,21 @@ export class TournamentManager {
     }
   }
 
-  private async cancelRegistering(c: ContestState): Promise<void> {
-    if (c.status !== 'registering') return;
-    c.status = 'cancelled';
-    c.completedAt = Date.now();
-    await this.refundPaidEntries(c);
-    this.broadcastEvent(c.id, {
-      type: 'contest_event',
-      contestId: c.id,
-      event: 'contest_cancelled',
-      message: 'Contest cancelled',
+  private cancelRegistering(c: ContestState): Promise<void> {
+    return this.enqueueContest(c.id, async () => {
+      if (c.status !== 'registering') return;
+      c.status = 'cancelled';
+      c.completedAt = Date.now();
+      await this.refundPaidEntries(c);
+      this.broadcastEvent(c.id, {
+        type: 'contest_event',
+        contestId: c.id,
+        event: 'contest_cancelled',
+        message: 'Contest cancelled',
+      });
+      this.broadcast(c.id);
+      this.notifyListChange(c);
     });
-    this.broadcast(c.id);
-    this.notifyListChange(c);
   }
 
   /** Refund every paid entry once (tracked in `walletSettled`). */
@@ -531,7 +562,14 @@ export class TournamentManager {
     }
   }
 
-  async start(
+  start(
+    contestId: string,
+    userId: string,
+  ): Promise<{ ok: boolean; error?: string; contest?: ContestView }> {
+    return this.enqueueContest(contestId, () => this.startUnlocked(contestId, userId));
+  }
+
+  private async startUnlocked(
     contestId: string,
     userId: string,
   ): Promise<{ ok: boolean; error?: string; contest?: ContestView }> {

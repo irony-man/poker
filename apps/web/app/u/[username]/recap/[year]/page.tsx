@@ -95,7 +95,7 @@ function PublicRecapPageInner() {
 
   if (error || !data) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-[#1E0536] px-6 text-center text-[#E6D9D7]">
+      <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-4 bg-[#1E0536] px-6 text-center text-[#E6D9D7]">
         <p className="font-display text-xl font-bold">{error ?? 'Not found'}</p>
         <Link href="/" className="text-sm text-[#E8C15A] underline-offset-2 hover:underline">
           Back to POKR

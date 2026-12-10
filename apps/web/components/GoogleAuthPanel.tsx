@@ -23,12 +23,14 @@ export function GoogleAuthPanel({
   onStepChange,
   initialAvatarId,
   returnTo,
+  dividerLabel = 'or',
 }: {
   mode: 'sign-in' | 'sign-up';
   onSession: (session: AuthSession) => void;
   onStepChange?: (choosingUsername: boolean) => void;
   initialAvatarId?: number;
   returnTo?: string;
+  dividerLabel?: string;
 }) {
   const [pending, setPending] = useState<PendingGoogle | null>(null);
   const [username, setUsername] = useState('');
@@ -175,7 +177,7 @@ export function GoogleAuthPanel({
           {error}
         </StatusChip>
       )}
-      {available || instagramAvailable ? <OrDivider /> : null}
+      {available || instagramAvailable ? <OrDivider label={dividerLabel} /> : null}
     </div>
   );
 }

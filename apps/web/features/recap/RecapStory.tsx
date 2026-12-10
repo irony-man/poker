@@ -107,7 +107,7 @@ export function RecapEmpty({
   isOwner: boolean;
 }) {
   return (
-    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-gradient-to-br from-[#1E0536] via-[#2B0B4A] to-[#170329] px-6 text-center text-[#E6D9D7]">
+    <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center bg-gradient-to-br from-[#1E0536] via-[#2B0B4A] to-[#170329] px-6 text-center text-[#E6D9D7]">
       <p className="font-display text-xs font-bold uppercase tracking-[0.28em] opacity-80">
         POKR Recap
       </p>
@@ -264,7 +264,7 @@ export function RecapStory({
   return (
     <div
       className={cn(
-        'relative flex min-h-[100dvh] flex-col overflow-hidden bg-gradient-to-br text-[#E6D9D7]',
+        'relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-gradient-to-br text-[#E6D9D7]',
         SLIDE_BG[slide.id],
       )}
     >

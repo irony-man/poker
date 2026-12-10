@@ -174,4 +174,8 @@ describe('BotChatController when chat is hidden', () => {
   it('serves providers when chat is visible', () => {
     expect(controller(true).listProviders({} as never).providers).toEqual(['cohere']);
   });
+
+  it('lets an admin load chat while it is hidden from players', () => {
+    expect(controller(false).listProviders({ isAdmin: true } as never).providers).toEqual(['cohere']);
+  });
 });

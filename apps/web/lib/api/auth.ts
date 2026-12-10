@@ -20,6 +20,8 @@ export interface MeProfile {
   uiTheme: UiTheme;
   tableLayout: TableLayout;
   sfxMuted: boolean;
+  /** Present only on the account that can turn streaming mode on. */
+  streamingMode?: boolean;
   keyboardShortcuts: KeyboardShortcuts;
   /** Recovery email; only verified emails receive password reset links. */
   email: string | null;
@@ -69,6 +71,7 @@ function normalizeMe(data: MeProfile): MeProfile {
     uiTheme: clampUiTheme(data.uiTheme),
     tableLayout: clampTableLayout(data.tableLayout),
     sfxMuted: data.sfxMuted === true,
+    ...(typeof data.streamingMode === 'boolean' ? { streamingMode: data.streamingMode } : {}),
     keyboardShortcuts: clampKeyboardShortcuts(data.keyboardShortcuts ?? {}),
     email: typeof data.email === 'string' && data.email ? data.email : null,
     emailVerified: data.emailVerified === true,
@@ -335,6 +338,7 @@ export async function updateMe(
     uiTheme?: UiTheme;
     tableLayout?: TableLayout;
     sfxMuted?: boolean;
+    streamingMode?: boolean;
     keyboardShortcuts?: KeyboardShortcuts;
   },
 ): Promise<MeProfile> {

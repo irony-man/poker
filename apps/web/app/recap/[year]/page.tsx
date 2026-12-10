@@ -107,7 +107,7 @@ function RecapYearPageInner() {
 
   if (!signedIn || !sessionToken) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[#1E0536] px-6">
+      <div className="flex h-full min-h-0 flex-1 items-center justify-center bg-[#1E0536] px-6">
         <ProfileSignInGate
           open={gateOpen}
           title="POKR Recap"
@@ -123,7 +123,7 @@ function RecapYearPageInner() {
 
   if (error || !data) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#1E0536] px-6 text-center text-[#E6D9D7]">
+      <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center bg-[#1E0536] px-6 text-center text-[#E6D9D7]">
         <p className="font-display text-xl font-bold">{error ?? 'Could not load Recap'}</p>
       </div>
     );

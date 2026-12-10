@@ -8,7 +8,6 @@ import { ChipsImage } from '@/components/CurrencyIcon';
 import { HomeClassicHero } from '@/components/HomeClassicHero';
 import { HomeHero } from '@/components/HomeHero';
 import { HomeLanding } from '@/components/HomeLanding';
-import { LegalLinks } from '@/components/LegalLinks';
 import { useOnlineFriends } from '@/components/OnlineFriends';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
@@ -476,16 +475,6 @@ function useHomeAuth(): 'pending' | 'in' | 'out' {
   return stored ? 'in' : 'out';
 }
 
-function HomeFooter() {
-  return (
-    <footer className="flex min-w-0 flex-col items-center justify-center gap-2 pt-2 text-xs text-muted sm:flex-row">
-      <p className="min-w-0 text-center">
-        © {new Date().getFullYear()} pokr.site · Play money only — chips and Whuffies have no cash value. 18+.
-      </p>
-    </footer>
-  );
-}
-
 /**
  * Home: classic marketing landing for signed-out visitors; redesigned dashboard when signed in.
  * Session lives in localStorage only, so we skeleton until the client knows auth.
@@ -596,7 +585,6 @@ export function HomeDashboard({
       </div>
 
       <Questions />
-      <HomeFooter />
     </div>
   );
 }

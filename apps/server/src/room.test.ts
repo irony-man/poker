@@ -418,6 +418,49 @@ describe('RoomManager', () => {
     expect(room.state.players[0]?.stack).toBe(1000);
   });
 
+  it('concurrent autoSit by multiple players assigns seats first-come, first-served', async () => {
+    const kv = new MemoryKv();
+    const history = new FileHistoryStore(path.join(os.tmpdir(), `poker-fcfs-join-${Date.now()}`));
+    const rooms = new RoomManager(kv, history);
+    const meta = rooms.create({
+      name: 'FcfsJoin',
+      hostUserId: 'u1',
+      isPrivate: true,
+      config: { ...cashConfig(), maxSeats: 2 },
+    });
+    const room = rooms.get(meta.id)!;
+    const [r1, r2, r3] = await Promise.all([
+      room.autoSit('u1', 'Alice'),
+      room.autoSit('u2', 'Bob'),
+      room.autoSit('u3', 'Cara'),
+    ]);
+    expect(r1).toEqual({ ok: true });
+    expect(r2).toEqual({ ok: true });
+    expect(r3).toEqual({ ok: false, error: 'Table full' });
+    expect(room.state.players[0]?.userId).toBe('u1');
+    expect(room.state.players[1]?.userId).toBe('u2');
+  });
+
+  it('concurrent sit on the same seat grants seat first-come, first-served', async () => {
+    const kv = new MemoryKv();
+    const history = new FileHistoryStore(path.join(os.tmpdir(), `poker-fcfs-seat-${Date.now()}`));
+    const rooms = new RoomManager(kv, history);
+    const meta = rooms.create({
+      name: 'FcfsSeat',
+      hostUserId: 'u1',
+      isPrivate: true,
+      config: { ...cashConfig() },
+    });
+    const room = rooms.get(meta.id)!;
+    const [r1, r2] = await Promise.all([
+      room.sit('u1', 'Alice', 0, 1000),
+      room.sit('u2', 'Bob', 0, 1000),
+    ]);
+    expect(r1).toEqual({ ok: true });
+    expect(r2).toEqual({ ok: false, error: 'Seat taken' });
+    expect(room.state.players[0]?.userId).toBe('u1');
+  });
+
   it('start_hand toggles ready on cash tables', async () => {
     const kv = new MemoryKv();
     const history = new FileHistoryStore(path.join(os.tmpdir(), `poker-toggle-${Date.now()}`));

@@ -88,7 +88,26 @@ export function layersFromLegacyElements(elements: CardFaceElements): CardFaceLa
 }
 
 export function defaultClassicLayers(): CardFaceLayer[] {
-  return layersFromLegacyElements(defaultClassicElements());
+  return [
+    {
+      id: 'rank',
+      kind: 'rank',
+      name: 'Rank (number)',
+      opacity: 1,
+      x: 0.5,
+      y: 0.25,
+      size: 0.3,
+    },
+    {
+      id: 'centersuit',
+      kind: 'suit',
+      name: 'Center suit',
+      opacity: 1,
+      x: 0.5,
+      y: 0.65,
+      size: 0.5,
+    },
+  ];
 }
 
 export function defaultClassicSuitColors(): CardFaceSuitColors {
@@ -105,10 +124,20 @@ export function cloneLayers(layers: CardFaceLayer[]): CardFaceLayer[] {
 }
 
 export function defaultLayersBySuit(base?: CardFaceLayer[]): CardFaceLayersBySuit {
-  const seed = cloneLayers(base ?? defaultClassicLayers());
+  if (base) {
+    const seed = cloneLayers(base);
+    return {
+      h: cloneLayers(seed),
+      d: cloneLayers(seed),
+      c: cloneLayers(seed),
+      s: cloneLayers(seed),
+    };
+  }
+  const seed = defaultClassicLayers();
+  const diamondSeed = seed.map((l) => (l.id === 'rank' ? { ...l, y: 0.3 } : { ...l }));
   return {
     h: cloneLayers(seed),
-    d: cloneLayers(seed),
+    d: cloneLayers(diamondSeed),
     c: cloneLayers(seed),
     s: cloneLayers(seed),
   };

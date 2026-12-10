@@ -156,6 +156,10 @@ interface SessionState {
   avatarId: number | null;
   /** Uploaded profile photo (overrides the preset avatar). */
   avatarUrl: string | null;
+  /** Confirmed from /api/me. Hidden sidebar pages stay available for testing. */
+  isAdmin: boolean;
+  /** Livelier deals on private tables and offline play. */
+  streamingMode: boolean;
 
   /** Lobby / social push state (session WebSocket). */
   publicTables: PublicTableSummary[];
@@ -218,6 +222,8 @@ interface SessionState {
   setCardThemeId: (id: string | null) => void;
   setAvatarId: (id: number | null) => void;
   setAvatarUrl: (url: string | null) => void;
+  setIsAdmin: (isAdmin: boolean) => void;
+  setStreamingMode: (streamingMode: boolean) => void;
   applyPublicTables: (tables: PublicTableSummary[]) => void;
   applyPublicContests: (contests: ContestView[]) => void;
   applyMyContests: (contests: ContestView[]) => void;
@@ -294,6 +300,8 @@ export const useSession = create<SessionState>((set) => ({
   cardThemeId: null,
   avatarId: null,
   avatarUrl: null,
+  isAdmin: false,
+  streamingMode: false,
   publicTables: [],
   publicContests: [],
   myContests: [],
@@ -324,6 +332,8 @@ export const useSession = create<SessionState>((set) => ({
       cardThemeId: null,
       avatarId: null,
       avatarUrl: null,
+      isAdmin: false,
+      streamingMode: false,
       connection: 'idle',
       ...clearedTable,
       ...clearedArcade,
@@ -654,6 +664,8 @@ export const useSession = create<SessionState>((set) => ({
   setCardThemeId: (cardThemeId) => set({ cardThemeId }),
   setAvatarId: (avatarId) => set({ avatarId }),
   setAvatarUrl: (avatarUrl) => set({ avatarUrl }),
+  setIsAdmin: (isAdmin) => set({ isAdmin }),
+  setStreamingMode: (streamingMode) => set({ streamingMode }),
   applyPublicTables: (publicTables) => set({ publicTables }),
   applyPublicContests: (publicContests) => set({ publicContests }),
   applyMyContests: (myContests) => set({ myContests }),

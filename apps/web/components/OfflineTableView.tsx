@@ -36,12 +36,14 @@ import {
   type HandState,
   type TableConfig,
 } from '@poker/engine';
+import { canUseStreamingMode } from '@poker/protocol';
 import { fetchBotBanterLine } from '@/lib/api/botBanter';
 import { ActionControls } from './ActionControls';
 import { CommunityBoard } from './CommunityBoard';
 import { DealerPotZone } from './DealerPotZone';
 import { SeatView } from './SeatView';
 import { HowToPlayHelp } from './HowToPlayHelp';
+import { StreamingModeButton } from './StreamingModeButton';
 import { TableSoundMuteButton } from './TableSoundMuteButton';
 import { isSeatActionLabel } from '@/lib/seatAction';
 import { TableOverflowMenu, type OverflowItem } from './TableOverflowMenu';
@@ -693,6 +695,7 @@ export function OfflineTableView({
           if (curr.toAct === null || !curr.players[curr.toAct] || isBotUserId(curr.players[curr.toAct]!.userId)) {
             return curr;
           }
+          const actorName = curr.players[curr.toAct]?.name ?? 'Player';
           const result = applyTimeout(curr, config);
           if (!result.ok) return curr;
           pendingAnnounceRef.current = {
@@ -700,8 +703,8 @@ export function OfflineTableView({
             events: result.events,
             extra: {
               userId: 'system',
-              name: 'Dealer',
-              text: 'Time — folded',
+              name: actorName,
+              text: 'timed out — folded',
               at: Date.now(),
             },
           };
@@ -831,7 +834,9 @@ export function OfflineTableView({
     handChatRef.current = [];
     handStartedAtRef.current = Date.now();
     setWhuffiesAwardedForGame(null);
-    const result = startHand(s, config, `off-${Date.now()}`, randomBytes);
+    const live = useSession.getState();
+    const streaming = live.streamingMode && canUseStreamingMode(live.username);
+    const result = startHand(s, config, `off-${Date.now()}`, randomBytes, { streaming });
     if (!result.ok) return;
     syncChat(result.state, result.events);
     setState(result.state);
@@ -1099,12 +1104,14 @@ export function OfflineTableView({
           trailing={
             narrow ? (
               <>
+                <StreamingModeButton applies />
                 <TableSoundMuteButton />
                 <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                 <TableOverflowMenu items={offlineOverflow} />
               </>
             ) : (
               <>
+                <StreamingModeButton applies />
                 <TableSoundMuteButton />
                 <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                 <Button type="button" variant="chrome" onClick={startNewGame}>

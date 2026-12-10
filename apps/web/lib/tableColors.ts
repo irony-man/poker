@@ -37,13 +37,38 @@ export interface TableColorPreset {
 }
 
 /**
- * 0 Purple · 1 Indigo · 2 Royal blue · 3 Plum · 4 Charcoal
+ * 0 Navy felt · 1 Purple · 2 Royal blue · 3 Plum · 4 Charcoal
  * 5 Emerald · 6 Burgundy · 7 Teal · 8 Sand
  * Accents avoid pure red/green/yellow reserved for danger/success/warning.
  */
 export const TABLE_COLOR_PRESETS: readonly TableColorPreset[] = [
   {
     id: 0,
+    label: 'Navy felt',
+    // chrome #101a36 vs cream ≈ 14:1; gold accent #e8c15a vs fg #1a1008 ≈ 10:1
+    contrastNotes: 'chrome/text ≥14:1; accent/fg ≥10:1',
+    swatch: '#142143',
+    felt: '20 33 67',
+    feltDeep: '11 19 40',
+    feltMid: '30 48 94',
+    feltEdge: '#080f22',
+    feltRim: '16 24 48',
+    feltRimEdge: '148 164 204',
+    chrome: '16 26 54',
+    chromeRaised: '26 40 78',
+    textOnChrome: '242 240 246',
+    textMutedOnFelt: '214 222 242',
+    accent: '232 193 90',
+    accentHover: '242 208 118',
+    accentActive: '196 158 64',
+    accentFg: '26 16 8',
+    focusRing: '232 193 90',
+    chipFace: '20 33 67',
+    chipRim: '232 193 90',
+    chipInk: '255 244 214',
+  },
+  {
+    id: 1,
     label: 'Purple',
     // chrome #1d0432 vs text #f2eae8 ≈ 14:1; accent #d6ba80 vs fg #1a1008 ≈ 9:1
     contrastNotes: 'chrome/text ≥14:1; accent/fg ≥9:1',
@@ -66,31 +91,6 @@ export const TABLE_COLOR_PRESETS: readonly TableColorPreset[] = [
     chipFace: '29 4 50',
     chipRim: '214 186 128',
     chipInk: '255 240 210',
-  },
-  {
-    id: 1,
-    label: 'Indigo',
-    // chrome #121a3a vs cream ≈ 13:1; cool silver accent on dark ink
-    contrastNotes: 'chrome/text ≥13:1; accent/fg ≥8:1',
-    swatch: '#1a2550',
-    felt: '26 40 88',
-    feltDeep: '14 22 52',
-    feltMid: '40 56 112',
-    feltEdge: '#0a1028',
-    feltRim: '28 32 48',
-    feltRimEdge: '160 168 196',
-    chrome: '18 26 58',
-    chromeRaised: '32 42 78',
-    textOnChrome: '242 240 246',
-    textMutedOnFelt: '200 208 228',
-    accent: '192 200 220',
-    accentHover: '212 218 232',
-    accentActive: '156 166 192',
-    accentFg: '16 20 36',
-    focusRing: '220 226 242',
-    chipFace: '18 26 58',
-    chipRim: '192 200 220',
-    chipInk: '244 246 252',
   },
   {
     id: 2,

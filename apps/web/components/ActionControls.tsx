@@ -853,67 +853,70 @@ export function ActionControls({
   }
 
   /*
-   * Desktop / tablet float bar: header (turn + timer + price), then a
-   * sizing stack beside the actions. Two wrapping rows instead of one
-   * wide row, so the bar fits the table width at any chat width and
-   * nothing truncates (the old single row needed ~900px).
+   * Desktop / tablet float bar: single full-width action row (Your turn +
+   * timer · Min/½ Pot/Pot/Max · amount · Fold F / Call C / Raise R / All-in A),
+   * with the compact range slider tucked neatly underneath when sizing.
    */
   return (
-    <div className="flex flex-col gap-3 px-4 py-3.5 text-on-chrome" role="group" aria-label="Table actions">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span
-          className={`h-2.5 w-2.5 shrink-0 rounded-full shadow-[0_0_0_4px_rgb(255_255_255/0.08)] ${
-            timerPct > 0 && timerPct <= 25 ? 'bg-red-400' : 'bg-brass'
-          }`}
-        />
-        <span className="whitespace-nowrap font-display text-xl font-bold leading-none">Your turn</span>
-        {secsLeft ? (
-          <div
-            className="h-1.5 min-w-[3rem] max-w-[10rem] flex-1 overflow-hidden rounded-full bg-white/15"
-            role="progressbar"
-            aria-label="Time remaining"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(timerPct)}
-          >
-            <div
-              className={`h-full rounded-full transition-[width] duration-100 ${timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
-              style={{ width: `${timerPct}%` }}
-            />
-          </div>
-        ) : null}
-        {clockLine ? (
-          <span className="whitespace-nowrap text-xs font-medium text-white/65">{clockLine}</span>
-        ) : null}
-        {canBet ? (
-          <span className="ml-auto shrink-0 rounded-full border border-brass/40 bg-brass/15 px-3 py-1 font-display text-base font-bold tabular-nums text-brass-light">
-            {formatMoneyAmount(amount)}
+    <div className="flex flex-col gap-2 px-4 py-3 text-on-chrome" role="group" aria-label="Table actions">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:flex-nowrap">
+        <div className="flex shrink-0 items-center gap-2">
+          <span
+            className={`h-2.5 w-2.5 shrink-0 rounded-full shadow-[0_0_0_4px_rgb(255_255_255/0.08)] ${
+              timerPct > 0 && timerPct <= 25 ? 'bg-red-400' : 'bg-brass'
+            }`}
+          />
+          <span className="whitespace-nowrap font-display text-base font-bold leading-none">
+            Your turn
           </span>
-        ) : null}
-      </div>
-
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        {canBet ? (
-          <div className="flex min-w-[14rem] flex-1 flex-col gap-2">
-            {presetButtons(true)}
-            <div className="flex items-center gap-2.5">
-              <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
-                {formatMoneyAmount(min)}
-              </span>
-              <div className="min-w-0 flex-1">{slider()}</div>
-              <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
-                {formatMoneyAmount(max)}
-              </span>
+          {secsLeft ? (
+            <div
+              className="h-1.5 w-14 overflow-hidden rounded-full bg-white/15"
+              role="progressbar"
+              aria-label="Time remaining"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(timerPct)}
+            >
+              <div
+                className={`h-full rounded-full transition-[width] duration-100 ${timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
+                style={{ width: `${timerPct}%` }}
+              />
             </div>
+          ) : null}
+          {clockLine ? (
+            <span className="whitespace-nowrap text-xs font-medium text-white/65">{clockLine}</span>
+          ) : null}
+        </div>
+
+        {canBet ? (
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="min-w-0 flex-1">{presetButtons(true)}</div>
+            <span className="shrink-0 rounded-full border border-brass/40 bg-brass/15 px-3 py-1 font-display text-sm font-bold tabular-nums text-brass-light">
+              {formatMoneyAmount(amount)}
+            </span>
           </div>
         ) : null}
-        <div className={`flex flex-wrap gap-2 ${canBet ? 'min-w-[16rem] flex-[1.15]' : 'ml-auto'}`}>
+
+        <div className={`flex shrink-0 items-center gap-2 ${canBet ? '' : 'ml-auto'}`}>
           {foldBtn}
           {midBtn}
           {raiseBtn}
           {allInBtn}
         </div>
       </div>
+
+      {canBet ? (
+        <div className="flex items-center gap-2.5">
+          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
+            {formatMoneyAmount(min)}
+          </span>
+          <div className="min-w-0 flex-1">{slider()}</div>
+          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
+            {formatMoneyAmount(max)}
+          </span>
+        </div>
+      ) : null}
       {shortcutHint ? <span className="sr-only">{shortcutHint}</span> : null}
     </div>
   );

@@ -107,7 +107,7 @@ export function FloatingActionDock({
         aria-label={label}
         role="region"
         className={`${shell} pointer-events-auto w-full overflow-hidden rounded-[20px] border ${
-          narrow ? 'max-w-[34rem]' : 'max-w-[56rem]'
+          narrow ? 'max-w-[34rem]' : 'max-w-[68rem]'
         }`}
       >
         <ActionDockBody

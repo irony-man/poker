@@ -82,11 +82,11 @@ function PlayPageInner() {
             options={['host', 'join'] as const}
             onSelect={setMode}
             variant="segmented"
-            trackClassName="w-full sm:w-auto"
-            optionClassName="min-h-10 gap-2 px-3 font-display text-sm normal-case tracking-normal"
+            trackClassName="w-full sm:w-auto shrink-0"
+            optionClassName="min-h-10 gap-2 whitespace-nowrap px-3.5 text-sm font-semibold"
             format={(id) => (
-              <span className="inline-flex items-center gap-2">
-                <ShellIcon name={id === 'host' ? 'host' : 'join'} size={16} />
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <ShellIcon name={id === 'host' ? 'host' : 'join'} size={15} />
                 {id === 'host' ? 'Host a table' : 'Join with code'}
               </span>
             )}

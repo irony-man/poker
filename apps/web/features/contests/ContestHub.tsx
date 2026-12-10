@@ -209,18 +209,25 @@ export function ContestHub({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-title-page">Contests</h1>
-          <p className="mt-1 text-sm text-muted">Chip buy-ins. Winner takes the pot. Every finisher earns a Whuffie.</p>
+          <p className="mt-1 text-sm text-muted">Tournaments with friends. Finish top 3 to earn Whuffies.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {signedIn ? (
-            <Button href="/contests/manage" variant="ghost" className="h-11">
+        {signedIn ? (
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/contests/manage"
+              className="inline-flex h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-4 text-sm font-semibold text-primary transition hover:bg-brand-soft"
+            >
               Manage contests
-            </Button>
-          ) : null}
-          <Button type="button" className="h-11" onClick={() => openHost()}>
-            + Create contest
-          </Button>
-        </div>
+            </Link>
+            <button
+              type="button"
+              className="inline-flex h-11 items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90"
+              onClick={() => openHost()}
+            >
+              + Create contest
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {tab === 'upcoming' && !filtersOn ? (
@@ -407,9 +414,13 @@ export function ContestHub({
             }}
           >
             <RoomCodeInput label="Contest code" value={code} onChange={setCode} />
-            <Button type="submit" disabled={!/^\d{4,8}$/.test(code)} className="sm:mb-0.5">
+            <button
+              type="submit"
+              disabled={!/^\d{4,8}$/.test(code)}
+              className="inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:border disabled:border-line-strong disabled:bg-raised disabled:text-primary/70 sm:mb-0.5"
+            >
               Join with code
-            </Button>
+            </button>
           </form>
         </div>
 

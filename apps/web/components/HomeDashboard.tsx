@@ -524,6 +524,27 @@ export function HomeDashboard({
 
   return (
     <div className="home-page">
+      <div className="flex flex-wrap items-center gap-2" role="navigation" aria-label="Games">
+        <span className="inline-flex h-9 items-center rounded-xl bg-panel px-3.5 text-sm font-semibold text-primary shadow-sm">
+          Hold&apos;em
+        </span>
+        <Link
+          href="/court-piece"
+          className="inline-flex h-9 items-center rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
+        >
+          Court Piece
+        </Link>
+        <Link
+          href="/teen-patti"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
+        >
+          Teen Patti
+          <span className="rounded-full bg-[#E8C15A] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#1E0536]">
+            New
+          </span>
+        </Link>
+      </div>
+
       <HomeHero
         signedIn
         stats={stats}

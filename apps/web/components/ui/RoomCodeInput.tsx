@@ -142,12 +142,17 @@ export function RoomCodeInput({
 
   const boxClass =
     size === 'hero'
-      ? 'h-[72px] w-12 rounded-[14px] text-3xl sm:w-14'
+      ? 'h-[54px] w-[42px] rounded-[12px] text-2xl sm:h-[52px] sm:w-[46px] sm:rounded-[14px]'
       : 'h-[46px] w-9 rounded-[10px] text-xl sm:w-11';
 
   const field = (
     <div
-      className={cn('flex flex-wrap gap-2', align === 'center' && 'justify-center', disabled && 'opacity-50')}
+      className={cn(
+        'flex gap-1.5 sm:gap-2',
+        boxCount <= 6 ? 'flex-nowrap' : 'flex-wrap',
+        align === 'center' && 'justify-center',
+        disabled && 'opacity-50',
+      )}
       role="group"
       aria-label={label ? undefined : ariaLabel}
       aria-labelledby={label ? labelId : undefined}

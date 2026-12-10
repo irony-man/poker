@@ -1,12 +1,13 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Breadcrumb } from '@/components/Breadcrumb';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
-import { Button } from '@/components/ui/Button';
-import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
+import { ShellIcon } from '@/components/ShellIcon';
+import { authHref } from '@/lib/authRedirect';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { AnalysisPanel } from './AnalysisPanel';
@@ -32,7 +33,6 @@ export function AnalysisScreen({
   const userId = useSession((s) => s.userId);
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [gateOpen, setGateOpen] = useState(true);
   const [trail, setTrail] = useState<{ table: string | null; hand: string | null }>({
     table: null,
     hand: null,
@@ -79,26 +79,76 @@ export function AnalysisScreen({
         />
       ) : (
         <div>
-          <header className="mb-5 max-w-2xl">
-            <h1 className="font-title-page">Hand analysis</h1>
-            <p className="mt-2 text-sm text-muted sm:text-base">{BLURB}</p>
+          <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div className="max-w-2xl">
+              <h1 className="font-title-page">Hand analysis</h1>
+              <p className="mt-2 text-sm text-muted sm:text-base">{BLURB}</p>
+            </div>
+            <span className="rounded-full border border-line bg-panel px-3 py-1 text-xs font-semibold text-muted">
+              Sample data shown
+            </span>
           </header>
-          <div className="rounded-2xl border border-line bg-panel p-8 text-center shadow-elev-sm">
-            <p className="font-display text-xl font-bold text-primary">Sign in to see your hands</p>
-            <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-              Tables you play are saved to your account. Play money only.
-            </p>
-            <Button className="mt-4" onClick={() => setGateOpen(true)}>
-              Sign in
-            </Button>
+
+          <div className="relative overflow-hidden rounded-[24px] border border-line bg-panel p-4 shadow-elev-sm sm:p-6">
+            <div className="pointer-events-none select-none space-y-3 blur-[3px] opacity-60" aria-hidden>
+              {[
+                ['Friday Home Game', '5/10 · 42 hands', '+1,240 chips'],
+                ['Low Stakes Public', '5/10 · 18 hands', '+380 chips'],
+                ['Mid Stakes Table', '10/25 · 31 hands', '-420 chips'],
+                ['Weekend Knockout', 'Contest · 24 hands', '+2,100 chips'],
+              ].map(([name, meta, delta]) => (
+                <div
+                  key={name}
+                  className="flex items-center justify-between rounded-2xl border border-line bg-page/50 px-4 py-3.5"
+                >
+                  <div>
+                    <p className="font-display text-sm font-bold text-primary">{name}</p>
+                    <p className="text-xs text-muted">{meta}</p>
+                  </div>
+                  <span className="font-display text-sm font-bold text-primary">{delta}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="absolute inset-0 flex items-center justify-center bg-page/40 p-4">
+              <div className="w-full max-w-md rounded-[24px] border border-line bg-panel p-6 text-center shadow-elev-md">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sidebar text-on-chrome">
+                  <ShellIcon name="analysis" size={22} />
+                </span>
+                <h2 className="mt-4 font-display text-xl font-bold text-primary">
+                  Create an account to analyse your hands
+                </h2>
+                <ul className="mt-4 space-y-2 text-left text-sm text-primary">
+                  {[
+                    'Replay every hand street by street',
+                    'Get AI coach notes on key decisions',
+                    '30 free hand analyses every day',
+                  ].map((item) => (
+                    <li key={item} className="flex items-center gap-2.5">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-positive/15 text-positive">
+                        <ShellIcon name="check" size={12} />
+                      </span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+                  <Link
+                    href={authHref('sign-up', returnTo)}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
+                  >
+                    Create free account
+                  </Link>
+                  <Link
+                    href={authHref('sign-in', returnTo)}
+                    className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-4 text-sm font-semibold text-primary hover:bg-brand-soft"
+                  >
+                    Sign in
+                  </Link>
+                </div>
+              </div>
+            </div>
           </div>
-          <ProfileSignInGate
-            open={gateOpen}
-            title="Hand analysis"
-            summary="See every table you played, each hand, and the coach notes."
-            returnTo={returnTo}
-            onClose={() => setGateOpen(false)}
-          />
         </div>
       )}
     </LobbyPageShell>

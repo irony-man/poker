@@ -38,12 +38,15 @@ export function StakeCards({
             onClick={() => onSelect(id)}
             className={choiceSoftCardClass(
               on,
-              'flex min-h-[108px] flex-col items-start gap-1 rounded-2xl border p-3 text-left transition disabled:opacity-50',
+              cn(
+                'flex min-h-[96px] flex-col items-start gap-1 rounded-[14px] border p-3 text-left transition disabled:opacity-50',
+                !preset && 'col-span-2 sm:col-span-1',
+              ),
             )}
           >
             <span className="flex w-full items-center justify-between gap-2">
-              <span className={cn('text-sm font-semibold', on ? 'text-sidebar' : 'text-primary')}>
-                {preset ? preset.label : 'Custom'}
+              <span className={cn('text-[11px] font-semibold uppercase tracking-[0.07em]', on ? 'text-sidebar' : 'text-muted')}>
+                {preset ? preset.label : 'Custom blinds'}
               </span>
               {on ? (
                 <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-sidebar text-on-chrome">

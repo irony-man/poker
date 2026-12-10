@@ -8,9 +8,9 @@ const option = {
     selected: 'choice-chip choice-chip-selected',
   },
   segmented: {
-    idle: 'relative flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-center font-display text-xs font-bold uppercase tracking-[0.14em] transition text-primary hover:bg-sidebar/[0.06] hover:text-sidebar disabled:opacity-50',
+    idle: 'relative flex min-h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-3 py-2 text-center text-sm font-semibold text-muted transition hover:text-primary disabled:opacity-50',
     selected:
-      'relative flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-center font-display text-xs font-bold uppercase tracking-[0.14em] transition bg-sidebar text-on-chrome shadow-[0_4px_14px_rgb(29_4_50/0.18)] disabled:opacity-50',
+      'relative flex min-h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-panel px-3 py-2 text-center text-sm font-semibold text-primary shadow-sm transition disabled:opacity-50',
   },
   pill: {
     idle: 'rounded-full border border-sidebar/20 bg-raised/80 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:border-sidebar/35 hover:bg-sidebar/8 disabled:opacity-50',
@@ -32,7 +32,7 @@ const option = {
 
 const track = {
   chip: 'flex flex-wrap gap-2',
-  segmented: 'flex rounded-xl border border-sidebar/20 bg-raised/80 p-1',
+  segmented: 'flex rounded-xl border border-line bg-brand-soft/60 p-1',
   pill: 'flex flex-nowrap items-center gap-1.5',
   underline: 'flex flex-nowrap gap-6 overflow-x-auto overflow-y-hidden border-t border-sidebar/10',
   underlineChrome:

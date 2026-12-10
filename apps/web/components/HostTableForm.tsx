@@ -6,7 +6,6 @@ import { DEFAULT_STAKE_ID, validateStakes } from '@poker/protocol';
 import { ChoiceRow } from '@/components/ChoiceRow';
 import { BotGroupPicker } from '@/components/BotGroupPicker';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
-import { NewBadge } from '@/components/NewBadge';
 import { ShellIcon } from '@/components/ShellIcon';
 import {
   CUSTOM_STAKE_ID,
@@ -24,7 +23,6 @@ import { formatMoneyLabel } from '@/lib/currency';
 import { plural } from '@/lib/homeData';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { markFeatureSeen } from '@/lib/newFeatures';
-import { useNewFeature } from '@/lib/useNewFeature';
 import { useSession } from '@/lib/store';
 
 const SEAT_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -74,7 +72,6 @@ export function HostTableForm({
   const [inviteFriendIds, setInviteFriendIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const botGroupsNew = useNewFeature('host-bot-groups');
 
   const maxBots = Math.max(0, maxSeats - 1);
   const maxFriendInvites = Math.min(8, Math.max(0, maxSeats - botCount - 1));
@@ -188,7 +185,7 @@ export function HostTableForm({
       <div className="surface-card flex flex-col gap-7 p-5 sm:p-7">
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-base font-bold text-primary">1 · Stakes</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">1 · Stakes</h2>
             <p className="text-xs text-muted">Blinds · starting stack</p>
           </div>
           <StakeCards selected={hostStakeId} onSelect={selectStake} disabled={locked} allowCustom />
@@ -230,8 +227,8 @@ export function HostTableForm({
 
         <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="font-display text-base font-bold text-primary">2 · Seats</h2>
-            <p className="text-xs text-muted">6-handed is the sweet spot for friends</p>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">2 · Seats</h2>
+            <p className="mt-0.5 text-xs text-muted">6-handed is the sweet spot for friends</p>
           </div>
           <ChoiceRow
             name="host-seats"
@@ -250,8 +247,8 @@ export function HostTableForm({
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-bold text-primary">3 · Bots & room code</h2>
-              <p className="text-xs text-muted">{moreSummary}</p>
+              <h2 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">3 · Bots & room code</h2>
+              <p className="mt-0.5 text-xs text-muted">{moreSummary}</p>
             </div>
             <Button
               type="button"
@@ -264,7 +261,6 @@ export function HostTableForm({
               }}
             >
               Customize
-              {botGroupsNew && botGroups.length > 0 ? <NewBadge tone="light" /> : null}
               <ShellIcon name="chevron-down" size={16} className={moreOpen ? 'rotate-180' : ''} />
             </Button>
           </div>
@@ -306,8 +302,8 @@ export function HostTableForm({
         <div className="border-t border-line" />
 
         <section>
-          <h2 className="font-display text-base font-bold text-primary">
-            4 · Invite friends <span className="font-body text-sm font-medium text-muted">(optional)</span>
+          <h2 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">
+            4 · Invite friends <span className="font-normal normal-case tracking-normal">(optional)</span>
           </h2>
           <div className="mt-3">
             {sessionToken ? (
@@ -362,12 +358,17 @@ export function HostTableForm({
             buy-in
           </p>
         ) : null}
-        <Button disabled={locked || !!stakes.error} type="submit" className="min-h-12 w-full">
-          {busy ? 'Creating…' : 'Create private table'}
-        </Button>
+        <button
+          disabled={locked || !!stakes.error}
+          type="submit"
+          className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-sidebar px-4 text-sm font-semibold text-on-chrome shadow-sm transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+        >
+          {busy ? 'Creating…' : sessionToken ? 'Create private table' : 'Sign in to create table'}
+        </button>
         <p className="text-center text-xs text-muted">
-          You&apos;ll get a room code to share.
-          {inviteFriendIds.length > 0 ? ' Invites are sent when the table is created.' : ''}
+          {inviteFriendIds.length > 0
+            ? 'Invites are sent instantly.'
+            : "You'll get a room code to share."}
         </p>
       </aside>
     </form>

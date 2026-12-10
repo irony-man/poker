@@ -59,11 +59,19 @@ function SignInForm() {
     return <LoadingScreen compact label="Loading…" />;
   }
 
+  const contextNote =
+    returnTo === '/profile'
+      ? 'Sign in to view your profile'
+      : returnTo !== '/'
+        ? `Sign in to continue to ${returnTo}`
+        : null;
+
   return (
     <AuthSplitShell
       mode="sign-in"
       title="Welcome back"
       subtitle="Your chips, hands map, wallet and settings are waiting."
+      contextNote={contextNote}
     >
       <div className="flex flex-col gap-5">
         <GoogleAuthPanel

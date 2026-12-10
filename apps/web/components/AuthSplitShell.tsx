@@ -168,6 +168,7 @@ export function AuthSplitShell({
   subtitle,
   heroTitle = 'Your seat is waiting.',
   heroSubtitle = "Free No-Limit Hold'em with friends. Play money only — no deposits, ever.",
+  contextNote,
   children,
 }: {
   mode: 'sign-in' | 'sign-up';
@@ -175,6 +176,7 @@ export function AuthSplitShell({
   subtitle: string;
   heroTitle?: string;
   heroSubtitle?: string;
+  contextNote?: string | null;
   children: ReactNode;
 }) {
   return (
@@ -201,14 +203,18 @@ export function AuthSplitShell({
           </Link>
         </div>
 
-        {/* Center illustration + hero copy (desktop) */}
-        <div className="my-auto hidden py-10 lg:block">
-          <PokerTableIllustration />
-          <div className="mt-10 max-w-sm">
-            <h2 className="font-display text-3xl font-bold tracking-tight text-white xl:text-[34px]">
+        {/* Center illustration + hero copy (mobile + desktop) */}
+        <div className="my-auto py-5 lg:py-10">
+          <div className="mx-auto max-w-[220px] lg:max-w-none">
+            <PokerTableIllustration />
+          </div>
+          <div className="mt-4 max-w-sm lg:mt-10">
+            <h2 className="font-display text-2xl font-bold tracking-tight text-white lg:text-3xl xl:text-[34px]">
               {heroTitle}
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-white/70">{heroSubtitle}</p>
+            <p className="mt-2 text-xs leading-relaxed text-white/75 lg:mt-3 lg:text-sm lg:text-white/70">
+              {heroSubtitle}
+            </p>
           </div>
         </div>
 
@@ -228,10 +234,16 @@ export function AuthSplitShell({
       </aside>
 
       {/* Right form panel */}
-      <section className="flex flex-col items-center justify-center bg-[rgb(var(--bg-page))] px-5 py-8 sm:px-10 lg:px-14">
+      <section className="flex flex-col items-center justify-center bg-[rgb(var(--bg-page))] px-5 py-7 sm:px-10 lg:px-14">
         <div className="w-full max-w-[440px]">
+          {contextNote ? (
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-semibold text-primary shadow-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-sidebar" aria-hidden />
+              {contextNote}
+            </div>
+          ) : null}
           <header className="mb-6">
-            <h1 className="font-display text-3xl font-bold tracking-tight text-[#2A0440] sm:text-[32px]">
+            <h1 className="font-display text-[26px] font-bold tracking-tight text-[#2A0440] sm:text-[32px]">
               {title}
             </h1>
             <p className="mt-1.5 text-sm text-muted">{subtitle}</p>

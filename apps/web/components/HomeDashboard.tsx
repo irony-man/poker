@@ -510,20 +510,140 @@ export function HomeDashboard({
   }
 
   if (!signedIn) {
+    const guestWays = [
+      {
+        href: '/play',
+        icon: 'host' as ShellIconName,
+        title: 'Host a private table',
+        body: 'Pick stakes, invite friends, share a 6-digit code.',
+      },
+      {
+        href: '/play?mode=join',
+        icon: 'join' as ShellIconName,
+        title: 'Join with code',
+        body: 'Got a room code? Jump straight to your seat.',
+      },
+      {
+        href: '/public',
+        icon: 'public' as ShellIconName,
+        title: 'Public tables',
+        body: 'Drop into an open table and play a few orbits.',
+      },
+      {
+        href: '/solo',
+        icon: 'offline' as ShellIconName,
+        title: 'Offline arena',
+        body: 'Practice against bots anytime. No account needed.',
+      },
+    ];
+
     return (
-      <>
-        <HomeClassicHero />
-        <HomeLanding
-          initialFeatures={initialFeatures}
-          initialHomeFeatures={initialHomeFeatures}
-          initialHomeFeaturesByTheme={initialHomeFeaturesByTheme}
+      <div className="home-page">
+        <HomeHero
+          signedIn={false}
+          stats={stats}
+          hostVisible={vis('host')}
+          joinVisible={vis('join')}
+          offlineVisible={vis('solo')}
         />
-      </>
+
+        <section className="flex flex-col gap-3" aria-label="How it works">
+          <SectionHeader title="How it works" />
+          <ol className="grid gap-3 md:grid-cols-3">
+            {[
+              ['1', 'Create a free account', 'Start with 1,000 free chips. No deposits, ever.'],
+              ['2', 'Host or join in seconds', 'Pick blinds and share a 6-digit room code with friends.'],
+              ['3', 'Play free, forever', 'Track hands, earn Whuffies, and sharpen your game.'],
+            ].map(([step, title, body]) => (
+              <li key={step} className="surface-card flex items-start gap-3 p-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sidebar font-display text-sm font-bold text-on-chrome">
+                  {step}
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-primary">{title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        {publicVisible ? (
+          <>
+            <div className="hidden min-w-0 md:block">
+              <LiveNow rows={rows} loaded={tables != null} signedIn={false} />
+            </div>
+            <div className="min-w-0 md:hidden">
+              <LiveNow rows={rows} loaded={tables != null} signedIn={false} compact />
+            </div>
+          </>
+        ) : null}
+
+        <section className="flex flex-col gap-3" aria-label="Ways to play">
+          <SectionHeader title="Ways to play" />
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {guestWays.map((item) => (
+              <Link
+                key={item.title}
+                href={item.href}
+                className="surface-card flex flex-col gap-2 p-4 transition hover:border-line-strong"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-sidebar">
+                  <ShellIcon name={item.icon} size={20} />
+                </span>
+                <p className="font-display text-sm font-bold text-primary sm:text-base">{item.title}</p>
+                <p className="text-xs leading-relaxed text-muted">{item.body}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section className="flex flex-col items-start justify-between gap-4 rounded-[24px] bg-gradient-to-br from-[#34105A] to-[#1E0536] p-5 text-on-chrome sm:flex-row sm:items-center sm:p-6">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#E8C15A]">Free starter bankroll</p>
+            <h2 className="mt-1 font-display text-xl font-bold text-on-chrome sm:text-2xl">
+              Start with 1,000 starter chips
+            </h2>
+            <p className="mt-1 text-sm text-on-chrome/75">
+              Play money only. Host private games, add friends, and review your hands for free.
+            </p>
+          </div>
+          <Link
+            href={authHref('sign-up', '/')}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[12px] bg-[#E8C15A] px-5 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
+          >
+            Create free account
+          </Link>
+        </section>
+
+        <Questions />
+      </div>
     );
   }
 
   return (
     <div className="home-page">
+      <div className="flex flex-wrap items-center gap-2" role="navigation" aria-label="Games">
+        <span className="inline-flex h-9 items-center rounded-xl bg-panel px-3.5 text-sm font-semibold text-primary shadow-sm">
+          Hold&apos;em
+        </span>
+        <Link
+          href="/court-piece"
+          className="inline-flex h-9 items-center rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
+        >
+          Court Piece
+        </Link>
+        <Link
+          href="/teen-patti"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
+        >
+          Teen Patti
+          <span className="rounded-full bg-[#E8C15A] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#1E0536]">
+            New
+          </span>
+        </Link>
+      </div>
+
       <HomeHero
         signedIn
         stats={stats}

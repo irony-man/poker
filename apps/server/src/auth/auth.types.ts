@@ -1,3 +1,5 @@
+export type UserRole = 'player' | 'admin' | 'superadmin';
+
 export interface User {
   id: string;
   /** Stored with original casing; unique case-insensitively. */
@@ -42,6 +44,8 @@ export interface User {
   handsPlayed: number;
   /** Grants access to /admin and the admin API. */
   isAdmin: boolean;
+  /** Account role: 'player', 'admin', or 'superadmin'. */
+  role: UserRole;
   createdAt: number;
 }
 

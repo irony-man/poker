@@ -382,6 +382,10 @@ export class AuthService implements OnModuleInit {
     return this.store.deleteUser(userId);
   }
 
+  setUserRole(userId: string, role: 'player' | 'admin'): Promise<User | null> {
+    return this.store.setUserRole(userId, role);
+  }
+
   issueTicket(userId: string, ttlMs?: number): Promise<string> {
     return this.store.issueTicket(userId, ttlMs);
   }

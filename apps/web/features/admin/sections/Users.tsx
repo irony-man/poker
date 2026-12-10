@@ -137,6 +137,7 @@ export function UsersSection({
   busyKey,
   economy,
   selfUserId,
+  isSuperAdmin,
   onUserQuery,
   onCreditAmount,
   onWhuffieCreditAmount,
@@ -146,6 +147,7 @@ export function UsersSection({
   onResetChips,
   onResetWhuffies,
   onDeleteUser,
+  onToggleAdmin,
   fetchUserTrail,
 }: {
   userQuery: string;
@@ -156,6 +158,7 @@ export function UsersSection({
   busyKey: string | null;
   economy: SiteEconomy;
   selfUserId: string | null;
+  isSuperAdmin: boolean;
   onUserQuery: (value: string) => void;
   onCreditAmount: (userId: string, value: string) => void;
   onWhuffieCreditAmount: (userId: string, value: string) => void;
@@ -165,6 +168,7 @@ export function UsersSection({
   onResetChips: (user: AdminUserRow) => void;
   onResetWhuffies: (user: AdminUserRow) => void;
   onDeleteUser: (user: AdminUserRow) => void;
+  onToggleAdmin: (user: AdminUserRow) => void;
   fetchUserTrail: (
     userId: string,
     currency: WalletCurrency,
@@ -218,6 +222,7 @@ export function UsersSection({
             const toppingW = busyKey === `topup-whuffie-${u.id}`;
             const resettingW = busyKey === `reset-whuffie-${u.id}`;
             const deleting = busyKey === `delete-${u.id}`;
+            const updatingRole = busyKey === `role-${u.id}`;
             const isSelf = selfUserId === u.id;
             const joined = formatJoined(u.createdAt);
             const panelId = `user-adjust-${u.id}`;
@@ -246,6 +251,15 @@ export function UsersSection({
                         {isSelf ? (
                           <span className="shrink-0 rounded-full border border-sidebar/15 bg-sidebar/8 px-1.5 py-px text-[10px] font-display font-semibold uppercase tracking-wider text-sidebar">
                             You
+                          </span>
+                        ) : null}
+                        {u.role === 'superadmin' ? (
+                          <span className="shrink-0 rounded-full border border-brass/30 bg-brass/15 px-1.5 py-px text-[10px] font-display font-semibold uppercase tracking-wider text-brass">
+                            Superadmin
+                          </span>
+                        ) : u.role === 'admin' ? (
+                          <span className="shrink-0 rounded-full border border-sidebar/20 bg-sidebar/10 px-1.5 py-px text-[10px] font-display font-semibold uppercase tracking-wider text-sidebar">
+                            Admin
                           </span>
                         ) : null}
                       </div>
@@ -334,7 +348,24 @@ export function UsersSection({
                       />
                     </div>
                     {!isSelf ? (
-                      <div className="mt-3 flex justify-end border-t border-sidebar/8 pt-3">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sidebar/8 pt-3">
+                        {isSuperAdmin && u.role !== 'superadmin' ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => onToggleAdmin(u)}
+                          >
+                            {updatingRole
+                              ? 'Updating…'
+                              : u.role === 'admin'
+                                ? 'Remove admin'
+                                : 'Make admin'}
+                          </Button>
+                        ) : (
+                          <span />
+                        )}
                         <button
                           type="button"
                           disabled={busy}

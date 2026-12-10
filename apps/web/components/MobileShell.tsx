@@ -114,7 +114,7 @@ function MoreSheet({
   const lobbyNav = useLobbyNav();
   const mobileTabs = useMobileTabBar();
   const gameCatalog = useGameCatalog();
-  const isAdmin = useSession((s) => s.isAdmin);
+  const isSuperAdmin = useSession((s) => s.isSuperAdmin);
   const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
   const userId = useSession((s) => s.userId);
   const username = useSession((s) => s.username);
@@ -144,7 +144,7 @@ function MoreSheet({
   if (!open) return null;
 
   const overflow = mobileOverflowNav(lobbyNav, mobileTabs);
-  const testingLinks = isAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
+  const testingLinks = isSuperAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end md:hidden">

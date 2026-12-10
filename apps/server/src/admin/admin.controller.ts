@@ -667,8 +667,46 @@ export class AdminController {
         avatarUrl: u.avatarUrl,
         chipBalance: this.wallet.getBalance(u.id),
         whuffieBalance: this.wallet.getWhuffieBalance(u.id),
+        role: u.role,
+        isAdmin: u.isAdmin,
         createdAt: u.createdAt,
       })),
+    };
+  }
+
+  @Patch('users/:userId/role')
+  async setUserRole(
+    @CurrentUser() actor: User,
+    @Param('userId') userId: string,
+    @Body() body: unknown,
+  ) {
+    if (actor.role !== 'superadmin') {
+      throw new ForbiddenException({ error: 'Superadmin access required' });
+    }
+    const parsed = z.object({ role: z.enum(['player', 'admin']) }).safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ error: parsed.error.message });
+    }
+    if (actor.id === userId) {
+      throw new ForbiddenException({ error: 'You cannot change your own role' });
+    }
+    const target = this.auth.getUser(userId);
+    if (!target) {
+      throw new NotFoundException({ error: 'User not found' });
+    }
+    if (target.role === 'superadmin') {
+      throw new ForbiddenException({ error: 'Cannot change a superadmin role' });
+    }
+    const updated = await this.auth.setUserRole(userId, parsed.data.role);
+    if (!updated) {
+      throw new NotFoundException({ error: 'User not found' });
+    }
+    return {
+      ok: true as const,
+      userId: updated.id,
+      username: updated.username,
+      role: updated.role,
+      isAdmin: updated.isAdmin,
     };
   }
 

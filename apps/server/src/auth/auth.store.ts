@@ -89,6 +89,13 @@ function toEpochMs(value: Date | string): number {
 
 /** Former `ADMIN_USERNAMES` allowlist, promoted once at boot while no admin exists. */
 const LEGACY_ADMIN_USERNAMES = ['shivam', 'slick'];
+/** Initial superadmin allowlist, promoted once at boot while no superadmin exists. */
+const LEGACY_SUPERADMIN_USERNAMES = ['shivam'];
+
+function normalizeUserRole(value: unknown, isAdmin: boolean): 'player' | 'admin' | 'superadmin' {
+  if (value === 'superadmin' || value === 'admin' || value === 'player') return value;
+  return isAdmin ? 'admin' : 'player';
+}
 
 function hashEmailToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -174,7 +181,8 @@ function normalizeUser(
     chipBalance: normalizeNonNegInt(u.chipBalance, fallbackChips),
     whuffieBalance: normalizeNonNegInt(u.whuffieBalance, fallbackWhuffies),
     handsPlayed: normalizeNonNegInt(u.handsPlayed, 0),
-    isAdmin: u.isAdmin === true,
+    isAdmin: u.isAdmin === true || u.role === 'admin' || u.role === 'superadmin',
+    role: normalizeUserRole(u.role, u.isAdmin === true),
   };
 }
 
@@ -389,12 +397,23 @@ export class AuthStore {
 
   private async backfillLegacyAdminsFile(): Promise<void> {
     const users = [...this.users.values()];
-    if (users.some((u) => u.isAdmin)) return;
     let changed = false;
-    for (const u of users) {
-      if (LEGACY_ADMIN_USERNAMES.includes(u.username.toLowerCase())) {
-        u.isAdmin = true;
-        changed = true;
+    if (!users.some((u) => u.isAdmin)) {
+      for (const u of users) {
+        if (LEGACY_ADMIN_USERNAMES.includes(u.username.toLowerCase())) {
+          u.isAdmin = true;
+          if (u.role === 'player') u.role = 'admin';
+          changed = true;
+        }
+      }
+    }
+    if (!users.some((u) => u.role === 'superadmin')) {
+      for (const u of users) {
+        if (LEGACY_SUPERADMIN_USERNAMES.includes(u.username.toLowerCase())) {
+          u.role = 'superadmin';
+          u.isAdmin = true;
+          changed = true;
+        }
       }
     }
     if (changed) await this.persistFile();
@@ -464,10 +483,22 @@ export class AuthStore {
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false`,
     );
     await this.pool.query(
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'player'`,
+    );
+    await this.pool.query(
       `UPDATE users SET is_admin = true
        WHERE username_lower = ANY($1)
          AND NOT EXISTS (SELECT 1 FROM users WHERE is_admin)`,
       [LEGACY_ADMIN_USERNAMES],
+    );
+    await this.pool.query(
+      `UPDATE users SET role = 'admin' WHERE is_admin AND role = 'player'`,
+    );
+    await this.pool.query(
+      `UPDATE users SET role = 'superadmin', is_admin = true
+       WHERE username_lower = ANY($1)
+         AND NOT EXISTS (SELECT 1 FROM users WHERE role = 'superadmin')`,
+      [LEGACY_SUPERADMIN_USERNAMES],
     );
     await this.pool.query(
       `CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_verified_uidx ON users (email_lower)
@@ -495,7 +526,7 @@ export class AuthStore {
       `CREATE INDEX IF NOT EXISTS auth_email_tokens_user_idx ON auth_email_tokens (user_id)`,
     );
     const result = await this.pool.query(
-      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, streaming_mode, keyboard_shortcuts, chip_balance, whuffie_balance, hands_played, is_admin, created_at
+      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, streaming_mode, keyboard_shortcuts, chip_balance, whuffie_balance, hands_played, is_admin, role, created_at
        FROM users
        WHERE username IS NOT NULL AND (password_hash IS NOT NULL OR google_sub IS NOT NULL OR instagram_id IS NOT NULL)`,
     );
@@ -525,6 +556,7 @@ export class AuthStore {
       whuffie_balance?: number | null;
       hands_played?: number | null;
       is_admin?: boolean | null;
+      role?: string | null;
       created_at: Date | string;
     }[]) {
       const createdAt =
@@ -557,7 +589,8 @@ export class AuthStore {
         chipBalance: normalizeNonNegInt(row.chip_balance, STARTING_CHIP_GRANT),
         whuffieBalance: normalizeNonNegInt(row.whuffie_balance, STARTING_WHUFFIE_GRANT),
         handsPlayed: normalizeNonNegInt(row.hands_played, 0),
-        isAdmin: row.is_admin === true,
+        isAdmin: row.is_admin === true || row.role === 'admin' || row.role === 'superadmin',
+        role: normalizeUserRole(row.role, row.is_admin === true),
         createdAt,
       };
       this.indexUser(user);
@@ -803,6 +836,7 @@ export class AuthStore {
       whuffieBalance: this.startingWhuffies(),
       handsPlayed: 0,
       isAdmin: false,
+      role: 'player',
       createdAt: Date.now(),
     };
   }
@@ -1606,6 +1640,27 @@ export class AuthStore {
 
   listUsers(): User[] {
     return [...this.users.values()];
+  }
+
+  /** Update a user's role between 'player' and 'admin' (superadmin cannot be demoted here). */
+  async setUserRole(userId: string, role: 'player' | 'admin'): Promise<User | null> {
+    await this.ensureLoaded();
+    const user = this.users.get(userId);
+    if (!user) return null;
+    if (user.role === 'superadmin') return user;
+    const isAdmin = role === 'admin';
+    user.role = role;
+    user.isAdmin = isAdmin;
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET role = $1, is_admin = $2 WHERE id = $3`, [
+        role,
+        isAdmin,
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
   }
 
   /**

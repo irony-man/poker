@@ -118,6 +118,10 @@ export class UserEntity {
   @Column({ name: 'is_admin', type: 'boolean', default: false })
   isAdmin!: boolean;
 
+  /** Account role: 'player', 'admin', or 'superadmin'. */
+  @Column({ name: 'role', type: 'text', default: 'player' })
+  role!: 'player' | 'admin' | 'superadmin';
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
 }

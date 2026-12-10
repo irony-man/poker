@@ -25,9 +25,9 @@ function PlayPageInner() {
   const mode = parsePlayMode(searchParams.get('mode'));
   const { authReady, signedIn, sessionToken, ensureSession } = useLobbySession();
   const lobbyNav = useLobbyNav();
-  const isAdmin = useSession((s) => s.isAdmin);
-  const hostVisible = isAdmin || isLobbyNavVisible(lobbyNav, 'host');
-  const joinVisible = isAdmin || isLobbyNavVisible(lobbyNav, 'join');
+  const isSuperAdmin = useSession((s) => s.isSuperAdmin);
+  const hostVisible = isSuperAdmin || isLobbyNavVisible(lobbyNav, 'host');
+  const joinVisible = isSuperAdmin || isLobbyNavVisible(lobbyNav, 'join');
   const [error, setError] = useState<string | null>(null);
 
   const setMode = useCallback(

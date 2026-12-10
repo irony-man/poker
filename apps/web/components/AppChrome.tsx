@@ -84,6 +84,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const setAvatarId = useSession((s) => s.setAvatarId);
   const setAvatarUrl = useSession((s) => s.setAvatarUrl);
   const setIsAdminFlag = useSession((s) => s.setIsAdmin);
+  const setIsSuperAdminFlag = useSession((s) => s.setIsSuperAdmin);
   const setStreamingMode = useSession((s) => s.setStreamingMode);
   const sessionName = useSession((s) => s.name);
   const sessionToken = useSession((s) => s.sessionToken);
@@ -96,6 +97,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     return readStoredSession()?.name ?? null;
   });
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   useSessionSocket();
 
@@ -165,6 +167,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
       setAvatarUrl(null);
       setIsAdmin(false);
       setIsAdminFlag(false);
+      setIsSuperAdmin(false);
+      setIsSuperAdminFlag(false);
       setStreamingMode(false);
       syncAdminPreviewCookie(null, false);
       return;
@@ -176,9 +180,12 @@ export function AppChrome({ children }: { children: ReactNode }) {
         setChipBalance(me.chipBalance);
         setWhuffieBalance(me.whuffieBalance);
         const admin = Boolean(me.isAdmin);
+        const superAdmin = Boolean(me.isSuperAdmin);
         setIsAdmin(admin);
         setIsAdminFlag(admin);
-        syncAdminPreviewCookie(sessionToken, admin);
+        setIsSuperAdmin(superAdmin);
+        setIsSuperAdminFlag(superAdmin);
+        syncAdminPreviewCookie(sessionToken, superAdmin);
         setAvatarId(me.avatarId);
         saveAvatarId(me.avatarId);
         setAvatarUrl(me.avatarUrl);
@@ -222,6 +229,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     setSignedIn(false);
     setDisplayName(null);
     setIsAdmin(false);
+    setIsSuperAdmin(false);
     syncAdminPreviewCookie(null, false);
     router.push('/sign-in');
   }, [sessionToken, clearSession, router]);
@@ -292,6 +300,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
               displayName={displayName}
               onLogout={() => void onLogout()}
               isAdmin={isAdmin}
+              isSuperAdmin={isSuperAdmin}
             />
           </Suspense>
 

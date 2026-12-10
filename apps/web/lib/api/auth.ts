@@ -38,7 +38,9 @@ export interface MeProfile {
   whuffieBalance: number;
   handsPlayed: number;
   friendCount: number;
+  role?: 'player' | 'admin' | 'superadmin';
   isAdmin?: boolean;
+  isSuperAdmin?: boolean;
 }
 
 function normalizeMe(data: MeProfile): MeProfile {

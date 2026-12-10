@@ -20,8 +20,8 @@ export function GamesLanding() {
   const [filter, setFilter] = useState<GameFilter>('all');
   const [rulesFor, setRulesFor] = useState<GameEntry | null>(null);
   const catalog = useGameCatalog();
-  const isAdmin = useSession((s) => s.isAdmin);
-  const available = isAdmin ? [...GAMES] : visibleGames(catalog);
+  const isSuperAdmin = useSession((s) => s.isSuperAdmin);
+  const available = isSuperAdmin ? [...GAMES] : visibleGames(catalog);
   const games = filterGames(filter, available);
 
   return (
@@ -90,7 +90,7 @@ export function GamesLanding() {
               key={g.id}
               game={g}
               signedIn={signedIn}
-              testing={isAdmin && !isGameVisible(catalog, g.id)}
+              testing={isSuperAdmin && !isGameVisible(catalog, g.id)}
               onRules={() => setRulesFor(g)}
             />
           ))

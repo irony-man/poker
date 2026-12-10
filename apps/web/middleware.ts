@@ -55,8 +55,8 @@ async function loadNavGate(): Promise<NavGate | null> {
 const ADMIN_CACHE_TTL_MS = 30_000;
 const adminCache = new Map<string, { at: number; ok: boolean }>();
 
-/** Confirm the preview cookie belongs to an admin. A forged cookie is not enough. */
-async function verifiedAdmin(token: string): Promise<boolean> {
+/** Confirm the preview cookie belongs to a superadmin. A forged cookie is not enough. */
+async function verifiedSuperAdmin(token: string): Promise<boolean> {
   const hit = adminCache.get(token);
   if (hit && Date.now() - hit.at < ADMIN_CACHE_TTL_MS) return hit.ok;
   let ok = false;
@@ -67,8 +67,8 @@ async function verifiedAdmin(token: string): Promise<boolean> {
       signal: AbortSignal.timeout(3000),
     });
     if (res.ok) {
-      const body = (await res.json()) as { isAdmin?: unknown };
-      ok = body.isAdmin === true;
+      const body = (await res.json()) as { isSuperAdmin?: unknown };
+      ok = body.isSuperAdmin === true;
     }
   } catch {
     return hit?.ok ?? false;
@@ -104,7 +104,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
   const token = readAdminPreviewToken(req.cookies.get(ADMIN_PREVIEW_COOKIE)?.value);
-  if (token && (await verifiedAdmin(token))) return NextResponse.next();
+  if (token && (await verifiedSuperAdmin(token))) return NextResponse.next();
   return NextResponse.rewrite(new URL('/__not-found', req.url));
 }
 

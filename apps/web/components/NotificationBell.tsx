@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { NotificationDto, NotificationPreferences } from '@poker/protocol';
-import { useConfirm } from '@/components/ConfirmPopover';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
@@ -37,7 +36,6 @@ function NotificationRow({
   onNavigate?: () => void;
 }) {
   const router = useRouter();
-  const confirm = useConfirm();
   const markRead = useNotifications((s) => s.markRead);
   const remove = useNotifications((s) => s.remove);
   const [offsetX, setOffsetX] = useState(0);
@@ -58,17 +56,9 @@ function NotificationRow({
     setOffsetX(revealed ? -CLEAR_WIDTH : 0);
   }, [revealed, dragging]);
 
-  async function clearWithConfirm() {
+  function clearNotification() {
     onReveal(null);
     setOffsetX(0);
-    const ok = await confirm({
-      title: 'Clear this notification?',
-      description: n.title,
-      confirmLabel: 'Clear',
-      cancelLabel: 'Cancel',
-      tone: 'danger',
-    });
-    if (!ok) return;
     void remove(n.id, sessionToken);
   }
 
@@ -152,7 +142,7 @@ function NotificationRow({
         aria-label={`Clear notification: ${n.title}`}
         className="absolute inset-y-0 right-0 flex items-center justify-center bg-danger text-sm font-semibold text-on-chrome"
         style={{ width: CLEAR_WIDTH }}
-        onClick={() => void clearWithConfirm()}
+        onClick={clearNotification}
       >
         Clear
       </button>
@@ -178,7 +168,7 @@ function NotificationRow({
           type="button"
           aria-label={`Clear notification: ${n.title}`}
           className="hidden h-7 w-7 shrink-0 rounded-full text-muted transition hover:bg-white/70 hover:text-sidebar sm:inline-flex sm:items-center sm:justify-center sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
-          onClick={() => void clearWithConfirm()}
+          onClick={clearNotification}
         >
           ×
         </button>

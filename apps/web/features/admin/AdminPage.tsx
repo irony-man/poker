@@ -72,6 +72,7 @@ import {
   resetAdminUserWhuffies,
   fetchAdminUserTrail,
   deleteAdminUser,
+  setAdminUserRole,
   type AdminContestRow,
   type AdminRoomSettings,
   type AdminTableRow,
@@ -198,6 +199,7 @@ function AdminPageInner() {
   const confirm = useConfirm();
   const sessionToken = useSession((s) => s.sessionToken);
   const selfUserId = useSession((s) => s.userId);
+  const isSuperAdmin = useSession((s) => s.isSuperAdmin);
   const token = sessionToken ?? readStoredSession()?.sessionToken ?? null;
 
   const [isAdmin, setIsAdmin] = useState(false);
@@ -1243,6 +1245,28 @@ function AdminPageInner() {
     });
   }
 
+  async function toggleAdminRole(user: AdminUserRow) {
+    if (!token || !isSuperAdmin || user.role === 'superadmin') return;
+    const nextRole = user.role === 'admin' ? 'player' : 'admin';
+    const promoting = nextRole === 'admin';
+    const ok = await confirm({
+      title: promoting ? `Make ${user.username} an admin?` : `Remove admin from ${user.username}?`,
+      description: promoting
+        ? 'They will be able to access /admin and manage site settings, users, and games.'
+        : 'They will lose access to /admin and return to a regular player role.',
+      confirmLabel: promoting ? 'Make admin' : 'Remove admin',
+      cancelLabel: 'Cancel',
+      tone: promoting ? 'default' : 'danger',
+    });
+    if (!ok) return;
+    await withBusy(`role-${user.id}`, async () => {
+      const res = await setAdminUserRole(token, user.id, nextRole);
+      flash(promoting ? `${res.username} is now an admin` : `Removed admin from ${res.username}`);
+      const list = await fetchAdminUsers(token, userQuery);
+      setUsers(list.users);
+    });
+  }
+
   async function deleteUser(user: AdminUserRow) {
     if (!token) return;
     if (selfUserId && user.id === selfUserId) {
@@ -1364,6 +1388,8 @@ function AdminPageInner() {
             onResetChips={(user) => void resetChips(user)}
             onResetWhuffies={(user) => void resetWhuffies(user)}
             onDeleteUser={(user) => void deleteUser(user)}
+            onToggleAdmin={(user) => void toggleAdminRole(user)}
+            isSuperAdmin={isSuperAdmin}
             fetchUserTrail={(userId, currency, before, limit) => {
               if (!token) return Promise.reject(new Error('Sign in to view history'));
               return fetchAdminUserTrail(token, userId, { currency, before, limit });

@@ -105,7 +105,9 @@ function toMeProfile(
     whuffieBalance,
     handsPlayed: user.handsPlayed ?? 0,
     friendCount,
-    isAdmin: user.isAdmin === true,
+    role: user.role,
+    isAdmin: user.isAdmin === true || user.role === 'admin' || user.role === 'superadmin',
+    isSuperAdmin: user.role === 'superadmin',
   };
 }
 

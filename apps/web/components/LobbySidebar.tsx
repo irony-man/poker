@@ -118,11 +118,13 @@ export function LobbySidebar({
   displayName,
   onLogout,
   isAdmin = false,
+  isSuperAdmin = false,
 }: {
   signedIn: boolean;
   displayName: string | null;
   onLogout: () => void;
   isAdmin?: boolean;
+  isSuperAdmin?: boolean;
 }) {
   const pathname = usePathname();
   const trackerHref = taskTrackerHref();
@@ -186,7 +188,7 @@ export function LobbySidebar({
   const homeActive = isLobbyNavActive(pathname, '/');
   const courtPieceActive = isCourtPieceNavActive(pathname);
   const navGroups = groupedLobbyNav(lobbyNav);
-  const testingLinks = isAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
+  const testingLinks = isSuperAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
 
   return (
     <aside className="lobby-sidebar sidebar-rail" aria-label="Sidebar">

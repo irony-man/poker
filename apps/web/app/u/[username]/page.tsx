@@ -2,6 +2,7 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useConfirm } from '@/components/ConfirmPopover';
 import { CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
@@ -32,6 +33,7 @@ import { useLobbySession } from '@/lib/useLobbySession';
 type Gate = { title: string; summary?: string } | null;
 
 function PublicProfilePageInner() {
+  const confirm = useConfirm();
   const params = useParams<{ username: string }>();
   const router = useRouter();
   const rawParam = typeof params.username === 'string' ? params.username : '';
@@ -138,8 +140,16 @@ function PublicProfilePageInner() {
 
   const onUnfriend = async () => {
     if (!token || !profile || busy) return;
-    setBusy(true);
     setMenuOpen(false);
+    const ok = await confirm({
+      title: `Unfriend ${profile.username}?`,
+      description: 'They will leave your friends list. You can add them again later.',
+      confirmLabel: 'Unfriend',
+      cancelLabel: 'Cancel',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setBusy(true);
     setError(null);
     try {
       await removeFriend(profile.id, { sessionToken: token });

@@ -243,6 +243,7 @@ export {
   resetAdminUserWhuffies,
   fetchAdminUserTrail,
   deleteAdminUser,
+  setAdminUserRole,
   fetchAdminGames,
   fetchAdminBotGroups,
   patchAdminBotGroups,

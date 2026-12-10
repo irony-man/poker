@@ -27,6 +27,8 @@ export interface AdminUserRow {
   avatarId: number;
   chipBalance: number;
   whuffieBalance: number;
+  role: 'player' | 'admin' | 'superadmin';
+  isAdmin: boolean;
   createdAt: number;
 }
 
@@ -411,6 +413,30 @@ export async function fetchAdminUserTrail(
     `/api/admin/users/${encodeURIComponent(userId)}/trail?${walletTrailQueryString(q)}`,
     { sessionToken },
   ) as Promise<WalletTrailPage>;
+}
+
+export async function setAdminUserRole(
+  sessionToken: string,
+  userId: string,
+  role: 'player' | 'admin',
+): Promise<{
+  ok: true;
+  userId: string;
+  username: string;
+  role: 'player' | 'admin' | 'superadmin';
+  isAdmin: boolean;
+}> {
+  return authedFetch(`/api/admin/users/${encodeURIComponent(userId)}/role`, {
+    sessionToken,
+    method: 'PATCH',
+    body: { role },
+  }) as Promise<{
+    ok: true;
+    userId: string;
+    username: string;
+    role: 'player' | 'admin' | 'superadmin';
+    isAdmin: boolean;
+  }>;
 }
 
 export async function deleteAdminUser(

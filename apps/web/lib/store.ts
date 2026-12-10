@@ -156,8 +156,10 @@ interface SessionState {
   avatarId: number | null;
   /** Uploaded profile photo (overrides the preset avatar). */
   avatarUrl: string | null;
-  /** Confirmed from /api/me. Hidden sidebar pages stay available for testing. */
+  /** Confirmed from /api/me. */
   isAdmin: boolean;
+  /** Confirmed from /api/me. Hidden sidebar pages stay available for testing. */
+  isSuperAdmin: boolean;
   /** Livelier deals on private tables and offline play. */
   streamingMode: boolean;
 
@@ -223,6 +225,7 @@ interface SessionState {
   setAvatarId: (id: number | null) => void;
   setAvatarUrl: (url: string | null) => void;
   setIsAdmin: (isAdmin: boolean) => void;
+  setIsSuperAdmin: (isSuperAdmin: boolean) => void;
   setStreamingMode: (streamingMode: boolean) => void;
   applyPublicTables: (tables: PublicTableSummary[]) => void;
   applyPublicContests: (contests: ContestView[]) => void;
@@ -301,6 +304,7 @@ export const useSession = create<SessionState>((set) => ({
   avatarId: null,
   avatarUrl: null,
   isAdmin: false,
+  isSuperAdmin: false,
   streamingMode: false,
   publicTables: [],
   publicContests: [],
@@ -333,6 +337,7 @@ export const useSession = create<SessionState>((set) => ({
       avatarId: null,
       avatarUrl: null,
       isAdmin: false,
+      isSuperAdmin: false,
       streamingMode: false,
       connection: 'idle',
       ...clearedTable,
@@ -665,6 +670,7 @@ export const useSession = create<SessionState>((set) => ({
   setAvatarId: (avatarId) => set({ avatarId }),
   setAvatarUrl: (avatarUrl) => set({ avatarUrl }),
   setIsAdmin: (isAdmin) => set({ isAdmin }),
+  setIsSuperAdmin: (isSuperAdmin) => set({ isSuperAdmin }),
   setStreamingMode: (streamingMode) => set({ streamingMode }),
   applyPublicTables: (publicTables) => set({ publicTables }),
   applyPublicContests: (publicContests) => set({ publicContests }),

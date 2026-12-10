@@ -16,6 +16,7 @@ import type { User } from '../auth/auth.types.js';
 import { CurrentUser, SessionAuthGuard } from '../common/session-auth.guard.js';
 import { FriendsService } from '../friends/friends.service.js';
 import { HistoryService, toPublicHandRows } from '../history/history.service.js';
+import { parseTogetherQuery } from '../history/tables-together.js';
 import { MAX_TABLE_SEATS } from '../rooms/room.js';
 import { RoomsService } from '../rooms/rooms.service.js';
 import { SiteConfigService } from '../site-config/site-config.service.js';
@@ -99,6 +100,33 @@ export class TablesController {
   @Get()
   listPublic() {
     return { tables: this.rooms.listPublicLobby() };
+  }
+
+  @Get('recent')
+  @UseGuards(SessionAuthGuard)
+  async listRecent(@CurrentUser() user: User) {
+    const shared = await this.history.presentSharedTables({
+      viewerId: user.id,
+      otherId: null,
+      query: parseTogetherQuery({ limit: '6' }),
+      headsUpTableIds: (ids, metas) => this.friends.headsUpTableIds(ids, metas),
+    });
+    const tables = shared.tables.slice(0, 5).map((t) => {
+      const liveRoom = this.rooms.get(t.tableId);
+      return {
+        tableId: t.tableId,
+        name: liveRoom?.meta.name ?? t.name ?? 'Poker table',
+        inviteCode: liveRoom?.meta.inviteCode ?? null,
+        isLive: !!liveRoom,
+        smallBlind: liveRoom?.meta.config.smallBlind ?? t.smallBlind ?? null,
+        bigBlind: liveRoom?.meta.config.bigBlind ?? t.bigBlind ?? null,
+        seatedCount: liveRoom ? liveRoom.seatedCount() : 0,
+        maxSeats: liveRoom?.meta.config.maxSeats ?? 6,
+        handsPlayed: t.sharedHands,
+        lastPlayedAt: t.endedAt,
+      };
+    });
+    return { tables };
   }
 
   @Get('invite/:code')

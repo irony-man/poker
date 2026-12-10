@@ -22,6 +22,8 @@ export interface User {
   streamingMode: boolean;
   /** Remappable table keyboard shortcuts (full map after clamp). */
   keyboardShortcuts: Record<string, string>;
+  /** Account-synced Learn hub progress snapshot. */
+  learnProgress?: Record<string, unknown>;
   /** Null for accounts that only sign in with Google or Instagram. */
   passwordHash: string | null;
   /** Recovery email (original casing). */

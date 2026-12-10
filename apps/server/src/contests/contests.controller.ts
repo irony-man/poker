@@ -172,6 +172,29 @@ export class ContestsController {
     return { contests: this.contests.listForUser(user.id) };
   }
 
+  @Get('social')
+  @UseGuards(SessionAuthGuard)
+  async listSocial(@CurrentUser() user: User) {
+    const all = this.contests.listAll().filter((c) => c.status !== 'cancelled');
+    const invited = all.filter(
+      (c) =>
+        (c.pendingInvites ?? []).some((p) => p.userId === user.id) &&
+        !c.entrants.some((e) => e.userId === user.id),
+    );
+    const invitedIds = new Set(invited.map((c) => c.id));
+    const friendList = await this.friends.listFriends(user.id);
+    const friendIds = new Set(friendList.map((f) => f.userId));
+    const friends =
+      friendIds.size === 0
+        ? []
+        : all.filter(
+            (c) =>
+              !invitedIds.has(c.id) &&
+              (friendIds.has(c.hostUserId) || c.entrants.some((e) => friendIds.has(e.userId))),
+          );
+    return { invited, friends };
+  }
+
   @Get('invite/:code')
   byInvite(@Param('code') code: string) {
     const contest = this.contests.getByInvite(code);

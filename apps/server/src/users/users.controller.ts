@@ -372,6 +372,29 @@ export class UsersController {
     return listTrailFromQuery(this.wallet, user.id, query);
   }
 
+  @Get('me/learn')
+  myLearnProgress(@CurrentUser() user: User) {
+    const fresh = this.auth.getUser(user.id);
+    return { progress: fresh?.learnProgress ?? {} };
+  }
+
+  @Put('me/learn')
+  async saveLearnProgress(@CurrentUser() user: User, @Body() body: unknown) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new BadRequestException({ error: 'Invalid learn progress payload' });
+    }
+    const raw = (body as { progress?: unknown }).progress ?? body;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new BadRequestException({ error: 'Invalid learn progress payload' });
+    }
+    const serialized = JSON.stringify(raw);
+    if (serialized.length > 16_384) {
+      throw new BadRequestException({ error: 'Learn progress payload too large' });
+    }
+    const updated = await this.auth.setLearnProgress(user.id, raw as Record<string, unknown>);
+    return { progress: updated?.learnProgress ?? {} };
+  }
+
   @Post('me/avatar/upload-url')
   async avatarUploadUrl(@CurrentUser() user: User, @Body() body: unknown) {
     if (!this.storage.isConfigured()) {

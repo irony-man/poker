@@ -69,7 +69,7 @@ export function SidebarSection({
   return (
     <Section
       title="Sidebar"
-      description="Show or hide lobby links and individual games, and choose the shortcuts in the mobile bottom bar. Hidden links and games return a 404 page. Changes reach the site within about a minute."
+      description="Show or hide lobby links and individual games, and choose the shortcuts in the mobile bottom bar. Hidden links and games return a 404 for players. Admins still see them under Testing in the sidebar and can open those pages. Changes reach the site within about a minute."
     >
       <form onSubmit={onSave} className="space-y-6">
         <div className="space-y-3">
@@ -96,7 +96,7 @@ export function SidebarSection({
                 <span
                   className={`text-xs font-medium ${item.visible ? 'text-positive' : 'text-muted'}`}
                 >
-                  {item.visible ? 'Visible' : 'Hidden (404)'}
+                  {item.visible ? 'Visible' : 'Hidden from players'}
                 </span>
                 <div className="flex items-center gap-1">
                   <Button
@@ -217,7 +217,7 @@ export function SidebarSection({
                     </span>
                   </label>
                   <span className={`text-xs font-medium ${visible ? 'text-positive' : 'text-muted'}`}>
-                    {visible ? 'Visible' : 'Hidden (404)'}
+                    {visible ? 'Visible' : 'Hidden from players'}
                   </span>
                 </AdminListRow>
               );

@@ -95,6 +95,10 @@ export class UserEntity {
   @Column({ name: 'sfx_muted', type: 'boolean', default: false })
   sfxMuted!: boolean;
 
+  /** Livelier private-table deals for an allowlisted account. */
+  @Column({ name: 'streaming_mode', type: 'boolean', default: false })
+  streamingMode!: boolean;
+
   /** Remappable table keyboard shortcuts (partial overrides; empty = defaults). */
   @Column({ name: 'keyboard_shortcuts', type: 'jsonb', default: () => "'{}'::jsonb" })
   keyboardShortcuts!: Record<string, string>;

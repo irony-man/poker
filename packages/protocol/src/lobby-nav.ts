@@ -1,4 +1,4 @@
-/** Admin-controlled lobby sidebar: item order and visibility. Hidden items' pages return 404. */
+/** Admin-controlled lobby sidebar: item order and visibility. Hidden items' pages 404 for players; admins can still open them. */
 export type LobbyNavId =
   | 'host'
   | 'join'

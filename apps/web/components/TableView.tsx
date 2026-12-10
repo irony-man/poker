@@ -6,6 +6,7 @@ import { ActionControls } from './ActionControls';
 import { CommunityBoard } from './CommunityBoard';
 import { DealerPotZone } from './DealerPotZone';
 import { HowToPlayHelp } from './HowToPlayHelp';
+import { StreamingModeButton } from './StreamingModeButton';
 import { TableSoundMuteButton } from './TableSoundMuteButton';
 import { LoadingScreen } from './LoadingScreen';
 import { SeatView } from './SeatView';
@@ -775,6 +776,9 @@ export function TableView({
                   {inviteCode ? (
                     <CopyRoomLink tableId={tableId} inviteCode={inviteCode} compact />
                   ) : null}
+                  <StreamingModeButton
+                    applies={Boolean(table.isPrivate) && !table.tournament && !table.autoDeal}
+                  />
                   <TableSoundMuteButton />
                   <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                   <TableOverflowMenu items={mobileOverflowItems} />
@@ -796,6 +800,9 @@ export function TableView({
                     onJoinVoice={voice.joinVoice}
                     onLeave={voice.leaveVoice}
                     onToggleMute={voice.toggleMute}
+                  />
+                  <StreamingModeButton
+                    applies={Boolean(table.isPrivate) && !table.tournament && !table.autoDeal}
                   />
                   <TableSoundMuteButton />
                   <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
@@ -898,7 +905,14 @@ export function TableView({
                 onToggleMute={voice.toggleMute}
               />
             }
-            soundControl={<TableSoundMuteButton />}
+            soundControl={
+              <>
+                <StreamingModeButton
+                  applies={Boolean(table.isPrivate) && !table.tournament && !table.autoDeal}
+                />
+                <TableSoundMuteButton />
+              </>
+            }
             helpControl={<HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />}
             desktopChat={
               <ChatPanel

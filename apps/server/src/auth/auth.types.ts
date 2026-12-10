@@ -16,6 +16,8 @@ export interface User {
   tableLayout: 'v1' | 'v2';
   /** Mute table SFX (deal / action / win). */
   sfxMuted: boolean;
+  /** Livelier private-table deals. Only meaningful for allowlisted accounts. */
+  streamingMode: boolean;
   /** Remappable table keyboard shortcuts (full map after clamp). */
   keyboardShortcuts: Record<string, string>;
   /** Null for accounts that only sign in with Google or Instagram. */

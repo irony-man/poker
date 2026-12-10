@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { isBotUserId } from '@poker/engine';
 import { AppleEmoji, AppleEmojiText } from '@/components/AppleEmoji';
 import { Button } from '@/components/ui/Button';
 import { ALL_EMOJIS, FREQUENT } from '@/lib/emojiCatalog';
@@ -36,7 +37,10 @@ export function ChatPanel({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [tab, setTab] = useState<'chat' | 'log'>('chat');
-  const talk = chat.filter((m) => m.userId !== 'system');
+  const [usersOnly, setUsersOnly] = useState(false);
+  const talk = chat.filter(
+    (m) => m.userId !== 'system' && (!usersOnly || !isBotUserId(m.userId)),
+  );
   const log = chat.filter((m) => m.userId === 'system');
   const rows = tab === 'log' ? log : talk;
   const quick = FREQUENT.slice(0, 6);
@@ -83,19 +87,35 @@ export function ChatPanel({
             Hand log
           </button>
         </div>
-        {onClose ? (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={closeLabel}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-white/70 hover:bg-white/10 hover:text-white"
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="2" />
-              <path d="M9 3v18" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </button>
-        ) : null}
+        <div className="flex items-center gap-1.5">
+          {tab === 'chat' ? (
+            <button
+              type="button"
+              aria-pressed={usersOnly}
+              onClick={() => setUsersOnly((v) => !v)}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                usersOnly
+                  ? 'border-brass/60 bg-brass/20 text-brass'
+                  : 'border-white/15 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              Users only
+            </button>
+          ) : null}
+          {onClose ? (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={closeLabel}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-white/70 hover:bg-white/10 hover:text-white"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="2" />
+                <path d="M9 3v18" stroke="currentColor" strokeWidth="2" />
+              </svg>
+            </button>
+          ) : null}
+        </div>
       </header>
 
       <ul
@@ -106,17 +126,28 @@ export function ChatPanel({
         {rows.length === 0 ? (
           <li className="flex flex-1 flex-col items-center justify-center px-4 py-8 text-center">
             <p className="font-display text-sm font-semibold text-on-chrome">
-              {tab === 'log' ? 'No hand notes yet' : 'Quiet so far'}
+              {tab === 'log'
+                ? 'No hand notes yet'
+                : usersOnly
+                  ? 'No user messages yet'
+                  : 'Quiet so far'}
             </p>
             <p className="mt-1 max-w-[14rem] text-xs leading-relaxed text-white/60">
-              {tab === 'log' ? 'Deals, folds, and winners land here.' : emptyHint}
+              {tab === 'log'
+                ? 'Deals, folds, and winners land here.'
+                : usersOnly
+                  ? 'Bot banter is hidden. Say hi to start the chat.'
+                  : emptyHint}
             </p>
           </li>
         ) : (
           rows.map((m, i) => {
             if (m.userId === 'system') {
+              const showName = Boolean(m.name && m.name !== 'Dealer' && m.name !== 'Table');
               return (
                 <li key={`${m.at}-${i}`} className="px-2 py-1 text-center text-xs text-white/60">
+                  {showName ? <span className="font-semibold text-white/85">{m.name}</span> : null}
+                  {showName ? ' ' : null}
                   {m.text}
                 </li>
               );

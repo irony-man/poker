@@ -468,11 +468,11 @@ export interface SiteConfigPayload {
   botChatStarters: string[];
   /** Privacy Policy and Terms & Conditions (served via `/api/site/legal`, not `/api/site`). */
   legal: LegalDocs;
-  /** Lobby sidebar order + visibility; hidden items' pages 404. */
+  /** Lobby sidebar order + visibility; hidden items' pages 404 for players. Admins can still open them. */
   lobbyNav: LobbyNavConfig;
   /** Shortcuts in the mobile tab bar, between fixed Home and Profile slots. */
   mobileTabBar: MobileTabBarConfig;
-  /** Games catalog visibility. Hidden games leave /games and their routes 404. */
+  /** Games catalog visibility. Hidden games leave /games and their routes 404 for players. */
   gameCatalog: GameCatalogConfig;
   /** App looks players can pick + the default for new players and hidden choices. */
   uiLooks: UiLooksConfig;

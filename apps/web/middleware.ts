@@ -1,16 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import {
-  gameIdForPath,
-  isGameVisible,
-  isLobbyNavVisible,
-  lobbyNavIdForPath,
   normalizeGameCatalog,
   normalizeLobbyNavConfig,
   type GameCatalogConfig,
   type LobbyNavConfig,
 } from '@poker/protocol';
+import { ADMIN_PREVIEW_COOKIE, readAdminPreviewToken } from '@/lib/adminPreviewCookie';
 import { adminHostRoute, requestHost } from '@/lib/adminHost';
+import { isHiddenFromPlayers, isNavGatedPath } from '@/lib/navGate';
 
 const NAV_CACHE_TTL_MS = 30_000;
 
@@ -54,9 +52,36 @@ async function loadNavGate(): Promise<NavGate | null> {
   return navInflight;
 }
 
+const ADMIN_CACHE_TTL_MS = 30_000;
+const adminCache = new Map<string, { at: number; ok: boolean }>();
+
+/** Confirm the preview cookie belongs to an admin. A forged cookie is not enough. */
+async function verifiedAdmin(token: string): Promise<boolean> {
+  const hit = adminCache.get(token);
+  if (hit && Date.now() - hit.at < ADMIN_CACHE_TTL_MS) return hit.ok;
+  let ok = false;
+  try {
+    const res = await fetch(`${apiBase()}/api/me`, {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.ok) {
+      const body = (await res.json()) as { isAdmin?: unknown };
+      ok = body.isAdmin === true;
+    }
+  } catch {
+    return hit?.ok ?? false;
+  }
+  if (adminCache.size > 32) adminCache.clear();
+  adminCache.set(token, { at: Date.now(), ok });
+  return ok;
+}
+
 /**
  * Admin subdomain routing (see lib/adminHost), then admin-hidden lobby sections
- * (Admin → Sidebar) return 404.
+ * (Admin → Sidebar) return 404 for players. Signed-in admins can still open
+ * those pages so they can test them.
  *
  * Admin host `/` → `/admin` is handled by next.config `beforeFiles` (not
  * `NextResponse.rewrite`): middleware rewrites are network-proxied when the
@@ -72,18 +97,15 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const id = lobbyNavIdForPath(req.nextUrl.pathname, req.nextUrl.search);
-  const gameId = gameIdForPath(req.nextUrl.pathname);
-  if (!id && !gameId) return NextResponse.next();
+  if (!isNavGatedPath(req.nextUrl.pathname, req.nextUrl.search)) return NextResponse.next();
   const gate = await loadNavGate();
   if (!gate) return NextResponse.next();
-  if (id && !isLobbyNavVisible(gate.nav, id)) {
-    return NextResponse.rewrite(new URL('/__not-found', req.url));
+  if (!isHiddenFromPlayers(gate.nav, gate.games, req.nextUrl.pathname, req.nextUrl.search)) {
+    return NextResponse.next();
   }
-  if (gameId && !isGameVisible(gate.games, gameId)) {
-    return NextResponse.rewrite(new URL('/__not-found', req.url));
-  }
-  return NextResponse.next();
+  const token = readAdminPreviewToken(req.cookies.get(ADMIN_PREVIEW_COOKIE)?.value);
+  if (token && (await verifiedAdmin(token))) return NextResponse.next();
+  return NextResponse.rewrite(new URL('/__not-found', req.url));
 }
 
 export const config = {

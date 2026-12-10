@@ -42,6 +42,7 @@ import {
   saveKeyboardShortcuts,
   type KeyboardShortcuts,
 } from '@/lib/keyboardShortcuts';
+import { canUseStreamingMode } from '@poker/protocol';
 import { isSfxMuted, setSfxMuted } from '@/lib/audio';
 import { clampUiTheme, saveUiTheme, type UiTheme } from '@/lib/uiTheme';
 import { useUiLooks } from '@/lib/useUiTheme';
@@ -198,6 +199,7 @@ function ProfilePageInner() {
   const setWhuffieBalance = useSession((s) => s.setWhuffieBalance);
   const setCardThemeId = useSession((s) => s.setCardThemeId);
   const setAvatarUrl = useSession((s) => s.setAvatarUrl);
+  const setStreamingMode = useSession((s) => s.setStreamingMode);
   const clearSession = useSession((s) => s.clearSession);
   const { pendingCount } = useOnlineFriends();
   const [profile, setProfile] = useState<MeProfile | null>(null);
@@ -221,6 +223,8 @@ function ProfilePageInner() {
   const [savingTableLayout, setSavingTableLayout] = useState(false);
   const [draftSfxMuted, setDraftSfxMuted] = useState(isSfxMuted);
   const [savingSfxMuted, setSavingSfxMuted] = useState(false);
+  const [draftStreaming, setDraftStreaming] = useState(false);
+  const [savingStreaming, setSavingStreaming] = useState(false);
   const [draftKeyboardShortcuts, setDraftKeyboardShortcuts] = useState<KeyboardShortcuts>(
     loadSavedKeyboardShortcuts,
   );
@@ -301,6 +305,8 @@ function ProfilePageInner() {
       saveTableLayout(me.tableLayout);
       setDraftSfxMuted(me.sfxMuted);
       setSfxMuted(me.sfxMuted);
+      setDraftStreaming(me.streamingMode === true);
+      setStreamingMode(me.streamingMode === true);
       const shortcuts = clampKeyboardShortcuts(me.keyboardShortcuts ?? {});
       setDraftKeyboardShortcuts(shortcuts);
       saveKeyboardShortcuts(shortcuts);
@@ -313,7 +319,7 @@ function ProfilePageInner() {
     } finally {
       setLoading(false);
     }
-  }, [token, setCardThemeId, setChipBalance, setWhuffieBalance]);
+  }, [token, setCardThemeId, setChipBalance, setStreamingMode, setWhuffieBalance]);
 
   useEffect(() => {
     if (!authReady || !signedIn) return;
@@ -567,6 +573,36 @@ function ProfilePageInner() {
       setError(err instanceof Error ? err.message : 'Could not update sounds');
     } finally {
       setSavingSfxMuted(false);
+    }
+  };
+
+  const saveStreaming = async (next: boolean) => {
+    if (!token || !profile || savingStreaming || !canUseStreamingMode(profile.username)) return;
+    if (next === (profile.streamingMode === true)) {
+      setDraftStreaming(next);
+      setStreamingMode(next);
+      return;
+    }
+    const previous = draftStreaming;
+    setDraftStreaming(next);
+    setStreamingMode(next);
+    setSavingStreaming(true);
+    setError(null);
+    try {
+      const me = await updateMe(token, { streamingMode: next });
+      setProfile(me);
+      setChipBalance(me.chipBalance);
+      setWhuffieBalance(me.whuffieBalance);
+      setFriendCount(me.friendCount ?? 0);
+      const saved = me.streamingMode === true;
+      setDraftStreaming(saved);
+      setStreamingMode(saved);
+    } catch (err) {
+      setDraftStreaming(previous);
+      setStreamingMode(previous);
+      setError(err instanceof Error ? err.message : 'Could not update streaming mode');
+    } finally {
+      setSavingStreaming(false);
     }
   };
 
@@ -1273,6 +1309,59 @@ function ProfilePageInner() {
                 }
               </ThemeRadioGroup>
               </SettingsSection>
+
+              {canUseStreamingMode(profile.username) ? (
+                <SettingsSection
+                  title="Streaming mode"
+                  description="Deals more premium hands, flush draws, and coolers on your private tables and offline games. Public matches and contests keep a fair deck."
+                  saving={savingStreaming}
+                >
+                  <ThemeRadioGroup
+                    label="Streaming mode"
+                    className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3"
+                    options={[false, true]}
+                    selected={draftStreaming}
+                    onSelect={(next) => void saveStreaming(next)}
+                    disabled={savingStreaming}
+                  >
+                    {({ tabIndexFor }) =>
+                      (
+                        [
+                          { on: false, label: 'Off', hint: 'Fair shuffle' },
+                          { on: true, label: 'On', hint: 'More exciting hands' },
+                        ] as const
+                      ).map((option) => {
+                        const selected = draftStreaming === option.on;
+                        return (
+                          <button
+                            key={option.label}
+                            type="button"
+                            role="radio"
+                            data-radio-value={String(option.on)}
+                            tabIndex={tabIndexFor(option.on)}
+                            aria-checked={selected}
+                            aria-label={`${option.label}, ${option.hint}`}
+                            disabled={savingStreaming}
+                            onClick={() => void saveStreaming(option.on)}
+                            className={choiceCardClass(
+                              selected,
+                              'flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-3 text-left transition disabled:opacity-60',
+                            )}
+                          >
+                            <span>
+                              <span className="block text-sm font-semibold text-sidebar">
+                                {option.label}
+                              </span>
+                              <span className="block text-xs text-muted">{option.hint}</span>
+                            </span>
+                            {selected ? <SelectedCheck tone="inverse" /> : null}
+                          </button>
+                        );
+                      })
+                    }
+                  </ThemeRadioGroup>
+                </SettingsSection>
+              ) : null}
             </div>
           ) : tab === 'shortcuts' ? (
             <section

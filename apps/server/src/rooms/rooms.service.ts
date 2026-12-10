@@ -7,6 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import type { TableConfig } from '@poker/engine';
+import { AuthService } from '../auth/auth.service.js';
 import { BotBanterLlmService } from '../bot/bot-banter-llm.service.js';
 import { PlayerExploitLlmService } from '../bot/player-exploit-llm.service.js';
 import { HistoryService } from '../history/history.service.js';
@@ -45,6 +46,7 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     private readonly siteConfig: SiteConfigService,
     private readonly wallet: WalletService,
     private readonly stakes: TableStakesService,
+    private readonly auth: AuthService,
     @Optional() private readonly realtime?: RealtimeService,
     @Optional() private readonly banterLlm?: BotBanterLlmService,
     @Optional() private readonly exploitLlm?: PlayerExploitLlmService,
@@ -62,6 +64,7 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     this.manager.setTableGameRules(() => tableGameRules(this.siteConfig.getEconomy()));
     if (this.banterLlm) this.manager.setBanterLlm(this.banterLlm);
     if (this.exploitLlm) this.manager.setExploitLlm(this.exploitLlm);
+    this.manager.setStreamingEnabled((userId) => this.auth.isStreamingMode(userId));
     this.manager.setPublicLobbyChangeHandler(() => this.pushPublicTables());
     if (this.notifications) {
       const notifications = this.notifications;

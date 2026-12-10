@@ -510,6 +510,29 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     @apply cursor-not-allowed opacity-40;
   }
 
+  /* Raise sheet sits on paper (portaled off the dark action dock). */
+  .bet-slider.bet-slider-paper {
+    accent-color: rgb(var(--brass));
+    background-color: rgb(var(--text-primary) / 0.16);
+    height: 6px;
+  }
+
+  .bet-slider.bet-slider-paper::-webkit-slider-thumb {
+    height: 22px;
+    width: 22px;
+    background-color: #fff;
+    border: 2px solid rgb(var(--brass));
+    box-shadow: 0 2px 8px rgb(30 5 54 / 0.22);
+  }
+
+  .bet-slider.bet-slider-paper::-moz-range-thumb {
+    height: 20px;
+    width: 20px;
+    background-color: #fff;
+    border: 2px solid rgb(var(--brass));
+    box-shadow: 0 2px 8px rgb(30 5 54 / 0.22);
+  }
+
   /*
    * Primary CTA (redesign): gold/brass fill, ink label, sentence case, ~10px radius,
    * room for a leading icon. Arcade swaps to a dark ink fill (gold on sunflower fails).

@@ -24,6 +24,7 @@ import { AvatarPresetsLoader } from '@/components/AvatarPresetsLoader';
 import { CardThemesLoader } from '@/components/CardThemesLoader';
 import { saveCardThemeId } from '@/lib/cardThemePref';
 import { SiteAnnouncementBanner } from '@/components/SiteAnnouncement';
+import { SiteLegalFooter } from '@/components/SiteLegalFooter';
 import { SkipLink } from '@/components/SkipLink';
 import { BotChatFab } from '@/components/BotChatFab';
 import { ToastViewport } from '@/components/ToastViewport';
@@ -31,6 +32,7 @@ import { useSessionSocket } from '@/lib/ws';
 import { useNotifications } from '@/lib/notifications';
 import { useDms } from '@/lib/dmsStore';
 import { getPushState, registerServiceWorker, requestNotificationPermissionOnLoad } from '@/lib/push';
+import { syncAdminPreviewCookie } from '@/lib/adminPreviewCookie';
 
 /** App shell: lobby sidebar + main, or immersive play with no chrome. */
 export function AppChrome({ children }: { children: ReactNode }) {
@@ -56,6 +58,11 @@ export function AppChrome({ children }: { children: ReactNode }) {
   // On the admin subdomain the URL is `/` (rewritten to /admin), so check the rendered segment too.
   const isAdminRoute =
     layoutSegment === 'admin' || pathname === '/admin' || pathname.startsWith('/admin/');
+  const isAuthRoute =
+    pathname === '/sign-in' ||
+    pathname.startsWith('/sign-in/') ||
+    pathname === '/sign-up' ||
+    pathname.startsWith('/sign-up/');
   const isHome = pathname === '/' && !isAdminRoute;
   const isBotChat = pathname === '/chat';
 
@@ -76,6 +83,8 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const setCardThemeId = useSession((s) => s.setCardThemeId);
   const setAvatarId = useSession((s) => s.setAvatarId);
   const setAvatarUrl = useSession((s) => s.setAvatarUrl);
+  const setIsAdminFlag = useSession((s) => s.setIsAdmin);
+  const setStreamingMode = useSession((s) => s.setStreamingMode);
   const sessionName = useSession((s) => s.name);
   const sessionToken = useSession((s) => s.sessionToken);
   const [signedIn, setSignedIn] = useState(() => {
@@ -155,6 +164,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
       setAvatarId(null);
       setAvatarUrl(null);
       setIsAdmin(false);
+      setIsAdminFlag(false);
+      setStreamingMode(false);
+      syncAdminPreviewCookie(null, false);
       return;
     }
     let cancelled = false;
@@ -163,7 +175,10 @@ export function AppChrome({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setChipBalance(me.chipBalance);
         setWhuffieBalance(me.whuffieBalance);
-        setIsAdmin(Boolean(me.isAdmin));
+        const admin = Boolean(me.isAdmin);
+        setIsAdmin(admin);
+        setIsAdminFlag(admin);
+        syncAdminPreviewCookie(sessionToken, admin);
         setAvatarId(me.avatarId);
         saveAvatarId(me.avatarId);
         setAvatarUrl(me.avatarUrl);
@@ -173,6 +188,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
         saveUiTheme(me.uiTheme);
         saveTableLayout(me.tableLayout);
         setSfxMuted(me.sfxMuted);
+        setStreamingMode(me.streamingMode === true);
         saveKeyboardShortcuts(me.keyboardShortcuts);
       })
       .catch(() => {
@@ -181,7 +197,16 @@ export function AppChrome({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [sessionToken, setAvatarId, setAvatarUrl, setCardThemeId, setChipBalance, setWhuffieBalance]);
+  }, [
+    sessionToken,
+    setAvatarId,
+    setAvatarUrl,
+    setCardThemeId,
+    setChipBalance,
+    setIsAdminFlag,
+    setStreamingMode,
+    setWhuffieBalance,
+  ]);
 
   const onLogout = useCallback(async () => {
     const token = sessionToken ?? readStoredSession()?.sessionToken;
@@ -197,6 +222,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
     setSignedIn(false);
     setDisplayName(null);
     setIsAdmin(false);
+    syncAdminPreviewCookie(null, false);
     router.push('/sign-in');
   }, [sessionToken, clearSession, router]);
 
@@ -204,13 +230,34 @@ export function AppChrome({ children }: { children: ReactNode }) {
     return (
       <ConfirmProvider>
         <OnlineFriendsProvider signedIn={signedIn}>
-          <SkipLink />
-          <main
-            id="main-content"
-            className="play-shell relative flex h-full min-h-0 flex-1 flex-col overflow-hidden px-0 py-0"
-          >
-            {children}
-          </main>
+          <div className="h-full min-h-0 w-full flex-1 overflow-y-auto">
+            <SkipLink />
+            <main
+              id="main-content"
+              className="play-shell relative flex min-h-full w-full flex-col overflow-hidden px-0 py-0"
+            >
+              {children}
+            </main>
+            {tablePlay ? null : <SiteLegalFooter inset />}
+          </div>
+          <ToastViewport />
+        </OnlineFriendsProvider>
+      </ConfirmProvider>
+    );
+  }
+
+  if (isAuthRoute) {
+    return (
+      <ConfirmProvider>
+        <AvatarPresetsLoader />
+        <CardThemesLoader />
+        <OnlineFriendsProvider signedIn={signedIn}>
+          <div className="h-full min-h-0 w-full flex-1 overflow-y-auto">
+            <SkipLink />
+            <main id="main-content" className="min-h-full w-full">
+              {children}
+            </main>
+          </div>
           <ToastViewport />
         </OnlineFriendsProvider>
       </ConfirmProvider>
@@ -261,7 +308,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
                 isBotChat
                   ? 'flex min-h-0 flex-1 flex-col overflow-hidden p-0'
                   : // Redesign main gutter: 16px on phones, 32px × 40px from tablet up.
-                    `flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-20 pt-4 sm:pb-24 md:px-10 md:pt-8 ${
+                    `flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-4 pt-4 md:px-10 md:pt-8 ${
                       isHome ? 'xl:px-12' : ''
                     }`
               }
@@ -270,7 +317,9 @@ export function AppChrome({ children }: { children: ReactNode }) {
               {/* Same max width as Home for every lobby page. */}
               <div className={isBotChat ? 'flex min-h-0 flex-1 flex-col' : 'lobby-content flex-1'}>
                 {children}
+                {isBotChat ? null : <SiteLegalFooter />}
               </div>
+              {isBotChat ? <SiteLegalFooter /> : null}
             </main>
 
             <Suspense fallback={<LobbyBottomNavSkeleton />}>

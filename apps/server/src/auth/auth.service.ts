@@ -10,6 +10,7 @@ import { GoogleIdTokenVerifier } from './auth.google.js';
 import { InstagramOAuth } from './auth.instagram.js';
 import { AuthStore } from './auth.store.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { canUseStreamingMode } from '@poker/protocol';
 import { AuthError } from './auth.types.js';
 import type {
   AuthSessionPayload,
@@ -339,6 +340,15 @@ export class AuthService implements OnModuleInit {
 
   setSfxMuted(userId: string, sfxMuted: boolean): Promise<User | null> {
     return this.store.setSfxMuted(userId, sfxMuted);
+  }
+
+  setStreamingMode(userId: string, streamingMode: boolean): Promise<User | null> {
+    return this.store.setStreamingMode(userId, streamingMode);
+  }
+
+  isStreamingMode(userId: string): boolean {
+    const user = this.getUser(userId);
+    return !!user && canUseStreamingMode(user.username) && user.streamingMode === true;
   }
 
   setKeyboardShortcuts(

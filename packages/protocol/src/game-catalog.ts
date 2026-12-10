@@ -1,4 +1,4 @@
-/** Admin-controlled Games catalog. Hidden games disappear from /games and their pages 404. */
+/** Admin-controlled Games catalog. Hidden games disappear from /games and their pages 404 for players; admins can still open them. */
 
 export type GameCatalogId =
   | 'ludo'

@@ -631,9 +631,13 @@ export function ActionControls({
       </span>
     );
 
-  const presetButtons = (fill: boolean) => (
+  const presetButtons = (fill: boolean, paper = false) => (
     <div
-      className="flex gap-1 rounded-[11px] bg-white/[0.07] p-1 ring-1 ring-inset ring-white/10"
+      className={
+        paper
+          ? 'flex gap-1 rounded-[11px] bg-primary/[0.05] p-1 ring-1 ring-inset ring-primary/10'
+          : 'flex gap-1 rounded-[11px] bg-white/[0.07] p-1 ring-1 ring-inset ring-white/10'
+      }
       role="group"
       aria-label="Bet sizing"
     >
@@ -647,8 +651,10 @@ export function ActionControls({
             onClick={() => setBet(val)}
             className={`${fill ? 'flex-1' : ''} inline-flex h-8 min-w-0 items-center justify-center whitespace-nowrap rounded-[8px] px-2.5 text-xs font-bold transition ${
               on
-                ? 'bg-brass text-[rgb(var(--accent-ink))] shadow-[0_1px_6px_rgb(0_0_0/0.35)]'
-                : 'text-white/70 hover:bg-white/10 hover:text-white'
+                ? `border border-brass/50 bg-brass text-[rgb(var(--accent-ink))] shadow-[0_1px_6px_rgb(0_0_0/0.28)]`
+                : paper
+                  ? 'border border-line bg-raised text-primary hover:bg-primary/10'
+                  : 'border border-transparent text-white/70 hover:bg-white/10 hover:text-white'
             }`}
           >
             {label}
@@ -658,7 +664,7 @@ export function ActionControls({
     </div>
   );
 
-  const slider = (
+  const slider = (paper = false) => (
     <input
       type="range"
       min={min}
@@ -667,7 +673,7 @@ export function ActionControls({
       value={amount}
       disabled={sliderMax <= min}
       onChange={(e) => setBet(Number(e.target.value))}
-      className={`bet-slider w-full ${styles.slider}`}
+      className={paper ? 'bet-slider bet-slider-paper w-full' : `bet-slider w-full ${styles.slider}`}
       aria-label={`${betLabel} amount`}
     />
   );
@@ -734,7 +740,7 @@ export function ActionControls({
         size="lg"
         zClass="z-[70]"
         overlayClassName="bg-black/55"
-        panelClassName="bg-page text-primary shadow-[0_-16px_40px_rgb(0_0_0/0.35)]"
+        panelClassName="lobby-paper border border-line bg-panel text-primary shadow-[0_-16px_40px_rgb(29_4_50/0.28)]"
         contentClassName="px-4 pb-4 pt-1"
       >
           <div className="mb-3 flex items-start justify-between gap-3">
@@ -758,12 +764,12 @@ export function ActionControls({
           <p className="text-center font-display text-4xl font-bold tabular-nums text-sidebar">
             {formatMoneyAmount(amount)}
           </p>
-          <div className="my-3">{slider}</div>
+          <div className="my-3">{slider(true)}</div>
           <div className="mb-3 flex justify-between text-xs text-muted">
             <span>Min {formatMoneyAmount(min)}</span>
             <span>Max {formatMoneyAmount(max)}</span>
           </div>
-          <div className="mb-4">{presetButtons(true)}</div>
+          <div className="mb-4">{presetButtons(true, true)}</div>
           <div className="flex gap-2">
             <Button type="button" variant="ghost" className="min-h-11 flex-1" onClick={() => setRaiseSheet(false)}>
               Cancel
@@ -894,7 +900,7 @@ export function ActionControls({
               <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
                 {formatMoneyAmount(min)}
               </span>
-              <div className="min-w-0 flex-1">{slider}</div>
+              <div className="min-w-0 flex-1">{slider()}</div>
               <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
                 {formatMoneyAmount(max)}
               </span>

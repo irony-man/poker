@@ -37,6 +37,8 @@ type SocketState = {
   gadhaId: string | null;
   /** In-flight ticket check; later messages wait on it so they see `userId`. */
   authPending: Promise<unknown> | null;
+  /** Per-socket FIFO chain so back-to-back WS messages never interleave across awaits. */
+  messageChain: Promise<void>;
   send: (msg: unknown) => void;
 };
 
@@ -138,6 +140,7 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
       courtpieceId: null,
       gadhaId: null,
       authPending: null,
+      messageChain: Promise.resolve(),
       send,
     });
     this.realtime.registerSocket(send);
@@ -146,13 +149,17 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
     this.realtime.setPublicContests(this.contests.listPublic());
     this.realtime.sendPublicLobby(send);
     client.on('message', (raw: RawData) => {
-      this.handleMessage(client, raw).catch((err: unknown) => {
-        const st = this.states.get(client);
-        this.logger.error(
-          `WS message failed (user ${st?.userId ?? 'anonymous'}): ${errorText(err)}`,
-        );
-        st?.send({ type: 'error', message: GENERIC_ERROR_MESSAGE, code: 'server' });
-      });
+      const st = this.states.get(client);
+      if (!st) return;
+      st.messageChain = st.messageChain
+        .then(() => this.handleMessage(client, raw))
+        .catch((err: unknown) => {
+          const cur = this.states.get(client);
+          this.logger.error(
+            `WS message failed (user ${cur?.userId ?? 'anonymous'}): ${errorText(err)}`,
+          );
+          cur?.send({ type: 'error', message: GENERIC_ERROR_MESSAGE, code: 'server' });
+        });
     });
   }
 

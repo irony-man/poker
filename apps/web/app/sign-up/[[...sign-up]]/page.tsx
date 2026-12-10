@@ -4,14 +4,11 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, Suspense, useEffect, useState } from 'react';
 import { LEGAL_DOC_PATHS, type AuthSession } from '@poker/protocol';
+import { AuthSplitShell } from '@/components/AuthSplitShell';
 import { GoogleAuthPanel } from '@/components/GoogleAuthPanel';
-import { LobbySplitCard } from '@/components/LobbySplitCard';
-import { resolvePublicImage } from '@/lib/assets';
 import { LoadingScreen } from '@/components/LoadingScreen';
-import { Button } from '@/components/ui/Button';
-import { StatusChip } from '@/components/ui/StatusChip';
-import { TextField } from '@/components/ui/TextField';
 import { AvatarPicker } from '@/components/PlayerAvatar';
+import { StatusChip } from '@/components/ui/StatusChip';
 import { signup } from '@/lib/api';
 import { authHref, safeReturnPath } from '@/lib/authRedirect';
 import { loadSavedAvatarId, saveAvatarId } from '@/lib/avatars';
@@ -19,16 +16,15 @@ import { writeStoredSession } from '@/lib/session';
 import { LEGAL_MIN_AGE } from '@/lib/site';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
-import { usePageCopy } from '@/lib/usePageCopy';
 
 function SignUpForm() {
   const router = useRouter();
   const search = useSearchParams();
   const setSession = useSession((s) => s.setSession);
   const { authReady, signedIn } = useLobbySession();
-  const pageCopy = usePageCopy('signUp');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [avatarId, setAvatarId] = useState(() =>
     typeof window !== 'undefined' ? loadSavedAvatarId() : 0,
@@ -68,59 +64,163 @@ function SignUpForm() {
   }
 
   return (
-    <div className="lobby-page-intro">
-      <div className="mb-4 sm:mb-5">
-        <h1 className="font-title-page">
-          {pageCopy.title}
-        </h1>
-        <p className="mt-2 text-sm text-muted">{pageCopy.subtitle}</p>
-      </div>
-      <LobbySplitCard
-        imageSrc={resolvePublicImage(pageCopy.image ?? '/home-knockout.webp')}
-        imageAlt={pageCopy.imageAlt ?? 'Join the table — create your account'}
-      >
+    <AuthSplitShell
+      mode="sign-up"
+      title="Create your account"
+      subtitle="Pick a seat, track your hands, and play free No-Limit Hold'em with friends."
+      heroTitle="Take your seat."
+    >
+      <div className="flex flex-col gap-5">
         <GoogleAuthPanel
           mode="sign-up"
           initialAvatarId={avatarId}
           onSession={finishSignUp}
           onStepChange={setChoosingUsername}
           returnTo={returnTo}
+          dividerLabel="or with username"
         />
+
         <form onSubmit={onSubmit} className={choosingUsername ? 'hidden' : 'flex flex-col gap-4'}>
-          <TextField
-            variant="hud"
-            label="Username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            minLength={1}
-            maxLength={30}
-            autoComplete="username"
-            pattern="[a-zA-Z0-9._]+"
-            help="Letters, numbers, periods, and underscores · up to 30 characters"
-          />
-          <TextField
-            variant="hud"
-            label="Password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={6}
-            maxLength={128}
-            autoComplete="new-password"
-            help="At least 6 characters"
-          />
-          <TextField
-            variant="hud"
-            label="Email (optional)"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            maxLength={254}
-            autoComplete="email"
-            help="For a welcome note and resetting your password if you forget it"
-          />
+          <div>
+            <label htmlFor="sign-up-username" className="mb-1.5 block text-xs font-semibold text-[#2A0440]">
+              Username
+            </label>
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#D9CDD5] bg-white px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/25">
+              <svg
+                className="h-4 w-4 shrink-0 text-muted"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <input
+                id="sign-up-username"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                required
+                minLength={1}
+                maxLength={30}
+                autoComplete="username"
+                pattern="[a-zA-Z0-9._]+"
+                placeholder="your_username"
+                className="h-11 w-full bg-transparent text-sm text-[#2A0440] placeholder:text-muted/60 focus:outline-none"
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-muted">
+              Letters, numbers, periods, and underscores · up to 30 characters
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="sign-up-password" className="mb-1.5 block text-xs font-semibold text-[#2A0440]">
+              Password
+            </label>
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#D9CDD5] bg-white px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/25">
+              <svg
+                className="h-4 w-4 shrink-0 text-muted"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              <input
+                id="sign-up-password"
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={6}
+                maxLength={128}
+                autoComplete="new-password"
+                placeholder="At least 6 characters"
+                className="h-11 w-full bg-transparent text-sm text-[#2A0440] placeholder:text-muted/60 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:text-[#2A0440]"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? (
+                  <svg
+                    className="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                    <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" x2="22" y1="2" y2="22" />
+                  </svg>
+                ) : (
+                  <svg
+                    className="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="sign-up-email" className="mb-1.5 block text-xs font-semibold text-[#2A0440]">
+              Email <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#D9CDD5] bg-white px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/25">
+              <svg
+                className="h-4 w-4 shrink-0 text-muted"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect width="20" height="16" x="2" y="4" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+              <input
+                id="sign-up-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                maxLength={254}
+                autoComplete="email"
+                placeholder="you@example.com"
+                className="h-11 w-full bg-transparent text-sm text-[#2A0440] placeholder:text-muted/60 focus:outline-none"
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-muted">
+              For password recovery if you ever forget it
+            </p>
+          </div>
+
           <AvatarPicker
             value={avatarId}
             onChange={(id) => {
@@ -128,37 +228,70 @@ function SignUpForm() {
               saveAvatarId(id);
             }}
           />
+
           {error && (
             <StatusChip tone="danger" role="alert" className="text-xs">
               {error}
             </StatusChip>
           )}
-          <Button disabled={busy} type="submit" className="min-h-11 w-full">
-            {busy ? 'Creating…' : 'Create account'}
-          </Button>
-          <p className="text-sm text-muted">
+
+          <button
+            disabled={busy}
+            type="submit"
+            className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#28043F] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#3B0757] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {busy ? 'Creating…' : 'Create free account'}
+          </button>
+
+          <p className="mt-1 text-center text-xs text-muted">
             Already have an account?{' '}
             <Link
               href={authHref('sign-in', returnTo)}
-              className="font-semibold text-sidebar hover:underline"
+              className="font-semibold text-[#6D28D9] underline decoration-[#6D28D9]/50 underline-offset-2 transition hover:text-[#4C1D95]"
             >
               Sign in
             </Link>
           </p>
+
+          <p className="text-center text-[11px] leading-relaxed text-muted">
+            By creating an account you confirm you are {LEGAL_MIN_AGE} or older and agree to the{' '}
+            <Link href={LEGAL_DOC_PATHS.terms} className="font-semibold text-[#6D28D9] hover:underline">
+              Terms &amp; Conditions
+            </Link>{' '}
+            and{' '}
+            <Link href={LEGAL_DOC_PATHS.privacy} className="font-semibold text-[#6D28D9] hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+
+          <div className="mt-1 flex justify-center">
+            <Link
+              href="/offline"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-[#6D28D9] transition hover:text-[#4C1D95]"
+            >
+              <svg
+                className="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect width="18" height="10" x="3" y="11" rx="2" />
+                <circle cx="12" cy="5" r="2" />
+                <path d="M12 7v4" />
+                <line x1="8" x2="8" y1="16" y2="16" />
+                <line x1="16" x2="16" y1="16" y2="16" />
+              </svg>
+              <span>Continue as guest → Offline arena</span>
+            </Link>
+          </div>
         </form>
-        <p className="mt-4 text-xs leading-relaxed text-muted">
-          By creating an account you confirm you are {LEGAL_MIN_AGE} or older and agree to the{' '}
-          <Link href={LEGAL_DOC_PATHS.terms} className="font-semibold text-sidebar hover:underline">
-            Terms &amp; Conditions
-          </Link>{' '}
-          and{' '}
-          <Link href={LEGAL_DOC_PATHS.privacy} className="font-semibold text-sidebar hover:underline">
-            Privacy Policy
-          </Link>
-          .
-        </p>
-      </LobbySplitCard>
-    </div>
+      </div>
+    </AuthSplitShell>
   );
 }
 

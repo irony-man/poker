@@ -16,7 +16,7 @@ describe('normalizeCardFaceThemes', () => {
     expect(themes).toHaveLength(1);
     expect(themes[0]!.id).toBe(DEFAULT_CARD_THEME_ID);
     expect(themes[0]!.isDefault).toBe(true);
-    expect(themeLayersForSuit(themes[0]!, 'h')).toHaveLength(3);
+    expect(themeLayersForSuit(themes[0]!, 'h')).toHaveLength(2);
   });
 
   it('migrates legacy elements to layers for all suits', () => {

@@ -128,32 +128,56 @@ function TableCard({
             </div>
           ) : null}
         </div>
-        {full ? (
-          <p className="text-sm text-muted">No open seat at this table.</p>
-        ) : signedIn ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onSit(table)}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:opacity-50 sm:w-auto sm:min-w-[140px]"
-          >
-            {action}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() =>
-              onGuestSit({
-                label: stakeLabel(table),
-                blinds: blinds ? `${blinds.sb}/${blinds.bb}` : table.name,
-                returnTo,
-              })
-            }
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 sm:w-auto sm:min-w-[140px]"
-          >
-            {signInLabel}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {full ? (
+            <span className="text-sm text-muted">Table full</span>
+          ) : signedIn ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onSit(table)}
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:opacity-50 sm:flex-none sm:min-w-[132px]"
+            >
+              {action}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                onGuestSit({
+                  label: stakeLabel(table),
+                  blinds: blinds ? `${blinds.sb}/${blinds.bb}` : table.name,
+                  returnTo,
+                })
+              }
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 sm:flex-none sm:min-w-[132px]"
+            >
+              {signInLabel}
+            </button>
+          )}
+          {signedIn ? (
+            <Link
+              href={`/table/${table.tableId}?invite=${encodeURIComponent(table.inviteCode)}&mode=spectate`}
+              className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-4 text-sm font-semibold text-primary transition hover:bg-brand-soft"
+            >
+              Watch
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() =>
+                onGuestSit({
+                  label: stakeLabel(table),
+                  blinds: blinds ? `${blinds.sb}/${blinds.bb}` : table.name,
+                  returnTo: `/table/${table.tableId}?invite=${encodeURIComponent(table.inviteCode)}&mode=spectate`,
+                })
+              }
+              className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-4 text-sm font-semibold text-primary transition hover:bg-brand-soft"
+            >
+              Watch
+            </button>
+          )}
+        </div>
         {empty && !full ? <p className="text-xs text-muted">Be the first to sit</p> : null}
       </div>
     </article>

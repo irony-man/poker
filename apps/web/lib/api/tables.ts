@@ -53,6 +53,26 @@ export interface PublicTableSummary {
   };
 }
 
+export interface RecentTableSummary {
+  tableId: string;
+  name: string;
+  inviteCode: string | null;
+  isLive: boolean;
+  smallBlind: number | null;
+  bigBlind: number | null;
+  seatedCount: number;
+  maxSeats: number;
+  handsPlayed: number;
+  lastPlayedAt: number;
+}
+
+export async function listRecentTables(options: AuthOptions) {
+  return authedFetch('/api/tables/recent', {
+    ...options,
+    method: 'GET',
+  }) as Promise<{ tables: RecentTableSummary[] }>;
+}
+
 export async function listPublicTables(opts: { silent?: boolean } = {}) {
   const res = await apiFetch(`${apiBase()}/api/tables`, { silent: opts.silent });
   if (!res.ok) throw new Error('Failed to load tables');

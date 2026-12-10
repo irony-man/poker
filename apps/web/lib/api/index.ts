@@ -46,8 +46,10 @@ export {
   createTable,
   inviteTableFriends,
   listPublicTables,
+  listRecentTables,
   resolveInvite,
   type PublicTableSummary,
+  type RecentTableSummary,
 } from './tables';
 export {
   listFriends,

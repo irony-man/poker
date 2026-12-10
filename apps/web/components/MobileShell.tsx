@@ -209,16 +209,24 @@ function MoreSheet({
             </Link>
           </div>
         ) : (
-          <div className="sheet-card mb-3 flex flex-col gap-3 p-4">
-            <p className="text-base font-bold">Play free with friends</p>
-            <p className="text-sm text-muted">
-              Save chips, add friends and earn Whuffies with a free account.
-            </p>
+          <div className="mb-3 flex flex-col gap-3 rounded-2xl bg-gradient-to-br from-[#34105A] to-[#1E0536] p-4 text-on-chrome shadow-sm">
+            <div>
+              <p className="font-display text-base font-bold text-on-chrome">Play free with friends</p>
+              <p className="mt-1 text-sm text-on-chrome/75">
+                Save chips, add friends and earn Whuffies with a free account.
+              </p>
+            </div>
             <div className="flex gap-2">
-              <Link href={authHref('sign-up', pathname)} className="btn-accent flex-1">
-                Create account
+              <Link
+                href={authHref('sign-up', pathname)}
+                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] bg-[#E8C15A] px-3 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
+              >
+                Create free account
               </Link>
-              <Link href={authHref('sign-in', pathname)} className="btn-sheet">
+              <Link
+                href={authHref('sign-in', pathname)}
+                className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-on-chrome/25 bg-on-chrome/10 px-4 text-sm font-semibold text-on-chrome transition hover:bg-on-chrome/15"
+              >
                 Sign in
               </Link>
             </div>
@@ -226,6 +234,23 @@ function MoreSheet({
         )}
 
         <div className="sheet-card mb-3 overflow-hidden">
+          {isGameVisible(gameCatalog, 'teen-patti') ? (
+            <SheetRow
+              href="/teen-patti"
+              icon="cards"
+              title="Teen Patti"
+              sub="3-card classic with friends"
+              badge={<NewBadge tone="light" />}
+            />
+          ) : null}
+          {courtPieceVisible ? (
+            <SheetRow
+              href="/court-piece"
+              icon="cards"
+              title="Court Piece"
+              sub="4-player team trick-taking · Rang"
+            />
+          ) : null}
           {overflow.map((item) => {
             const meta = OVERFLOW_META[item.id];
             if (!meta) return null;
@@ -236,18 +261,18 @@ function MoreSheet({
                 icon={meta.icon}
                 title={meta.title}
                 sub={meta.sub}
-                badge={item.id === 'learn' && learnNew ? <NewBadge tone="light" /> : null}
+                badge={
+                  item.id === 'analysis' && !signedIn ? (
+                    <span className="inline-flex items-center rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold text-muted">
+                      Lock
+                    </span>
+                  ) : item.id === 'learn' && learnNew ? (
+                    <NewBadge tone="light" />
+                  ) : null
+                }
               />
             );
           })}
-          {courtPieceVisible ? (
-            <SheetRow
-              href="/court-piece"
-              icon="cards"
-              title="Court Piece"
-              sub="4-player team trick-taking · Rang"
-            />
-          ) : null}
           {signedIn ? (
             <SheetRow
               href="/profile?tab=theme"
@@ -390,10 +415,20 @@ export function MobileAppBar({
             <WalletPill />
           </>
         ) : (
-          <Link href={authHref('sign-in', pathname)} className="wallet-pill">
-            <ShellIcon name="login" size={16} />
-            Sign in
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href={authHref('sign-in', pathname)}
+              className="px-2 py-1.5 text-[13px] font-semibold text-on-chrome/90 transition hover:text-on-chrome"
+            >
+              Sign in
+            </Link>
+            <Link
+              href={authHref('sign-up', pathname)}
+              className="inline-flex h-8 items-center justify-center rounded-[10px] bg-[#E8C15A] px-3 text-[13px] font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105 active:translate-y-[1px] active:shadow-[0_2px_0_#B8902F]"
+            >
+              Join free
+            </Link>
+          </div>
         )}
         <button
           type="button"

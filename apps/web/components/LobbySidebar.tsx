@@ -27,7 +27,6 @@ import {
 import { GamepadIcon } from '@/components/games/GamepadIcon';
 import { adminTestingLinks, isAdminTestingLinkActive } from '@/lib/adminTestingNav';
 import { useGameCatalog, useLobbyNav, useLobbyShellReady } from '@/lib/useLobbyNav';
-import { useNewFeature } from '@/lib/useNewFeature';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { NotificationBell } from '@/components/NotificationBell';
@@ -142,9 +141,7 @@ export function LobbySidebar({
   const lobbyNav = useLobbyNav();
   const gameCatalog = useGameCatalog();
   const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
-  // Only "Host a table" carries a NEW pill in the shell (designer review, v2).
-  const hostBotGroupsNew = useNewFeature('host-bot-groups');
-  const learnNew = useNewFeature('learn');
+  const teenPattiVisible = isGameVisible(gameCatalog, 'teen-patti');
   const [savedAvatarId, setSavedAvatarId] = useState(0);
   const avatarId = sessionAvatarId ?? savedAvatarId;
   const [hotOfflineGroups, setHotOfflineGroups] = useState<{ id: string; name: string }[]>([]);
@@ -187,7 +184,15 @@ export function LobbySidebar({
   const adminActive = pathname === '/admin' || pathname.startsWith('/admin/');
   const homeActive = isLobbyNavActive(pathname, '/');
   const courtPieceActive = isCourtPieceNavActive(pathname);
-  const navGroups = groupedLobbyNav(lobbyNav);
+  const teenPattiActive = pathname === '/teen-patti' || pathname.startsWith('/teen-patti/');
+  const navGroups = groupedLobbyNav(lobbyNav).map((g) =>
+    g.id === 'improve'
+      ? {
+          ...g,
+          items: [...g.items].sort((a, b) => (a.id === 'learn' ? -1 : b.id === 'learn' ? 1 : 0)),
+        }
+      : g,
+  );
   const testingLinks = isSuperAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
 
   return (
@@ -232,7 +237,6 @@ export function LobbySidebar({
                 const meta = SIDEBAR_NAV_META[t.id];
                 const active = isLobbyNavActive(pathname, t.href, search);
                 const isFriends = signedIn && t.id === 'friends';
-                const isNew = (t.id === 'host' && hostBotGroupsNew) || (t.id === 'learn' && learnNew);
 
                 if (t.id === 'solo' && hotOfflineGroups.length > 0) {
                   return (
@@ -295,7 +299,6 @@ export function LobbySidebar({
                     >
                       {t.id === 'games' ? <GamepadIcon /> : <ShellIcon name={meta.icon} />}
                       <span className="flex-1">{meta.label}</span>
-                      {isNew ? <NewBadge /> : null}
                       {isFriends && incomingCount > 0 ? (
                         <span
                           className="badge-notify"
@@ -317,6 +320,19 @@ export function LobbySidebar({
                   >
                     <ShellIcon name="cards" />
                     <span className="flex-1">Court Piece</span>
+                  </Link>
+                </li>
+              ) : null}
+              {group.id === 'play' && teenPattiVisible ? (
+                <li>
+                  <Link
+                    href="/teen-patti"
+                    aria-current={teenPattiActive ? 'page' : undefined}
+                    className={navItemClass(teenPattiActive)}
+                  >
+                    <ShellIcon name="cards" />
+                    <span className="flex-1">Teen Patti</span>
+                    <NewBadge />
                   </Link>
                 </li>
               ) : null}

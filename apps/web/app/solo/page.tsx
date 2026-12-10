@@ -50,7 +50,13 @@ function SoloPageInner() {
         setBotGroupId((current) => {
           if (fromUrl && groups.some((group) => group.id === fromUrl)) return fromUrl;
           if (current && groups.some((group) => group.id === current)) return current;
-          return groups.find((group) => group.isDefault)?.id ?? groups[0]?.id ?? null;
+          return (
+            groups.find((group) => group.id === 'medium')?.id ??
+            groups.find((group) => group.hotOfflineNav)?.id ??
+            groups.find((group) => group.isDefault)?.id ??
+            groups[0]?.id ??
+            null
+          );
         });
       })
       .finally(() => {

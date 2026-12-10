@@ -107,7 +107,7 @@ export function OfflineArena({
             <>
               <section className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-                  <h2 className="font-display text-base font-bold text-primary">
+                  <h2 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">
                     {pickStep} · Pick a table
                   </h2>
                   <p className="text-xs text-muted">Choosing one selects that lineup.</p>
@@ -130,7 +130,7 @@ export function OfflineArena({
 
           <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="font-display text-base font-bold text-primary">
+              <h2 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">
                 {sizeStep > 0 ? `${sizeStep} · Table size` : 'Table size'}
               </h2>
               <p className="text-xs text-muted">
@@ -153,7 +153,7 @@ export function OfflineArena({
           <section className="flex flex-col gap-3">
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex min-w-0 flex-col gap-2">
-                <h2 className="font-display text-base font-bold text-primary">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">
                   {opponentStep > 0 ? `${opponentStep} · Opponents` : 'Opponents'}
                 </h2>
                 {rows.length > 1 && activeRow ? (
@@ -168,7 +168,7 @@ export function OfflineArena({
                     }}
                     variant="segmented"
                     trackClassName="w-full max-w-full overflow-x-auto overflow-y-hidden"
-                    optionClassName="min-h-10 shrink-0 px-3 font-display text-sm normal-case tracking-normal"
+                    optionClassName="min-h-10 shrink-0 whitespace-nowrap px-3 text-sm font-semibold"
                   />
                 ) : null}
               </div>
@@ -278,7 +278,12 @@ function FeaturedLineup({
         ),
       )}
     >
-      <div className="flex h-24 items-center justify-center bg-chrome [--on-chrome:255_255_255]">
+      <div className="relative flex h-24 items-center justify-center bg-chrome [--on-chrome:255_255_255]">
+        {group.id === 'medium' ? (
+          <span className="absolute left-2.5 top-2.5 rounded-full bg-[#E8C15A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1E0536]">
+            Featured
+          </span>
+        ) : null}
         <FaceRow names={names} size={40} />
       </div>
       <span className="flex flex-col gap-1 px-4 py-3.5">

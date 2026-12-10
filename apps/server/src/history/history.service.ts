@@ -62,6 +62,7 @@ import {
 } from './history.store.js';
 import {
   COACH_CHUNK_HANDS,
+  COACH_HAND_CAP,
   COACH_LLM_TIMEOUT_MS,
   buildCoachPrompt,
   buildTableSummaryPrompt,
@@ -1000,7 +1001,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
       reviewParts.push(parsed);
     }
     const reviews = mergeCoachReviews(reviewParts);
-    const summaryPrompt = buildTableSummaryPrompt(handIds, reviews);
+    const summaryPrompt = buildTableSummaryPrompt(handIds, reviews, input.truncated);
     const summaryResult = await this.chat.completeCustom({
       system: summaryPrompt.system,
       user: summaryPrompt.user,
@@ -1090,7 +1091,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     const limit = this.analysisDailyLimit();
     const rows = await this.listCoachReviews(userId, day);
     const quota = () => coachQuota(rows, limit);
-    const page = await this.listAnalysisHands(userId, { tableId, limit: 30 });
+    const page = await this.listAnalysisHands(userId, { tableId, limit: COACH_HAND_CAP });
     if (page.hands.length === 0) {
       const q = quota();
       return { ok: false, code: 'empty', message: 'No hands at this table can be coached.', ...q };
@@ -1144,7 +1145,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     const day = utcCoachDay(now);
     const limit = this.analysisDailyLimit();
     const rows = await this.listCoachReviews(userId, day);
-    const page = await this.listAnalysisHands(userId, { tableId, limit: 30 });
+    const page = await this.listAnalysisHands(userId, { tableId, limit: COACH_HAND_CAP });
     const handCount = page.hands.length;
     try {
       return await runTableCoach({

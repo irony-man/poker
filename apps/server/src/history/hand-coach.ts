@@ -9,7 +9,7 @@ import type { HandHistoryRow } from '@poker/db';
 import { DEFAULT_ANALYSIS_COACH_PROMPT } from '../site-config/site-config.types.js';
 
 export const COACH_DAILY_LIMIT = 30;
-export const COACH_HAND_CAP = 30;
+export const COACH_HAND_CAP = 100;
 export const COACH_CHUNK_HANDS = 8;
 /** Fast equity estimate for coach notes — full UI analysis still uses higher trials. */
 const COACH_EQUITY_TRIALS = 120;
@@ -327,14 +327,18 @@ Never promise a win or a profit.`;
 export function buildTableSummaryPrompt(
   handIdsInOrder: string[],
   reviews: Record<string, string>,
+  truncated = false,
 ): { system: string; user: string } {
   const lines = handIdsInOrder.map((id, i) => {
     const note = reviews[id]?.trim() || 'No note.';
     return `Hand ${i + 1}: ${note}`;
   });
+  const intro = truncated
+    ? `These notes cover the latest ${handIdsInOrder.length} hands at this table (earlier hands are not included).`
+    : `You played ${handIdsInOrder.length} hands at this table.`;
   return {
     system: TABLE_SUMMARY_SYSTEM,
-    user: `You played ${handIdsInOrder.length} hands at this table. Per-hand coach notes in order:\n\n${lines.join('\n\n')}`,
+    user: `${intro} Per-hand coach notes in order:\n\n${lines.join('\n\n')}`,
   };
 }
 

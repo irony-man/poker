@@ -25,7 +25,6 @@ import {
   type HomeStats,
   type LiveStakeRow,
 } from '@/lib/homeData';
-import { HOME_FAQ_ITEMS } from '@/lib/site';
 import { useChipTrail, useHomeLiveData } from '@/lib/useHomeData';
 import { useGameCatalog, useLobbyNav, useLobbyShellReady } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
@@ -193,7 +192,7 @@ function LiveNow({
       <div className="flex min-w-0 items-center justify-between gap-2 pb-2">
         <div className="flex min-w-0 items-center gap-2">
           <h2 id={titleId} className="home-panel-title truncate">
-            Public table presets
+            Live now
           </h2>
           {anyOpen ? (
             <span className="home-live-chip shrink-0">
@@ -410,21 +409,73 @@ function FriendsOnline() {
   );
 }
 
-function Questions() {
+function WaysToPlay({ vis }: { vis: (id: LobbyNavId) => boolean }) {
+  const items: Array<{
+    nav?: LobbyNavId;
+    href: string;
+    icon: ShellIconName;
+    title: string;
+    body: string;
+  }> = [
+    {
+      nav: 'contests',
+      href: '/contests',
+      icon: 'contests',
+      title: 'Contests',
+      body: 'Knockout & rounds tournaments with friends. Win Whuffies.',
+    },
+    {
+      nav: 'public',
+      href: '/public',
+      icon: 'public',
+      title: 'Open tables',
+      body: 'Drop into public cash tables at four stake levels.',
+    },
+    {
+      nav: 'friends',
+      href: '/friends',
+      icon: 'friends',
+      title: 'Community',
+      body: 'Friends, groups, chat and emoji reactions at the table.',
+    },
+    {
+      nav: 'friends',
+      href: '/friends',
+      icon: 'swords',
+      title: 'Challenge 1v1',
+      body: 'Heads-up duels — send a challenge from any profile.',
+    },
+    {
+      nav: 'solo',
+      href: '/solo',
+      icon: 'offline',
+      title: 'Offline arena',
+      body: 'Bots with real personalities, themed movie lineups.',
+    },
+  ].filter((item) => !item.nav || vis(item.nav));
+
+  if (items.length === 0) return null;
+
   return (
-    <section className="home-card home-panel gap-1" aria-labelledby="home-faq-title">
-      <h2 id="home-faq-title" className="home-panel-title pb-1">
-        FAQs
+    <section className="flex flex-col gap-3" aria-labelledby="home-ways-title">
+      <h2 id="home-ways-title" className="home-section-title">
+        Ways to play
       </h2>
-      {HOME_FAQ_ITEMS.map((item, i) => (
-        <details key={item.question} className="home-faq" open={i === 0}>
-          <summary>
-            <span>{item.question}</span>
-            <ShellIcon name="chevron-down" size={16} className="home-faq-chevron" />
-          </summary>
-          <p>{item.answer}</p>
-        </details>
-      ))}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+        {items.map((item) => (
+          <Link
+            key={item.title}
+            href={item.href}
+            className="home-card home-card-link home-card-compact gap-1.5"
+          >
+            <span className="text-sidebar" aria-hidden>
+              <ShellIcon name={item.icon} size={18} />
+            </span>
+            <span className="home-card-title text-sm">{item.title}</span>
+            <span className="home-card-body text-xs">{item.body}</span>
+          </Link>
+        ))}
+      </div>
     </section>
   );
 }
@@ -617,7 +668,7 @@ export function HomeDashboard({
         </div>
       </div>
 
-      <Questions />
+      <WaysToPlay vis={vis} />
     </div>
   );
 }

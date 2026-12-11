@@ -1344,7 +1344,7 @@ export class AuthStore {
     return this.issueAuthSession(user);
   }
 
-  private async revokeAllSessions(userId: string): Promise<void> {
+  async revokeAllSessions(userId: string): Promise<void> {
     if (this.kv) {
       await this.kvDeleteIndexed(this.kv, AUTH_KV_KEYS.userSessions(userId));
       await this.kvDeleteIndexed(this.kv, AUTH_KV_KEYS.userTickets(userId));

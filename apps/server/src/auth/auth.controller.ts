@@ -230,6 +230,21 @@ export class AuthController {
     return { ok: true };
   }
 
+  @Post('logout-all')
+  @HttpCode(200)
+  async logoutAll(@Req() req: Request) {
+    const token = bearerToken(req.header('authorization') ?? req.header('Authorization') ?? undefined);
+    if (!token) {
+      throw new UnauthorizedException({ error: 'Sign in required' });
+    }
+    const user = await this.auth.resolveSession(token);
+    if (!user) {
+      throw new UnauthorizedException({ error: 'Session expired' });
+    }
+    await this.auth.revokeAllSessions(user.id);
+    return { ok: true };
+  }
+
   @Post('register')
   register() {
     throw new GoneException({

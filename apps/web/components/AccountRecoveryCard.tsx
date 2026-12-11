@@ -13,6 +13,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { TextField } from '@/components/ui/TextField';
 import {
   linkGoogle,
+  logoutAll,
   resendVerificationEmail,
   setRecoveryEmail,
   unlinkGoogle,
@@ -20,7 +21,7 @@ import {
   type MeProfile,
 } from '@/lib/api';
 
-type BusyKind = 'email' | 'resend' | 'google' | 'instagram';
+type BusyKind = 'email' | 'resend' | 'google' | 'instagram' | 'logout-all';
 
 /** Profile card: password, recovery email, linked accounts, and the danger zone. */
 export function AccountRecoveryCard({
@@ -307,17 +308,29 @@ export function AccountRecoveryCard({
           ) : null}
           <li className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-primary">Sign out</p>
-              <p className="text-sm text-muted">Ends this session.</p>
+              <p className="text-sm font-semibold text-primary">Sign out everywhere</p>
+              <p className="text-sm text-muted">Ends sessions on all devices.</p>
             </div>
             <Button
               type="button"
               variant="dangerQuiet"
               size="sm"
               disabled={signingOut || busy !== null}
-              onClick={onSignOut}
+              onClick={() => {
+                setBusy('logout-all');
+                setError(null);
+                setMessage(null);
+                void logoutAll(sessionToken)
+                  .then(() => {
+                    onSignOut();
+                  })
+                  .catch((err) => {
+                    setError(err instanceof Error ? err.message : 'Could not sign out everywhere');
+                    setBusy(null);
+                  });
+              }}
             >
-              {signingOut ? 'Signing out…' : 'Sign out'}
+              {busy === 'logout-all' || signingOut ? 'Signing out…' : 'Sign out all'}
             </Button>
           </li>
         </ul>

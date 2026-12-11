@@ -299,6 +299,14 @@ export async function logout(sessionToken: string): Promise<void> {
   });
 }
 
+export async function logoutAll(sessionToken: string): Promise<void> {
+  const res = await apiFetch(`${apiBase()}/api/logout-all`, {
+    method: 'POST',
+    headers: sessionHeaders(sessionToken),
+  });
+  if (!res.ok) throw new Error(await parseError(res, 'Could not sign out everywhere'));
+}
+
 export async function refreshTicket(sessionToken: string): Promise<{
   ticket: string;
   userId: string;

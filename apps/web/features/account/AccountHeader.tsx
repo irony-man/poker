@@ -1,12 +1,11 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ChipsImage, CurrencyIcon } from '@/components/CurrencyIcon';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Button } from '@/components/ui/Button';
 import { formatMoneyLabel } from '@/lib/currency';
 import type { MeProfile } from '@/lib/api';
-import { shareOrCopy } from '@/lib/share';
 
 export function AccountHeader({
   profile,
@@ -27,21 +26,6 @@ export function AccountHeader({
   tabs?: ReactNode;
   editor?: ReactNode;
 }) {
-  const [copied, setCopied] = useState(false);
-
-  const share = () => {
-    const url = `${window.location.origin}/u/${encodeURIComponent(profile.username)}`;
-    void shareOrCopy({
-      url,
-      title: `${profile.username} on POKR`,
-      text: `Check out ${profile.username} on POKR`,
-    }).then((result) => {
-      if (result !== 'copied') return;
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    });
-  };
-
   return (
     <div className="flex flex-col gap-4">
       <section className="rounded-[28px] bg-chrome text-on-chrome [--on-chrome:255_255_255]">
@@ -126,9 +110,6 @@ export function AccountHeader({
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button type="button" variant="chrome" size="sm" onClick={onEdit}>
               Edit profile
-            </Button>
-            <Button type="button" variant="chrome" size="sm" onClick={share}>
-              {copied ? 'Copied' : 'Share profile'}
             </Button>
           </div>
         </div>

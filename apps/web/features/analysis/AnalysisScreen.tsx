@@ -89,9 +89,9 @@ export function AnalysisScreen({
             </span>
           </header>
 
-          <div className="relative min-h-[30rem] overflow-hidden rounded-[24px] border border-line bg-panel p-4 shadow-elev-sm sm:min-h-[26rem] sm:p-6">
+          <div className="relative min-h-[34rem] overflow-hidden rounded-[24px] border border-line bg-panel shadow-elev-sm sm:min-h-[28rem]">
             <div
-              className="pointer-events-none absolute inset-4 select-none space-y-3 opacity-60 blur-[3px] sm:inset-6"
+              className="pointer-events-none absolute inset-3 select-none space-y-3 opacity-75 blur-[2px] sm:inset-6"
               aria-hidden
             >
               {[
@@ -104,7 +104,7 @@ export function AnalysisScreen({
               ].map(([name, meta, delta]) => (
                 <div
                   key={name}
-                  className="flex items-center justify-between rounded-2xl border border-line bg-page/50 px-4 py-3.5"
+                  className="flex items-center justify-between rounded-2xl border border-line bg-page/60 px-4 py-3.5"
                 >
                   <div>
                     <p className="font-display text-sm font-bold text-primary">{name}</p>
@@ -115,8 +115,8 @@ export function AnalysisScreen({
               ))}
             </div>
 
-            <div className="relative z-10 flex min-h-[28rem] items-center justify-center rounded-[20px] bg-page/35 p-2 sm:min-h-[23rem] sm:p-4">
-              <div className="w-full max-w-md rounded-[24px] border border-line bg-panel p-5 text-center shadow-elev-md sm:p-6">
+            <div className="relative z-10 flex min-h-[34rem] items-center justify-center bg-page/20 px-4 py-14 sm:min-h-[28rem] sm:p-6">
+              <div className="w-full max-w-[21rem] rounded-[24px] border border-line bg-panel p-5 text-center shadow-elev-md sm:max-w-md sm:p-6">
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sidebar text-on-chrome">
                   <ShellIcon name="analysis" size={22} />
                 </span>

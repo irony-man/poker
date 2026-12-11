@@ -27,7 +27,7 @@ import {
 } from '@/lib/homeData';
 import { HOME_FAQ_ITEMS } from '@/lib/site';
 import { useChipTrail, useHomeLiveData } from '@/lib/useHomeData';
-import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav, useLobbyShellReady } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { recapHref } from '@/features/recap/recapFormat';
@@ -494,9 +494,10 @@ export function HomeDashboard({
   const auth = useHomeAuth();
   const signedIn = auth === 'in';
   const nav = useLobbyNav();
+  const shellReady = useLobbyShellReady();
   const gameCatalog = useGameCatalog();
-  const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
-  const teenPattiVisible = isGameVisible(gameCatalog, 'teen-patti');
+  const courtPieceVisible = shellReady && isGameVisible(gameCatalog, 'court-piece');
+  const teenPattiVisible = shellReady && isGameVisible(gameCatalog, 'teen-patti');
   const { tables, contests, botGroupCount } = useHomeLiveData();
   const stats = useMemo(() => homeStats(tables, contests), [tables, contests]);
   const rows = useMemo(() => liveStakeRows(tables), [tables]);
@@ -535,6 +536,7 @@ export function HomeDashboard({
           {courtPieceVisible ? (
             <Link
               href="/court-piece"
+              prefetch={false}
               className="inline-flex h-9 items-center rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
             >
               Court Piece
@@ -543,6 +545,7 @@ export function HomeDashboard({
           {teenPattiVisible ? (
             <Link
               href="/teen-patti"
+              prefetch={false}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
             >
               Teen Patti
@@ -576,7 +579,7 @@ export function HomeDashboard({
             ) : null
           }
         />
-        <div className="hidden gap-3 md:grid md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5">
+        <div className="hidden gap-3 md:grid md:grid-cols-2 lg:grid-cols-3">
           {quick.desktop.filter((c) => !c.nav || vis(c.nav)).map((c) => (
             <QuickStartCard
               key={c.title}

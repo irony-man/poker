@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { partitionBotGroupsByLabel } from '@poker/engine';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
@@ -12,6 +12,7 @@ import { authHref } from '@/lib/authRedirect';
 import type { BotGroupLabels, PublicBotGroup } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import type { OfflineSessionSnapshot } from '@/lib/offlineSession';
+import { loadSavedTableColorId, tableColorPreset } from '@/lib/tableColors';
 
 /** Seats the offline table already accepts. */
 const SEAT_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -354,13 +355,18 @@ function FeltPreview({
   heroUserId: string | null;
   heroName: string;
 }) {
+  const [tableColorId, setTableColorId] = useState(0);
+  useEffect(() => {
+    setTableColorId(loadSavedTableColorId());
+  }, []);
+  const preset = tableColorPreset(tableColorId);
   return (
     <div aria-hidden className="relative mx-auto h-36 w-full max-w-[17rem]">
       <div
-        className="absolute inset-x-3 bottom-3 top-3 rounded-full bg-chrome"
+        className="absolute inset-x-3 bottom-3 top-3 rounded-full"
         style={{
-          boxShadow:
-            'inset 0 0 0 5px rgb(var(--bg-overlay)), inset 0 0 0 7px rgb(var(--brass) / 0.35)',
+          backgroundColor: preset.swatch,
+          boxShadow: `inset 0 0 0 5px rgb(${preset.feltDeep}), inset 0 0 0 7px rgb(var(--brass) / 0.35)`,
         }}
       />
       {Array.from({ length: seats }, (_, index) => {

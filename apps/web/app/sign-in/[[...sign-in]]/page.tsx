@@ -62,9 +62,17 @@ function SignInForm() {
   const contextNote =
     returnTo === '/profile'
       ? 'Sign in to view your profile'
-      : returnTo !== '/'
-        ? `Sign in to continue to ${returnTo}`
-        : null;
+      : returnTo.startsWith('/public')
+        ? 'Sign in to sit at a public table'
+        : returnTo.startsWith('/analysis')
+          ? 'Sign in to analyse your hands'
+          : returnTo.startsWith('/friends')
+            ? 'Sign in to see your friends'
+            : returnTo.startsWith('/play')
+              ? 'Sign in to host or join a table'
+              : returnTo !== '/'
+                ? `Sign in to continue to ${returnTo}`
+                : null;
 
   return (
     <AuthSplitShell

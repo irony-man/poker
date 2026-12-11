@@ -103,6 +103,10 @@ export class UserEntity {
   @Column({ name: 'keyboard_shortcuts', type: 'jsonb', default: () => "'{}'::jsonb" })
   keyboardShortcuts!: Record<string, string>;
 
+  /** Account-synced Learn hub progress snapshot. */
+  @Column({ name: 'learn_progress', type: 'jsonb', default: () => "'{}'::jsonb" })
+  learnProgress!: Record<string, unknown>;
+
   @Column({ name: 'chip_balance', type: 'int', default: 10_000 })
   chipBalance!: number;
 

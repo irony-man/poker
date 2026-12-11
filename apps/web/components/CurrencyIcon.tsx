@@ -48,19 +48,30 @@ export function CurrencyIcon({
   );
 }
 
-/** Chip stack mark shown before bankroll amounts (public/chips-stack.webp). */
+/** Red poker-chip SVG mark shown before bankroll amounts. */
 export function ChipsImage({ className = '' }: { className?: string }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- static public asset
-    <img
-      src="/chips-stack.webp"
-      alt=""
-      width={64}
-      height={43}
-      className={`h-8 w-auto shrink-0 object-contain sm:h-9 ${className}`.trim()}
+    <svg
+      viewBox="0 0 24 24"
+      width={20}
+      height={20}
+      fill="none"
       aria-hidden
-      draggable={false}
-    />
+      className={`h-5 w-5 shrink-0 ${className}`.trim()}
+    >
+      <circle cx="12" cy="12" r="10.5" fill="#D9383A" stroke="#FBF7F4" strokeWidth="1.5" />
+      <circle
+        cx="12"
+        cy="12"
+        r="10.5"
+        stroke="#FBF7F4"
+        strokeWidth="2.4"
+        strokeDasharray="2.6 5.65"
+        strokeLinecap="butt"
+      />
+      <circle cx="12" cy="12" r="6.25" fill="#B82528" stroke="#FBF7F4" strokeWidth="1.25" />
+      <circle cx="12" cy="12" r="2.2" fill="#FBF7F4" />
+    </svg>
   );
 }
 

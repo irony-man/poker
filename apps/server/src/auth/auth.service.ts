@@ -358,6 +358,13 @@ export class AuthService implements OnModuleInit {
     return this.store.setKeyboardShortcuts(userId, shortcuts);
   }
 
+  setLearnProgress(
+    userId: string,
+    progress: Record<string, unknown>,
+  ): Promise<User | null> {
+    return this.store.setLearnProgress(userId, progress);
+  }
+
   incrementHandsPlayed(userId: string): Promise<void> {
     return this.store.incrementHandsPlayed(userId);
   }

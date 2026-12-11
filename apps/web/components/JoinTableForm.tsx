@@ -1,18 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ShellIcon } from '@/components/ShellIcon';
 import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import {
+  listRecentTables,
   resolveContestInvite,
   resolveCourtpieceInvite,
   resolveInvite,
   resolveLudoInvite,
   resolveMemoryInvite,
   resolveSnakesInvite,
+  type RecentTableSummary,
 } from '@/lib/api';
+import { readStoredSession } from '@/lib/session';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { formatMoneyLabel } from '@/lib/currency';
 import { homeStats, plural } from '@/lib/homeData';
@@ -30,8 +33,25 @@ export function JoinTableForm({
   const router = useRouter();
   const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
+  const [recentTables, setRecentTables] = useState<RecentTableSummary[]>([]);
   const { tables } = useHomeLiveData();
   const openSeats = useMemo(() => homeStats(tables, null).openSeats, [tables]);
+
+  useEffect(() => {
+    const stored = readStoredSession();
+    if (!stored?.sessionToken) return;
+    let cancelled = false;
+    void listRecentTables({ sessionToken: stored.sessionToken })
+      .then((res) => {
+        if (!cancelled) setRecentTables(res.tables ?? []);
+      })
+      .catch(() => {
+        /* non-critical */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const code = invite.replace(/\D/g, '').slice(0, 8);
   const ready = /^\d{4,8}$/.test(code);
@@ -154,6 +174,48 @@ export function JoinTableForm({
       </form>
 
       <div className="flex flex-col gap-4">
+        {recentTables.length > 0 ? (
+          <section className="surface-card flex flex-col gap-3 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">
+                Recent tables
+              </h3>
+              <span className="text-xs text-muted">{recentTables.length}</span>
+            </div>
+            <ul className="flex flex-col gap-2.5">
+              {recentTables.map((t) => {
+                const href = t.inviteCode
+                  ? `/table/${t.tableId}?invite=${encodeURIComponent(t.inviteCode)}`
+                  : `/table/${t.tableId}`;
+                return (
+                  <li
+                    key={t.tableId}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-line bg-panel px-3 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-primary">{t.name}</p>
+                      <p className="text-xs text-muted">
+                        {t.smallBlind != null && t.bigBlind != null
+                          ? `${t.smallBlind}/${t.bigBlind}`
+                          : 'Poker'}
+                        {t.isLive
+                          ? ` · ${t.seatedCount}/${t.maxSeats} seated`
+                          : ` · ${t.handsPlayed} ${plural(t.handsPlayed, 'hand', 'hands')}`}
+                      </p>
+                    </div>
+                    <Link
+                      href={t.isLive ? href : `/analysis?tableId=${encodeURIComponent(t.tableId)}`}
+                      className="shrink-0 rounded-[10px] border border-line bg-brand-soft/60 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-brand-soft"
+                    >
+                      {t.isLive ? 'Rejoin' : 'View'}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
+
         <aside className="surface-card flex items-center gap-3.5 p-4 sm:p-5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-sidebar">
             <ShellIcon name="public" size={20} />

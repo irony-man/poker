@@ -6,7 +6,9 @@ export {
   login,
   logout,
   refreshTicket,
+  fetchLearnProgress,
   fetchMe,
+  saveLearnProgress,
   updateMe,
   requestAvatarUploadUrl,
   googleAuth,
@@ -46,8 +48,10 @@ export {
   createTable,
   inviteTableFriends,
   listPublicTables,
+  listRecentTables,
   resolveInvite,
   type PublicTableSummary,
+  type RecentTableSummary,
 } from './tables';
 export {
   listFriends,
@@ -90,6 +94,7 @@ export {
   listPublicContests,
   listContestBrowse,
   listMyContests,
+  listSocialContests,
   resolveContestInvite,
   getContest,
   getContestHands,

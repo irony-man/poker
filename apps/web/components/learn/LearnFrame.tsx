@@ -12,6 +12,7 @@ export function LearnFrame({
   title,
   subtitle,
   crumb,
+  headerAction,
   children,
   back,
   next,
@@ -19,6 +20,7 @@ export function LearnFrame({
   title: string;
   subtitle?: string;
   crumb?: string;
+  headerAction?: ReactNode;
   children: ReactNode;
   back?: { href: string; label: string };
   next?: { href: string; label: string; onClick?: () => void };
@@ -31,6 +33,7 @@ export function LearnFrame({
     <LobbyPageShell
       title={title}
       subtitle={subtitle}
+      headerAction={headerAction}
       signedIn={signedIn}
       requireAuth={false}
       breadcrumb={

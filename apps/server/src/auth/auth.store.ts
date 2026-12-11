@@ -468,6 +468,9 @@ export class AuthStore {
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS keyboard_shortcuts jsonb NOT NULL DEFAULT '{}'::jsonb`,
     );
     await this.pool.query(
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS learn_progress jsonb NOT NULL DEFAULT '{}'::jsonb`,
+    );
+    await this.pool.query(
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS card_theme_id text NOT NULL DEFAULT 'classic'`,
     );
     await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email text`);
@@ -526,7 +529,7 @@ export class AuthStore {
       `CREATE INDEX IF NOT EXISTS auth_email_tokens_user_idx ON auth_email_tokens (user_id)`,
     );
     const result = await this.pool.query(
-      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, streaming_mode, keyboard_shortcuts, chip_balance, whuffie_balance, hands_played, is_admin, role, created_at
+      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, streaming_mode, keyboard_shortcuts, learn_progress, chip_balance, whuffie_balance, hands_played, is_admin, role, created_at
        FROM users
        WHERE username IS NOT NULL AND (password_hash IS NOT NULL OR google_sub IS NOT NULL OR instagram_id IS NOT NULL)`,
     );
@@ -552,6 +555,7 @@ export class AuthStore {
       sfx_muted?: boolean | null;
       streaming_mode?: boolean | null;
       keyboard_shortcuts?: Record<string, string> | null;
+      learn_progress?: Record<string, unknown> | null;
       chip_balance?: number | null;
       whuffie_balance?: number | null;
       hands_played?: number | null;
@@ -586,6 +590,10 @@ export class AuthStore {
         sfxMuted: clampSfxMuted(row.sfx_muted),
         streamingMode: canUseStreamingMode(row.username) && row.streaming_mode === true,
         keyboardShortcuts: clampUserKeyboardShortcuts(row.keyboard_shortcuts),
+        learnProgress:
+          row.learn_progress && typeof row.learn_progress === 'object' && !Array.isArray(row.learn_progress)
+            ? (row.learn_progress as Record<string, unknown>)
+            : {},
         chipBalance: normalizeNonNegInt(row.chip_balance, STARTING_CHIP_GRANT),
         whuffieBalance: normalizeNonNegInt(row.whuffie_balance, STARTING_WHUFFIE_GRANT),
         handsPlayed: normalizeNonNegInt(row.hands_played, 0),
@@ -1586,6 +1594,24 @@ export class AuthStore {
     if (this.pool) {
       await this.pool.query(`UPDATE users SET keyboard_shortcuts = $1::jsonb WHERE id = $2`, [
         JSON.stringify(user.keyboardShortcuts),
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
+  async setLearnProgress(
+    userId: string,
+    progress: Record<string, unknown>,
+  ): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    user.learnProgress = progress;
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET learn_progress = $1::jsonb WHERE id = $2`, [
+        JSON.stringify(user.learnProgress),
         userId,
       ]);
     } else {

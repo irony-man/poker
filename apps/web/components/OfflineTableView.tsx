@@ -1098,8 +1098,16 @@ export function OfflineTableView({
       <div className="flex min-h-0 flex-1 flex-col">
         <TableLiveAnnouncer table={publicTable} userId={HUMAN_ID} />
         <FeltTopBar
-          mode="Offline"
-          blinds={`Blinds ${config.smallBlind} / ${config.bigBlind}`}
+          mode={
+            botGroupId
+              ? `Offline · ${botGroupId.charAt(0).toUpperCase()}${botGroupId.slice(1).replace(/-/g, ' ')}`
+              : 'Offline · Medium'
+          }
+          blinds={`Blinds ${config.smallBlind} / ${config.bigBlind}${
+            recordedHandsRef.current.size > 0 || publicTable.street !== 'waiting'
+              ? ` · Hand #${recordedHandsRef.current.size + (publicTable.street !== 'waiting' ? 1 : 0)}`
+              : ''
+          }`}
           onLeave={leaveOfflineTable}
           trailing={
             narrow ? (

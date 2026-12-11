@@ -39,15 +39,14 @@ export function LearnHub() {
     <LearnFrame
       title="Learn"
       subtitle="Poker basics for new players — No-Limit Hold'em."
+      headerAction={
+        <Link href="/learn/rankings" className={buttonClass('ghost', 'sm')}>
+          <ShellIcon name="cards" size={16} />
+          Hand rankings
+        </Link>
+      }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex justify-end">
-          <Link href="/learn/rankings" className={buttonClass('ghost', 'sm')}>
-            <ShellIcon name="cards" size={16} />
-            Hand rankings
-          </Link>
-        </div>
-
         <section className="learn-hero rounded-xl bg-chrome p-5 text-cream shadow-elev-md sm:p-6">
           <p className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1 text-xs font-semibold text-brass">
             <ShellIcon name="cards" size={14} />
@@ -84,9 +83,10 @@ export function LearnHub() {
             </div>
             <div className="rounded-xl border border-cream/20 bg-cream/10 p-4">
               <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-brass">
-                <span>This tab</span>
+                <span>{signedIn ? 'Your progress' : 'This tab'}</span>
                 <span>
                   {finished} / {LEARN_MODULES.length}
+                  {signedIn ? ' · saved' : ''}
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-cream/20" aria-hidden>
@@ -97,11 +97,15 @@ export function LearnHub() {
               </div>
               <p className="mt-2 text-sm text-cream-muted">
                 {finished === 0
-                  ? 'Nothing finished in this tab yet.'
+                  ? signedIn
+                    ? 'Start any module to save your progress.'
+                    : 'Nothing finished in this tab yet.'
                   : `${finished} ${finished === 1 ? 'module' : 'modules'} done · about ${minutesLeft} min left`}
               </p>
               <p className="mt-1 text-xs text-cream-muted">
-                Kept in this browser tab only. It is not saved to an account.
+                {signedIn
+                  ? 'Saved to your account across devices.'
+                  : 'Sign in to save your progress to your account.'}
               </p>
               <div className="mt-3 flex gap-1">
                 <PlayingCard code="As" size="xs" />

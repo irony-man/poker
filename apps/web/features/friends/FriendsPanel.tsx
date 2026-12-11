@@ -435,7 +435,7 @@ export function FriendsPanel({
 
   const addable = searchResults.filter((u) => !friendIds.has(u.userId));
   const pendingTotal = incoming.length + outgoing.length + challenges.length + outgoingChallenges.length;
-  const showRail = variant === "page" && (pendingTotal > 0 || groups.length > 0);
+  const showRail = variant === "page";
 
   function openInvite(kind: "link" | "email") {
     if (kind === "link") markFeatureSeen("friends-link-invite");
@@ -450,12 +450,9 @@ export function FriendsPanel({
   const inviteActions = userId ? (
     <>
       <div className="hidden gap-2 sm:flex">
-        <div className="relative">
-          <Button type="button" variant="chrome" disabled={disabled} onClick={() => openInvite("link")}>
-            <LinkIcon /> Copy friend link
-          </Button>
-          {linkInviteNew ? <NewBadge tone="light" className="pointer-events-none absolute -right-1.5 -top-2" /> : null}
-        </div>
+        <Button type="button" variant="chrome" disabled={disabled} onClick={() => openInvite("link")}>
+          <LinkIcon /> Copy friend link
+        </Button>
         <Button type="button" variant="chrome" disabled={disabled} onClick={() => openInvite("email")}>
           <MailIcon /> Invite by email
         </Button>
@@ -533,10 +530,10 @@ export function FriendsPanel({
             disabled={disabled}
             className="min-w-0 flex-1"
           />
-          <Button type="button" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} className="hidden shrink-0 sm:inline-flex">
+          <Button type="button" variant="ink" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} className="hidden shrink-0 sm:inline-flex">
             <AddFriendIcon /> Add friend
           </Button>
-          <Button type="button" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} aria-label="Add friend" className="inline-flex shrink-0 px-3 sm:hidden">
+          <Button type="button" variant="ink" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} aria-label="Add friend" className="inline-flex shrink-0 px-3 sm:hidden">
             <AddFriendIcon />
           </Button>
         </div>
@@ -700,14 +697,16 @@ export function FriendsPanel({
 
   const rail = showRail ? (
     <aside className="hidden w-full flex-col gap-4 lg:flex lg:w-[340px] lg:shrink-0">
-      {pendingTotal > 0 ? (
-        <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-semibold">Pending · {pendingTotal}</h2>
-            <button type="button" className="text-sm font-semibold text-brass" onClick={() => setSocialTab("pending")}>
-              View all
-            </button>
-          </div>
+      <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h2 className="font-display text-base font-semibold">Pending · {pendingTotal}</h2>
+          <button type="button" className="text-sm font-semibold text-sidebar hover:underline" onClick={() => setSocialTab("pending")}>
+            View all
+          </button>
+        </div>
+        {pendingTotal === 0 ? (
+          <p className="py-2 text-xs text-muted">No pending friend requests or table invites.</p>
+        ) : (
           <ul>
             {incoming.slice(0, 4).map((req) => (
               <li key={req.id} className="flex items-center gap-2 py-2.5">
@@ -761,24 +760,26 @@ export function FriendsPanel({
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
-      {groups.length > 0 ? (
-        <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-semibold">Groups · {groups.length}</h2>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-primary disabled:opacity-40"
-              disabled={disabled || friends.length === 0}
-              onClick={() => {
-                setSocialTab("groups");
-                setShowCreateGroup(true);
-              }}
-            >
-              + New
-            </button>
-          </div>
+        )}
+      </section>
+      <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h2 className="font-display text-base font-semibold">Groups · {groups.length}</h2>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-primary disabled:opacity-40"
+            disabled={disabled || friends.length === 0}
+            onClick={() => {
+              setSocialTab("groups");
+              setShowCreateGroup(true);
+            }}
+          >
+            + New
+          </button>
+        </div>
+        {groups.length === 0 ? (
+          <p className="py-2 text-xs text-muted">Create a group to invite your crew in one tap.</p>
+        ) : (
           <ul>
             {groups.map((group) => (
               <li key={group.id}>
@@ -794,8 +795,8 @@ export function FriendsPanel({
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
+        )}
+      </section>
     </aside>
   ) : null;
 

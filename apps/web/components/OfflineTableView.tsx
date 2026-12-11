@@ -1103,11 +1103,12 @@ export function OfflineTableView({
               ? `Offline · ${botGroupId.charAt(0).toUpperCase()}${botGroupId.slice(1).replace(/-/g, ' ')}`
               : 'Offline · Medium'
           }
-          blinds={`Blinds ${config.smallBlind} / ${config.bigBlind}${
+          blinds={`Blinds ${config.smallBlind} / ${config.bigBlind}`}
+          handLabel={
             recordedHandsRef.current.size > 0 || publicTable.street !== 'waiting'
-              ? ` · Hand #${recordedHandsRef.current.size + (publicTable.street !== 'waiting' ? 1 : 0)}`
-              : ''
-          }`}
+              ? `Hand #${recordedHandsRef.current.size + (publicTable.street !== 'waiting' ? 1 : 0)}`
+              : null
+          }
           onLeave={leaveOfflineTable}
           trailing={
             narrow ? (

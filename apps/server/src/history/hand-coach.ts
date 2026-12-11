@@ -108,10 +108,16 @@ export function decideCoach(
   tableId: string,
   key: string,
   limit = COACH_DAILY_LIMIT,
+  opts?: { force?: boolean },
 ): CoachDecision {
   const mine = rows.find((r) => r.tableId === tableId);
   if (mine) {
-    if (mine.handsKey === key && isStoredHandReview(mine.review) && storedHasSummary(mine.review)) {
+    if (
+      !opts?.force &&
+      mine.handsKey === key &&
+      isStoredHandReview(mine.review) &&
+      storedHasSummary(mine.review)
+    ) {
       return { kind: 'cached', review: mine.review };
     }
     return { kind: 'regenerate' };

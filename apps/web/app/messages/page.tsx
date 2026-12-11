@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { MessagesInbox } from '@/features/messages/MessagesInbox';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
@@ -14,21 +13,7 @@ export default function MessagesPage() {
   }
 
   return (
-    <LobbyPageShell
-      title="Messages"
-      subtitle="Private chats with your friends."
-      signedIn={signedIn}
-      requireAuth
-      breadcrumb={
-        <p className="mb-2 text-sm text-muted">
-          <Link href="/friends" className="font-semibold text-brass hover:underline">
-            Friends
-          </Link>
-          <span aria-hidden> · </span>
-          Messages
-        </p>
-      }
-    >
+    <LobbyPageShell signedIn={signedIn} requireAuth>
       <MessagesInbox disabled={!signedIn} />
     </LobbyPageShell>
   );

@@ -1020,14 +1020,16 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     tableId: string,
     day: string,
     key: string,
+    rerun = false,
   ): Promise<void> {
     if (!this.notifications) return;
+    const suffix = rerun ? `:${Date.now()}` : '';
     await this.notifications.notify(userId, {
       type: 'analysis_failed',
       title: 'Analysis could not finish',
       body: 'The coach hit a snag on this table. Open it and try again.',
       href: `/analysis/${encodeURIComponent(tableId)}`,
-      dedupeKey: `analysis_failed:${tableId}:${day}:${key}`,
+      dedupeKey: `analysis_failed:${tableId}:${day}:${key}${suffix}`,
     });
   }
 
@@ -1039,6 +1041,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     key: string;
     hands: HandHistoryRow[];
     truncated: boolean;
+    rerun?: boolean;
   }): Promise<void> {
     try {
       const chunked = await this.runCoachChunks({
@@ -1048,7 +1051,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         systemPrompt: this.analysisCoachPrompt(),
       });
       if (!chunked) {
-        await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key);
+        await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key, input.rerun);
         return;
       }
       const review = JSON.stringify({
@@ -1067,18 +1070,19 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         input.limit,
       );
       if (this.notifications) {
+        const suffix = input.rerun ? `:${Date.now()}` : '';
         await this.notifications.notify(input.userId, {
           type: 'analysis_ready',
           title: 'Analysis is ready',
           body: 'Your table coach review is done. Tap to open it.',
           href: `/analysis/${encodeURIComponent(input.tableId)}`,
-          dedupeKey: `analysis_ready:${input.tableId}:${input.day}:${input.key}`,
+          dedupeKey: `analysis_ready:${input.tableId}:${input.day}:${input.key}${suffix}`,
         });
       }
     } catch (err) {
       if (err instanceof CoachSlotDenied) throw err;
       console.error('[history] queued coach failed', err);
-      await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key);
+      await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key, input.rerun);
     }
   }
 
@@ -1086,6 +1090,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     userId: string,
     tableId: string,
     now = new Date(),
+    opts?: { rerun?: boolean },
   ): Promise<CoachQueueOutcome> {
     const day = utcCoachDay(now);
     const limit = this.analysisDailyLimit();
@@ -1097,7 +1102,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
       return { ok: false, code: 'empty', message: 'No hands at this table can be coached.', ...q };
     }
     const key = coachPromptKey(page.hands);
-    const decision = decideCoach(rows, tableId, key, limit);
+    const decision = decideCoach(rows, tableId, key, limit, { force: opts?.rerun });
     if (decision.kind === 'blocked') {
       const q = quota();
       return {
@@ -1133,6 +1138,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         key,
         hands: page.hands,
         truncated: page.nextBefore !== null,
+        rerun: opts?.rerun,
       }).finally(() => {
         this.coachJobs.delete(jobKey);
       });

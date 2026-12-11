@@ -17,6 +17,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { isDevServer } from '../config/dev-env.js';
 import {
   AvatarUploadUrlBodySchema,
   ChangePasswordBodySchema,
@@ -347,12 +348,19 @@ export class UsersController {
       throw new BadRequestException({ error: 'tableId is required' });
     }
     const record = body as Record<string, unknown>;
-    if (Object.keys(record).some((key) => key !== 'tableId')) {
-      throw new BadRequestException({ error: 'Only tableId is accepted' });
+    if (Object.keys(record).some((key) => key !== 'tableId' && key !== 'rerun')) {
+      throw new BadRequestException({ error: 'Only tableId and rerun are accepted' });
     }
     const tableId = typeof record.tableId === 'string' ? record.tableId.trim() : '';
     if (!tableId || tableId.length > 200) throw new BadRequestException({ error: 'tableId is required' });
-    const outcome = await this.history.queueCoachTable(user.id, tableId);
+    if (record.rerun !== undefined && typeof record.rerun !== 'boolean') {
+      throw new BadRequestException({ error: 'rerun must be a boolean' });
+    }
+    const rerun = record.rerun === true;
+    if (rerun && !isDevServer()) {
+      throw new ForbiddenException({ error: 'Rerunning analysis is only available on the dev server' });
+    }
+    const outcome = await this.history.queueCoachTable(user.id, tableId, new Date(), { rerun });
     if (outcome.ok) return outcome;
     const payload = {
       error: outcome.message,

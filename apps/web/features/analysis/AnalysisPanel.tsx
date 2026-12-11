@@ -6,6 +6,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import { ChallengeDialog } from '@/features/profile/ChallengeDialog';
 import { fetchAnalysisHands, listFriends } from '@/lib/api';
 import { formatHandWhen } from '@/features/progress/playedHand';
+import { isDevEnvironment } from '@/lib/site';
 import { toast } from '@/lib/toast';
 import { AnalyseConfirm } from './AnalyseConfirm';
 import { AnalysisList } from './AnalysisList';
@@ -21,7 +22,7 @@ import {
 } from './analysisHand';
 import { HandDetail } from './HandDetail';
 import { TableOverview } from './TableOverview';
-import { useTableCoach } from './TableCoach';
+import { requestTableCoachOnce, useTableCoach } from './TableCoach';
 
 const HANDS_PAGE_SIZE = 40;
 
@@ -152,9 +153,29 @@ function TableAnalysis({
   const { items, nextBefore, loading, error } = useHands(sessionToken, userId, tableId, since);
   const coach = useTableCoach(sessionToken, tableId);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [rerunning, setRerunning] = useState(false);
   const [rematchOpen, setRematchOpen] = useState(false);
   const [friendIds, setFriendIds] = useState<Set<string> | null>(null);
   const dismissedCoach = useRef(false);
+  const canRerun = isDevEnvironment();
+
+  const rerunCoach = async () => {
+    if (!canRerun || rerunning || coach.pending) return;
+    setRerunning(true);
+    try {
+      const result = await requestTableCoachOnce(sessionToken, tableId, { rerun: true });
+      if (result.queued) {
+        coach.markPending();
+        toast.success('Re-running analysis. We will notify you when it is ready.');
+      } else {
+        coach.reload();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not rerun analysis');
+    } finally {
+      setRerunning(false);
+    }
+  };
 
   const ordered = [...items].sort((a, b) => a.played.startedAt - b.played.startedAt);
   const selectedIndex = handId
@@ -303,6 +324,8 @@ function TableAnalysis({
           coachReady={coach.ready}
           coachError={coach.error}
           onAnalyse={() => setConfirmOpen(true)}
+          onRerun={canRerun ? () => void rerunCoach() : null}
+          rerunning={rerunning}
           onOpenHand={openHand}
           onRematch={rematch ? () => setRematchOpen(true) : null}
           rematchName={rematch?.name ?? null}
@@ -329,8 +352,9 @@ function TableAnalysis({
           if (result.queued) {
             coach.markPending();
             toast.success('Analysis started. We will notify you when it is ready.');
+          } else {
+            coach.reload();
           }
-          coach.reload();
         }}
       />
       {rematch ? (

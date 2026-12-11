@@ -148,11 +148,15 @@ export async function fetchCoachQuota(sessionToken: string, tableId?: string) {
   }) as Promise<CoachQuota>;
 }
 
-export async function requestTableCoach(sessionToken: string, tableId: string) {
+export async function requestTableCoach(
+  sessionToken: string,
+  tableId: string,
+  opts?: { rerun?: boolean },
+) {
   return authedFetch('/api/me/analysis/coach', {
     sessionToken,
     method: 'POST',
-    body: { tableId },
+    body: opts?.rerun ? { tableId, rerun: true } : { tableId },
     silent: true,
   }) as Promise<CoachStartResponse>;
 }

@@ -86,6 +86,8 @@ export function TableOverview({
   coachReady,
   coachError,
   onAnalyse,
+  onRerun,
+  rerunning = false,
   onOpenHand,
   onRematch,
   rematchName,
@@ -103,6 +105,8 @@ export function TableOverview({
   coachReady: boolean;
   coachError: string | null;
   onAnalyse: () => void;
+  onRerun?: (() => void) | null;
+  rerunning?: boolean;
   onOpenHand: (handId: string) => void;
   onRematch: (() => void) | null;
   rematchName: string | null;
@@ -222,10 +226,24 @@ export function TableOverview({
             </div>
           </div>
           {coached ? (
-            <StatusChip tone="positive">
-              <ShellIcon name="check" size={12} />
-              Analyzed
-            </StatusChip>
+            <div className="flex items-center gap-2">
+              {onRerun ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending || rerunning}
+                  onClick={onRerun}
+                >
+                  <ShellIcon name="sparkles" size={14} />
+                  {pending || rerunning ? 'Rerunning…' : 'Rerun analysis'}
+                </Button>
+              ) : null}
+              <StatusChip tone="positive">
+                <ShellIcon name="check" size={12} />
+                Analyzed
+              </StatusChip>
+            </div>
           ) : null}
         </div>
         {!coachReady ? <p className="mt-3 text-sm text-muted">Checking the saved review…</p> : null}
@@ -233,6 +251,14 @@ export function TableOverview({
           <StatusChip tone="danger" role="alert" className="mt-3 text-xs normal-case tracking-normal">
             {coachError}
           </StatusChip>
+        ) : null}
+        {coachReady && pending && coached ? (
+          <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
+            <p className="font-semibold text-primary">Coach is re-reviewing this table</p>
+            <p className="mt-1 text-sm text-muted">
+              This page updates when the new notes are ready. You&apos;ll also get a notification if you leave.
+            </p>
+          </div>
         ) : null}
         {coachReady && summary ? <p className="mt-3 text-sm leading-relaxed text-primary">{summary}</p> : null}
         {coachReady && pending && !coached ? (

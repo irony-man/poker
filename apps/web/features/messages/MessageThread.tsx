@@ -1,15 +1,55 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { Button } from '@/components/ui/Button';
 import { ShellIcon } from '@/components/ShellIcon';
 import { DM_TEXT_MAX } from '@poker/protocol';
-import { fetchDmThread, markDmRead, sendDm, type DmMessage } from '@/lib/api';
+import {
+  challengeFriend,
+  fetchDmThread,
+  markDmRead,
+  sendDm,
+  type DmMessage,
+  type PendingChallenge,
+} from '@/lib/api';
 import { useDms } from '@/lib/dmsStore';
 import { publicProfileHref } from '@/lib/publicProfile';
+import { joinIncomingChallenge } from '@/lib/socialInvites';
 import { useSession } from '@/lib/store';
+
+function formatDayPill(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const today = new Date();
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+  if (sameDay(d, today)) return 'Today';
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (sameDay(d, yesterday)) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function formatMessageTime(isoOrMs: string | number): string {
+  const d = new Date(isoOrMs);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+function formatAge(ms: number): string {
+  const diffMin = Math.max(0, Math.floor((Date.now() - ms) / 60_000));
+  if (diffMin < 1) return 'now';
+  if (diffMin < 60) return `${diffMin}m`;
+  const h = Math.floor(diffMin / 60);
+  if (h < 24) return `${h}h`;
+  return `${Math.floor(h / 24)}d`;
+}
+
+const EMPTY_CHALLENGES: PendingChallenge[] = [];
 
 export function MessageThread({
   peerUserId,
@@ -18,8 +58,12 @@ export function MessageThread({
   peerUserId: string;
   disabled: boolean;
 }) {
+  const router = useRouter();
   const sessionToken = useSession((s) => s.sessionToken);
   const myUserId = useSession((s) => s.userId);
+  const pendingChallenges = useSession((s) => s.social?.pendingChallenges ?? EMPTY_CHALLENGES);
+  const applySocial = useSession((s) => s.applySocial);
+
   const messages = useDms((s) => s.threads[peerUserId] ?? []);
   const setThread = useDms((s) => s.setThread);
   const prependThread = useDms((s) => s.prependThread);
@@ -35,9 +79,19 @@ export function MessageThread({
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [peer, setPeer] = useState(conversation?.peer ?? null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [joiningId, setJoiningId] = useState<string | null>(null);
+
   const scroller = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const stickToBottom = useRef(true);
+
+  const peerInvites = useMemo(
+    () => pendingChallenges.filter((c) => c.challenger.userId === peerUserId),
+    [pendingChallenges, peerUserId],
+  );
 
   useEffect(() => {
     if (!sessionToken || disabled) {
@@ -54,9 +108,11 @@ export function MessageThread({
         applyConversation(res.conversation);
         setThread(peerUserId, res.messages);
         setNextBefore(res.nextBefore);
-        await markDmRead(peerUserId, { sessionToken, silent: true }).then((r) => {
-          if (!cancelled) applyConversation(r.conversation);
-        }).catch(() => undefined);
+        await markDmRead(peerUserId, { sessionToken, silent: true })
+          .then((r) => {
+            if (!cancelled) applyConversation(r.conversation);
+          })
+          .catch(() => undefined);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -75,7 +131,7 @@ export function MessageThread({
     const el = scroller.current;
     if (!el) return;
     el.scrollTop = el.scrollHeight;
-  }, [messages.length, loading]);
+  }, [messages.length, peerInvites.length, loading]);
 
   async function loadOlder() {
     if (!sessionToken || !nextBefore || loadingMore) return;
@@ -115,52 +171,132 @@ export function MessageThread({
     }
   }
 
+  async function handleSendInvite() {
+    if (!sessionToken || inviting) return;
+    setInviting(true);
+    setMenuOpen(false);
+    setPlusOpen(false);
+    setError(null);
+    try {
+      const res = await challengeFriend(peerUserId, { sessionToken });
+      router.push(`/table/${res.tableId}?invite=${encodeURIComponent(res.inviteCode)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send table invite');
+      setInviting(false);
+    }
+  }
+
+  async function handleJoinInvite(invite: PendingChallenge) {
+    if (!sessionToken || joiningId) return;
+    setJoiningId(invite.id);
+    try {
+      await joinIncomingChallenge(invite, sessionToken, applySocial, router);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not join table');
+    } finally {
+      setJoiningId(null);
+    }
+  }
+
   const handle = peer?.username ?? peer?.name ?? 'Friend';
 
   if (disabled) {
     return (
-      <div className="rounded-2xl border border-dashed border-line px-4 py-10 text-center">
+      <div className="rounded-2xl border border-dashed border-line bg-panel px-4 py-10 text-center">
         <p className="text-sm font-semibold text-primary">Sign in to message friends</p>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full min-h-[28rem] flex-col rounded-[20px] border border-line bg-panel shadow-elev-sm">
-      <header className="flex items-center gap-3 border-b border-line px-4 py-3">
+    <div className="mx-auto flex h-full min-h-[32rem] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm">
+      {/* Aubergine thread header */}
+      <header className="lobby-appbar relative flex items-center gap-3 bg-chrome px-4 py-3 text-on-chrome">
         <Link
           href="/messages"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line text-primary hover:bg-raised"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-on-chrome transition hover:bg-white/15"
           aria-label="Back to messages"
         >
-          <ShellIcon name="chevron-right" size={18} className="rotate-180" />
+          <ShellIcon name="chevron-left" size={20} />
         </Link>
+
         {peer ? (
           <Link
             href={publicProfileHref(handle)}
             className="flex min-w-0 flex-1 items-center gap-3 outline-none focus-visible:underline"
           >
-            <PlayerAvatar
-              userId={peer.userId}
-              avatarId={peer.avatarId}
-              avatarUrl={peer.avatarUrl}
-              size={40}
-              title={peer.name}
-            />
+            <span className="relative shrink-0">
+              <PlayerAvatar
+                userId={peer.userId}
+                avatarId={peer.avatarId}
+                avatarUrl={peer.avatarUrl}
+                size={40}
+                title={peer.name}
+              />
+              {peer.online ? (
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-chrome bg-positive"
+                  aria-hidden
+                />
+              ) : null}
+            </span>
             <span className="min-w-0">
-              <span className="block truncate text-[15px] font-semibold text-primary">{handle}</span>
+              <span className="block truncate text-[15px] font-bold text-on-chrome">
+                {handle}
+              </span>
               {peer.online != null ? (
-                <span className={`block text-xs ${peer.online ? 'font-semibold text-positive' : 'text-muted'}`}>
+                <span
+                  className={`block truncate text-xs font-semibold ${
+                    peer.online ? 'text-brass' : 'text-on-chrome/70'
+                  }`}
+                >
                   {peer.online ? 'Online' : 'Offline'}
                 </span>
               ) : null}
             </span>
           </Link>
         ) : (
-          <span className="text-sm font-semibold text-primary">Messages</span>
+          <span className="flex-1 text-sm font-bold text-on-chrome">Messages</span>
         )}
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-on-chrome transition hover:bg-white/15"
+            aria-label="Conversation options"
+            aria-expanded={menuOpen}
+          >
+            <ShellIcon name="more" size={20} />
+          </button>
+
+          {menuOpen ? (
+            <div className="absolute right-0 top-12 z-20 w-48 overflow-hidden rounded-2xl border border-line bg-panel py-1 text-primary shadow-elev-md">
+              {peer ? (
+                <Link
+                  href={publicProfileHref(handle)}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold hover:bg-raised"
+                >
+                  <ShellIcon name="user" size={16} />
+                  View profile
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                disabled={inviting}
+                onClick={() => void handleSendInvite()}
+                className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-raised disabled:opacity-50"
+              >
+                <ShellIcon name="play" size={16} />
+                {inviting ? 'Creating table…' : 'Send table invite'}
+              </button>
+            </div>
+          ) : null}
+        </div>
       </header>
 
+      {/* Message scroller */}
       <div
         ref={scroller}
         className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
@@ -175,7 +311,7 @@ export function MessageThread({
               type="button"
               disabled={loadingMore}
               onClick={() => void loadOlder()}
-              className="rounded-full px-3 py-1 text-xs font-semibold text-brass hover:underline disabled:opacity-50"
+              className="rounded-full bg-panel/80 px-3.5 py-1 text-xs font-semibold text-primary shadow-soft hover:bg-panel disabled:opacity-50"
             >
               {loadingMore ? 'Loading…' : 'Load older'}
             </button>
@@ -184,63 +320,164 @@ export function MessageThread({
 
         {loading ? (
           <p className="py-8 text-center text-sm text-muted">Loading…</p>
-        ) : messages.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted">Say hi — this chat is just between you two.</p>
+        ) : messages.length === 0 && peerInvites.length === 0 ? (
+          <p className="py-8 text-center text-sm text-muted">
+            Say hi — this chat is just between you two.
+          </p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {messages.map((m) => (
-              <MessageBubble key={m.id} message={m} mine={m.senderId === myUserId} />
+          <ul className="flex flex-col gap-3">
+            {messages.map((m, idx) => {
+              const dayLabel = formatDayPill(m.createdAt);
+              const prevDayLabel =
+                idx > 0 ? formatDayPill(messages[idx - 1].createdAt) : null;
+              const showDay = dayLabel && dayLabel !== prevDayLabel;
+              return (
+                <Fragment key={m.id}>
+                  {showDay ? (
+                    <li className="my-1 flex justify-center">
+                      <span className="rounded-full bg-black/10 px-3 py-1 text-[11px] font-semibold text-muted">
+                        {dayLabel}
+                      </span>
+                    </li>
+                  ) : null}
+                  <MessageBubble message={m} mine={m.senderId === myUserId} />
+                </Fragment>
+              );
+            })}
+
+            {peerInvites.map((invite) => (
+              <li key={invite.id} className="flex flex-col items-start gap-1">
+                <div className="w-full max-w-[85%] rounded-2xl bg-chrome p-4 text-on-chrome shadow-elev-sm">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-brass">
+                    TABLE INVITE · {formatAge(invite.createdAt)}
+                  </p>
+                  <p className="mt-1 text-base font-bold text-on-chrome">
+                    {invite.groupName ?? "Hold'em Table"}
+                  </p>
+                  <p className="mt-0.5 text-xs text-on-chrome/75">
+                    Open seat · Tap below to join
+                  </p>
+                  <button
+                    type="button"
+                    disabled={joiningId === invite.id}
+                    onClick={() => void handleJoinInvite(invite)}
+                    className="mt-3.5 h-11 w-full rounded-xl bg-brass text-sm font-bold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
+                  >
+                    {joiningId === invite.id ? 'Joining…' : 'Join table'}
+                  </button>
+                </div>
+                <span className="px-1 text-[11px] text-muted">
+                  {formatMessageTime(invite.createdAt)}
+                </span>
+              </li>
             ))}
           </ul>
         )}
       </div>
 
-      {error ? <p className="px-4 pb-2 text-xs text-danger">{error}</p> : null}
+      {error ? <p className="px-4 pb-2 text-xs font-medium text-danger">{error}</p> : null}
 
-      <form
-        className="flex items-center gap-2 border-t border-line px-3 py-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <input
-          ref={inputRef}
-          type="text"
-          value={draft}
-          maxLength={DM_TEXT_MAX}
-          disabled={sending}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Message…"
-          className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-raised px-3 text-sm text-primary outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-sidebar/40"
-          aria-label="Message"
-        />
-        <Button type="submit" disabled={sending || !draft.trim()} className="shrink-0">
-          {sending ? '…' : 'Send'}
-        </Button>
-      </form>
+      {/* Bottom composer bar */}
+      <div className="relative border-t border-line bg-panel px-3 py-2.5">
+        {plusOpen ? (
+          <div className="absolute bottom-16 left-3 z-20 w-52 overflow-hidden rounded-2xl border border-line bg-panel py-1 text-primary shadow-elev-md">
+            <button
+              type="button"
+              disabled={inviting}
+              onClick={() => void handleSendInvite()}
+              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-raised disabled:opacity-50"
+            >
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brass text-accent-ink">
+                <ShellIcon name="play" size={14} />
+              </span>
+              {inviting ? 'Creating table…' : 'Send table invite'}
+            </button>
+          </div>
+        ) : null}
+
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setPlusOpen((o) => !o)}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-primary transition hover:brightness-95"
+            aria-label="More message actions"
+            aria-expanded={plusOpen}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+
+          <input
+            ref={inputRef}
+            type="text"
+            value={draft}
+            maxLength={DM_TEXT_MAX}
+            disabled={sending}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={`Message ${handle}...`}
+            className="h-10 min-w-0 flex-1 rounded-full border border-line bg-raised px-4 text-sm text-primary outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-sidebar/40"
+            aria-label={`Message ${handle}`}
+          />
+
+          <button
+            type="submit"
+            disabled={sending || !draft.trim()}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brass text-accent-ink shadow-sm transition hover:brightness-105 active:scale-95 disabled:opacity-50"
+            aria-label="Send message"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M22 2 11 13" />
+              <path d="m22 2-7 20-4-9-9-4 20-7z" />
+            </svg>
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
 
 function MessageBubble({ message, mine }: { message: DmMessage; mine: boolean }) {
-  const time = new Date(message.createdAt);
-  const stamp = Number.isNaN(time.getTime())
-    ? ''
-    : time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const stamp = formatMessageTime(message.createdAt);
 
   return (
-    <li className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+    <li className={`flex flex-col gap-1 ${mine ? 'items-end' : 'items-start'}`}>
       <div
-        className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-          mine ? 'bg-sidebar text-on-chrome [--on-chrome:255_255_255]' : 'bg-raised text-primary'
+        className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-soft ${
+          mine
+            ? 'rounded-br-md bg-chrome text-on-chrome'
+            : 'rounded-bl-md bg-panel text-primary'
         }`}
       >
         <p className="whitespace-pre-wrap break-words">{message.text}</p>
-        {stamp ? (
-          <p className={`mt-1 text-[10px] ${mine ? 'text-on-chrome/70' : 'text-muted'}`}>{stamp}</p>
-        ) : null}
       </div>
+      {stamp ? <span className="px-1 text-[11px] text-muted">{stamp}</span> : null}
     </li>
   );
 }

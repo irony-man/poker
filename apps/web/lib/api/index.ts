@@ -5,6 +5,7 @@ export {
   signup,
   login,
   logout,
+  logoutAll,
   refreshTicket,
   fetchLearnProgress,
   fetchMe,

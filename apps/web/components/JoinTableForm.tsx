@@ -219,6 +219,7 @@ export function JoinTableForm({
         : 'Ready to enter';
 
   return (
+    <div className="flex flex-col gap-6">
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
       <form
         onSubmit={(e) => {
@@ -348,25 +349,26 @@ export function JoinTableForm({
             Browse
           </Link>
         </aside>
-
-        <ol className="surface-card flex flex-col gap-4 p-5">
-          {[
-            ['Get the code', 'Your host sees it on their table screen'],
-            ['Enter it here', '6 digits, and the next box fills as you type'],
-            ['Take a seat', 'Buy in and you are dealt into the next hand'],
-          ].map(([title, body], i) => (
-            <li key={title} className="flex items-start gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sidebar font-display text-sm font-bold text-on-chrome">
-                {i + 1}
-              </span>
-              <span>
-                <span className="block text-sm font-bold text-primary">{title}</span>
-                <span className="block text-xs text-muted">{body}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
       </div>
+    </div>
+
+    <ol className="surface-card grid gap-4 p-5 sm:grid-cols-3 sm:gap-6">
+      {[
+        ['Get the code', 'Your host sees it on their table screen'],
+        ['Enter it here', '6 digits, auto-advances as you type'],
+        ['Take a seat', 'Buy in and you\u2019re dealt into the next hand'],
+      ].map(([title, body], i) => (
+        <li key={title} className="flex items-start gap-3">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar font-display text-xs font-bold text-on-chrome">
+            {i + 1}
+          </span>
+          <span>
+            <span className="block text-sm font-bold text-primary">{title}</span>
+            <span className="block text-xs text-muted">{body}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
     </div>
   );
 }

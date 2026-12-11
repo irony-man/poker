@@ -290,6 +290,10 @@ export class AuthService implements OnModuleInit {
     return this.store.revokeSession(token);
   }
 
+  revokeAllSessions(userId: string): Promise<void> {
+    return this.store.revokeAllSessions(userId);
+  }
+
   getUser(id: string): User | undefined {
     return this.store.getUser(id);
   }

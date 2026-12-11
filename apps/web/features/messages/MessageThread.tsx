@@ -53,6 +53,7 @@ function formatAge(ms: number): string {
 }
 
 const EMPTY_CHALLENGES: PendingChallenge[] = [];
+const EMPTY_MESSAGES: DmMessage[] = [];
 
 export function MessageThread({
   peerUserId,
@@ -67,7 +68,7 @@ export function MessageThread({
   const pendingChallenges = useSession((s) => s.social?.pendingChallenges ?? EMPTY_CHALLENGES);
   const applySocial = useSession((s) => s.applySocial);
 
-  const messages = useDms((s) => s.threads[peerUserId] ?? []);
+  const messages = useDms((s) => s.threads[peerUserId] ?? EMPTY_MESSAGES);
   const setThread = useDms((s) => s.setThread);
   const prependThread = useDms((s) => s.prependThread);
   const applyConversation = useDms((s) => s.applyConversation);

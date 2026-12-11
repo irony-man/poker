@@ -186,7 +186,7 @@ export function OfflineArena({
               <div
                 role="radiogroup"
                 aria-label={activeRow.label.name}
-                className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+                className="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
               >
                 {activeRow.groups.map((group) => (
                   <LineupCard
@@ -428,18 +428,20 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 
 function ResumeCard({ detail, onResume }: { detail: string; onResume: () => void }) {
   return (
-    <section className="surface-card flex flex-col gap-3 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between xl:flex-col xl:items-stretch">
-      <div className="flex min-w-0 gap-2.5">
-        <RefreshIcon />
+    <section className="surface-card flex flex-col gap-3 p-5 sm:p-6">
+      <div className="flex min-w-0 items-start gap-2.5">
+        <span className="mt-0.5 text-muted" aria-hidden>
+          <RefreshIcon />
+        </span>
         <div className="min-w-0">
           <h2 className="text-[15px] font-bold text-primary">Resume last game</h2>
-          <p className="mt-0.5 text-sm text-muted">{detail}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted">{detail}</p>
         </div>
       </div>
       <Button
         type="button"
         variant="ghost"
-        className="w-full shrink-0 lg:w-auto xl:w-full"
+        className="w-full shrink-0 border border-line bg-panel hover:bg-raised"
         onClick={onResume}
       >
         Resume

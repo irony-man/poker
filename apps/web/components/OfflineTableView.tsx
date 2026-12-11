@@ -1135,9 +1135,11 @@ export function OfflineTableView({
           <div className="relative min-h-0 flex-1">
           <div
             className={
-              narrow
-                ? 'absolute inset-0 overflow-hidden felt-surface'
-                : 'absolute inset-0 overflow-hidden felt-surface table-rim shadow-felt rounded-[42%] border-[12px]'
+              stacked
+                ? 'absolute inset-0 overflow-hidden'
+                : narrow
+                  ? 'absolute inset-0 overflow-hidden felt-surface'
+                  : 'absolute inset-0 overflow-hidden felt-surface table-rim shadow-felt rounded-[46%] border-[10px]'
             }
           >
           {stacked ? (

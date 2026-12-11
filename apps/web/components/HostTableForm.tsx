@@ -24,6 +24,7 @@ import { plural } from '@/lib/homeData';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { markFeatureSeen } from '@/lib/newFeatures';
 import { useSession } from '@/lib/store';
+import { loadSavedTableColorId } from '@/lib/tableColors';
 
 const SEAT_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
 
@@ -56,6 +57,10 @@ export function HostTableForm({
   const avatarId = useSession((s) => s.avatarId);
   const avatarUrl = useSession((s) => s.avatarUrl);
   const balance = useSession((s) => s.chipBalance);
+  const [tableColorId, setTableColorId] = useState(0);
+  useEffect(() => {
+    setTableColorId(loadSavedTableColorId());
+  }, []);
   const [maxSeats, setMaxSeats] = useState(6);
   const [botCount, setBotCount] = useState(0);
   const [botGroups, setBotGroups] = useState<PublicBotGroup[]>([]);
@@ -181,7 +186,7 @@ export function HostTableForm({
   } · Anyone with the code can join`;
 
   return (
-    <form onSubmit={onCreate} className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">
+    <form onSubmit={onCreate} className="grid items-start gap-6 pb-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)] xl:pb-0">
       <div className="surface-card flex flex-col gap-7 p-5 sm:p-7">
         <section className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
@@ -334,6 +339,7 @@ export function HostTableForm({
           <SeatRing
             seats={seats}
             you={userId ? { userId, avatarId, avatarUrl } : undefined}
+            tableColorId={tableColorId}
           />
         </div>
         <dl className="flex flex-col gap-2.5 text-sm">
@@ -372,7 +378,7 @@ export function HostTableForm({
         </p>
       </aside>
 
-      <div className="sticky bottom-0 z-20 -mx-4 mt-2 flex items-center justify-between gap-3 border-t border-line bg-panel/95 px-4 py-3 shadow-[0_-6px_20px_rgb(29_4_50/0.08)] backdrop-blur-md xl:hidden">
+      <div className="sticky bottom-0 z-20 -mx-4 -mb-4 flex items-center justify-between gap-3 border-t border-line bg-panel px-4 py-3 shadow-[0_-6px_20px_rgb(29_4_50/0.08)] md:-mx-10 md:px-10 xl:hidden">
         <div className="min-w-0">
           <p className="truncate font-display text-sm font-bold text-primary">
             {stakes.error ? 'Check blinds' : `${stakes.smallBlind} / ${stakes.bigBlind} · ${maxSeats} seats`}

@@ -1,5 +1,6 @@
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { cn } from '@/lib/cn';
+import { tableColorPreset } from '@/lib/tableColors';
 
 export type SeatMark = 'you' | 'bot' | 'taken' | 'empty';
 
@@ -8,11 +9,13 @@ export function SeatRing({
   seats,
   size = 'md',
   you,
+  tableColorId,
   className,
 }: {
   seats: readonly SeatMark[];
   size?: 'sm' | 'md';
   you?: { userId?: string | null; avatarId?: number | null; avatarUrl?: string | null };
+  tableColorId?: number | null;
   className?: string;
 }) {
   const n = Math.max(1, Math.min(seats.length, 9));
@@ -20,6 +23,7 @@ export function SeatRing({
   const h = size === 'sm' ? 74 : 128;
   const dot = size === 'sm' ? 18 : 26;
   const taken = seats.slice(0, n).filter((s) => s !== 'empty').length;
+  const preset = tableColorPreset(tableColorId);
 
   return (
     <div
@@ -28,7 +32,13 @@ export function SeatRing({
       role="img"
       aria-label={`${taken} of ${n} seats filled`}
     >
-      <div className="absolute inset-x-3 inset-y-2 rounded-full bg-chrome shadow-[inset_0_0_0_4px_rgb(var(--sidebar)),inset_0_0_0_6px_rgb(var(--brass)/0.4)]" />
+      <div
+        className="absolute inset-x-3 inset-y-2 rounded-full"
+        style={{
+          backgroundColor: preset.swatch,
+          boxShadow: `inset 0 0 0 4px rgb(${preset.feltDeep}), inset 0 0 0 6px rgb(var(--brass) / 0.4)`,
+        }}
+      />
       {seats.slice(0, n).map((mark, i) => {
         const angle = Math.PI / 2 + (i / n) * Math.PI * 2;
         const rx = (w - dot) / 2 - 1;

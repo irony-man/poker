@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Image from 'next/image';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -380,7 +381,7 @@ function TokenPin({
   const liftPx = placed.lift * 14;
 
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       disabled={!canTap}
       onClick={() => {
@@ -418,7 +419,7 @@ function TokenPin({
         aria-hidden
       />
       <span className="sr-only">{label}</span>
-    </button>
+    </Button>
   );
 }
 

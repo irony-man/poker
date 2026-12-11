@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -250,7 +251,7 @@ export function LobbySidebar({
                           <ShellIcon name={meta.icon} />
                           <span className="flex-1">{meta.label}</span>
                         </Link>
-                        <button
+                        <Button variant="unstyled"
                           type="button"
                           onClick={() => setOfflineOpen((open) => !open)}
                           aria-expanded={offlineOpen}
@@ -263,7 +264,7 @@ export function LobbySidebar({
                             size={16}
                             className={cn('transition-transform', offlineOpen && 'rotate-180')}
                           />
-                        </button>
+                        </Button>
                       </div>
                       {offlineOpen ? (
                         <ul
@@ -463,14 +464,14 @@ export function LobbySidebar({
                 className="justify-start gap-1"
                 linkClassName="transition hover:text-on-chrome hover:underline"
               />
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={onLogout}
                 className="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 transition hover:text-on-chrome"
               >
                 <ShellIcon name="logout" size={14} />
                 Sign out
-              </button>
+              </Button>
             </div>
           </>
         ) : (

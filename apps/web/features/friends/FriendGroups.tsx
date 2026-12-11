@@ -28,7 +28,7 @@ function CloseButton({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       onClick={onClick}
       aria-label={label}
@@ -36,7 +36,7 @@ function CloseButton({
       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-sidebar/[0.06] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar/40"
     >
       <XIcon className="h-4 w-4" />
-    </button>
+    </Button>
   );
 }
 
@@ -461,42 +461,42 @@ export function FriendGroups({
                     confirmDeleteId === g.id ? (
                       <span className="flex items-center gap-2" role="alert">
                         <span className="text-muted">Delete this group?</span>
-                        <button
+                        <Button variant="unstyled"
                           type="button"
                           disabled={disabled || deleting}
                           onClick={() => onDeleteGroup(g.id)}
                           className="rounded-md bg-danger/10 px-2 py-1 font-semibold text-danger transition hover:bg-danger/15 disabled:opacity-50"
                         >
                           {deleting ? "Deleting…" : "Delete"}
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="unstyled"
                           type="button"
                           onClick={onCancelDelete}
                           className="rounded-md px-2 py-1 font-semibold text-muted transition hover:bg-sidebar/[0.06] hover:text-primary"
                         >
                           Keep
-                        </button>
+                        </Button>
                       </span>
                     ) : (
                       <span className="flex items-center gap-1">
                         {canManage ? (
-                          <button
+                          <Button variant="unstyled"
                             type="button"
                             disabled={disabled}
                             onClick={() => onOpenManage(g)}
                             className="rounded-md px-2 py-1 font-semibold text-sidebar transition hover:bg-sidebar/[0.06] disabled:opacity-50"
                           >
                             Manage members
-                          </button>
+                          </Button>
                         ) : null}
-                        <button
+                        <Button variant="unstyled"
                           type="button"
                           disabled={disabled}
                           onClick={() => onConfirmDelete(g.id)}
                           className="rounded-md px-2 py-1 font-medium text-muted transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
                         >
                           Delete
-                        </button>
+                        </Button>
                       </span>
                     )
                   ) : null}

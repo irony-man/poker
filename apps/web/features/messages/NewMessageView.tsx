@@ -1,4 +1,7 @@
 'use client';
+import { Button } from '@/components/ui';
+
+import { TextField } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -112,7 +115,8 @@ export function NewMessageView({ disabled }: { disabled: boolean }) {
         {/* To: search input */}
         <label className="relative flex items-center rounded-2xl border border-line bg-panel px-3.5">
           <span className="mr-2 shrink-0 text-sm font-semibold text-muted">To:</span>
-          <input
+          <TextField
+            variant="unstyled"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -148,14 +152,14 @@ export function NewMessageView({ disabled }: { disabled: boolean }) {
                 title={selectedFriend.name}
               />
               <span>{selectedFriend.username ?? selectedFriend.name}</span>
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={() => setSelectedId(null)}
                 className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-white/15 text-on-chrome hover:bg-white/25"
                 aria-label={`Remove ${selectedFriend.username ?? selectedFriend.name}`}
               >
                 <ShellIcon name="close" size={11} />
-              </button>
+              </Button>
             </span>
           </div>
         ) : null}
@@ -178,7 +182,7 @@ export function NewMessageView({ disabled }: { disabled: boolean }) {
             <ShellIcon name="chevron-right" size={18} className="shrink-0 text-muted" />
           </Link>
 
-          <button
+          <Button variant="unstyled"
             type="button"
             disabled={inviting}
             onClick={() => void handleSendTableInvite()}
@@ -196,7 +200,7 @@ export function NewMessageView({ disabled }: { disabled: boolean }) {
               </span>
             </span>
             <ShellIcon name="chevron-right" size={18} className="shrink-0 text-muted" />
-          </button>
+          </Button>
         </div>
 
         {error ? <p className="px-1 text-xs font-medium text-danger">{error}</p> : null}
@@ -232,7 +236,7 @@ export function NewMessageView({ disabled }: { disabled: boolean }) {
               const selected = selectedId === friend.userId;
               return (
                 <li key={friend.userId}>
-                  <button
+                  <Button variant="unstyled"
                     type="button"
                     onClick={() => toggleFriend(friend.userId)}
                     className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition hover:bg-raised/60"
@@ -271,7 +275,7 @@ export function NewMessageView({ disabled }: { disabled: boolean }) {
                     >
                       {selected ? <ShellIcon name="check" size={14} /> : null}
                     </span>
-                  </button>
+                  </Button>
                 </li>
               );
             })}
@@ -281,14 +285,14 @@ export function NewMessageView({ disabled }: { disabled: boolean }) {
 
       {/* Sticky bottom CTA */}
       <div className="border-t border-line bg-panel p-3.5">
-        <button
+        <Button variant="unstyled"
           type="button"
           disabled={!selectedFriend}
           onClick={handleStartChat}
           className="h-12 w-full rounded-2xl bg-brass text-sm font-bold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-50"
         >
           {selectedFriend ? 'Start chat (1)' : 'Start chat'}
-        </button>
+        </Button>
       </div>
     </div>
   );

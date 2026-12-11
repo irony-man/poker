@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -11,6 +12,7 @@ import type {
   CourtpieceStats,
 } from '@poker/protocol';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { TextField } from '@/components/ui';
 import { createCourtpiece, fetchCourtpieceStats, fetchPublicCourtpieceTables, resolveCourtpieceInvite } from '@/lib/api/courtpiece';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
@@ -275,7 +277,7 @@ export function CourtPieceHub() {
     const team = seat === 2 ? 'gold' : 'teal';
     return (
       <span className={s.slotWrap}>
-        <button
+        <Button variant="unstyled"
           type="button"
           className={s.miniSeatBtn}
           aria-haspopup="menu"
@@ -297,7 +299,7 @@ export function CourtPieceHub() {
           </span>
           <span className={s.miniSeatName}>{name}</span>
           <span className={s.miniSeatSub}>{sub}</span>
-        </button>
+        </Button>
         {slotMenu === seat ? (
           <SlotMenu
             friends={(friends ?? []).filter((f) => !takenFriendIds.has(f.userId) || (fill.kind === 'friend' && fill.userId === f.userId))}
@@ -355,7 +357,7 @@ export function CourtPieceHub() {
       </p>
       <div className={s.variantList} role="radiogroup" aria-label="Variant">
         {HOST_VARIANTS.map((v) => (
-          <button
+          <Button variant="unstyled"
             key={v}
             type="button"
             role="radio"
@@ -370,7 +372,7 @@ export function CourtPieceHub() {
             <span className={s.variantBlurb} style={{ display: 'block' }}>
               {VARIANT_META[v].blurb}
             </span>
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -391,9 +393,9 @@ export function CourtPieceHub() {
       <p className={s.fieldLabel}>Match length</p>
       <div className={cn(s.seg, narrow && s.segScroll)} role="radiogroup" aria-label="Match length">
         {MATCH_LENGTHS.map((ml) => (
-          <button key={ml} type="button" role="radio" aria-checked={matchLength === ml} className={s.segItem} onClick={() => setMatchLength(ml)}>
+          <Button variant="unstyled" key={ml} type="button" role="radio" aria-checked={matchLength === ml} className={s.segItem} onClick={() => setMatchLength(ml)}>
             {narrow ? MATCH_LENGTH_SHORT[ml] : MATCH_LENGTH_LABEL[ml]}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -402,9 +404,9 @@ export function CourtPieceHub() {
           <p className={s.fieldLabel}>Stake per deal (chips)</p>
           <div className={s.seg} role="radiogroup" aria-label="Stake per deal">
             {STAKE_OPTIONS.map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={stake === n} className={s.segItem} onClick={() => setStake(n)}>
+              <Button variant="unstyled" key={n} type="button" role="radio" aria-checked={stake === n} className={s.segItem} onClick={() => setStake(n)}>
                 {formatChips(n)}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -412,9 +414,9 @@ export function CourtPieceHub() {
           <p className={s.fieldLabel}>Turn timer</p>
           <div className={s.seg} role="radiogroup" aria-label="Turn timer">
             {TURN_OPTIONS.map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={turnSeconds === n} className={s.segItem} onClick={() => setTurnSeconds(n)}>
+              <Button variant="unstyled" key={n} type="button" role="radio" aria-checked={turnSeconds === n} className={s.segItem} onClick={() => setTurnSeconds(n)}>
                 {turnLabel(n)}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -433,7 +435,7 @@ export function CourtPieceHub() {
           <ChipIcon /> {variantLabel(variant)} · {matchLengthText(matchLength, 4)} · <b>{formatChips(stake)}</b> chips a deal ·{' '}
           {turnSeconds > 0 ? `${turnSeconds}s turns` : 'no timer'}
         </span>
-        <button type="submit" className="btn-ink" disabled={busy !== null}>
+        <Button variant="unstyled" type="submit" className="btn-ink" disabled={busy !== null}>
           {busy === 'host' ? (
             'Creating…'
           ) : !signedIn ? (
@@ -445,13 +447,13 @@ export function CourtPieceHub() {
               <PlusCircleIcon /> {inviteFriendIds.length > 0 ? `Create table · invite ${inviteFriendIds.length}` : 'Create table'}
             </>
           )}
-        </button>
+        </Button>
       </div>
     </form>
   );
 
   const visibilityPill = (
-    <button
+    <Button variant="unstyled"
       type="button"
       className={s.pillBtn}
       aria-pressed={isPublic}
@@ -459,7 +461,7 @@ export function CourtPieceHub() {
       title={isPublic ? 'Listed in Public tables — tap to make private' : 'Only people with the code can join — tap to list publicly'}
     >
       {isPublic ? <GlobeIcon /> : <LockIcon />} {isPublic ? 'Public · listed below' : 'Private · code on create'}
-    </button>
+    </Button>
   );
 
   const quick = (
@@ -484,14 +486,14 @@ export function CourtPieceHub() {
       <p className={s.quickSub}>A bot partner and two bot opponents. Double Sir, best of 5.</p>
       <div className={s.segDark} role="radiogroup" aria-label="Bot difficulty" style={{ margin: '16px 0 12px' }}>
         {BOT_DIFFICULTIES.map((d) => (
-          <button key={d} type="button" role="radio" aria-checked={difficulty === d} className={s.segItem} onClick={() => setDifficulty(d)}>
+          <Button variant="unstyled" key={d} type="button" role="radio" aria-checked={difficulty === d} className={s.segItem} onClick={() => setDifficulty(d)}>
             {DIFFICULTY_LABEL[d]}
-          </button>
+          </Button>
         ))}
       </div>
-      <button type="button" className={cn('btn-primary', s.btnBlock)} onClick={() => void create('quick')} disabled={busy !== null}>
+      <Button variant="unstyled" type="button" className={cn('btn-primary', s.btnBlock)} onClick={() => void create('quick')} disabled={busy !== null}>
         <PlayIcon /> {busy === 'quick' ? 'Dealing…' : 'Play now'}
-      </button>
+      </Button>
     </section>
   );
 
@@ -528,9 +530,9 @@ export function CourtPieceHub() {
             {joinError}
           </p>
         ) : null}
-        <button type="submit" className={cn('btn-ghost', s.btnBlock)} disabled={busy !== null}>
+        <Button variant="unstyled" type="submit" className={cn('btn-ghost', s.btnBlock)} disabled={busy !== null}>
           {busy === 'join' ? 'Finding table…' : signedIn ? 'Join table' : 'Sign in to join'}
-        </button>
+        </Button>
       </form>
     </section>
   );
@@ -609,9 +611,9 @@ export function CourtPieceHub() {
         {!narrow ? (
           <div className={cn(s.seg, s.segSm)} role="radiogroup" aria-label="Filter public tables">
             {(['all', 'single_sir', 'double_sir'] as const).map((f) => (
-              <button key={f} type="button" role="radio" aria-checked={pubFilter === f} className={s.segItem} onClick={() => setPubFilter(f)}>
+              <Button variant="unstyled" key={f} type="button" role="radio" aria-checked={pubFilter === f} className={s.segItem} onClick={() => setPubFilter(f)}>
                 {f === 'all' ? 'All' : variantLabel(f)}
-              </button>
+              </Button>
             ))}
           </div>
         ) : null}
@@ -619,9 +621,9 @@ export function CourtPieceHub() {
       {narrow ? (
         <div className={cn(s.seg, s.segSm)} role="radiogroup" aria-label="Filter public tables" style={{ marginBottom: 6 }}>
           {(['all', 'single_sir', 'double_sir'] as const).map((f) => (
-            <button key={f} type="button" role="radio" aria-checked={pubFilter === f} className={s.segItem} onClick={() => setPubFilter(f)}>
+            <Button variant="unstyled" key={f} type="button" role="radio" aria-checked={pubFilter === f} className={s.segItem} onClick={() => setPubFilter(f)}>
               {f === 'all' ? 'All' : variantLabel(f)}
-            </button>
+            </Button>
           ))}
         </div>
       ) : null}
@@ -670,11 +672,11 @@ export function CourtPieceHub() {
                   </span>
                 ) : null}
                 {full ? (
-                  <button type="button" className={cn('btn-ghost', s.btnSm, s.pubBtn)} onClick={() => openTable(t, true)}>
+                  <Button variant="unstyled" type="button" className={cn('btn-ghost', s.btnSm, s.pubBtn)} onClick={() => openTable(t, true)}>
                     <EyeIcon /> Watch
-                  </button>
+                  </Button>
                 ) : (
-                  <button type="button" className={cn('btn-ink', s.btnSm, s.pubBtn)} onClick={() => openTable(t, false)}>
+                  <Button variant="unstyled" type="button" className={cn('btn-ink', s.btnSm, s.pubBtn)} onClick={() => openTable(t, false)}>
                     {signedIn ? (
                       'Sit'
                     ) : (
@@ -682,7 +684,7 @@ export function CourtPieceHub() {
                         <LockIcon /> Sign in
                       </>
                     )}
-                  </button>
+                  </Button>
                 )}
               </li>
             );
@@ -726,14 +728,14 @@ export function CourtPieceHub() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button
+          <Button variant="unstyled"
             type="button"
             className={narrow ? s.iconBtnLight : 'btn-ghost'}
             onClick={() => setHowOpen(true)}
             aria-label="How to play"
           >
             <HelpIcon /> {narrow ? null : 'How to play'}
-          </button>
+          </Button>
           {!narrow ? switcher : null}
         </div>
       </header>
@@ -749,9 +751,9 @@ export function CourtPieceHub() {
               <b style={{ display: 'block' }}>Host a private table</b>
               <span className={s.cardSub}>Pick a partner, set variant &amp; stakes</span>
             </span>
-            <button type="button" className={cn('btn-ink', s.btnSm)} onClick={() => setHostSheet(true)}>
+            <Button variant="unstyled" type="button" className={cn('btn-ink', s.btnSm)} onClick={() => setHostSheet(true)}>
               Host
-            </button>
+            </Button>
           </section>
           {join}
           {publicTables}
@@ -844,16 +846,16 @@ function SlotMenu({
     .slice(0, 8);
   return (
     <div ref={ref} className={s.slotMenu} role="menu">
-      <button type="button" role="menuitemradio" aria-checked={current.kind === 'bot'} className={s.slotItem} onClick={() => onPick({ kind: 'bot' })}>
+      <Button variant="unstyled" type="button" role="menuitemradio" aria-checked={current.kind === 'bot'} className={s.slotItem} onClick={() => onPick({ kind: 'bot' })}>
         <span className={s.slotItemIcon}>
           <BotIcon />
         </span>
         Add a bot
-      </button>
-      <button type="button" role="menuitemradio" aria-checked={current.kind === 'open'} className={s.slotItem} onClick={() => onPick({ kind: 'open' })}>
+      </Button>
+      <Button variant="unstyled" type="button" role="menuitemradio" aria-checked={current.kind === 'open'} className={s.slotItem} onClick={() => onPick({ kind: 'open' })}>
         <span className={s.slotItemIcon}>+</span>
         Leave open (anyone with the code)
-      </button>
+      </Button>
       <div className={s.slotDivider}>Invite a friend</div>
       {!signedIn ? (
         <p className={s.slotNote}>Sign in to invite friends.</p>
@@ -866,10 +868,10 @@ function SlotMenu({
       ) : (
         <>
           {friends.length > 6 ? (
-            <input className={s.slotSearch} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search friends" aria-label="Search friends" />
+            <TextField variant="unstyled" className={s.slotSearch} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search friends" aria-label="Search friends" />
           ) : null}
           {list.map((f) => (
-            <button
+            <Button variant="unstyled"
               key={f.userId}
               type="button"
               role="menuitemradio"
@@ -880,7 +882,7 @@ function SlotMenu({
               <PlayerAvatar avatarId={f.avatarId} avatarUrl={f.avatarUrl ?? null} userId={f.userId} size={24} />
               <span style={{ flex: 1, textAlign: 'left' }}>{f.name}</span>
               {f.online ? <span className={s.onlineDot} aria-label="online" /> : null}
-            </button>
+            </Button>
           ))}
         </>
       )}

@@ -96,7 +96,7 @@ export function FriendSuggestions({
                   <AddFriendIcon className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Add friend</span>
                 </Button>
-                <button
+                <Button variant="unstyled"
                   type="button"
                   disabled={disabled || rowBusy}
                   onClick={() => onDismiss(s)}
@@ -105,20 +105,20 @@ export function FriendSuggestions({
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-sidebar/[0.06] hover:text-primary focus-visible:bg-sidebar/[0.06] focus-visible:outline-none disabled:opacity-40"
                 >
                   <XIcon className="h-4 w-4" />
-                </button>
+                </Button>
               </div>
             </li>
           );
         })}
       </ul>
       {suggestions.length > COLLAPSED_COUNT ? (
-        <button
+        <Button variant="unstyled"
           type="button"
           className="self-start text-xs font-semibold text-sidebar underline-offset-2 hover:underline"
           onClick={() => setExpanded((v) => !v)}
         >
           {expanded ? 'Show less' : `Show more (${hiddenCount})`}
-        </button>
+        </Button>
       ) : null}
     </section>
   );

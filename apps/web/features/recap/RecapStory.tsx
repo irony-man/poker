@@ -280,7 +280,7 @@ export function RecapStory({
       <header className="relative z-10 flex items-center justify-between gap-3 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6">
         <div className="flex flex-1 gap-1.5">
           {slides.map((s, i) => (
-            <button
+            <Button variant="unstyled"
               key={s.id}
               type="button"
               aria-label={`Slide ${i + 1}`}
@@ -294,10 +294,10 @@ export function RecapStory({
                   i === index && !reduceMotion && 'animate-pulse',
                 )}
               />
-            </button>
+            </Button>
           ))}
         </div>
-        <button
+        <Button variant="unstyled"
           type="button"
           aria-label="Close Recap"
           title="Close"
@@ -305,10 +305,10 @@ export function RecapStory({
           className="ml-3 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#E6D9D7]/80 hover:bg-white/10 hover:text-[#E6D9D7]"
         >
           <ShellIcon name="close" size={18} />
-        </button>
+        </Button>
       </header>
 
-      <button
+      <Button variant="unstyled"
         type="button"
         className="relative z-10 flex min-h-0 flex-1 flex-col px-6 pb-28 pt-6 text-left sm:px-10"
         onClick={(event) => {
@@ -399,7 +399,7 @@ export function RecapStory({
             )}
           </motion.div>
         </AnimatePresence>
-      </button>
+      </Button>
 
       <footer className="relative z-10 flex items-center justify-between gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-6">
         <Button

@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -133,14 +134,14 @@ export function TeenPattiHub() {
           {!authReady ? (
             <p className="text-sm text-on-chrome/70">Loading…</p>
           ) : signedIn ? (
-            <button
+            <Button variant="unstyled"
               type="button"
               disabled={Boolean(busy)}
               onClick={() => void openRoom(50)}
               className="inline-flex min-h-11 items-center rounded-xl bg-brass px-5 text-sm font-bold text-sidebar disabled:opacity-60"
             >
               {busy === 'boot-50' ? 'Opening…' : 'Play now'}
-            </button>
+            </Button>
           ) : (
             <Link
               href="/teen-patti/play?boot=50"
@@ -181,14 +182,14 @@ export function TeenPattiHub() {
               {!authReady ? (
                 <p className="mt-3 text-sm text-muted">Loading…</p>
               ) : signedIn ? (
-                <button
+                <Button variant="unstyled"
                   type="button"
                   disabled={Boolean(busy)}
                   onClick={() => void openRoom(row.boot)}
                   className="mt-3 inline-flex min-h-10 items-center text-sm font-bold text-brass disabled:opacity-60"
                 >
                   {busy === `boot-${row.boot}` ? 'Opening…' : `Play ${chips(row.boot)}`}
-                </button>
+                </Button>
               ) : (
                 <Link
                   href={`/teen-patti/play?boot=${row.boot}`}
@@ -213,13 +214,13 @@ export function TeenPattiHub() {
               disabled={Boolean(busy)}
               help="4–8 digits from the host"
             />
-            <button
+            <Button variant="unstyled"
               type="submit"
               disabled={Boolean(busy) || !/^\d{4,8}$/.test(code)}
               className="inline-flex min-h-11 w-fit items-center justify-center rounded-xl bg-brass px-5 text-sm font-bold text-sidebar disabled:opacity-60"
             >
               {busy === 'join' ? 'Joining…' : 'Join table'}
-            </button>
+            </Button>
           </form>
         ) : (
           <p className="mt-2 text-sm text-muted">

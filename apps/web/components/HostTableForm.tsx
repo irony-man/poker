@@ -364,13 +364,13 @@ export function HostTableForm({
             buy-in
           </p>
         ) : null}
-        <button
+        <Button variant="unstyled"
           disabled={locked || !!stakes.error}
           type="submit"
           className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-sidebar px-4 text-sm font-semibold text-on-chrome shadow-sm transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
         >
           {busy ? 'Creating…' : sessionToken ? 'Create private table' : 'Sign in to create table'}
-        </button>
+        </Button>
         <p className="text-center text-xs text-muted">
           {inviteFriendIds.length > 0
             ? 'Invites are sent instantly.'
@@ -387,13 +387,13 @@ export function HostTableForm({
             {stakes.error ? stakes.error : `Buy-in ${formatMoneyLabel(stakes.stack)} chips`}
           </p>
         </div>
-        <button
+        <Button variant="unstyled"
           disabled={locked || !!stakes.error}
           type="submit"
           className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome shadow-sm transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
         >
           {busy ? 'Creating…' : sessionToken ? 'Create table' : 'Sign in'}
-        </button>
+        </Button>
       </div>
     </form>
   );

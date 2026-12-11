@@ -4,9 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PlayingCard } from '@/components/PlayingCard';
 import { ShellIcon } from '@/components/ShellIcon';
-import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
-import { Button } from '@/components/ui/Button';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { AnchoredMenu, Button, StatusChip, TextField } from '@/components/ui';
 import { AnalyseButton, analyseOpenerHref } from '@/features/analysis/AnalyseButton';
 import { analysisVsHref } from '@/features/analysis/analysisHand';
 import {
@@ -280,7 +278,7 @@ export function TablesTogether({
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
-          <button
+          <Button variant="unstyled"
             ref={dateTriggerRef}
             type="button"
             className={filterChipClass(false)}
@@ -289,7 +287,7 @@ export function TablesTogether({
             <ShellIcon name="calendar" size={16} />
             {rangeLabel}
             <ShellIcon name="chevron-down" size={14} />
-          </button>
+          </Button>
           <AnchoredMenu
             open={dateOpen}
             onClose={() => setDateOpen(false)}
@@ -298,14 +296,14 @@ export function TablesTogether({
             className="min-w-44 rounded-2xl border border-line-strong bg-panel p-2 shadow-elev-md"
           >
             {RANGES.map((item) => (
-              <button
+              <Button variant="unstyled"
                 key={item.id}
                 type="button"
                 className={cn('flex h-10 w-full items-center rounded-lg px-3 text-sm font-semibold', item.id === range ? 'bg-raised' : '')}
                 onClick={() => { setRange(item.id); setDateOpen(false); }}
               >
                 {item.label}
-              </button>
+              </Button>
             ))}
           </AnchoredMenu>
         </div>
@@ -315,22 +313,22 @@ export function TablesTogether({
             ['you', 'You won'],
             ['them', mode === 'own' ? 'Others won' : `${username ?? 'They'} won`],
           ] as const).map(([id, label]) => (
-            <button
+            <Button variant="unstyled"
               key={id}
               type="button"
               className={cn('h-8 rounded-lg px-3 text-sm font-bold', winner === id ? 'bg-sidebar text-on-chrome' : 'text-muted')}
               onClick={() => setWinner(id)}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
-        <button type="button" className="inline-flex h-10 items-center rounded-full border border-line-strong px-3 text-sm font-semibold sm:hidden" onClick={() => setMoreFilters((v) => !v)}>
+        <Button variant="unstyled" type="button" className="inline-flex h-10 items-center rounded-full border border-line-strong px-3 text-sm font-semibold sm:hidden" onClick={() => setMoreFilters((v) => !v)}>
           More filters
-        </button>
+        </Button>
         <div className={cn('contents', moreFilters ? '' : 'max-sm:hidden')}>
           <div className="relative">
-            <button
+            <Button variant="unstyled"
               ref={typeTriggerRef}
               type="button"
               className={filterChipClass(false)}
@@ -339,7 +337,7 @@ export function TablesTogether({
               <ShellIcon name="filter" size={16} />
               {typeLabel}
               <ShellIcon name="chevron-down" size={14} />
-            </button>
+            </Button>
             <AnchoredMenu
               open={typeOpen}
               onClose={() => setTypeOpen(false)}
@@ -348,38 +346,38 @@ export function TablesTogether({
               className="min-w-44 rounded-2xl border border-line-strong bg-panel p-2 shadow-elev-md"
             >
               {TYPES.map((item) => (
-                <button
+                <Button variant="unstyled"
                   key={item.id}
                   type="button"
                   className={cn('flex h-10 w-full items-center rounded-lg px-3 text-sm font-semibold', item.id === type ? 'bg-raised' : '')}
                   onClick={() => { setType(item.id ?? 'all'); setTypeOpen(false); }}
                 >
                   {item.label}
-                </button>
+                </Button>
               ))}
             </AnchoredMenu>
           </div>
-          <button
+          <Button variant="unstyled"
             type="button"
             className={filterChipClass(false)}
             onClick={() => setSort((value) => (value === 'newest' ? 'oldest' : 'newest'))}
           >
             {sort === 'newest' ? 'Newest first' : 'Oldest first'}
-          </button>
+          </Button>
           <div className="flex h-10 items-center rounded-xl bg-raised p-1 sm:hidden" role="group" aria-label="Who won">
             {([
               ['any', 'Anyone'],
               ['you', 'You'],
               ['them', 'Them'],
             ] as const).map(([id, label]) => (
-              <button
+              <Button variant="unstyled"
                 key={id}
                 type="button"
                 className={cn('h-8 rounded-lg px-2 text-xs font-bold', winner === id ? 'bg-sidebar text-on-chrome' : 'text-muted')}
                 onClick={() => setWinner(id)}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -396,11 +394,11 @@ export function TablesTogether({
         <div className="flex flex-wrap gap-2">
           <label className="text-xs text-muted">
             From
-            <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="ml-2 h-10 rounded-xl border border-line-strong bg-panel px-2 text-sm text-primary" />
+            <TextField variant="unstyled" type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="ml-2 h-10 rounded-xl border border-line-strong bg-panel px-2 text-sm text-primary" />
           </label>
           <label className="text-xs text-muted">
             To
-            <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="ml-2 h-10 rounded-xl border border-line-strong bg-panel px-2 text-sm text-primary" />
+            <TextField variant="unstyled" type="date" value={to} onChange={(event) => setTo(event.target.value)} className="ml-2 h-10 rounded-xl border border-line-strong bg-panel px-2 text-sm text-primary" />
           </label>
         </div>
       ) : null}
@@ -423,9 +421,9 @@ export function TablesTogether({
                 : `You and ${username ?? 'this player'} have not been dealt into the same table. Shared tables show up here after the first hand.`}
           </p>
           {filtered ? (
-            <button type="button" className="btn-ghost mt-3" onClick={() => { setRange('all'); setWinner('any'); setType('all'); }}>
+            <Button variant="unstyled" type="button" className="btn-ghost mt-3" onClick={() => { setRange('all'); setWinner('any'); setType('all'); }}>
               Clear filters
-            </button>
+            </Button>
           ) : mode === 'together' && onChallenge ? (
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" onClick={onChallenge}>Challenge to heads-up</Button>

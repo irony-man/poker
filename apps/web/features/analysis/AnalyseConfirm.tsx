@@ -87,9 +87,9 @@ export function AnalyseConfirm({
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-primary">
             <ShellIcon name="sparkles" size={20} />
           </span>
-          <button type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={onClose}>
+          <Button variant="unstyled" type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={onClose}>
             <ShellIcon name="close" size={18} />
-          </button>
+          </Button>
         </div>
         <h2 id={titleId} className="mt-3 font-display text-2xl font-bold text-primary">
           Analyse this table?

@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import {
   useEffect,
@@ -385,13 +386,13 @@ export function WalletTrailChart({
           </p>
         </div>
         {sel ? (
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => setSpan(null)}
             className="rounded-full border border-sidebar/20 px-3 py-1 text-[11px] font-semibold text-primary transition hover:border-sidebar/40 hover:bg-sidebar/[0.06]"
           >
             Clear comparison
-          </button>
+          </Button>
         ) : (
           <p className="hidden text-[11px] text-muted sm:block">
             Drag across the chart to compare

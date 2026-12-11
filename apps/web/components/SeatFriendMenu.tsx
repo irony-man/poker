@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import {
@@ -55,7 +56,7 @@ export function FriendableSeatHit({
 }) {
   if (!enabled) return <>{children}</>;
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       onClick={(e) => {
         e.stopPropagation();
@@ -66,7 +67,7 @@ export function FriendableSeatHit({
       className={`rounded-full outline-none ring-offset-0 focus-visible:ring-1 focus-visible:ring-white/50 ${className}`.trim()}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -219,36 +220,36 @@ export function SeatFriendMenu({
       ) : incoming ? (
         <div className="flex flex-col gap-1">
           <p className="px-0.5 text-[11px] leading-snug text-on-chrome/85">Wants to be friends</p>
-          <button
+          <Button variant="unstyled"
             type="button"
             disabled={busy}
             onClick={() => void onRespond(true)}
             className="min-h-6 rounded-md bg-gold/90 px-1.5 py-1 text-[11px] font-bold uppercase tracking-wide text-sidebar hover:bg-gold disabled:opacity-50"
           >
             Accept
-          </button>
-          <button
+          </Button>
+          <Button variant="unstyled"
             type="button"
             disabled={busy}
             onClick={() => void onRespond(false)}
             className="min-h-6 rounded-md bg-black/40 px-1.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-on-chrome hover:bg-black/55 disabled:opacity-50"
           >
             Decline
-          </button>
+          </Button>
         </div>
       ) : sent ? (
         <p className="rounded-md bg-on-chrome/15 px-1.5 py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-on-chrome/85">
           Request sent
         </p>
       ) : (
-        <button
+        <Button variant="unstyled"
           type="button"
           disabled={busy || !sessionToken}
           onClick={() => void onAdd()}
           className="min-h-6 w-full rounded-md bg-gold/90 px-1.5 py-1 text-[11px] font-bold uppercase tracking-wide text-sidebar hover:bg-gold disabled:opacity-50"
         >
           {busy ? '…' : 'Add friend'}
-        </button>
+        </Button>
       )}
 
       {error ? (

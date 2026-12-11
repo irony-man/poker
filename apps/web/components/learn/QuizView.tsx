@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -114,7 +115,7 @@ export function QuizView() {
             const cards =
               option.key === 'you' ? question.you : option.key === 'opponent' ? question.opponent : [];
             return (
-              <button
+              <Button variant="unstyled"
                 key={option.key}
                 type="button"
                 role="radio"
@@ -139,7 +140,7 @@ export function QuizView() {
                     <PlayingCard key={code} code={code} size="xs" />
                   ))}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -161,14 +162,14 @@ export function QuizView() {
             <p className="text-sm text-muted">Pick one answer. It locks in right away.</p>
           )}
           {locked ? (
-            <button type="button" onClick={goNext} className={cn(buttonClass('ink'), 'self-end')}>
+            <Button variant="unstyled" type="button" onClick={goNext} className={cn(buttonClass('ink'), 'self-end')}>
               {index === QUIZ.length ? 'See results' : 'Next question'}
               <ShellIcon name="chevron-right" size={16} />
-            </button>
+            </Button>
           ) : (
-            <button type="button" disabled className={cn(buttonClass('ghost'), 'self-end')}>
+            <Button variant="unstyled" type="button" disabled className={cn(buttonClass('ghost'), 'self-end')}>
               Pick an answer
-            </button>
+            </Button>
           )}
         </div>
       </section>

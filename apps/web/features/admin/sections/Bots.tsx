@@ -210,7 +210,7 @@ export function BotsSection({
                   <code className="rounded bg-sidebar/5 px-1.5 py-0.5 font-mono text-[11px] text-primary">
                     {label.id}
                   </code>
-                  <button
+                  <Button variant="unstyled"
                     type="button"
                     className="link-sidebar ml-2"
                     disabled={busy}
@@ -223,7 +223,7 @@ export function BotsSection({
                     }}
                   >
                     Change
-                  </button>
+                  </Button>
                 </p>
                 <Button
                   type="button"
@@ -436,7 +436,7 @@ function BotGroupEditor({
             <code className="rounded bg-sidebar/5 px-1.5 py-0.5 font-mono text-[11px] text-primary">
               {group.id}
             </code>
-            <button
+            <Button variant="unstyled"
               type="button"
               className="link-sidebar ml-2"
               onClick={() => {
@@ -445,7 +445,7 @@ function BotGroupEditor({
               }}
             >
               Change
-            </button>
+            </Button>
           </p>
         }
         actions={
@@ -544,13 +544,13 @@ function BotGroupEditor({
               {names.length}/40 · shown at the table when bots sit
             </p>
           </div>
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => onToggleBulk(group)}
             className="link-sidebar text-xs"
           >
             {showBulkEdit ? 'Chip editor' : 'Bulk edit'}
-          </button>
+          </Button>
         </div>
 
         {showBulkEdit ? (
@@ -609,7 +609,7 @@ function BotGroupEditor({
                       ...PERSONALITY_OPTIONS,
                     ]}
                   />
-                  <button
+                  <Button variant="unstyled"
                     type="button"
                     onClick={() => onRemoveName(group.id, n)}
                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger"
@@ -617,7 +617,7 @@ function BotGroupEditor({
                     title="Remove"
                   >
                     ×
-                  </button>
+                  </Button>
                 </AdminListRow>
               ))}
               {names.length === 0 ? (

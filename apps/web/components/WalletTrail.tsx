@@ -183,7 +183,7 @@ function ViewToggle({
       {VIEW_OPTIONS.map((o) => {
         const selected = o.id === value;
         return (
-          <button
+          <Button variant="unstyled"
             key={o.id}
             type="button"
             aria-pressed={selected}
@@ -199,7 +199,7 @@ function ViewToggle({
             )}
           >
             {o.id === 'list' ? <ListIcon /> : <ChartIcon />}
-          </button>
+          </Button>
         );
       })}
     </div>

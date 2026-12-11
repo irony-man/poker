@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useId, type ReactNode, type RefObject } from 'react';
 import { Modal } from '@/components/ui/Modal';
@@ -38,14 +39,14 @@ export function InviteDialog({
       panelClassName="surface-modal"
       contentClassName="relative px-5 pb-5 pt-6"
     >
-      <button
+      <Button variant="unstyled"
         type="button"
         onClick={onClose}
         aria-label="Close"
         className="absolute right-3 top-3 rounded-lg p-1.5 text-muted transition hover:bg-sidebar/10 hover:text-primary"
       >
         <XIcon className="h-5 w-5" />
-      </button>
+      </Button>
       <div className="flex flex-col items-center text-center">
         <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-sidebar/10 text-sidebar">
           {icon}

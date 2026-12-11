@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { isBotUserId } from '@poker/engine';
 import { AppleEmoji, AppleEmojiText } from '@/components/AppleEmoji';
-import { Button } from '@/components/ui/Button';
+import { Button, TextField } from '@/components/ui';
 import { ALL_EMOJIS, FREQUENT } from '@/lib/emojiCatalog';
 import { useSession } from '@/lib/store';
 import { formatShortcutKey, useKeyboardShortcuts } from '@/lib/keyboardShortcuts';
@@ -72,24 +72,24 @@ export function ChatPanel({
     <div className="chat-panel-shell relative flex h-full min-h-0 flex-col bg-chrome text-on-chrome [--on-chrome:255_255_255]">
       <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4">
         <div className="flex items-center gap-4 text-[15px] font-bold">
-          <button
+          <Button variant="unstyled"
             type="button"
             className={tab === 'chat' ? 'border-b-2 border-brass pb-1 text-on-chrome' : 'pb-1 text-white/55'}
             onClick={() => setTab('chat')}
           >
             Chat
-          </button>
-          <button
+          </Button>
+          <Button variant="unstyled"
             type="button"
             className={tab === 'log' ? 'border-b-2 border-brass pb-1 text-on-chrome' : 'pb-1 text-white/55'}
             onClick={() => setTab('log')}
           >
             Hand log
-          </button>
+          </Button>
         </div>
         <div className="flex items-center gap-1.5">
           {tab === 'chat' ? (
-            <button
+            <Button variant="unstyled"
               type="button"
               aria-pressed={usersOnly}
               onClick={() => setUsersOnly((v) => !v)}
@@ -100,10 +100,10 @@ export function ChatPanel({
               }`}
             >
               Users only
-            </button>
+            </Button>
           ) : null}
           {onClose ? (
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={onClose}
               aria-label={closeLabel}
@@ -113,14 +113,14 @@ export function ChatPanel({
                 <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="2" />
                 <path d="M9 3v18" stroke="currentColor" strokeWidth="2" />
               </svg>
-            </button>
+            </Button>
           ) : null}
         </div>
       </header>
 
       <ul
         ref={scroller}
-        className="flex min-h-0 flex-1 flex-col justify-end gap-3 overflow-y-auto px-4 py-4"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
         aria-label={tab === 'log' ? 'Hand log' : 'Table chat'}
       >
         {rows.length === 0 ? (
@@ -145,7 +145,7 @@ export function ChatPanel({
             if (m.userId === 'system') {
               const showName = Boolean(m.name && m.name !== 'Dealer' && m.name !== 'Table');
               return (
-                <li key={`${m.at}-${i}`} className="px-2 py-1 text-center text-xs text-white/60">
+                <li key={`${m.at}-${i}`} className="px-2 py-1 text-center text-xs text-white/60 first:mt-auto">
                   {showName ? <span className="font-semibold text-white/85">{m.name}</span> : null}
                   {showName ? ' ' : null}
                   {m.text}
@@ -154,7 +154,7 @@ export function ChatPanel({
             }
             const mine = m.userId === userId || m.userId === 'offline-human';
             return (
-              <li key={`${m.at}-${i}`} className={`flex items-start gap-2.5 ${mine ? 'flex-row-reverse' : ''}`}>
+              <li key={`${m.at}-${i}`} className={`flex items-start gap-2.5 first:mt-auto ${mine ? 'flex-row-reverse' : ''}`}>
                 <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold uppercase">
                   {(m.name || '?').slice(0, 1)}
                 </span>
@@ -184,13 +184,13 @@ export function ChatPanel({
         <div className="absolute inset-x-3 bottom-[8.5rem] z-20 max-h-[50%] overflow-hidden rounded-2xl border border-white/10 bg-chrome shadow-[0_18px_40px_rgb(0_0_0/0.45)]">
           <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brass">Reactions</span>
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={() => setPickerOpen(false)}
               className="text-[10px] font-semibold uppercase tracking-wider text-white/60 hover:text-white"
             >
               Close
-            </button>
+            </Button>
           </div>
           <div className="max-h-[min(40vh,18rem)] overflow-y-auto">
             {ALL_EMOJIS.map((group) => (
@@ -200,7 +200,7 @@ export function ChatPanel({
                 </div>
                 <div className="flex flex-wrap gap-0.5 px-2 pb-2 pt-0.5">
                   {uniqueEmojis(group.emojis).map((e) => (
-                    <button
+                    <Button variant="unstyled"
                       key={`${group.label}-${e}`}
                       type="button"
                       onClick={() => pick(e)}
@@ -208,7 +208,7 @@ export function ChatPanel({
                       aria-label={`React ${e}`}
                     >
                       <AppleEmoji emoji={e} size={22} decorative />
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -220,7 +220,7 @@ export function ChatPanel({
       <div className="shrink-0 border-t border-white/10 px-4 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-3">
         <div className="mb-2.5 flex items-center gap-1.5">
           {quick.map((e) => (
-            <button
+            <Button variant="unstyled"
               key={e}
               type="button"
               onClick={() => pick(e)}
@@ -228,9 +228,9 @@ export function ChatPanel({
               aria-label={`React ${e}`}
             >
               <AppleEmoji emoji={e} size={20} decorative />
-            </button>
+            </Button>
           ))}
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => setPickerOpen((open) => !open)}
             className="ml-auto rounded-[10px] px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white/60 hover:text-white"
@@ -238,7 +238,7 @@ export function ChatPanel({
             aria-label="All emojis"
           >
             {pickerOpen ? 'Close' : 'More'}
-          </button>
+          </Button>
         </div>
         <form
           className="flex items-center gap-2"
@@ -248,7 +248,8 @@ export function ChatPanel({
           }}
         >
           <div className="flex min-w-0 flex-1 items-center rounded-xl border border-white/25 bg-white/6 px-3">
-            <input
+            <TextField
+              variant="unstyled"
               ref={inputRef}
               name="text"
               maxLength={280}

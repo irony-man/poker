@@ -904,7 +904,7 @@ function ProfilePageInner() {
                   .map((look) => {
                   const selected = draftUiTheme === look.id;
                   return (
-                    <button
+                    <Button variant="unstyled"
                       key={look.id}
                       type="button"
                       role="radio"
@@ -959,7 +959,7 @@ function ProfilePageInner() {
                         </span>
                         {selected ? <SelectedCheck tone="inverse" /> : null}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })
                 }
@@ -997,7 +997,7 @@ function ProfilePageInner() {
                 ).map((layout) => {
                   const selected = draftTableLayout === layout.id;
                   return (
-                    <button
+                    <Button variant="unstyled"
                       key={layout.id}
                       type="button"
                       role="radio"
@@ -1042,7 +1042,7 @@ function ProfilePageInner() {
                         </span>
                         {selected ? <SelectedCheck tone="inverse" /> : null}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })
                 }
@@ -1066,7 +1066,7 @@ function ProfilePageInner() {
                   publishedCardThemes.map((theme) => {
                     const selected = draftCardThemeId === theme.id;
                     return (
-                      <button
+                      <Button variant="unstyled"
                         key={theme.id}
                         type="button"
                         role="radio"
@@ -1103,7 +1103,7 @@ function ProfilePageInner() {
                           <span className="text-sm font-semibold text-sidebar">{theme.name}</span>
                           {selected ? <SelectedCheck tone="inverse" /> : null}
                         </span>
-                      </button>
+                      </Button>
                     );
                   })
                 }
@@ -1208,7 +1208,7 @@ function ProfilePageInner() {
                   TABLE_COLOR_PRESETS.map((preset) => {
                   const selected = draftTableColorId === preset.id;
                   return (
-                    <button
+                    <Button variant="unstyled"
                       key={preset.id}
                       type="button"
                       role="radio"
@@ -1238,7 +1238,7 @@ function ProfilePageInner() {
                       <span className="text-center text-xs font-semibold leading-tight text-sidebar">
                         {preset.label}
                       </span>
-                    </button>
+                    </Button>
                   );
                 })
                 }
@@ -1275,7 +1275,7 @@ function ProfilePageInner() {
                 ).map((option) => {
                   const selected = draftSfxMuted === option.muted;
                   return (
-                    <button
+                    <Button variant="unstyled"
                       key={option.label}
                       type="button"
                       role="radio"
@@ -1299,7 +1299,7 @@ function ProfilePageInner() {
                         </span>
                       </span>
                       {selected ? <SelectedCheck tone="inverse" /> : null}
-                    </button>
+                    </Button>
                   );
                 })
                 }
@@ -1329,7 +1329,7 @@ function ProfilePageInner() {
                       ).map((option) => {
                         const selected = draftStreaming === option.on;
                         return (
-                          <button
+                          <Button variant="unstyled"
                             key={option.label}
                             type="button"
                             role="radio"
@@ -1351,7 +1351,7 @@ function ProfilePageInner() {
                               <span className="block text-xs text-muted">{option.hint}</span>
                             </span>
                             {selected ? <SelectedCheck tone="inverse" /> : null}
-                          </button>
+                          </Button>
                         );
                       })
                     }

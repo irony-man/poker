@@ -69,7 +69,7 @@ export function KeyboardShortcutsEditor({
               <span className="min-w-0 text-sm font-medium text-sidebar">
                 {KEYBOARD_SHORTCUT_LABELS[id]}
               </span>
-              <button
+              <Button variant="unstyled"
                 type="button"
                 disabled={disabled}
                 aria-label={`Change shortcut for ${KEYBOARD_SHORTCUT_LABELS[id]}`}
@@ -84,7 +84,7 @@ export function KeyboardShortcutsEditor({
                 }`}
               >
                 {active ? 'Press a key…' : formatShortcutKey(value[id])}
-              </button>
+              </Button>
             </li>
           );
         })}

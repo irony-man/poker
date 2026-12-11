@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
@@ -85,7 +86,7 @@ export function HandFlow() {
           const currentStep = item.n === step;
           return (
             <li key={item.n} className="min-w-0 flex-1">
-              <button
+              <Button variant="unstyled"
                 type="button"
                 aria-current={currentStep ? 'step' : undefined}
                 onClick={() => router.push(`/learn/hand?step=${item.n}`)}
@@ -105,7 +106,7 @@ export function HandFlow() {
                 >
                   {item.n} · {item.name}
                 </span>
-              </button>
+              </Button>
             </li>
           );
         })}

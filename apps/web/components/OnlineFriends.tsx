@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import {
@@ -352,7 +353,7 @@ export function OnlineFriendsOverlay({
         </div>
       ) : null}
 
-      <button
+      <Button variant="unstyled"
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="relative ml-auto flex items-center gap-1.5 rounded-full border border-subtle/25 bg-sidebar/90 px-2.5 py-1.5 text-[10px] font-display font-bold uppercase tracking-[0.14em] text-on-chrome shadow-raised backdrop-blur-sm transition hover:border-subtle/40"
@@ -367,7 +368,7 @@ export function OnlineFriendsOverlay({
             className="absolute -right-1 -top-1"
           />
         ) : null}
-      </button>
+      </Button>
     </div>
   );
 }

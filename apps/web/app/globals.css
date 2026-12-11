@@ -1351,12 +1351,12 @@ html[data-ui-theme='v2'] .lobby-tabbar {
    * Status colors (danger/positive/amber) stay global and unused as theme accents.
    */
   .table-theme {
-    --felt: 36 66 132;
-    --felt-deep: 20 38 82;
-    --felt-mid: 48 84 164;
-    --felt-edge: #102048;
-    --felt-rim: 22 36 74;
-    --felt-rim-edge: 148 176 226;
+    --felt: 42 40 128;
+    --felt-deep: 28 24 88;
+    --felt-mid: 56 54 156;
+    --felt-edge: #181352;
+    --felt-rim: 24 20 74;
+    --felt-rim-edge: 148 164 226;
     --table-chrome: 16 26 54;
     --table-chrome-raised: 26 40 78;
     --table-text-on-chrome: 242 240 246;
@@ -1615,12 +1615,12 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   /* Standalone preview ovals (profile) without full table-theme root */
   .felt-surface[data-table-color='0'],
   .table-theme[data-table-color='0'] .felt-surface {
-    --felt: 20 33 67;
-    --felt-deep: 11 19 40;
-    --felt-mid: 30 48 94;
-    --felt-edge: #080f22;
-    --felt-rim: 16 24 48;
-    --felt-rim-edge: 148 164 204;
+    --felt: 42 40 128;
+    --felt-deep: 28 24 88;
+    --felt-mid: 56 54 156;
+    --felt-edge: #181352;
+    --felt-rim: 24 20 74;
+    --felt-rim-edge: 148 164 226;
   }
 
   .felt-surface[data-table-color='1'],

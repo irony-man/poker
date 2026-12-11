@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -278,7 +279,7 @@ function TableAnalysis({
       {handId && !selected && !loading && nextBefore === null && ordered.length > 0 ? (
         <div className={`${ANALYSIS_PANEL} mb-4 p-6 text-center`}>
           <p className="font-semibold text-primary">That hand is not in this table</p>
-          <button
+          <Button variant="unstyled"
             type="button"
             className="mt-3 text-sm font-semibold text-brass"
             onClick={() =>
@@ -288,7 +289,7 @@ function TableAnalysis({
             }
           >
             Back to the table
-          </button>
+          </Button>
         </div>
       ) : null}
       {selected ? (

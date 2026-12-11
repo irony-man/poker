@@ -106,13 +106,13 @@ export function LudoWinModal({
               ) : (
                 <p className="flex-1 text-center text-[10px] text-muted">Waiting…</p>
               )}
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={onDismiss}
                 className="rounded-md border border-sidebar/20 bg-white px-2.5 py-1.5 text-[11px] font-display font-semibold text-primary hover:bg-sidebar/5"
               >
                 Close
-              </button>
+              </Button>
             </div>
           </div>
         </div>

@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { STAKE_PRESETS } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
@@ -29,7 +30,7 @@ export function StakeCards({
         const on = id === selected;
         const preset = STAKE_PRESETS.find((s) => s.id === id);
         return (
-          <button
+          <Button variant="unstyled"
             key={id}
             type="button"
             role="radio"
@@ -60,7 +61,7 @@ export function StakeCards({
             <span className="text-xs text-muted">
               {preset ? `Buy-in ${formatMoneyLabel(preset.buyIn)}` : 'Your rules'}
             </span>
-          </button>
+          </Button>
         );
       })}
     </div>

@@ -223,9 +223,9 @@ function PublicProfilePageInner() {
       {profile ? (
         <div className="flex w-full flex-col gap-4">
           <p className="flex items-center gap-1.5 text-sm text-muted">
-            <button type="button" className="font-semibold text-primary" onClick={() => router.push('/friends')}>
+            <Button variant="unstyled" type="button" className="font-semibold text-primary" onClick={() => router.push('/friends')}>
               Friends
-            </button>
+            </Button>
             <ShellIcon name="chevron-right" size={14} />
             <span>{profile.username}</span>
           </p>
@@ -492,12 +492,12 @@ function FriendActions({
             align="start"
             className="min-w-48 rounded-2xl border border-line-strong bg-panel p-1.5 shadow-elev-md"
           >
-            <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold" onClick={onCopy}>
+            <Button variant="unstyled" type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold" onClick={onCopy}>
               {copied ? 'Link copied' : canNativeShare() ? 'Share profile' : 'Copy profile link'}
-            </button>
-            <button type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold text-danger" onClick={onUnfriend}>
+            </Button>
+            <Button variant="unstyled" type="button" className="flex h-11 w-full items-center rounded-lg px-3 text-sm font-semibold text-danger" onClick={onUnfriend}>
               Unfriend
-            </button>
+            </Button>
           </AnchoredMenu>
         </div>
         {profile.outgoingChallengeId ? (

@@ -25,7 +25,7 @@ export function CopyThemeSwitcher({
         {LOOKS.map((look) => {
           const selected = value === look.id;
           return (
-            <button
+            <Button variant="unstyled"
               key={look.id}
               type="button"
               role="radio"
@@ -35,7 +35,7 @@ export function CopyThemeSwitcher({
               className={choiceOptionClass('segmented', selected)}
             >
               {look.label}
-            </button>
+            </Button>
           );
         })}
       </div>

@@ -1,5 +1,4 @@
-import { Button } from '@/components/ui/Button';
-import { TextAreaField, TextField } from '@/components/ui/TextField';
+import { Button, CheckboxField, TextAreaField, TextField } from '@/components/ui';
 import type { CopyTheme, HomeLandingFeature } from '@/lib/api';
 import { CopyThemeSwitcher } from '../CopyThemeSwitcher';
 import { AdminImageField } from '../AdminImageField';
@@ -79,7 +78,7 @@ export function HomeSection({
           return (
             <PanelBlock key={index} className="space-y-0 overflow-hidden p-0">
               <div className="flex flex-wrap items-center gap-2 border-b border-sidebar/8 px-3 py-2.5 sm:px-4">
-                <button
+                <Button variant="unstyled"
                   type="button"
                   className="min-w-0 flex-1 text-left"
                   onClick={() => onToggleBlock(index)}
@@ -91,7 +90,7 @@ export function HomeSection({
                   <span className="ml-2 truncate text-sm text-muted">
                     {feature.title || 'Untitled'}
                   </span>
-                </button>
+                </Button>
                 <div className="flex shrink-0 flex-wrap gap-1">
                   <Button
                     variant="ghost"
@@ -171,9 +170,8 @@ export function HomeSection({
                     onUpload={() => onUploadImage(index)}
                   />
                   <label className="flex cursor-pointer items-center gap-2.5 text-sm text-primary">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-sidebar"
+                    <CheckboxField
+                      inputClassName="h-4 w-4 accent-sidebar"
                       checked={feature.imageFirst}
                       onChange={(e) => onUpdate(index, { imageFirst: e.target.checked })}
                     />

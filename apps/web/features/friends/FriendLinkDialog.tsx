@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button } from '@/components/ui/Button';
+import { Button, TextField } from '@/components/ui';
 import { getFriendLink } from '@/lib/api';
 import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
@@ -115,7 +115,8 @@ export function FriendLinkDialog({ open, onClose }: { open: boolean; onClose: ()
     >
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2 rounded-xl border border-sidebar/15 bg-raised/60 py-1.5 pl-3 pr-1.5">
-          <input
+          <TextField
+            variant="unstyled"
             readOnly
             value={url ?? (error ? '' : 'Loading…')}
             aria-label="Your friend link"

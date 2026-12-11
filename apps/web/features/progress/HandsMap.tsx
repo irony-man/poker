@@ -114,14 +114,14 @@ function HandPeek({
             </div>
           ) : null}
         </div>
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={onClose}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-on-chrome/60 hover:bg-white/10 hover:text-on-chrome"
           aria-label="Close hand"
         >
           ×
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -200,14 +200,14 @@ export function HandsMap({
   return (
     <div className="relative flex h-[min(70vh,640px)] w-full flex-col overflow-hidden bg-sidebar">
       <header className="relative z-20 flex shrink-0 items-center justify-center border-b border-sidebar/10 bg-white px-3 py-3">
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={onSettings}
           className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-sidebar/12 bg-page/50 text-muted transition hover:border-sidebar/25 hover:text-sidebar"
           aria-label="Theme settings"
         >
           <GearIcon />
-        </button>
+        </Button>
         <div className="flex items-center gap-2">
           <HandBadge n={level} />
           <span className="font-heading-section">Hands</span>
@@ -220,13 +220,13 @@ export function HandsMap({
             <div className="flex h-full flex-col bg-white">
               <div className="flex shrink-0 items-center justify-between border-b border-sidebar/10 px-4 py-3">
                 <h3 className="font-display text-sm font-bold text-sidebar">Played hands</h3>
-                <button
+                <Button variant="unstyled"
                   type="button"
                   className="text-xs font-semibold text-muted hover:text-sidebar"
                   onClick={() => setListOpen(false)}
                 >
                   Back to map
-                </button>
+                </Button>
               </div>
               <ul className="min-h-0 flex-1 overflow-y-auto pb-4">
                 {listLevels.map((n) => {
@@ -282,7 +282,7 @@ export function HandsMap({
                 const isCurrent = status === 'current';
                 const hand = byLevel.get(pos.level) ?? null;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={pos.level}
                     ref={isCurrent ? currentRef : undefined}
                     type="button"
@@ -313,7 +313,7 @@ export function HandsMap({
                       hand={hand}
                       level={pos.level}
                     />
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -331,7 +331,7 @@ export function HandsMap({
       </div>
 
       {!listOpen ? (
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={scrollToCurrent}
           className="absolute bottom-[8.5rem] right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-subtle/25 bg-sidebar/80 text-on-chrome shadow-[0_8px_20px_rgb(0_0_0_/_0.28)] backdrop-blur-sm transition hover:border-subtle/50"
@@ -340,7 +340,7 @@ export function HandsMap({
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
             <path d="m6 14 6-6 6 6" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-        </button>
+        </Button>
       ) : null}
 
       <footer className="relative z-20 shrink-0 border-t border-sidebar/10 bg-white px-4 py-3">

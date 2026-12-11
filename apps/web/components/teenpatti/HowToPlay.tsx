@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PlayingCard } from '@/components/PlayingCard';
+import { Table } from '@/components/ui';
 
 const RANKS = [
   {
@@ -82,8 +83,7 @@ export function HowToPlay() {
       <section>
         <h2 className="font-display text-xl font-bold text-primary">What each move costs</h2>
         <p className="mt-1 text-sm text-muted">Example with the stake at 100. The stake is set by the last blind bet.</p>
-        <div className="mt-3 overflow-hidden rounded-2xl border border-line">
-          <table className="w-full text-left text-sm">
+        <Table shellClassName="mt-3 rounded-2xl border-line">
             <thead className="bg-chrome text-on-chrome [--on-chrome:255_255_255]">
               <tr>
                 <th className="px-3 py-2 font-semibold">Action</th>
@@ -118,8 +118,7 @@ export function HowToPlay() {
                 <td className="px-3 py-2">free</td>
               </tr>
             </tbody>
-          </table>
-        </div>
+          </Table>
       </section>
 
       <section>

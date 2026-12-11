@@ -68,7 +68,7 @@ export function TableOverflowMenu({
         className="min-w-[13rem] overflow-hidden rounded-xl border border-line bg-panel py-1 text-primary shadow-[0_14px_40px_rgba(0,0,0,0.28)]"
       >
         {primary.map((item) => (
-          <button
+          <Button variant="unstyled"
             key={item.id}
             type="button"
             role="menuitem"
@@ -80,13 +80,13 @@ export function TableOverflowMenu({
             className={itemClass(item.tone)}
           >
             {item.label}
-          </button>
+          </Button>
         ))}
         {destructive.length > 0 && primary.length > 0 ? (
           <div className="my-1 border-t border-sidebar/10" role="separator" />
         ) : null}
         {destructive.map((item) => (
-          <button
+          <Button variant="unstyled"
             key={item.id}
             type="button"
             role="menuitem"
@@ -98,7 +98,7 @@ export function TableOverflowMenu({
             className={itemClass('danger')}
           >
             {item.label}
-          </button>
+          </Button>
         ))}
         {footer ? <div className="border-t border-sidebar/10 px-3 py-2">{footer}</div> : null}
       </AnchoredMenu>

@@ -1,21 +1,19 @@
+import { Button } from '@/components/ui';
 import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
-import { FORM_LABEL_CLASS } from '@/components/ui/TextField';
-import Link from 'next/link';
+import { Card, CardHeader, CheckboxField, FORM_LABEL_CLASS, Table, TABLE_ROW_DIVIDER_CLASS, TABLE_ROW_INTERACTIVE_CLASS, TABLE_SHELL_CLASS } from '@/components/ui';
 import { cn } from '@/lib/cn';
 
 export const LABEL_CLASS = FORM_LABEL_CLASS;
 
 export const ADMIN_SAVE_BTN = 'min-h-11 w-full sm:w-auto sm:min-w-[12rem]';
 
-export const ADMIN_TABLE_SHELL =
-  'overflow-x-auto overflow-hidden rounded-xl border border-sidebar/12';
+export const ADMIN_TABLE_SHELL = TABLE_SHELL_CLASS;
 
 export const ADMIN_TABLE_HEAD_CELL = 'px-3 py-2.5';
 
-export const ADMIN_ROW_DIVIDER = 'border-b border-sidebar/6 last:border-0';
+export const ADMIN_ROW_DIVIDER = TABLE_ROW_DIVIDER_CLASS;
 
-export const ADMIN_ROW_INTERACTIVE =
-  'cursor-pointer transition hover:bg-sidebar/[0.03]';
+export const ADMIN_ROW_INTERACTIVE = TABLE_ROW_INTERACTIVE_CLASS;
 
 export const ADMIN_CELL_PRIMARY = 'font-medium text-primary';
 
@@ -44,22 +42,10 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section id={id} className="surface-card">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-sidebar/8 pb-4">
-        <div className="min-w-0">
-          <h2 className="font-display text-lg font-bold uppercase tracking-[0.12em] text-primary">
-            {title}
-          </h2>
-          {description ? (
-            <p className="font-prose-muted mt-1 max-w-2xl">
-              {description}
-            </p>
-          ) : null}
-        </div>
-        {action ? <div className="shrink-0">{action}</div> : null}
-      </div>
+    <Card id={id} as="section" variant="surface">
+      <CardHeader title={title} description={description} action={action} />
       <div className="space-y-4">{children}</div>
-    </section>
+    </Card>
   );
 }
 
@@ -72,26 +58,17 @@ export function StatCard({
   value: string | number;
   href?: string;
 }) {
-  const inner = (
-    <>
-      <p className="font-kicker-xs">
-        {label}
-      </p>
+  return (
+    <Card
+      variant={href ? 'interactive' : 'raised'}
+      padding="md"
+      href={href}
+      className="min-w-[7.5rem] flex-1"
+    >
+      <p className="font-kicker-xs">{label}</p>
       <p className="mt-1 font-display text-2xl font-bold tabular-nums text-sidebar">{value}</p>
-    </>
+    </Card>
   );
-  const className = cn(
-    'min-w-[7.5rem] flex-1 rounded-xl border border-sidebar/12 bg-raised px-4 py-3 shadow-sm',
-    href && 'transition hover:border-sidebar/25 hover:brightness-[0.98]',
-  );
-  if (href) {
-    return (
-      <Link href={href} className={className}>
-        {inner}
-      </Link>
-    );
-  }
-  return <div className={className}>{inner}</div>;
 }
 
 export function Subhead({ children }: { children: ReactNode }) {
@@ -253,12 +230,9 @@ export function DataTable({
   empty?: ReactNode;
 }) {
   return (
-    <AdminTableShell>
-      <table className="w-full text-left text-sm" style={minWidth ? { minWidth } : undefined}>
-        {children}
-      </table>
-      {empty}
-    </AdminTableShell>
+    <Table minWidth={minWidth} empty={empty}>
+      {children}
+    </Table>
   );
 }
 
@@ -324,9 +298,8 @@ export function CheckboxRow({
 }) {
   return (
     <label className="surface-row flex cursor-pointer items-center gap-3 py-3 text-sm text-primary">
-      <input
-        type="checkbox"
-        className="h-4 w-4 accent-sidebar"
+      <CheckboxField
+        inputClassName="h-4 w-4 accent-sidebar"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -398,7 +371,7 @@ export function SplitItem({
   onSelect: () => void;
 }) {
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       role="option"
       aria-selected={selected}
@@ -436,7 +409,7 @@ export function SplitItem({
           {meta}
         </span>
       ) : null}
-    </button>
+    </Button>
   );
 }
 

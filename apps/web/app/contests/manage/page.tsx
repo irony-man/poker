@@ -139,7 +139,7 @@ export default function ManageContestsPage() {
           <h2 className="font-display text-lg font-bold text-primary">Start from a real format</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {TEMPLATES.map((template) => (
-              <button key={template.title} type="button" className="surface-card flex items-start gap-3 p-4 text-left" onClick={() => openCreate(template.preset)}>
+              <Button variant="unstyled" key={template.title} type="button" className="surface-card flex items-start gap-3 p-4 text-left" onClick={() => openCreate(template.preset)}>
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-chrome text-on-chrome [--on-chrome:255_255_255]">
                   <ShellIcon name={template.icon} size={18} />
                 </span>
@@ -147,7 +147,7 @@ export default function ManageContestsPage() {
                   <span className="block font-bold text-primary">{template.title}</span>
                   <span className="mt-1 block text-xs text-muted">{template.body}</span>
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         </section>

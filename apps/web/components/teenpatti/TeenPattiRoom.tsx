@@ -638,7 +638,7 @@ function SeatPlaque({
   if (!seat.userId) {
     return (
       <div className="absolute w-28 -translate-x-1/2 -translate-y-1/2 sm:w-32" style={style}>
-        <button
+        <Button variant="unstyled"
           type="button"
           disabled={!canSit}
           onClick={onSit}
@@ -646,7 +646,7 @@ function SeatPlaque({
         >
           <p className="text-xs font-bold">{canSit ? 'Sit here' : 'Open'}</p>
           <p className="text-[11px] text-on-chrome/70">Seat {seat.seat + 1}</p>
-        </button>
+        </Button>
       </div>
     );
   }
@@ -708,7 +708,7 @@ function ActionButton({
   tone?: 'default' | 'danger';
 }) {
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       onClick={onClick}
       className={`min-h-14 w-full rounded-2xl border px-3 py-2 text-left ${
@@ -717,6 +717,6 @@ function ActionButton({
     >
       <span className="block text-sm font-bold">{label}</span>
       <span className="block text-[11px] text-muted">{hint}</span>
-    </button>
+    </Button>
   );
 }

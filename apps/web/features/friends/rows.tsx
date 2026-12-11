@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import type { FriendProfile } from '@/lib/api';
 import { CheckIcon } from './icons';
@@ -54,7 +55,7 @@ export function FriendToggleRow({
   const name = [friend.name, status, selected ? 'selected' : null].filter(Boolean).join(', ');
 
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       disabled={disabled}
       onClick={onToggle}
@@ -102,6 +103,6 @@ export function FriendToggleRow({
           Online
         </span>
       ) : null}
-    </button>
+    </Button>
   );
 }

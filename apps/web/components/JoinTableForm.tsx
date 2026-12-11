@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -243,7 +244,7 @@ export function JoinTableForm({
           disabled={disabled || busy}
           aria-label="Room code"
         />
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={() => void paste()}
           disabled={disabled || busy}
@@ -251,7 +252,7 @@ export function JoinTableForm({
         >
           <ShellIcon name="copy" size={16} />
           Paste from clipboard
-        </button>
+        </Button>
         {matchedRoom ? (
           <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-brand-soft/40 px-4 py-3 text-left">
             <div className="min-w-0">
@@ -269,13 +270,13 @@ export function JoinTableForm({
         ) : notFound ? (
           <p className="text-xs text-muted">No active room found for this code.</p>
         ) : null}
-        <button
+        <Button variant="unstyled"
           disabled={disabled || busy || !ready}
           type="submit"
           className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
         >
           {busy ? 'Entering…' : matchedRoom ? `Enter ${matchedRoom.name}` : 'Enter table'}
-        </button>
+        </Button>
         <p className="text-xs text-muted">{hint}</p>
       </form>
 

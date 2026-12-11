@@ -31,7 +31,7 @@ export function AccountHeader({
       <section className="rounded-[28px] bg-chrome text-on-chrome [--on-chrome:255_255_255]">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4 p-5 sm:p-7">
           <div className="flex min-w-[18rem] flex-1 items-center gap-4">
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={onEdit}
             className="shrink-0 rounded-full outline-none ring-[3px] ring-brass focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-chrome"
@@ -44,7 +44,7 @@ export function AccountHeader({
               size={88}
               title={profile.username}
             />
-          </button>
+          </Button>
 
           <div className="min-w-[8rem] flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -63,21 +63,21 @@ export function AccountHeader({
                   Joined {joined}
                 </span>
               ) : null}
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={onFriends}
                 className="inline-flex items-center gap-1.5 rounded-md outline-none hover:text-on-chrome focus-visible:ring-2 focus-visible:ring-on-chrome/50"
               >
                 <PeopleIcon />
                 {friendCount} {friendCount === 1 ? 'friend' : 'friends'}
-              </button>
+              </Button>
             </div>
             <p className="mt-1 text-sm text-on-chrome/60">Play money only</p>
           </div>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-3">
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={() => onWallet('chips')}
               className="flex items-center gap-3 rounded-2xl border border-on-chrome/15 bg-on-chrome/10 px-4 py-3 text-left outline-none hover:bg-on-chrome/15 focus-visible:ring-2 focus-visible:ring-on-chrome/50"
@@ -90,8 +90,8 @@ export function AccountHeader({
                   {formatMoneyLabel(profile.chipBalance)}
                 </span>
               </span>
-            </button>
-            <button
+            </Button>
+            <Button variant="unstyled"
               type="button"
               onClick={() => onWallet('whuffies')}
               className="flex items-center gap-3 rounded-2xl border border-on-chrome/15 bg-on-chrome/10 px-4 py-3 text-left outline-none hover:bg-on-chrome/15 focus-visible:ring-2 focus-visible:ring-on-chrome/50"
@@ -104,7 +104,7 @@ export function AccountHeader({
                   {formatMoneyLabel(profile.whuffieBalance)}
                 </span>
               </span>
-            </button>
+            </Button>
           </div>
 
           <div className="flex shrink-0 flex-wrap gap-2">

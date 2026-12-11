@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect, useId, useState } from 'react';
 import { startInstagramAuth } from '@/lib/api';
@@ -57,7 +58,7 @@ export function InstagramSignInButton({
 
   if (layout === 'icon') {
     return (
-      <button
+      <Button variant="unstyled"
         type="button"
         disabled={disabled || busy}
         onClick={() => void onClick()}
@@ -66,12 +67,12 @@ export function InstagramSignInButton({
         className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-sidebar/15 bg-white shadow-sm hover:bg-zinc-50 disabled:opacity-60"
       >
         {icon}
-      </button>
+      </Button>
     );
   }
 
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       disabled={disabled || busy}
       onClick={() => void onClick()}
@@ -79,7 +80,7 @@ export function InstagramSignInButton({
     >
       {icon}
       {busy ? 'Redirecting…' : caption}
-    </button>
+    </Button>
   );
 }
 

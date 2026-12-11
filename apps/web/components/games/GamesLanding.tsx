@@ -144,7 +144,7 @@ function FilterGroup({
       {GAME_FILTERS.map((f) => {
         const pressed = filter === f.id;
         return (
-          <button
+          <Button variant="unstyled"
             key={f.id}
             type="button"
             aria-pressed={pressed}
@@ -158,7 +158,7 @@ function FilterGroup({
             )}
           >
             {f.label} · {filterCount(f.id, games)}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -238,9 +238,9 @@ function RulesDialog({ game, onClose, signedIn }: { game: GameEntry | null; onCl
       panelClassName="border border-line bg-panel text-primary shadow-elev-md"
       contentClassName="relative flex flex-col gap-3.5 p-5"
     >
-        <button type="button" className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl bg-raised text-primary" onClick={onClose} aria-label="Close">
+        <Button variant="unstyled" type="button" className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-xl bg-raised text-primary" onClick={onClose} aria-label="Close">
           ×
-        </button>
+        </Button>
         <h2 id="game-rules-title" className="pr-10 font-display text-xl font-bold">
           How to play {game.title}
         </h2>

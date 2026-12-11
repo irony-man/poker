@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import type { BotLevel } from '@poker/gadha-engine';
 import { Modal } from '@/components/ui/Modal';
@@ -53,9 +54,9 @@ export function GadhaRules({
             </h2>
             <p className="mt-1 text-sm text-muted">Bhabhi / Thulla. Free play, no chips staked.</p>
           </div>
-          <button type="button" className="btn-ghost px-3 py-1.5 text-sm" onClick={onClose}>
+          <Button variant="unstyled" type="button" className="btn-ghost px-3 py-1.5 text-sm" onClick={onClose}>
             Close
-          </button>
+          </Button>
         </div>
         <ol className="mt-4 grid gap-3 sm:grid-cols-2">
           {STEPS.map((step) => (

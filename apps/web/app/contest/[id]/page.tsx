@@ -17,6 +17,7 @@ import {
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
+import { Card, Table, Tabs } from '@/components/ui';
 import { ContestResults } from '@/features/contests/ContestResults';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import { LoadingScreen } from '@/components/LoadingScreen';
@@ -309,20 +310,18 @@ export default function ContestPage() {
       <>
       <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex gap-5 border-b border-line" role="tablist">
-            {(['overview', 'players', 'rules'] as const).map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={panel === id}
-                className={`-mb-px border-b-2 pb-2 text-sm font-bold capitalize ${panel === id ? 'border-sidebar text-primary' : 'border-transparent text-muted'}`}
-                onClick={() => setPanel(id)}
-              >
-                {id === 'players' ? `Players · ${contest.entrants.length}` : id}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Contest sections"
+            variant="underline"
+            idPrefix="contest-detail-tab"
+            selected={panel}
+            onSelect={setPanel}
+            options={[
+              { id: 'overview', label: 'Overview' },
+              { id: 'players', label: `Players · ${contest.entrants.length}` },
+              { id: 'rules', label: 'Rules' },
+            ]}
+          />
 
           {panel === 'overview' ? (
             <>
@@ -331,10 +330,10 @@ export default function ContestPage() {
                 <p className="mt-2 text-sm text-muted">{modeDescription(contest)} Code {contest.inviteCode}.</p>
               </section>
               <div className="grid gap-4 lg:grid-cols-2">
-                <section className="surface-card p-5">
+                <Card as="section" variant="surface" className="p-5">
                   <h2 className="font-display text-lg font-bold text-primary">Prize structure</h2>
                   <p className="mt-1 text-xs text-muted">Winner takes the pot. There is no split.</p>
-                  <table className="mt-3 w-full text-sm">
+                  <Table framed={false} className="mt-3">
                     <thead className="text-left text-[11px] uppercase tracking-wide text-caption">
                       <tr><th className="py-2">Place</th><th>Chips</th><th>Whuffies</th></tr>
                     </thead>
@@ -350,12 +349,12 @@ export default function ContestPage() {
                         <td className="text-brass">+1</td>
                       </tr>
                     </tbody>
-                  </table>
-                </section>
-                <section className="surface-card p-5">
+                  </Table>
+                </Card>
+                <Card as="section" variant="surface" className="p-5">
                   <h2 className="font-display text-lg font-bold text-primary">Blind level</h2>
                   <p className="mt-1 text-xs text-muted">Blinds stay at this level for the whole contest.</p>
-                  <table className="mt-3 w-full text-sm">
+                  <Table framed={false} className="mt-3">
                     <thead className="text-left text-[11px] uppercase tracking-wide text-caption">
                       <tr><th className="py-2">Level</th><th>Blinds</th><th>Length</th></tr>
                     </thead>
@@ -366,8 +365,8 @@ export default function ContestPage() {
                         <td>Until it ends</td>
                       </tr>
                     </tbody>
-                  </table>
-                </section>
+                  </Table>
+                </Card>
               </div>
             </>
           ) : null}

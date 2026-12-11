@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect } from 'react';
 import { MiniTable } from '@/components/learn/MiniTable';
@@ -37,7 +38,7 @@ export function ActionsView() {
           const open = state.actionsViewed.includes(action.key);
           return (
             <li key={action.key}>
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={() => viewAction(action.key)}
                 className={cn(
@@ -51,7 +52,7 @@ export function ActionsView() {
                   <span className="text-xs text-muted">{action.example}</span>
                 </div>
                 <p className="mt-1 text-sm leading-6 text-muted">{action.body}</p>
-              </button>
+              </Button>
             </li>
           );
         })}
@@ -65,13 +66,13 @@ export function ActionsView() {
                 : ' Blinds are posted before the cards are dealt.'}
             </p>
           </div>
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => completeModule('bet')}
             className="mt-4 inline-flex min-h-11 items-center justify-center rounded-[10px] bg-brass px-4 text-sm font-semibold text-chrome"
           >
             Mark as read
-          </button>
+          </Button>
         </li>
       </ul>
     </LearnFrame>

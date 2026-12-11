@@ -18,9 +18,10 @@ export const FORM_FIELD_CLASS =
 export const FORM_LABEL_CLASS =
   'block text-xs font-display font-semibold uppercase tracking-[0.12em] text-muted';
 
-type FieldVariant = 'hud' | 'form';
+type FieldVariant = 'hud' | 'form' | 'unstyled';
 
 function fieldClass(variant: FieldVariant, extra = '') {
+  if (variant === 'unstyled') return extra;
   const base = variant === 'hud' ? 'hud-input' : FORM_FIELD_CLASS;
   return extra ? `${base} ${extra}` : base;
 }
@@ -76,11 +77,13 @@ export function TextField({
   className = '',
   id,
   type,
+  ref,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label?: ReactNode;
   help?: ReactNode;
   variant?: FieldVariant;
+  ref?: Ref<HTMLInputElement>;
 }) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
@@ -90,6 +93,7 @@ export function TextField({
 
   const input = (
     <input
+      ref={ref}
       id={fieldId}
       type={inputType}
       className={fieldClass(variant, cn(isPassword && 'pr-11', className))}
@@ -153,6 +157,59 @@ export function SelectField<T extends string>({
   return (
     <FieldWrap id={fieldId} label={label} help={help} variant="form">
       <Select id={fieldId} {...props} />
+    </FieldWrap>
+  );
+}
+
+export function CheckboxField({
+  label,
+  className = '',
+  inputClassName = '',
+  id,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  label?: ReactNode;
+  inputClassName?: string;
+}) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const input = (
+    <input
+      id={fieldId}
+      type="checkbox"
+      className={cn('h-4 w-4 rounded border-sidebar/25 accent-sidebar', inputClassName)}
+      {...props}
+    />
+  );
+  if (!label) return input;
+  return (
+    <label htmlFor={fieldId} className={cn('inline-flex cursor-pointer items-center gap-2', className)}>
+      {input}
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function RangeField({
+  label,
+  help,
+  className = '',
+  id,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  label?: ReactNode;
+  help?: ReactNode;
+}) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  return (
+    <FieldWrap id={fieldId} label={label} help={help} variant="form">
+      <input
+        id={fieldId}
+        type="range"
+        className={cn('w-full accent-sidebar', className)}
+        {...props}
+      />
     </FieldWrap>
   );
 }

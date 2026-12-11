@@ -305,7 +305,7 @@ export function CardPlaygroundSection({
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">Layout suit</p>
               <div className="flex flex-wrap gap-1.5">
                 {SUIT_KEYS.map((key) => (
-                  <button
+                  <Button variant="unstyled"
                     key={key}
                     type="button"
                     onClick={() => setEditSuit(key)}
@@ -315,7 +315,7 @@ export function CardPlaygroundSection({
                     title={SUIT_LABELS[key]}
                   >
                     {SUIT_TAB[key]} {SUIT_LABELS[key]}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <SelectField
@@ -365,7 +365,7 @@ export function CardPlaygroundSection({
             <ul className="space-y-1">
               {activeLayers.map((layer) => (
                 <li key={layer.id} className="flex items-center gap-1">
-                  <button
+                  <Button variant="unstyled"
                     type="button"
                     onClick={() => setSelectedLayerId(layer.id)}
                     aria-pressed={selectedLayerId === layer.id}
@@ -383,7 +383,7 @@ export function CardPlaygroundSection({
                     >
                       {layerKindLabel(layer.kind)}
                     </span>
-                  </button>
+                  </Button>
                   <Button
                     type="button"
                     variant="ghost"
@@ -535,7 +535,7 @@ export function CardPlaygroundSection({
           <AdminInset className="flex flex-col items-center gap-4 p-6">
             <div className="flex flex-wrap justify-center gap-2">
               {PREVIEW_CODES.map((code) => (
-                <button
+                <Button variant="unstyled"
                   key={code}
                   type="button"
                   onClick={() => setSampleCode(code)}
@@ -544,7 +544,7 @@ export function CardPlaygroundSection({
                   }`}
                 >
                   {code}
-                </button>
+                </Button>
               ))}
             </div>
             <CardLayoutEditor

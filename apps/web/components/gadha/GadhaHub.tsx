@@ -140,7 +140,7 @@ export function GadhaHub() {
         </p>
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Bot level">
           {LEVELS.map((item) => (
-            <button
+            <Button variant="unstyled"
               key={item.id}
               type="button"
               aria-pressed={level === item.id}
@@ -152,7 +152,7 @@ export function GadhaHub() {
               onClick={() => setLevel(item.id)}
             >
               {item.label}
-            </button>
+            </Button>
           ))}
         </div>
         <p className="mt-3 text-sm text-on-chrome/80">{chosen.hint}</p>
@@ -161,7 +161,7 @@ export function GadhaHub() {
             <p className="text-xs font-semibold uppercase tracking-wide text-on-chrome/70">Bots</p>
             <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Bot count">
               {BOT_COUNTS.map((count) => (
-                <button
+                <Button variant="unstyled"
                   key={count}
                   type="button"
                   aria-pressed={botCount === count}
@@ -173,7 +173,7 @@ export function GadhaHub() {
                   onClick={() => setBotCount(count)}
                 >
                   {count === 0 ? 'None' : count}
-                </button>
+                </Button>
               ))}
             </div>
           </div>

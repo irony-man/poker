@@ -3,8 +3,7 @@
 import { useId, useState } from 'react';
 import { STAKE_PRESETS, validateStakes, type StakePreset } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
+import { Button, Modal, TextField } from '@/components/ui';
 import { challengeFriend } from '@/lib/api';
 
 const TURN_MS = [15_000, 20_000, 30_000] as const;
@@ -83,9 +82,9 @@ export function ChallengeDialog({
             </h2>
             <p className="mt-1 text-sm text-muted">Heads-up No-Limit Hold&apos;em. Play chips only.</p>
           </div>
-          <button type="button" className="btn-ghost h-10 w-10 px-0" onClick={onClose} aria-label="Close">
+          <Button variant="unstyled" type="button" className="btn-ghost h-10 w-10 px-0" onClick={onClose} aria-label="Close">
             <ShellIcon name="close" size={18} />
-          </button>
+          </Button>
         </div>
 
         <fieldset className="mt-5">
@@ -105,18 +104,19 @@ export function ChallengeDialog({
         <fieldset className="mt-4">
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Buy-in (each)</legend>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button
+            <Button variant="unstyled"
               type="button"
               className={chipClass(!custom)}
               onClick={() => setCustom(false)}
             >
               {stake.buyIn.toLocaleString('en-US')}
-            </button>
-            <button type="button" className={chipClass(custom)} onClick={() => setCustom(true)}>
+            </Button>
+            <Button variant="unstyled" type="button" className={chipClass(custom)} onClick={() => setCustom(true)}>
               Custom
-            </button>
+            </Button>
             {custom ? (
-              <input
+              <TextField
+                variant="unstyled"
                 inputMode="numeric"
                 value={buyInText}
                 onChange={(event) => setBuyInText(event.target.value.replace(/[^\d]/g, ''))}
@@ -131,14 +131,14 @@ export function ChallengeDialog({
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Action timer</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {TURN_MS.map((ms) => (
-              <button
+              <Button variant="unstyled"
                 key={ms}
                 type="button"
                 className={chipClass(turnTimeMs === ms)}
                 onClick={() => setTurnTimeMs(ms)}
               >
                 {ms / 1000}s
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
@@ -181,8 +181,8 @@ function StakeChip({
   onSelect: () => void;
 }) {
   return (
-    <button type="button" className={chipClass(selected)} onClick={onSelect}>
+    <Button variant="unstyled" type="button" className={chipClass(selected)} onClick={onSelect}>
       {stake.smallBlind} / {stake.bigBlind}
-    </button>
+    </Button>
   );
 }

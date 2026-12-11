@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { AppleEmojiText } from '@/components/AppleEmoji';
 import { useSession } from '@/lib/store';
@@ -12,7 +13,7 @@ export function RecentChatTicker({ onOpen }: { onOpen: () => void }) {
   if (lines.length === 0) return null;
 
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       onClick={onOpen}
       aria-label="Open chat"
@@ -31,6 +32,6 @@ export function RecentChatTicker({ onOpen }: { onOpen: () => void }) {
           </span>
         </p>
       ))}
-    </button>
+    </Button>
   );
 }

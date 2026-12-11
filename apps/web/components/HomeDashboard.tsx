@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -297,7 +298,7 @@ function Bankroll({ sessionToken, balance }: { sessionToken: string | null; bala
           {win ? (
             <div className="home-segment" role="group" aria-label="Range">
               {([7, 30] as const).map((d) => (
-                <button
+                <Button variant="unstyled"
                   key={d}
                   type="button"
                   onClick={() => setRange(d)}
@@ -305,7 +306,7 @@ function Bankroll({ sessionToken, balance }: { sessionToken: string | null; bala
                   className={cn('home-segment-btn', range === d && 'home-segment-btn-on')}
                 >
                   {d}d
-                </button>
+                </Button>
               ))}
             </div>
           ) : null}
@@ -390,7 +391,7 @@ function FriendsOnline() {
                 <span className="block truncate text-sm font-semibold text-primary">{f.name}</span>
                 <span className="block text-xs text-muted">Online</span>
               </span>
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={() => void onChallenge(f.userId)}
                 disabled={busy != null}
@@ -399,7 +400,7 @@ function FriendsOnline() {
               >
                 <ShellIcon name="swords" size={14} />
                 <span className="hidden sm:inline">Challenge</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

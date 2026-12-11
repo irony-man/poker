@@ -8,7 +8,7 @@ import {
   type MobileTabBarConfig,
   type MobileTabId,
 } from '@poker/protocol';
-import { Button } from '@/components/ui/Button';
+import { Button, CheckboxField } from '@/components/ui';
 import { GAMES } from '@/lib/gamesCatalog';
 import { LOBBY_NAV_ITEMS, MOBILE_TAB_CANDIDATES } from '@/lib/lobbyNav';
 import { ADMIN_SAVE_BTN, AdminList, AdminListRow, SaveBar, Section, Subhead } from '../ui';
@@ -81,9 +81,8 @@ export function SidebarSection({
             return (
               <AdminListRow key={item.id} className="flex-wrap gap-3 py-3">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm text-primary">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-sidebar"
+                  <CheckboxField
+                    inputClassName="h-4 w-4 accent-sidebar"
                     checked={item.visible}
                     onChange={(e) => onToggle(item.id, e.target.checked)}
                     aria-label={`Show ${entry.label}`}
@@ -143,9 +142,8 @@ export function SidebarSection({
               return (
                 <AdminListRow key={candidate.id} className="flex-wrap gap-3 py-3">
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm text-primary">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-sidebar"
+                    <CheckboxField
+                      inputClassName="h-4 w-4 accent-sidebar"
                       checked={inBar}
                       disabled={busy || (!inBar && barFull)}
                       onChange={(e) => onToggleMobileTab(candidate.id, e.target.checked)}
@@ -204,9 +202,8 @@ export function SidebarSection({
               return (
                 <AdminListRow key={game.id} className="flex-wrap gap-3 py-3">
                   <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm text-primary">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-sidebar"
+                    <CheckboxField
+                      inputClassName="h-4 w-4 accent-sidebar"
                       checked={visible}
                       onChange={(e) => onToggleGame(game.id, e.target.checked)}
                       aria-label={`Show ${game.title}`}

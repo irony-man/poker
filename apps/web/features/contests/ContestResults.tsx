@@ -6,7 +6,7 @@ import { CONTEST_COMPLETION_WHUFFIES, type ContestHandSummary, type ContestPlace
 import { MoneyAmount } from '@/components/CurrencyIcon';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button, buttonClass } from '@/components/ui/Button';
+import { Button, buttonClass, RangeField, Table, Tabs, TextField } from '@/components/ui';
 import { parsePlayedHand } from '@/features/progress/playedHand';
 import { SharedHandRow } from '@/features/progress/SharedHandRow';
 import { clearStayOnContest } from '@/lib/contestStay';
@@ -235,20 +235,14 @@ function Finished({
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist">
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={active === item.id}
-                className={`-mb-px shrink-0 border-b-2 pb-2 text-sm font-bold ${active === item.id ? 'border-sidebar text-primary' : 'border-transparent text-muted'}`}
-                onClick={() => setTab(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Contest results sections"
+            variant="underline"
+            idPrefix="contest-results-tab"
+            selected={active}
+            onSelect={setTab}
+            options={tabs}
+          />
 
           {active === 'overview' ? (
             <Overview
@@ -393,9 +387,9 @@ function Overview({
             {biggest.name ? ` · ${biggest.name}` : ''}
             {biggest.handName ? ` · ${biggest.handName}` : ''}
           </p>
-          <button type="button" className="mt-2 text-sm font-bold text-brass" onClick={() => onHand(biggest.handNumber)}>
+          <Button variant="unstyled" type="button" className="mt-2 text-sm font-bold text-brass" onClick={() => onHand(biggest.handNumber)}>
             See hand
-          </button>
+          </Button>
         </section>
       ) : null}
       {series.length > 1 ? (
@@ -593,7 +587,7 @@ function StandingsTable({
         <p className="mt-3 text-sm text-muted">No final places were recorded.</p>
       ) : (
         <div className="mt-3 overflow-x-auto overflow-y-hidden">
-          <table className="w-full min-w-[36rem] text-left text-sm">
+          <Table framed={false} className="min-w-[36rem]">
             <thead className="text-[11px] font-bold uppercase tracking-wide text-muted">
               <tr>
                 <th className="py-2 pr-3">#</th>
@@ -649,7 +643,7 @@ function StandingsTable({
                 );
               })}
             </tbody>
-          </table>
+          </Table>
         </div>
       )}
     </section>
@@ -706,9 +700,9 @@ function EliminationList({
                 {bust.byName ? ` · knocked out by ${bust.byName}` : ''}
                 {category ? <span className="block text-xs text-muted">{category}</span> : null}
               </span>
-              <button type="button" className="shrink-0 text-sm font-bold text-brass" onClick={() => onHand(bust.handNumber)}>
+              <Button variant="unstyled" type="button" className="shrink-0 text-sm font-bold text-brass" onClick={() => onHand(bust.handNumber)}>
                 See hand
-              </button>
+              </Button>
             </li>
           );
         })}
@@ -722,7 +716,7 @@ function PrizeNote({ contest }: { contest: ContestView }) {
     <section className={PANEL}>
       <h2 className="font-display text-lg font-bold text-primary">Prizes</h2>
       <p className="mt-1 text-sm text-muted">Winner takes the pot. There is no split.</p>
-      <table className="mt-3 w-full text-sm">
+      <Table framed={false} className="mt-3">
         <thead className="text-left text-[11px] font-bold uppercase tracking-wide text-muted">
           <tr>
             <th className="py-2">Place</th>
@@ -742,7 +736,7 @@ function PrizeNote({ contest }: { contest: ContestView }) {
             <td className="text-brass">+{CONTEST_COMPLETION_WHUFFIES}</td>
           </tr>
         </tbody>
-      </table>
+      </Table>
     </section>
   );
 }
@@ -813,7 +807,8 @@ function HandsTab({
     <div className="flex flex-col gap-3">
       <label className="flex h-10 max-w-xs items-center gap-2 rounded-xl border border-line bg-panel px-3 text-sm text-muted">
         <span className="sr-only">Hand number</span>
-        <input
+        <TextField
+          variant="unstyled"
           value={query}
           onChange={(event) => onQuery(event.target.value)}
           inputMode="numeric"
@@ -974,8 +969,7 @@ function ChipGraph({
               <span>Hand #{row.handNumber}</span>
               <span>{formatWhen(hands.find((hand) => hand.handNumber === row.handNumber)?.startedAt ?? null) ?? ''}</span>
             </span>
-            <input
-              type="range"
+            <RangeField
               min={0}
               max={series.length - 1}
               value={index}
@@ -1015,9 +1009,9 @@ function ChipGraph({
                   </li>
                 ))}
             </ul>
-            <button type="button" className="mt-3 text-sm font-bold text-brass" onClick={() => onHand(row.handNumber)}>
+            <Button variant="unstyled" type="button" className="mt-3 text-sm font-bold text-brass" onClick={() => onHand(row.handNumber)}>
               See hand #{row.handNumber}
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
@@ -1036,14 +1030,14 @@ function stackAt(series: HandStacks[], userId: string, index: number): number | 
 
 function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       aria-pressed={active}
       onClick={onClick}
       className={`h-8 rounded-lg px-2.5 text-xs font-bold ${active ? 'bg-sidebar text-on-chrome' : 'text-muted'}`}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 

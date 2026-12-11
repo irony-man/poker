@@ -2,13 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { STAKE_PRESETS, type StakePreset } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
 import { FindSeatBar, useQuickMatch } from '@/components/QuickMatchPanel';
-import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
-import { buttonClass } from '@/components/ui/Button';
+import { AnchoredMenu, Button, buttonClass, IconButton, Modal } from '@/components/ui';
 import { SeatRing, type SeatMark } from '@/features/play/SeatRing';
 import type { ContestView, PublicTableSummary } from '@/lib/api';
 import { authHref } from '@/lib/authRedirect';
@@ -133,16 +131,16 @@ function TableCard({
           {full ? (
             <span className="text-sm text-muted">Table full</span>
           ) : signedIn ? (
-            <button
+            <Button variant="unstyled"
               type="button"
               disabled={busy}
               onClick={() => onSit(table)}
               className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:opacity-50 sm:flex-none sm:min-w-[132px]"
             >
               {action}
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={() =>
                 onGuestSit({
@@ -154,7 +152,7 @@ function TableCard({
               className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 sm:flex-none sm:min-w-[132px]"
             >
               {signInLabel}
-            </button>
+            </Button>
           )}
           {signedIn ? (
             <Link
@@ -164,7 +162,7 @@ function TableCard({
               Watch
             </Link>
           ) : (
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={() =>
                 onGuestSit({
@@ -176,7 +174,7 @@ function TableCard({
               className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-4 text-sm font-semibold text-primary transition hover:bg-brand-soft"
             >
               Watch
-            </button>
+            </Button>
           )}
         </div>
         {empty && !full ? <p className="text-xs text-muted">Be the first to sit</p> : null}
@@ -406,7 +404,7 @@ export function PublicTablesView({
           })}
         </div>
         <div className="flex items-center gap-4">
-          <button
+          <Button variant="unstyled"
             type="button"
             role="switch"
             aria-checked={openOnly}
@@ -427,9 +425,9 @@ export function PublicTablesView({
               />
             </span>
             Open seats only
-          </button>
+          </Button>
           <div className="relative">
-            <button
+            <Button variant="unstyled"
               ref={sortTriggerRef}
               type="button"
               className={buttonClass('ghost', 'sm', 'min-h-10')}
@@ -439,7 +437,7 @@ export function PublicTablesView({
               <ShellIcon name="filter" size={16} />
               {sort === 'players' ? 'Most players' : 'Blinds'}
               <ShellIcon name="chevron-down" size={14} />
-            </button>
+            </Button>
             <AnchoredMenu
               open={sortOpen}
               onClose={() => setSortOpen(false)}
@@ -453,7 +451,7 @@ export function PublicTablesView({
                   ['blinds', 'Blinds'],
                 ] as const
               ).map(([id, label]) => (
-                <button
+                <Button variant="unstyled"
                   key={id}
                   type="button"
                   className={cn(
@@ -466,7 +464,7 @@ export function PublicTablesView({
                   }}
                 >
                   {label}
-                </button>
+                </Button>
               ))}
             </AnchoredMenu>
           </div>
@@ -556,77 +554,67 @@ export function PublicTablesView({
         match={match}
       />
 
-      {guestGate && typeof document !== 'undefined'
-        ? createPortal(
-            <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4">
-              <button
-                type="button"
-                aria-label="Close sign in sheet"
-                className="absolute inset-0 bg-[#1E0536]/60"
-                onClick={() => setGuestGate(null)}
-              />
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="public-gate-title"
-                className="relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[#D9CDD5] bg-[#FBF7F4] p-5 text-[#1E0536] shadow-[0_20px_50px_rgba(30,5,54,0.28)] sm:rounded-[24px] sm:p-6"
-                style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
-              >
-                <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#1E0536]/20 sm:hidden" aria-hidden />
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 id="public-gate-title" className="font-display text-xl font-bold text-[#1E0536]">
-                      Sign in to sit down
-                    </h2>
-                    <p className="mt-1 text-sm text-[#5E4E6E]">
-                      Free account · 1,000 starter chips · no real money.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setGuestGate(null)}
-                    aria-label="Close"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFE8EC] text-[#1E0536] transition hover:bg-[#E5DCE2]"
-                  >
-                    <ShellIcon name="close" size={18} />
-                  </button>
-                </div>
-                <div className="mt-4 rounded-xl border border-[#E4D9E1] bg-[#F3ECF0] px-3.5 py-2.5 text-xs font-semibold text-[#1E0536]">
-                  After you sign in: {guestGate.label} · {guestGate.blinds} · take a seat
-                </div>
-                <div className="mt-4 flex flex-col gap-2.5">
-                  <Link
-                    href={authHref('sign-up', guestGate.returnTo)}
-                    className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
-                  >
-                    Create free account
-                  </Link>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <Link
-                      href={authHref('sign-in', guestGate.returnTo)}
-                      className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
-                    >
-                      Sign in
-                    </Link>
-                    <Link
-                      href={authHref('sign-in', guestGate.returnTo)}
-                      className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
-                    >
-                      Google
-                    </Link>
-                  </div>
-                  <Link
-                    href="/solo"
-                    className="mt-1 text-center text-xs font-semibold text-[#5E4E6E] underline-offset-4 hover:text-[#1E0536] hover:underline"
-                  >
-                    Not now — play offline as a guest
-                  </Link>
-                </div>
+      <Modal
+        open={Boolean(guestGate)}
+        onClose={() => setGuestGate(null)}
+        labelledBy="public-gate-title"
+        zClass="z-[90]"
+        panelClassName="border border-[#D9CDD5] bg-[#FBF7F4] text-[#1E0536] shadow-[0_20px_50px_rgba(30,5,54,0.28)]"
+        contentClassName="p-5 sm:p-6"
+      >
+        {guestGate ? (
+          <>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="public-gate-title" className="font-display text-xl font-bold text-[#1E0536]">
+                  Sign in to sit down
+                </h2>
+                <p className="mt-1 text-sm text-[#5E4E6E]">
+                  Free account · 1,000 starter chips · no real money.
+                </p>
               </div>
-            </div>,
-            document.body,
-          )
-        : null}
+              <IconButton
+                variant="unstyled"
+                onClick={() => setGuestGate(null)}
+                label="Close"
+                icon={<ShellIcon name="close" size={18} />}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFE8EC] text-[#1E0536] transition hover:bg-[#E5DCE2]"
+              />
+            </div>
+            <div className="mt-4 rounded-xl border border-[#E4D9E1] bg-[#F3ECF0] px-3.5 py-2.5 text-xs font-semibold text-[#1E0536]">
+              After you sign in: {guestGate.label} · {guestGate.blinds} · take a seat
+            </div>
+            <div className="mt-4 flex flex-col gap-2.5">
+              <Link
+                href={authHref('sign-up', guestGate.returnTo)}
+                className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
+              >
+                Create free account
+              </Link>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link
+                  href={authHref('sign-in', guestGate.returnTo)}
+                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href={authHref('sign-in', guestGate.returnTo)}
+                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
+                >
+                  Google
+                </Link>
+              </div>
+              <Link
+                href="/solo"
+                className="mt-1 text-center text-xs font-semibold text-[#5E4E6E] underline-offset-4 hover:text-[#1E0536] hover:underline"
+              >
+                Not now — play offline as a guest
+              </Link>
+            </div>
+          </>
+        ) : null}
+      </Modal>
     </div>
   );
 }
@@ -662,16 +650,16 @@ function StakePresets({
                 <p className="mt-2 text-sm text-muted">Buy-in {formatMoneyLabel(preset.buyIn)}</p>
               </div>
               {signedIn ? (
-                <button
+                <Button variant="unstyled"
                   type="button"
                   disabled={short || searchingStake != null}
                   onClick={() => onSit(preset.id)}
                   className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-sidebar px-3 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
                 >
                   {label}
-                </button>
+                </Button>
               ) : (
-                <button
+                <Button variant="unstyled"
                   type="button"
                   onClick={() =>
                     onGuestSit({
@@ -683,7 +671,7 @@ function StakePresets({
                   className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-sidebar px-3 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90"
                 >
                   Sign in to sit
-                </button>
+                </Button>
               )}
             </article>
           );
@@ -702,7 +690,7 @@ function FilterChip({
   children: string;
 }) {
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       aria-pressed={on}
       onClick={onClick}
@@ -712,6 +700,6 @@ function FilterChip({
       )}
     >
       {children}
-    </button>
+    </Button>
   );
 }

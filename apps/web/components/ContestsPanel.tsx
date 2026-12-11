@@ -109,7 +109,7 @@ function ContestListItem({
 }) {
   return (
     <li>
-      <button
+      <Button variant="unstyled"
         type="button"
         disabled={disabled}
         onClick={onOpen}
@@ -133,7 +133,7 @@ function ContestListItem({
           {contestModeLabel(contest.mode)} · {contest.entrants.length}/{contest.fieldSize}
           {contest.mode === 'rounds' && contest.handLimit ? ` · ${contest.handLimit}h` : ''}
         </span>
-      </button>
+      </Button>
     </li>
   );
 }

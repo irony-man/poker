@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import { Suspense, useCallback, useState } from 'react';
@@ -99,7 +100,7 @@ function PlayPageInner() {
               publicVisible ? 'grid-cols-3' : 'grid-cols-2'
             }`}
           >
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={() => setMode('host')}
               className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition ${
@@ -110,8 +111,8 @@ function PlayPageInner() {
             >
               <ShellIcon name="host" size={15} />
               Host
-            </button>
-            <button
+            </Button>
+            <Button variant="unstyled"
               type="button"
               onClick={() => setMode('join')}
               className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition ${
@@ -122,7 +123,7 @@ function PlayPageInner() {
             >
               <ShellIcon name="join" size={15} />
               Join
-            </button>
+            </Button>
             {publicVisible ? (
               <Link
                 href="/public"

@@ -6,11 +6,7 @@ import { STAKE_PRESETS, type ContestMode, type ContestView } from '@poker/protoc
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
-import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
-import { Select, type SelectOption } from '@/components/ui/Select';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { Button, Modal, RoomCodeInput, Select, StatusChip, Tabs, TextField, type SelectOption } from '@/components/ui';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import {
   createContest,
@@ -239,13 +235,13 @@ export function ContestHub({
             >
               Manage contests
             </Link>
-            <button
+            <Button variant="unstyled"
               type="button"
               className="inline-flex h-11 items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90"
               onClick={() => openHost()}
             >
               + Create contest
-            </button>
+            </Button>
           </div>
         ) : null}
       </div>
@@ -285,21 +281,18 @@ export function ContestHub({
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,18rem)]">
         <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-line" role="tablist" aria-label="Contest lists">
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                className={`-mb-px shrink-0 border-b-2 pb-2 text-sm font-bold ${tab === item.id ? 'border-sidebar text-primary' : 'border-transparent text-muted'}`}
-                onClick={() => setTab(item.id)}
-              >
-                {item.label}
-                <span className="ml-1.5 text-xs font-semibold text-muted">{counts[item.id]}</span>
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Contest lists"
+            variant="underline"
+            idPrefix="contest-hub-tab"
+            selected={tab}
+            onSelect={setTab}
+            options={tabs.map((item) => ({
+              id: item.id,
+              label: item.label,
+              badge: <span className="ml-1.5 text-xs font-semibold text-muted">{counts[item.id]}</span>,
+            }))}
+          />
 
           <div className="flex flex-wrap items-center gap-2">
             <FilterSelect
@@ -337,7 +330,8 @@ export function ContestHub({
                 })),
               ]}
             />
-            <input
+            <TextField
+              variant="unstyled"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search"
@@ -434,13 +428,13 @@ export function ContestHub({
             }}
           >
             <RoomCodeInput label="Contest code" value={code} onChange={setCode} />
-            <button
+            <Button variant="unstyled"
               type="submit"
               disabled={!/^\d{4,8}$/.test(code)}
               className="inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:border disabled:border-line-strong disabled:bg-raised disabled:text-primary/70 sm:mb-0.5"
             >
               Join with code
-            </button>
+            </Button>
           </form>
         </div>
 
@@ -470,9 +464,9 @@ export function ContestHub({
           <section className="rounded-[24px] bg-chrome p-4 text-on-chrome [--on-chrome:255_255_255]">
             <h2 className="font-display text-lg font-bold">Run your own</h2>
             <p className="mt-1 text-sm text-on-chrome/75">Knockout or Rounds. You start it. Winner takes the pot.</p>
-            <button type="button" className="mt-4 flex h-11 w-full items-center justify-center rounded-xl bg-brass text-sm font-bold text-sidebar" onClick={() => openHost()}>
+            <Button variant="unstyled" type="button" className="mt-4 flex h-11 w-full items-center justify-center rounded-xl bg-brass text-sm font-bold text-sidebar" onClick={() => openHost()}>
               {signedIn ? '+ Create a contest' : 'Sign in to host'}
-            </button>
+            </Button>
             {signedIn ? (
               <Button href="/contests/manage" variant="chrome" className="mt-2 h-11 w-full px-4 text-sm">
                 Manage my contests
@@ -544,7 +538,7 @@ function EmptyBlock({ title, body, onClear }: { title: string; body: string; onC
     <div className="surface-empty">
       <p className="text-sm font-semibold text-primary">{title}</p>
       <p className="mt-1 text-sm text-muted">{body}</p>
-      {onClear ? <button type="button" className="btn-ghost mt-3" onClick={onClear}>Clear filters</button> : null}
+      {onClear ? <Button variant="unstyled" type="button" className="btn-ghost mt-3" onClick={onClear}>Clear filters</Button> : null}
     </div>
   );
 }
@@ -655,9 +649,9 @@ function FeaturedContest({
               {signedIn ? 'Register' : 'Sign in to register'}
             </Link>
           )}
-          <button type="button" className="inline-flex h-11 items-center rounded-xl border border-white/25 px-4 text-sm font-bold" onClick={onShare}>
+          <Button variant="unstyled" type="button" className="inline-flex h-11 items-center rounded-xl border border-white/25 px-4 text-sm font-bold" onClick={onShare}>
             {copied ? 'Link copied' : 'Share link'}
-          </button>
+          </Button>
         </div>
       </div>
       <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -754,22 +748,22 @@ export function HostDialog({
             <p className="text-xs font-bold uppercase tracking-wide text-caption">Create contest</p>
             <h2 id="host-contest-title" className="font-display text-xl font-bold text-primary">Basics and format</h2>
           </div>
-          <button type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={onClose}>
+          <Button variant="unstyled" type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={onClose}>
             <ShellIcon name="close" size={18} />
-          </button>
+          </Button>
         </div>
         <p className="mt-1 text-sm text-muted">Knockout or Rounds. Each player pays the buy-in. Winner takes the pot. A schedule, repeat, and split prizes are not available.</p>
         <label className="mt-4 block text-xs font-bold uppercase tracking-wide text-caption">
           Name
-          <input value={name} onChange={(event) => setName(event.target.value)} maxLength={64} className="mt-1 h-11 w-full rounded-xl border border-line-strong bg-panel px-3 text-sm text-primary" />
+          <TextField variant="unstyled" value={name} onChange={(event) => setName(event.target.value)} maxLength={64} className="mt-1 h-11 w-full rounded-xl border border-line-strong bg-panel px-3 text-sm text-primary" />
         </label>
         <fieldset className="mt-4">
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Format</legend>
           <div className="mt-2 flex gap-2">
             {(['chips', 'rounds'] as const).map((id) => (
-              <button key={id} type="button" className={`h-10 rounded-full px-4 text-sm font-bold ${mode === id ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setMode(id)}>
+              <Button variant="unstyled" key={id} type="button" className={`h-10 rounded-full px-4 text-sm font-bold ${mode === id ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setMode(id)}>
                 {id === 'chips' ? 'Knockout' : 'Rounds'}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
@@ -791,9 +785,9 @@ export function HostDialog({
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Buy-in</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {STAKE_PRESETS.map((item) => (
-              <button key={item.id} type="button" className={`h-10 rounded-full px-3 text-sm font-bold ${stakeId === item.id ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setStakeId(item.id)}>
+              <Button variant="unstyled" key={item.id} type="button" className={`h-10 rounded-full px-3 text-sm font-bold ${stakeId === item.id ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setStakeId(item.id)}>
                 {item.smallBlind}/{item.bigBlind} · {formatMoneyLabel(item.buyIn)}
-              </button>
+              </Button>
             ))}
           </div>
         </fieldset>
@@ -816,12 +810,12 @@ export function HostDialog({
         <fieldset className="mt-4">
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Who can join?</legend>
           <div className="mt-2 flex gap-2">
-            <button type="button" className={`h-10 rounded-full px-4 text-sm font-bold ${access === 'public' ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setAccess('public')}>
+            <Button variant="unstyled" type="button" className={`h-10 rounded-full px-4 text-sm font-bold ${access === 'public' ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setAccess('public')}>
               Public
-            </button>
-            <button type="button" className={`h-10 rounded-full px-4 text-sm font-bold ${access === 'private' ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setAccess('private')}>
+            </Button>
+            <Button variant="unstyled" type="button" className={`h-10 rounded-full px-4 text-sm font-bold ${access === 'private' ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setAccess('private')}>
               Private
-            </button>
+            </Button>
           </div>
           {!access ? <p className="mt-2 text-xs text-danger">Required. Public contests appear on the hub. Private ones need a code or invite.</p> : null}
         </fieldset>

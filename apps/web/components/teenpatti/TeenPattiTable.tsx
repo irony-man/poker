@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -380,13 +381,13 @@ export function TeenPattiTable() {
               <Link href="/teen-patti" className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold">
                 Leave
               </Link>
-              <button
+              <Button variant="unstyled"
                 type="button"
                 className="inline-flex min-h-11 items-center rounded-xl bg-brass px-4 text-sm font-bold text-sidebar"
                 onClick={() => act({ type: 'next' })}
               >
                 Next hand
-              </button>
+              </Button>
             </div>
         </Modal>
       ) : null}
@@ -452,7 +453,7 @@ function ActionButton({
   tone?: 'default' | 'danger';
 }) {
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       disabled={disabled}
       onClick={onClick}
@@ -462,7 +463,7 @@ function ActionButton({
     >
       <span className="block text-sm font-bold">{label}</span>
       <span className="block text-[11px] text-muted">{hint}</span>
-    </button>
+    </Button>
   );
 }
 

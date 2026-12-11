@@ -6,9 +6,7 @@ import styles from '@/features/table/feltChrome.module.css';
 import { ReadyPlayersRoster, type ReadyRosterPlayer } from './WinHandModal';
 import { useSession, type PrivateView, type PublicTable } from '@/lib/store';
 import { formatMoneyAmount } from '@/lib/currency';
-import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
-import { Select } from '@/components/ui/Select';
+import { Button, Modal, RangeField, Select } from '@/components/ui';
 import { NextHandCountdown } from '@/components/NextHandCountdown';
 import { formatTurnSeconds, useIsLandscapePhone, useIsNarrow, useTurnRemainingMs } from '@/lib/tableLayout';
 import { formatShortcutKey, isTypingTarget, useKeyboardShortcuts } from '@/lib/keyboardShortcuts';
@@ -644,7 +642,7 @@ export function ActionControls({
       {sizes.map(([label, val]) => {
         const on = amount === val;
         return (
-          <button
+          <Button variant="unstyled"
             key={label}
             type="button"
             aria-pressed={on}
@@ -658,15 +656,14 @@ export function ActionControls({
             }`}
           >
             {label}
-          </button>
+          </Button>
         );
       })}
     </div>
   );
 
   const slider = (paper = false) => (
-    <input
-      type="range"
+    <RangeField
       min={min}
       max={sliderMax}
       step={bb}
@@ -751,14 +748,14 @@ export function ActionControls({
                 {callAmount > 0 ? ` · ${formatMoneyAmount(callAmount)} to call` : ''}
               </p>
             </div>
-            <button
+            <Button variant="unstyled"
               type="button"
               className="btn-ghost h-10 w-10 px-0"
               aria-label="Close"
               onClick={() => setRaiseSheet(false)}
             >
               ×
-            </button>
+            </Button>
           </div>
           <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted">Raise to</p>
           <p className="text-center font-display text-4xl font-bold tabular-nums text-sidebar">

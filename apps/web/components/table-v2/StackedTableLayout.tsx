@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { ChipDisc, ChipStack } from '../ChipStack';
 import { CommunityBoard } from '../CommunityBoard';
@@ -83,7 +84,7 @@ function OpponentSeat({
 
   if (empty) {
     return (
-      <button
+      <Button variant="unstyled"
         type="button"
         disabled={!onSit}
         onClick={onSit}
@@ -96,7 +97,7 @@ function OpponentSeat({
         <span className="rounded-md bg-black/50 px-1.5 py-0.5 text-[9px] font-medium text-on-chrome/85">
           Open
         </span>
-      </button>
+      </Button>
     );
   }
 
@@ -162,14 +163,14 @@ function OpponentSeat({
 
   if (onFocus) {
     return (
-      <button
+      <Button variant="unstyled"
         type="button"
         onClick={onFocus}
         style={posStyle}
         className="absolute z-10 flex w-[84px] -translate-x-1/2 -translate-y-1/2 flex-col items-center"
       >
         {body}
-      </button>
+      </Button>
     );
   }
 

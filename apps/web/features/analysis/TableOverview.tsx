@@ -294,7 +294,7 @@ export function TableOverview({
                 ['allin', 'All-in'],
               ] as const
             ).map(([id, label]) => (
-              <button
+              <Button variant="unstyled"
                 key={id}
                 type="button"
                 aria-pressed={filter === id}
@@ -306,7 +306,7 @@ export function TableOverview({
               >
                 {label}
                 <span className={filter === id ? 'text-on-chrome/80' : 'text-muted'}>{counts[id]}</span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>

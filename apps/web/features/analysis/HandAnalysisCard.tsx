@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { PlayingCard } from '@/components/PlayingCard';
 import { ShellIcon } from '@/components/ShellIcon';
@@ -31,7 +32,7 @@ export function HandAnalysisCard({
 
   return (
     <li className="border-b border-line last:border-b-0">
-      <button
+      <Button variant="unstyled"
         type="button"
         onClick={onOpen}
         className="flex w-full items-start gap-3 px-3 py-3 text-left transition hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar/40 sm:px-4"
@@ -55,7 +56,7 @@ export function HandAnalysisCard({
         </div>
         {money ? <SignedChips amount={money.net} className="shrink-0 pt-0.5 text-sm" /> : null}
         <ShellIcon name="chevron-right" size={16} className="mt-1 shrink-0 text-muted" />
-      </button>
+      </Button>
     </li>
   );
 }

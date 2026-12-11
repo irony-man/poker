@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -11,6 +12,7 @@ import type {
   CourtpieceSuit,
 } from '@poker/protocol';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { TextField } from '@/components/ui';
 import { useSfxMuted } from '@/lib/useSfxMuted';
 import { fetchCourtpieceChat } from '@/lib/api';
 import { fetchCourtpieceStats, swapCourtpiecePartners, updateCourtpieceRules } from '@/lib/api/courtpiece';
@@ -398,9 +400,9 @@ export function CourtPieceTable({
     return (
       <div className={cn(s.root, s.center, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
         <p>This table is gone.</p>
-        <button type="button" className="btn-primary" onClick={() => router.push('/court-piece')}>
+        <Button variant="unstyled" type="button" className="btn-primary" onClick={() => router.push('/court-piece')}>
           Back to Court Piece
-        </button>
+        </Button>
       </div>
     );
   }
@@ -409,12 +411,12 @@ export function CourtPieceTable({
       <div className={cn(s.root, s.center, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
         <p>{lastErrorCode === 'bad_auth' ? 'Session expired' : "Can't reach the table"}</p>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className="btn-primary" onClick={() => window.location.reload()}>
+          <Button variant="unstyled" type="button" className="btn-primary" onClick={() => window.location.reload()}>
             Retry
-          </button>
-          <button type="button" className="btn-ghost" onClick={() => router.push('/court-piece')}>
+          </Button>
+          <Button variant="unstyled" type="button" className="btn-ghost" onClick={() => router.push('/court-piece')}>
             Back to Court Piece
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -528,9 +530,9 @@ export function CourtPieceTable({
       return (
         <div key={p.seat} className={cn(s.seat, posCls)}>
           {waiting && mySeat === null ? (
-            <button type="button" className={s.openSeat} onClick={() => sitAt(p.seat)} aria-label={`Sit in seat ${p.seat + 1}`}>
+            <Button variant="unstyled" type="button" className={s.openSeat} onClick={() => sitAt(p.seat)} aria-label={`Sit in seat ${p.seat + 1}`}>
               +
-            </button>
+            </Button>
           ) : (
             <span className={s.openSeat} aria-hidden>
               +
@@ -543,18 +545,18 @@ export function CourtPieceTable({
           {waiting ? (
             <span className={s.seatActions}>
               {isHost ? (
-                <button type="button" className={cn('btn-ghost', s.btnSm)} onClick={() => addBot(p.seat)}>
+                <Button variant="unstyled" type="button" className={cn('btn-ghost', s.btnSm)} onClick={() => addBot(p.seat)}>
                   Bot
-                </button>
+                </Button>
               ) : null}
               {mySeat === null ? (
-                <button type="button" className={cn('btn-primary', s.btnSm)} onClick={() => sitAt(p.seat)}>
+                <Button variant="unstyled" type="button" className={cn('btn-primary', s.btnSm)} onClick={() => sitAt(p.seat)}>
                   Sit
-                </button>
+                </Button>
               ) : displayCode ? (
-                <button type="button" className={cn('btn-primary', s.btnSm)} onClick={() => void shareLink()}>
+                <Button variant="unstyled" type="button" className={cn('btn-primary', s.btnSm)} onClick={() => void shareLink()}>
                   Invite
-                </button>
+                </Button>
               ) : null}
             </span>
           ) : null}
@@ -591,9 +593,9 @@ export function CourtPieceTable({
               </span>
             ) : null}
             {waiting && isHost && p.isBot ? (
-              <button type="button" className={cn('btn-ghost', s.btnSm)} style={{ minHeight: 24, padding: '0 8px', fontSize: 11 }} onClick={() => removeBot(p.seat)}>
+              <Button variant="unstyled" type="button" className={cn('btn-ghost', s.btnSm)} style={{ minHeight: 24, padding: '0 8px', fontSize: 11 }} onClick={() => removeBot(p.seat)}>
                 Remove
-              </button>
+              </Button>
             ) : null}
           </span>
         </span>
@@ -617,9 +619,9 @@ export function CourtPieceTable({
           Partners sit opposite. <b style={{ color: '#f3d98f' }}>Gold</b> is seats 1 + 3, <b style={{ color: '#8fd9cf' }}>Teal</b> is seats 2 + 4.
         </span>
         {mySeat === null && emptySeats.length > 0 ? (
-          <button type="button" className="btn-primary" onClick={() => sitAt(emptySeats[0]!.seat)}>
+          <Button variant="unstyled" type="button" className="btn-primary" onClick={() => sitAt(emptySeats[0]!.seat)}>
             Take a seat
-          </button>
+          </Button>
         ) : null}
       </div>
     );
@@ -671,9 +673,9 @@ export function CourtPieceTable({
         Watching
         {emptySeats.length > 0 ? ' · ' : ''}
         {emptySeats.length > 0 ? (
-          <button type="button" className={cn('btn-primary', s.btnSm)} style={{ minHeight: 24 }} onClick={() => sitAt(emptySeats[0]!.seat)}>
+          <Button variant="unstyled" type="button" className={cn('btn-primary', s.btnSm)} style={{ minHeight: 24 }} onClick={() => sitAt(emptySeats[0]!.seat)}>
             Sit
-          </button>
+          </Button>
         ) : null}
       </span>
     );
@@ -723,9 +725,9 @@ export function CourtPieceTable({
         <>
           <div className={s.tabs} role="tablist">
             {(['score', 'chat', 'rules'] as const).map((t) => (
-              <button key={t} type="button" role="tab" aria-selected={sideTab === t} className={s.tab} onClick={() => setSideTab(t)}>
+              <Button variant="unstyled" key={t} type="button" role="tab" aria-selected={sideTab === t} className={s.tab} onClick={() => setSideTab(t)}>
                 {t === 'score' ? 'Score' : t === 'chat' ? `Chat${chat.length ? ` · ${chat.filter((c) => c.userId !== 'system').length}` : ''}` : 'Rules'}
-              </button>
+              </Button>
             ))}
           </div>
           {sideTab === 'score' ? (
@@ -776,12 +778,12 @@ export function CourtPieceTable({
     <div className={cn(s.root, s.table, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
       <div className={s.stage}>
         <header className={s.topBar}>
-          <button type="button" className={cn('btn-ghost', s.leaveBtn)} onClick={() => leaveRoom()} aria-label="Leave table">
+          <Button variant="unstyled" type="button" className={cn('btn-ghost', s.leaveBtn)} onClick={() => leaveRoom()} aria-label="Leave table">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
               <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className={s.leaveLabel}>Leave</span>
-          </button>
+          </Button>
           <span className={s.topTitle}>Court Piece · {variantLabel(variant)}</span>
           {topPills}
           <span className={s.topSpacer} />
@@ -791,7 +793,7 @@ export function CourtPieceTable({
               Trump
             </span>
           ) : null}
-          <button
+          <Button variant="unstyled"
             type="button"
             className={s.iconBtn}
             aria-pressed={muted}
@@ -799,18 +801,18 @@ export function CourtPieceTable({
             onClick={() => setMuted(!muted)}
           >
             <SpeakerIcon muted={muted} />
-          </button>
-          <button type="button" className={s.iconBtn} aria-label="How to play" onClick={() => setHowOpen(true)}>
+          </Button>
+          <Button variant="unstyled" type="button" className={s.iconBtn} aria-label="How to play" onClick={() => setHowOpen(true)}>
             ?
-          </button>
-          <button
+          </Button>
+          <Button variant="unstyled"
             type="button"
             className={cn(s.iconBtn, s.mobileOnlyBtn)}
             aria-label={waiting ? 'Waiting room' : 'Score and chat'}
             onClick={() => setSideOpen(true)}
           >
             <ChatIcon />
-          </button>
+          </Button>
         </header>
 
         {!waiting ? (
@@ -924,7 +926,7 @@ export function CourtPieceTable({
         <div className={s.seatDesktopOnly}>{renderSeat(bottom, 'bottom')}</div>
       </div>
 
-      {sideOpen ? <button type="button" className={s.sheetBackdrop} aria-label="Close panel" onClick={() => setSideOpen(false)} /> : null}
+      {sideOpen ? <Button variant="unstyled" type="button" className={s.sheetBackdrop} aria-label="Close panel" onClick={() => setSideOpen(false)} /> : null}
       {sidePanel}
 
       <HowToPlayDialog open={howOpen} onClose={() => setHowOpen(false)} />
@@ -1015,7 +1017,7 @@ function TrumpSelect({
       </h2>
       <div className={s.suitGrid}>
         {CP_SUITS.map((suit) => (
-          <button
+          <Button variant="unstyled"
             key={suit}
             type="button"
             className={cn(s.suitTile, suit === best && counts[suit] > 0 && s.suitTileOn)}
@@ -1024,7 +1026,7 @@ function TrumpSelect({
             <span className={isRedSuit(suit) ? s.suitGlyphRed : s.suitGlyph}>{SUIT_SYMBOL[suit]}</span>
             <span>{SUIT_NAME[suit]}</span>
             <span className={s.suitCount}>{counts[suit]} in hand</span>
-          </button>
+          </Button>
         ))}
       </div>
       <p className={s.tip}>
@@ -1235,9 +1237,9 @@ function RulesEditor({ rules, onChange }: { rules: RulesInfo; onChange: (patch: 
       <span className={s.ruleEditLabel}>{label}</span>
       <div className={cn(s.segDark, s.segTiny)} role="radiogroup" aria-label={label}>
         {options.map((o) => (
-          <button key={String(o)} type="button" role="radio" aria-checked={o === value} className={s.segItem} onClick={() => o !== value && pick(o)}>
+          <Button variant="unstyled" key={String(o)} type="button" role="radio" aria-checked={o === value} className={s.segItem} onClick={() => o !== value && pick(o)}>
             {text(o)}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -1261,9 +1263,9 @@ function RulesPane({ rules, onHow }: { rules: RulesInfo; onHow: () => void }) {
       <p className={s.muted} style={{ margin: 0 }}>
         {turnTimeText(rules.turnTimeMs)} · {courtText(rules.variant)}
       </p>
-      <button type="button" className="btn-ghost" onClick={onHow}>
+      <Button variant="unstyled" type="button" className="btn-ghost" onClick={onHow}>
         How to play
-      </button>
+      </Button>
     </>
   );
 }
@@ -1302,9 +1304,9 @@ function ChatPane({
       </ul>
       <div className={s.emojiRow} style={{ marginBottom: 8 }}>
         {QUICK_EMOJI.map((e) => (
-          <button key={e} type="button" className={s.emojiBtn} onClick={() => onSend(e)} aria-label={`Send ${e}`}>
+          <Button variant="unstyled" key={e} type="button" className={s.emojiBtn} onClick={() => onSend(e)} aria-label={`Send ${e}`}>
             {e}
-          </button>
+          </Button>
         ))}
       </div>
       <form
@@ -1317,7 +1319,8 @@ function ChatPane({
           setDraft('');
         }}
       >
-        <input
+        <TextField
+          variant="unstyled"
           className={s.chatInput}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -1325,11 +1328,11 @@ function ChatPane({
           maxLength={280}
           aria-label="Message the table"
         />
-        <button type="submit" className={s.sendBtn} aria-label="Send">
+        <Button variant="unstyled" type="submit" className={s.sendBtn} aria-label="Send">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
             <path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" strokeLinejoin="round" />
           </svg>
-        </button>
+        </Button>
       </form>
     </div>
   );
@@ -1388,12 +1391,12 @@ function WaitingRoomPanel({
             <div className={s.panelRow}>
               <span className={s.roomCode}>{code}</span>
               <span style={{ display: 'flex', gap: 6 }}>
-                <button type="button" className={s.iconBtn} onClick={onCopy} aria-label="Copy invite link">
+                <Button variant="unstyled" type="button" className={s.iconBtn} onClick={onCopy} aria-label="Copy invite link">
                   {copied ? '✓' : <CopyIcon />}
-                </button>
-                <button type="button" className={s.iconBtn} onClick={onShare} aria-label="Share invite link">
+                </Button>
+                <Button variant="unstyled" type="button" className={s.iconBtn} onClick={onShare} aria-label="Share invite link">
                   <ShareIcon />
-                </button>
+                </Button>
               </span>
             </div>
             <p className={s.muted} style={{ marginTop: 6 }}>
@@ -1416,29 +1419,29 @@ function WaitingRoomPanel({
       </div>
       <div className={s.sideFoot}>
         {isHost && emptyCount > 0 ? (
-          <button type="button" className="btn-ghost" onClick={onFillBot}>
+          <Button variant="unstyled" type="button" className="btn-ghost" onClick={onFillBot}>
             Fill empty seat with a bot
-          </button>
+          </Button>
         ) : null}
         {seated ? (
           isHost ? (
-            <button type="button" className="btn-primary" onClick={ready ? onToggleReady : onStart}>
+            <Button variant="unstyled" type="button" className="btn-primary" onClick={ready ? onToggleReady : onStart}>
               {ready
                 ? humanCount > 1
                   ? `Ready · ${readyCount}/${humanCount} — tap to unready`
                   : 'Starting… tap to unready'
                 : 'Start game'}
-            </button>
+            </Button>
           ) : (
-            <button type="button" className={ready ? 'btn-ghost' : 'btn-primary'} onClick={onToggleReady}>
+            <Button variant="unstyled" type="button" className={ready ? 'btn-ghost' : 'btn-primary'} onClick={onToggleReady}>
               {ready ? 'Not ready' : 'Ready'}
-            </button>
+            </Button>
           )
         ) : null}
         {seated && onStand ? (
-          <button type="button" className={cn('btn-ghost', s.btnSm)} onClick={onStand}>
+          <Button variant="unstyled" type="button" className={cn('btn-ghost', s.btnSm)} onClick={onStand}>
             Stand up
-          </button>
+          </Button>
         ) : null}
         <p className={s.sideFootNote}>
           {isHost

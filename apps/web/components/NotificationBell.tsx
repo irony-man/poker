@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { NotificationDto, NotificationPreferences } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button } from '@/components/ui/Button';
+import { Button, CheckboxField } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { formatRelativeTime, useNotifications } from '@/lib/notifications';
 import { disablePush, enablePush, getPushState } from '@/lib/push';
@@ -135,7 +135,7 @@ function NotificationRow({
         setOffsetX(revealed ? -CLEAR_WIDTH : 0);
       }}
     >
-      <button
+      <Button variant="unstyled"
         type="button"
         tabIndex={revealed ? 0 : -1}
         aria-hidden={!revealed}
@@ -145,7 +145,7 @@ function NotificationRow({
         onClick={clearNotification}
       >
         Clear
-      </button>
+      </Button>
       <div
         className="group relative z-[1] flex gap-2.5 bg-page px-3 py-2.5"
         style={{
@@ -159,19 +159,19 @@ function NotificationRow({
         }}
       >
         <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', CATEGORY_DOT[n.category])} aria-hidden />
-        <button type="button" className="min-w-0 flex-1 text-left" onClick={openRow}>
+        <Button variant="unstyled" type="button" className="min-w-0 flex-1 text-left" onClick={openRow}>
           <span className="block truncate text-sm font-semibold leading-snug text-primary">{n.title}</span>
           <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted">{n.body}</span>
           <span className="mt-0.5 block text-[11px] text-muted">{formatRelativeTime(n.createdAt)}</span>
-        </button>
-        <button
+        </Button>
+        <Button variant="unstyled"
           type="button"
           aria-label={`Clear notification: ${n.title}`}
           className="hidden h-7 w-7 shrink-0 rounded-full text-muted transition hover:bg-white/70 hover:text-sidebar sm:inline-flex sm:items-center sm:justify-center sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
           onClick={clearNotification}
         >
           ×
-        </button>
+        </Button>
       </div>
     </li>
   );
@@ -247,9 +247,8 @@ function PrefToggle({
         <span className="block text-sm font-semibold text-primary">{label}</span>
         {hint ? <span className="block text-xs text-muted">{hint}</span> : null}
       </span>
-      <input
-        type="checkbox"
-        className="h-5 w-5 shrink-0 accent-[#5b21b6]"
+      <CheckboxField
+        inputClassName="h-5 w-5 shrink-0 accent-[#5b21b6]"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -360,7 +359,7 @@ export function NotificationBell({
 
   return (
     <div ref={rootRef} className="relative shrink-0">
-      <button
+      <Button variant="unstyled"
         type="button"
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-haspopup="dialog"
@@ -381,7 +380,7 @@ export function NotificationBell({
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         ) : null}
-      </button>
+      </Button>
 
       {open ? (
         <div
@@ -397,24 +396,24 @@ export function NotificationBell({
               {showSettings ? 'Notification settings' : 'Notifications'}
             </p>
             {showSettings ? (
-              <button type="button" className="text-xs font-semibold text-sidebar underline underline-offset-2" onClick={() => setShowSettings(false)}>
+              <Button variant="unstyled" type="button" className="text-xs font-semibold text-sidebar underline underline-offset-2" onClick={() => setShowSettings(false)}>
                 Back
-              </button>
+              </Button>
             ) : (
               <>
                 {unreadCount > 0 ? (
-                  <button type="button" className="text-xs font-semibold text-sidebar underline underline-offset-2" onClick={() => void markAllRead(sessionToken)}>
+                  <Button variant="unstyled" type="button" className="text-xs font-semibold text-sidebar underline underline-offset-2" onClick={() => void markAllRead(sessionToken)}>
                     Mark all read
-                  </button>
+                  </Button>
                 ) : null}
-                <button
+                <Button variant="unstyled"
                   type="button"
                   aria-label="Notification settings"
                   className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition hover:bg-white/70 hover:text-sidebar"
                   onClick={() => setShowSettings(true)}
                 >
                   <ShellIcon name="palette" size={16} />
-                </button>
+                </Button>
               </>
             )}
           </div>

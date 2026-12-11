@@ -1,4 +1,7 @@
 'use client';
+import { Button } from '@/components/ui';
+
+import { TextField } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -260,7 +263,7 @@ export function MessageThread({
         )}
 
         <div className="relative">
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
             className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-on-chrome transition hover:bg-white/15"
@@ -268,7 +271,7 @@ export function MessageThread({
             aria-expanded={menuOpen}
           >
             <ShellIcon name="more" size={20} />
-          </button>
+          </Button>
 
           {menuOpen ? (
             <div className="absolute right-0 top-12 z-20 w-48 overflow-hidden rounded-2xl border border-line bg-panel py-1 text-primary shadow-elev-md">
@@ -282,7 +285,7 @@ export function MessageThread({
                   View profile
                 </Link>
               ) : null}
-              <button
+              <Button variant="unstyled"
                 type="button"
                 disabled={inviting}
                 onClick={() => void handleSendInvite()}
@@ -290,7 +293,7 @@ export function MessageThread({
               >
                 <ShellIcon name="play" size={16} />
                 {inviting ? 'Creating table…' : 'Send table invite'}
-              </button>
+              </Button>
             </div>
           ) : null}
         </div>
@@ -307,14 +310,14 @@ export function MessageThread({
       >
         {nextBefore ? (
           <div className="mb-3 flex justify-center">
-            <button
+            <Button variant="unstyled"
               type="button"
               disabled={loadingMore}
               onClick={() => void loadOlder()}
               className="rounded-full bg-panel/80 px-3.5 py-1 text-xs font-semibold text-primary shadow-soft hover:bg-panel disabled:opacity-50"
             >
               {loadingMore ? 'Loading…' : 'Load older'}
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -357,14 +360,14 @@ export function MessageThread({
                   <p className="mt-0.5 text-xs text-on-chrome/75">
                     Open seat · Tap below to join
                   </p>
-                  <button
+                  <Button variant="unstyled"
                     type="button"
                     disabled={joiningId === invite.id}
                     onClick={() => void handleJoinInvite(invite)}
                     className="mt-3.5 h-11 w-full rounded-xl bg-brass text-sm font-bold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
                   >
                     {joiningId === invite.id ? 'Joining…' : 'Join table'}
-                  </button>
+                  </Button>
                 </div>
                 <span className="px-1 text-[11px] text-muted">
                   {formatMessageTime(invite.createdAt)}
@@ -381,7 +384,7 @@ export function MessageThread({
       <div className="relative border-t border-line bg-panel px-3 py-2.5">
         {plusOpen ? (
           <div className="absolute bottom-16 left-3 z-20 w-52 overflow-hidden rounded-2xl border border-line bg-panel py-1 text-primary shadow-elev-md">
-            <button
+            <Button variant="unstyled"
               type="button"
               disabled={inviting}
               onClick={() => void handleSendInvite()}
@@ -391,7 +394,7 @@ export function MessageThread({
                 <ShellIcon name="play" size={14} />
               </span>
               {inviting ? 'Creating table…' : 'Send table invite'}
-            </button>
+            </Button>
           </div>
         ) : null}
 
@@ -402,7 +405,7 @@ export function MessageThread({
             void submit();
           }}
         >
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => setPlusOpen((o) => !o)}
             className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-primary transition hover:brightness-95"
@@ -422,9 +425,10 @@ export function MessageThread({
             >
               <path d="M12 5v14M5 12h14" />
             </svg>
-          </button>
+          </Button>
 
-          <input
+          <TextField
+            variant="unstyled"
             ref={inputRef}
             type="text"
             value={draft}
@@ -436,7 +440,7 @@ export function MessageThread({
             aria-label={`Message ${handle}`}
           />
 
-          <button
+          <Button variant="unstyled"
             type="submit"
             disabled={sending || !draft.trim()}
             className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brass text-accent-ink shadow-sm transition hover:brightness-105 active:scale-95 disabled:opacity-50"
@@ -456,7 +460,7 @@ export function MessageThread({
               <path d="M22 2 11 13" />
               <path d="m22 2-7 20-4-9-9-4 20-7z" />
             </svg>
-          </button>
+          </Button>
         </form>
       </div>
     </div>

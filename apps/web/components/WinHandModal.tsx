@@ -494,41 +494,41 @@ export function WinHandModal({
             <div className="flex flex-wrap items-center gap-1.5">
               {/* Secondary actions — top-up is primary when it's the only path forward */}
               {canTopUp && onTopUp && canStartNext && (
-                <button
+                <Button variant="unstyled"
                   type="button"
                   onClick={onTopUp}
                   className="rounded-md border border-brass-dim/40 bg-brass/15 px-2.5 py-1.5 text-[11px] font-display font-semibold text-brass-dim hover:bg-brass/25"
                 >
                   Top up
-                </button>
+                </Button>
               )}
               {canSitOut && onSitOut && !isTournament && (
-                <button
+                <Button variant="unstyled"
                   type="button"
                   onClick={onSitOut}
                   className="rounded-md border border-amber-600/35 bg-amber-50 px-2.5 py-1.5 text-[11px] font-display font-semibold text-amber-800 hover:bg-amber-100"
                 >
                   Sit out
-                </button>
+                </Button>
               )}
               {offlineGameComplete && onViewAnalysis ? (
-                <button
+                <Button variant="unstyled"
                   type="button"
                   onClick={onViewAnalysis}
                   className="rounded-md border border-sidebar/20 bg-white px-2.5 py-1.5 text-[11px] font-display font-semibold text-sidebar hover:bg-page/60"
                 >
                   View hand analysis
-                </button>
+                </Button>
               ) : null}
               {primary}
-              <button
+              <Button variant="unstyled"
                 ref={closeRef}
                 type="button"
                 onClick={onDismiss}
                 className="rounded-md border border-sidebar/20 bg-white px-2.5 py-1.5 text-[11px] font-display font-semibold text-sidebar hover:bg-page/60"
               >
                 Close
-              </button>
+              </Button>
             </div>
           </div>
         </div>

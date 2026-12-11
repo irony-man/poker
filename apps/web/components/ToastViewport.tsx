@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { createPortal } from 'react-dom';
 import { useToasts, type ToastItem, type ToastKind } from '@/lib/toast';
@@ -52,14 +53,14 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
             {item.message}
           </p>
         </div>
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={onDismiss}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-base leading-none text-muted transition hover:bg-white/70 hover:text-sidebar"
           aria-label="Dismiss notification"
         >
           ×
-        </button>
+        </Button>
       </div>
       <div className="h-0.5 w-full bg-sidebar/10">
         <div

@@ -266,14 +266,14 @@ export function HowToPlayHelp({
             <h3 className="font-display text-sm font-bold uppercase tracking-wider text-sidebar">
               How to play
             </h3>
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={() => setOpen(false)}
               className="rounded px-1.5 py-0.5 text-xs text-muted hover:text-sidebar"
               aria-label="Close help"
             >
               Close
-            </button>
+            </Button>
           </div>
 
           <div className="flex shrink-0 gap-1 border-b border-sidebar/10 px-3 py-2 sm:px-4">
@@ -283,7 +283,7 @@ export function HowToPlayHelp({
                 ['basics', 'Basics'],
               ] as const
             ).map(([id, label]) => (
-              <button
+              <Button variant="unstyled"
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
@@ -295,7 +295,7 @@ export function HowToPlayHelp({
                 }`}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
 

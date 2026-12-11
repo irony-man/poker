@@ -168,9 +168,9 @@ export function GadhaTable({ id }: { id: string }) {
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">Round {state.round}</span>
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">4 players</span>
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs capitalize">{botLevel} bots</span>
-        <button type="button" className="ml-auto text-sm font-semibold text-brass" onClick={() => setRulesOpen(true)}>
+        <Button variant="unstyled" type="button" className="ml-auto text-sm font-semibold text-brass" onClick={() => setRulesOpen(true)}>
           Rules
-        </button>
+        </Button>
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -220,7 +220,7 @@ export function GadhaTable({ id }: { id: string }) {
               {sortHand(human.hand).map((card) => {
                 const can = legal.has(card);
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={card}
                     type="button"
                     disabled={!can}
@@ -229,14 +229,14 @@ export function GadhaTable({ id }: { id: string }) {
                     aria-label={`Play ${card}`}
                   >
                     <PlayingCard code={card} size="hand" highlight={can} dimmed={!can && state.turn === 0 && !human.safe} />
-                  </button>
+                  </Button>
                 );
               })}
               {human.hand.length === 0 ? <p className="py-6 text-sm text-muted">Your hand is empty.</p> : null}
             </div>
-            <button type="button" className="mt-1 text-xs font-semibold text-muted md:hidden" onClick={() => setLogOpen((open) => !open)}>
+            <Button variant="unstyled" type="button" className="mt-1 text-xs font-semibold text-muted md:hidden" onClick={() => setLogOpen((open) => !open)}>
               {logOpen ? 'Hide game log' : 'Game log'}
-            </button>
+            </Button>
           </section>
         </div>
 
@@ -332,7 +332,7 @@ export function GadhaTable({ id }: { id: string }) {
       ) : null}
       <GadhaRules open={rulesOpen} onClose={() => setRulesOpen(false)} botLevel={botLevel} />
       {logOpen ? (
-        <button type="button" className="fixed inset-0 z-20 bg-overlay/40 md:hidden" aria-label="Close game log" onClick={() => setLogOpen(false)} />
+        <Button variant="unstyled" type="button" className="fixed inset-0 z-20 bg-overlay/40 md:hidden" aria-label="Close game log" onClick={() => setLogOpen(false)} />
       ) : null}
       <span className="sr-only">
         <Link href="/gadha-ladan">Lobby</Link>

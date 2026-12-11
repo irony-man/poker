@@ -17,6 +17,8 @@ const variants = {
   chromeDanger:
     'play-chrome-control border-danger/25 text-danger hover:border-danger/40 hover:bg-danger/10',
   chromeLeave: 'play-chrome-leave',
+  /** Unstyled semantic button for custom interactive elements (tiles, rows, board controls). */
+  unstyled: '',
 } as const;
 
 const sizes = {

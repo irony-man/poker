@@ -4,8 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NewBadge } from '@/components/NewBadge';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
-import { Button } from '@/components/ui/Button';
+import { AnchoredMenu, Button, Tabs } from '@/components/ui';
 import { resolvePublicImage } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
@@ -474,12 +473,12 @@ export function FriendsPanel({
           align="end"
           className="w-52 rounded-xl border border-line bg-panel p-1 shadow-elev-sm"
         >
-          <button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("link")}>
+          <Button variant="unstyled" type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("link")}>
             <LinkIcon /> Copy friend link
-          </button>
-          <button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("email")}>
+          </Button>
+          <Button variant="unstyled" type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("email")}>
             <MailIcon /> Invite by email
-          </button>
+          </Button>
         </AnchoredMenu>
       </div>
       <FriendLinkDialog open={inviteDialog === "link"} onClose={closeInviteDialog} />
@@ -491,7 +490,7 @@ export function FriendsPanel({
     error || loadError ? (
       <div role="alert" className="flex items-start justify-between gap-2 rounded-xl border border-danger/25 bg-danger/10 px-3 py-2 text-sm text-danger">
         <p className="min-w-0 flex-1 leading-snug">{error ?? loadError}</p>
-        <button
+        <Button variant="unstyled"
           type="button"
           className="shrink-0 text-xs font-semibold opacity-70 hover:opacity-100"
           onClick={() => {
@@ -500,7 +499,7 @@ export function FriendsPanel({
           }}
         >
           Dismiss
-        </button>
+        </Button>
       </div>
     ) : null;
 
@@ -583,38 +582,33 @@ export function FriendsPanel({
       ) : null}
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
-        <div role="tablist" aria-label="Friends, pending, and groups" className="flex min-w-0 gap-4 overflow-x-auto overflow-y-hidden">
-          {tabs.map((tab) => {
-            const on = socialTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`social-tab-${tab.id}`}
-                aria-selected={on}
-                aria-controls={`social-panel-${tab.id}`}
-                disabled={disabled}
-                onClick={() => setSocialTab(tab.id)}
-                className={cn("-mb-px shrink-0 border-b-2 pb-2 text-sm font-bold", on ? "border-sidebar text-primary" : "border-transparent text-muted")}
-              >
-                {tab.label}
-                {tab.count > 0 ? (
-                  <span
-                    className={cn(
-                      "ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold",
-                      tab.alert ? "bg-danger text-on-chrome [--on-chrome:255_255_255]" : "bg-brand-soft text-primary",
-                    )}
-                  >
-                    {tab.count}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+        <Tabs
+          label="Friends, pending, and groups"
+          variant="underline"
+          idPrefix="social-tab"
+          selected={socialTab}
+          disabled={disabled}
+          onSelect={setSocialTab}
+          className="min-w-0 border-b-0"
+          options={tabs.map((tab) => ({
+            id: tab.id,
+            label: tab.label,
+            panelId: `social-panel-${tab.id}`,
+            badge:
+              tab.count > 0 ? (
+                <span
+                  className={cn(
+                    "ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold",
+                    tab.alert ? "bg-danger text-on-chrome [--on-chrome:255_255_255]" : "bg-brand-soft text-primary",
+                  )}
+                >
+                  {tab.count}
+                </span>
+              ) : undefined,
+          }))}
+        />
         {socialTab === "friends" ? (
-          <button
+          <Button variant="unstyled"
             type="button"
             role="switch"
             aria-checked={onlineOnly}
@@ -625,7 +619,7 @@ export function FriendsPanel({
               <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-panel shadow-elev-sm", onlineOnly ? "right-0.5" : "left-0.5")} />
             </span>
             Online only
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -700,9 +694,9 @@ export function FriendsPanel({
       <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
         <div className="mb-1 flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-semibold">Pending · {pendingTotal}</h2>
-          <button type="button" className="text-sm font-semibold text-sidebar hover:underline" onClick={() => setSocialTab("pending")}>
+          <Button variant="unstyled" type="button" className="text-sm font-semibold text-sidebar hover:underline" onClick={() => setSocialTab("pending")}>
             View all
-          </button>
+          </Button>
         </div>
         {pendingTotal === 0 ? (
           <p className="py-2 text-xs text-muted">No pending friend requests or table invites.</p>
@@ -765,7 +759,7 @@ export function FriendsPanel({
       <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
         <div className="mb-1 flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-semibold">Groups · {groups.length}</h2>
-          <button
+          <Button variant="unstyled"
             type="button"
             className="inline-flex items-center gap-1 text-sm font-semibold text-primary disabled:opacity-40"
             disabled={disabled || friends.length === 0}
@@ -775,7 +769,7 @@ export function FriendsPanel({
             }}
           >
             + New
-          </button>
+          </Button>
         </div>
         {groups.length === 0 ? (
           <p className="py-2 text-xs text-muted">Create a group to invite your crew in one tap.</p>
@@ -783,7 +777,7 @@ export function FriendsPanel({
           <ul>
             {groups.map((group) => (
               <li key={group.id}>
-                <button type="button" className="flex w-full items-center gap-3 py-2.5 text-left" onClick={() => setSocialTab("groups")}>
+                <Button variant="unstyled" type="button" className="flex w-full items-center gap-3 py-2.5 text-left" onClick={() => setSocialTab("groups")}>
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-primary">
                     <AddFriendIcon />
                   </span>
@@ -791,7 +785,7 @@ export function FriendsPanel({
                   <span className="shrink-0 text-xs text-muted">
                     {group.members.length} member{group.members.length === 1 ? "" : "s"}
                   </span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

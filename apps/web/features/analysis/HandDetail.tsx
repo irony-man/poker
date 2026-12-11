@@ -5,7 +5,7 @@ import { analyzeHand, type AnalysisStreet, type HandAnalysis, type StreetAction 
 import { PlayingCard } from '@/components/PlayingCard';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button } from '@/components/ui/Button';
+import { Button, RangeField, Table } from '@/components/ui';
 import { formatMoneyAmount } from '@/lib/currency';
 import { cn } from '@/lib/cn';
 import { formatHandWhen } from '@/features/progress/playedHand';
@@ -283,7 +283,7 @@ export function HandDetail({
                   const present = analysis.streets.some((s) => s.street === street);
                   const on = step.street === street;
                   return (
-                    <button
+                    <Button variant="unstyled"
                       key={street}
                       type="button"
                       disabled={!present}
@@ -294,11 +294,11 @@ export function HandDetail({
                       )}
                     >
                       {STREET_LABEL[street]}
-                    </button>
+                    </Button>
                   );
                 })}
                 {steps.some((item) => item.street === 'showdown') ? (
-                  <button
+                  <Button variant="unstyled"
                     type="button"
                     onClick={() => jumpStreet('showdown')}
                     className={cn(
@@ -307,7 +307,7 @@ export function HandDetail({
                     )}
                   >
                     Showdown
-                  </button>
+                  </Button>
                 ) : null}
               </div>
               <div className="mt-3 flex items-center gap-2">
@@ -344,16 +344,15 @@ export function HandDetail({
                 >
                   Last
                 </Button>
-                <button
+                <Button variant="unstyled"
                   type="button"
                   className="ml-auto h-9 rounded-full bg-raised px-3 text-xs font-semibold text-primary"
                   onClick={() => setSpeed((value) => (value === 1 ? 2 : 1))}
                 >
                   {speed}×
-                </button>
+                </Button>
               </div>
-              <input
-                type="range"
+              <RangeField
                 min={0}
                 max={Math.max(0, steps.length - 1)}
                 value={index}
@@ -495,7 +494,7 @@ function ByPlayer({ analysis }: { analysis: HandAnalysis }) {
   return (
     <section className={`${ANALYSIS_PANEL} overflow-x-auto overflow-y-hidden p-4`}>
       <h2 className="font-display text-base font-bold text-primary">By player</h2>
-      <table className="mt-3 w-full min-w-[18rem] text-left text-xs">
+      <Table framed={false} className="mt-3 min-w-[18rem] text-xs">
         <thead>
           <tr className="text-[11px] font-bold uppercase tracking-wide text-caption">
             <th className="py-1 pr-2 font-bold">Player</th>
@@ -538,7 +537,7 @@ function ByPlayer({ analysis }: { analysis: HandAnalysis }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </Table>
       <p className="mt-2 text-[11px] text-muted">Win chance when that street was dealt. Folded means they folded on that street.</p>
     </section>
   );
@@ -563,9 +562,9 @@ function ActionLog({
     <section className={`${ANALYSIS_PANEL} p-3 sm:p-4`}>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-primary">Action log</h2>
-        <button type="button" className="text-xs font-semibold text-brass lg:hidden" onClick={onExpand}>
+        <Button variant="unstyled" type="button" className="text-xs font-semibold text-brass lg:hidden" onClick={onExpand}>
           {expand ? 'Collapse' : 'Expand all'}
-        </button>
+        </Button>
       </div>
       <div className="space-y-3">
         {analysis.streets.map((street) => {
@@ -594,7 +593,7 @@ function ActionLog({
                     const key = `${street.street}-${action.seat}-${actionIndex}`;
                     return (
                       <li key={key}>
-                        <button
+                        <Button variant="unstyled"
                           type="button"
                           onClick={() => onJump(key)}
                           className={cn(
@@ -612,7 +611,7 @@ function ActionLog({
                             {action.stackAfter != null ? formatMoneyAmount(action.stackAfter) : '—'}
                           </span>
                           <span className="text-right font-mono tabular-nums text-muted">{formatMoneyAmount(action.potAfter)}</span>
-                        </button>
+                        </Button>
                       </li>
                     );
                   })

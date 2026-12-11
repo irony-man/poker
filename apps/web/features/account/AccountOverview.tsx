@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { fetchWalletTrail } from '@/lib/api';
@@ -87,7 +88,7 @@ function QuickLink({
   icon: ReactNode;
 }) {
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       onClick={onClick}
       className="flex flex-col items-start gap-2.5 rounded-2xl border border-line bg-panel p-5 text-left transition hover:border-line-strong"
@@ -97,7 +98,7 @@ function QuickLink({
       </span>
       <span className="font-display text-base font-bold text-primary">{title}</span>
       <span className="text-sm text-muted">{detail}</span>
-    </button>
+    </Button>
   );
 }
 

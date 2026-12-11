@@ -116,14 +116,14 @@ function CurrencyAdjust({
           {addBusy ? 'Adding…' : addLabel}
         </Button>
       </form>
-      <button
+      <Button variant="unstyled"
         type="button"
         disabled={disabled}
         onClick={onReset}
         className="mt-2.5 text-xs font-medium text-muted underline-offset-2 transition hover:text-primary hover:underline disabled:opacity-50"
       >
         {resetBusy ? 'Resetting…' : resetLabel}
-      </button>
+      </Button>
     </AdminInset>
   );
 }
@@ -366,7 +366,7 @@ export function UsersSection({
                         ) : (
                           <span />
                         )}
-                        <button
+                        <Button variant="unstyled"
                           type="button"
                           disabled={busy}
                           onClick={() => onDeleteUser(u)}
@@ -374,7 +374,7 @@ export function UsersSection({
                           className="text-xs font-medium text-danger/70 underline-offset-2 transition hover:text-danger hover:underline disabled:opacity-50"
                         >
                           {deleting ? 'Deleting…' : 'Delete account'}
-                        </button>
+                        </Button>
                       </div>
                     ) : null}
                   </AdminExpandPanel>

@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { CardFaceLayer, CardFaceTheme, SuitKey } from '@/lib/cardFaceTheme';
@@ -140,7 +141,7 @@ export function CardFaceView({
         const { className, style } = layerBoxStyle(layer, face.w, face.h, selected, interactive);
         if (interactive) {
           return (
-            <button
+            <Button variant="unstyled"
               key={layer.id}
               type="button"
               onClick={(e) => {
@@ -151,7 +152,7 @@ export function CardFaceView({
               style={style}
             >
               <LayerVisual layer={layer} rank={rank} suitGlyph={suitGlyph} />
-            </button>
+            </Button>
           );
         }
         return (

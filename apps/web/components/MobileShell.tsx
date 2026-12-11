@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -150,7 +151,7 @@ function MoreSheet({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end md:hidden">
-      <button
+      <Button variant="unstyled"
         type="button"
         className="absolute inset-0 bg-overlay/60"
         aria-label="Close menu"
@@ -176,7 +177,7 @@ function MoreSheet({
           <h2 id="more-sheet-title" className="font-display text-xl font-bold">
             More
           </h2>
-          <button
+          <Button variant="unstyled"
             ref={closeRef}
             type="button"
             onClick={onClose}
@@ -184,7 +185,7 @@ function MoreSheet({
             aria-label="Close"
           >
             <ShellIcon name="close" size={20} />
-          </button>
+          </Button>
         </div>
 
         {signedIn ? (
@@ -303,7 +304,7 @@ function MoreSheet({
         ) : null}
 
         <div className="sheet-card mb-3 overflow-hidden">
-          <button type="button" className="sheet-row w-full text-left" onClick={onHowToPlay}>
+          <Button variant="unstyled" type="button" className="sheet-row w-full text-left" onClick={onHowToPlay}>
             <span className="sheet-icon-tile">
               <ShellIcon name="help" size={22} />
             </span>
@@ -314,7 +315,7 @@ function MoreSheet({
               </span>
             </span>
             <ShellIcon name="chevron-right" size={18} className="shrink-0 text-muted" />
-          </button>
+          </Button>
         </div>
 
         <div className="mb-3 flex gap-3">
@@ -328,7 +329,7 @@ function MoreSheet({
           </Link>
         </div>
         {signedIn ? (
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => {
               onClose();
@@ -338,7 +339,7 @@ function MoreSheet({
           >
             <ShellIcon name="logout" size={18} />
             Sign out
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>
@@ -434,7 +435,7 @@ export function MobileAppBar({
             </Link>
           </div>
         )}
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={() => setMoreOpen(true)}
           className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-on-chrome transition hover:bg-on-chrome/10"
@@ -443,7 +444,7 @@ export function MobileAppBar({
           aria-expanded={moreOpen}
         >
           <ShellIcon name="more" size={22} strokeWidth={2.4} />
-        </button>
+        </Button>
       </div>
       {pathname === '/' ? (
         <OnlineFriendsStrip signedIn={signedIn} className="px-4 pb-2.5 pt-0.5" />

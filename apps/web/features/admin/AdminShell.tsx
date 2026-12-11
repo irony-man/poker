@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -44,7 +45,7 @@ function AdminNav({
             {group.items.map((item) => {
               const active = item.id === tab;
               return (
-                <button
+                <Button variant="unstyled"
                   key={item.id}
                   type="button"
                   onClick={() => {
@@ -59,7 +60,7 @@ function AdminNav({
                   )}
                 >
                   {item.label}
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -137,7 +138,7 @@ export function AdminShell({
         className={`fixed inset-0 z-50 md:hidden ${menuOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
         aria-hidden={!menuOpen}
       >
-        <button
+        <Button variant="unstyled"
           type="button"
           className={`absolute inset-0 bg-sidebar/60 transition-opacity duration-base ${
             menuOpen ? 'opacity-100' : 'opacity-0'
@@ -152,14 +153,14 @@ export function AdminShell({
         >
           <div className="flex items-start justify-between pr-2">
             <AdminBrand onClick={() => setMenuOpen(false)} />
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={() => setMenuOpen(false)}
               className="mr-2 mt-5 rounded-md px-2 py-1.5 text-on-chrome/60 hover:text-on-chrome"
               aria-label="Close"
             >
               ✕
-            </button>
+            </Button>
           </div>
           <AdminNav tab={tab} onSelect={onSelectTab} onClose={() => setMenuOpen(false)} />
           <div className="sidebar-footer">
@@ -176,14 +177,14 @@ export function AdminShell({
 
       <div className="lobby-main lobby-main-fill">
         <header className="flex shrink-0 items-center gap-3 bg-sidebar px-3 py-2.5 md:hidden">
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={() => setMenuOpen(true)}
             className="flex h-10 w-10 items-center justify-center rounded-md border border-subtle/20 text-on-chrome"
             aria-label="Open admin menu"
           >
             <MenuIcon />
-          </button>
+          </Button>
           <p className="font-display text-sm font-semibold uppercase tracking-[0.14em] text-on-chrome">
             {current}
           </p>

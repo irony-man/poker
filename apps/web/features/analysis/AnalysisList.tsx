@@ -5,10 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
-import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
-import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { AnchoredMenu, Button, Modal, StatusChip, TextField } from '@/components/ui';
 import { AnalyseButton } from '@/features/analysis/AnalyseButton';
 import { ChallengeDialog } from '@/features/profile/ChallengeDialog';
 import {
@@ -264,7 +261,7 @@ function TableLine({ table }: { table: AnalysisTableRow }) {
               {names.length ? heading.text : tableLabel(table)}
             </span>
             {heading.more > 0 ? (
-              <button
+              <Button variant="unstyled"
                 type="button"
                 className="shrink-0 font-bold text-brass"
                 onClick={(event) => {
@@ -274,7 +271,7 @@ function TableLine({ table }: { table: AnalysisTableRow }) {
                 }}
               >
                 +{heading.more} more
-              </button>
+              </Button>
             ) : null}
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted">{when || 'Unknown time'}</span>
@@ -307,9 +304,9 @@ function TableLine({ table }: { table: AnalysisTableRow }) {
         >
             <div className="flex items-start justify-between gap-3">
               <h3 id={playersTitleId} className="font-display text-lg font-bold text-primary">Players at this table</h3>
-              <button type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={() => setOpen(false)}>
+              <Button variant="unstyled" type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={() => setOpen(false)}>
                 <ShellIcon name="close" size={18} />
-              </button>
+              </Button>
             </div>
             <ul className="mt-3 divide-y divide-line">
               {(table.players ?? []).map((p) => (
@@ -512,23 +509,24 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
               ['players', 'Vs players', 'user'],
             ] as const
           ).map(([id, label, icon]) => (
-            <button key={id} type="button" className={chipClass(filter === id)} aria-pressed={filter === id} onClick={() => setFilter(id)}>
+            <Button variant="unstyled" key={id} type="button" className={chipClass(filter === id)} aria-pressed={filter === id} onClick={() => setFilter(id)}>
               <ShellIcon name={icon} size={15} />
               {label}
               {filter === id && !error ? <span className="text-on-chrome/80">{visible.length}</span> : null}
-            </button>
+            </Button>
           ))}
           {apiVs ? (
-            <button type="button" className={chipClass(true)} onClick={clearVs}>
+            <Button variant="unstyled" type="button" className={chipClass(true)} onClick={clearVs}>
               Vs {vsLabel}
               <ShellIcon name="close" size={14} />
-            </button>
+            </Button>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative min-w-[12rem] flex-1">
             <span className="sr-only">Search opponents</span>
-            <input
+            <TextField
+              variant="unstyled"
               value={search}
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search opponents"
@@ -536,7 +534,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
             />
           </label>
           <div className="relative hidden sm:block">
-            <button
+            <Button variant="unstyled"
               ref={rangeTriggerRef}
               type="button"
               className={chipClass(false)}
@@ -544,7 +542,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
             >
               <ShellIcon name="calendar" size={15} />
               {range === '7' ? 'Last 7 days' : range === '30' ? 'Last 30 days' : 'Any time'}
-            </button>
+            </Button>
             <AnchoredMenu
               open={menu === 'range'}
               onClose={() => setMenu(null)}
@@ -559,7 +557,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
                   ['30', 'Last 30 days'],
                 ] as const
               ).map(([id, label]) => (
-                <button
+                <Button variant="unstyled"
                   key={id}
                   type="button"
                   className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised"
@@ -569,12 +567,12 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
                   }}
                 >
                   {label}
-                </button>
+                </Button>
               ))}
             </AnchoredMenu>
           </div>
           <div className="relative hidden sm:block">
-            <button
+            <Button variant="unstyled"
               ref={statusTriggerRef}
               type="button"
               className={chipClass(false)}
@@ -582,7 +580,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
             >
               <ShellIcon name="filter" size={15} />
               {status === 'analysed' ? 'Analyzed' : status === 'open' ? 'Not analysed' : 'Any status'}
-            </button>
+            </Button>
             <AnchoredMenu
               open={menu === 'status'}
               onClose={() => setMenu(null)}
@@ -597,7 +595,7 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
                   ['open', 'Not analysed'],
                 ] as const
               ).map(([id, label]) => (
-                <button
+                <Button variant="unstyled"
                   key={id}
                   type="button"
                   className="block w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised"
@@ -607,14 +605,14 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
                   }}
                 >
                   {label}
-                </button>
+                </Button>
               ))}
             </AnchoredMenu>
           </div>
-          <button type="button" className={`${chipClass(false)} sm:hidden`} onClick={() => setMenu(menu === 'filters' ? null : 'filters')}>
+          <Button variant="unstyled" type="button" className={`${chipClass(false)} sm:hidden`} onClick={() => setMenu(menu === 'filters' ? null : 'filters')}>
             <ShellIcon name="filter" size={15} />
             Filters
-          </button>
+          </Button>
         </div>
         {menu === 'filters' ? (
           <div className="rounded-2xl border border-line bg-panel p-3 sm:hidden">
@@ -627,9 +625,9 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
                   ['30', 'Last 30 days'],
                 ] as const
               ).map(([id, label]) => (
-                <button key={id} type="button" className={chipClass(range === id)} onClick={() => setRange(id)}>
+                <Button variant="unstyled" key={id} type="button" className={chipClass(range === id)} onClick={() => setRange(id)}>
                   {label}
-                </button>
+                </Button>
               ))}
             </div>
             <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-caption">Status</p>
@@ -641,9 +639,9 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
                   ['open', 'Not analysed'],
                 ] as const
               ).map(([id, label]) => (
-                <button key={id} type="button" className={chipClass(status === id)} onClick={() => setStatus(id)}>
+                <Button variant="unstyled" key={id} type="button" className={chipClass(status === id)} onClick={() => setStatus(id)}>
                   {label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>

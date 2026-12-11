@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -7,7 +8,7 @@ import type { AuthSession } from '@poker/protocol';
 import { AuthSplitShell } from '@/components/AuthSplitShell';
 import { GoogleAuthPanel } from '@/components/GoogleAuthPanel';
 import { LoadingScreen } from '@/components/LoadingScreen';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { CheckboxField, StatusChip, TextField } from '@/components/ui';
 import { login } from '@/lib/api';
 import { authHref, safeReturnPath } from '@/lib/authRedirect';
 import { loadSavedAvatarId, saveAvatarId } from '@/lib/avatars';
@@ -109,7 +110,8 @@ function SignInForm() {
                 <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
-              <input
+              <TextField
+                variant="unstyled"
                 id="sign-in-username"
                 type="text"
                 value={username}
@@ -162,7 +164,7 @@ function SignInForm() {
                 placeholder="••••••••"
                 className="h-11 w-full bg-transparent text-sm text-[#2A0440] placeholder:text-muted/60 focus:outline-none"
               />
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:text-[#2A0440]"
@@ -197,13 +199,12 @@ function SignInForm() {
                     <circle cx="12" cy="12" r="3" />
                   </svg>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
 
           <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#2A0440]">
-            <input
-              type="checkbox"
+            <CheckboxField
               checked={keepSignedIn}
               onChange={(e) => setKeepSignedIn(e.target.checked)}
               className="h-4 w-4 rounded border-[#C8BAC4] accent-[#2A0440]"
@@ -217,13 +218,13 @@ function SignInForm() {
             </StatusChip>
           )}
 
-          <button
+          <Button variant="unstyled"
             disabled={busy}
             type="submit"
             className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#28043F] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#3B0757] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy ? 'Signing in…' : 'Sign in'}
-          </button>
+          </Button>
 
           <p className="mt-1 text-center text-xs text-muted">
             New to Pokr?{' '}

@@ -238,11 +238,17 @@ export function AppChrome({ children }: { children: ReactNode }) {
     return (
       <ConfirmProvider>
         <OnlineFriendsProvider signedIn={signedIn}>
-          <div className="h-full min-h-0 w-full flex-1 overflow-y-auto">
+          <div
+            className={`h-full min-h-0 w-full flex-1 ${
+              tablePlay ? 'overflow-hidden' : 'overflow-y-auto'
+            }`}
+          >
             <SkipLink />
             <main
               id="main-content"
-              className="play-shell relative flex min-h-full w-full flex-col overflow-hidden px-0 py-0"
+              className={`play-shell relative flex w-full flex-col overflow-hidden px-0 py-0 ${
+                tablePlay ? 'h-full min-h-0' : 'min-h-full'
+              }`}
             >
               {children}
             </main>

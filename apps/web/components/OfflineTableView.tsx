@@ -1139,7 +1139,7 @@ export function OfflineTableView({
                 ? 'absolute inset-0 overflow-hidden'
                 : narrow
                   ? 'absolute inset-0 overflow-hidden felt-surface'
-                  : 'absolute inset-0 overflow-hidden felt-surface table-rim shadow-felt rounded-[46%] border-[10px]'
+                  : 'absolute inset-0 overflow-hidden felt-surface rounded-[999px] shadow-[0_24px_64px_rgb(0_0_0/0.55)]'
             }
           >
           {stacked ? (
@@ -1155,10 +1155,6 @@ export function OfflineTableView({
             />
           ) : (
             <>
-          {!narrow ? (
-            <div className="play-table-oval-ring" />
-          ) : null}
-
           <div
             className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 ${
               landscape ? 'top-[40%]' : narrow ? 'top-[40%]' : 'top-[42%]'

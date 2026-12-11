@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useCallback, useState } from 'react';
 import { ChipStack } from './ChipStack';
@@ -54,7 +55,7 @@ function SeatKickButton({
   compact?: boolean;
 }) {
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       onClick={onKick}
       aria-label="Kick player"
@@ -65,7 +66,7 @@ function SeatKickButton({
       }
     >
       {compact ? '×' : 'Kick'}
-    </button>
+    </Button>
   );
 }
 
@@ -172,7 +173,7 @@ export function SeatView({
         style={{ left: `${x}%`, top: `${y}%` }}
         className={`absolute -translate-x-1/2 -translate-y-1/2 flex gap-0.5 ${compact ? 'scale-90' : ''}`}
       >
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={onSit}
           className={`min-h-6 rounded border border-dashed border-white/60 bg-black/50 font-bold uppercase tracking-wide text-white hover:border-white ${
@@ -180,9 +181,9 @@ export function SeatView({
           }`}
         >
           Sit
-        </button>
+        </Button>
         {canManageBots && (
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={onAddBot}
             className={`min-h-6 rounded border border-dashed border-white/60 bg-black/50 font-bold uppercase tracking-wide text-white hover:border-white ${
@@ -190,7 +191,7 @@ export function SeatView({
             }`}
           >
             Bot
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -663,23 +664,23 @@ export function SeatView({
           </div>
         )}
         {isBot && canManageBots && onRemoveBot && !compact && (
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={onRemoveBot}
             className="mt-0.5 min-h-6 text-[11px] text-white/80 hover:text-red-300"
           >
             Remove
-          </button>
+          </Button>
         )}
         {isBot && canManageBots && onRemoveBot && compact && !landscape && (
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={onRemoveBot}
             aria-label="Remove bot"
             className="mt-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-[11px] text-white hover:text-red-300"
           >
             ×
-          </button>
+          </Button>
         )}
         </div>
       </div>

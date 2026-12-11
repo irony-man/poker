@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import type { MemoryCardView } from '@poker/protocol';
 import { cn } from '@/lib/cn';
@@ -53,7 +54,7 @@ export function MemoryBoard({
         const showFace = card.matched || card.faceUp;
         const clickable = canFlip && !card.matched && !card.faceUp;
         return (
-          <button
+          <Button variant="unstyled"
             key={card.index}
             type="button"
             role="gridcell"
@@ -76,7 +77,7 @@ export function MemoryBoard({
             }
           >
             {showFace ? glyphForPair(card.pairId) : '·'}
-          </button>
+          </Button>
         );
       })}
     </div>

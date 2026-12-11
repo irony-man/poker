@@ -182,7 +182,7 @@ function FriendRow({
         <span className="hidden sm:inline">{challenging ? "Starting…" : "Challenge"}</span>
       </Button>
       <div className="relative shrink-0">
-        <button
+        <Button variant="unstyled"
           ref={triggerRef}
           type="button"
           aria-haspopup="menu"
@@ -193,7 +193,7 @@ function FriendRow({
           className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line text-primary hover:bg-raised disabled:opacity-40"
         >
           <DotsIcon />
-        </button>
+        </Button>
         <AnchoredMenu
           open={menuOpen}
           onClose={onCloseMenu}
@@ -201,7 +201,7 @@ function FriendRow({
           align="end"
           className="min-w-36 rounded-xl border border-line bg-panel p-1 shadow-elev-sm"
         >
-          <button
+          <Button variant="unstyled"
             type="button"
             role="menuitem"
             disabled={disabled || removing || challenging}
@@ -212,7 +212,7 @@ function FriendRow({
             className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-danger hover:bg-danger/10 disabled:opacity-40"
           >
             {removing ? "Removing…" : "Remove"}
-          </button>
+          </Button>
         </AnchoredMenu>
       </div>
     </li>

@@ -1,10 +1,12 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
+import { Tabs, TextField } from '@/components/ui';
 import {
   listDmConversations,
   type DmConversation,
@@ -204,7 +206,8 @@ export function MessagesInbox({ disabled }: { disabled: boolean }) {
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.3-4.3" />
           </svg>
-          <input
+          <TextField
+            variant="unstyled"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -214,27 +217,24 @@ export function MessagesInbox({ disabled }: { disabled: boolean }) {
         </label>
 
         {/* Filter pills */}
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Filter messages">
-          <FilterPill
-            active={filter === 'all'}
-            onClick={() => setFilter('all')}
-            label="All"
-          />
-          <FilterPill
-            active={filter === 'unread'}
-            onClick={() => setFilter('unread')}
-            label={totalUnread > 0 ? `Unread (${totalUnread})` : 'Unread'}
-          />
-          <FilterPill
-            active={filter === 'invites'}
-            onClick={() => setFilter('invites')}
-            label={
-              pendingChallenges.length > 0
-                ? `Table invites (${pendingChallenges.length})`
-                : 'Table invites'
-            }
-          />
-        </div>
+        <Tabs
+          label="Filter messages"
+          variant="pill"
+          idPrefix="messages-filter"
+          selected={filter}
+          onSelect={setFilter}
+          options={[
+            { id: 'all', label: 'All' },
+            { id: 'unread', label: totalUnread > 0 ? `Unread (${totalUnread})` : 'Unread' },
+            {
+              id: 'invites',
+              label:
+                pendingChallenges.length > 0
+                  ? `Table invites (${pendingChallenges.length})`
+                  : 'Table invites',
+            },
+          ]}
+        />
 
         {/* Pinned Table Invite Banner(s) */}
         {filteredInvites.length > 0 ? (
@@ -274,14 +274,14 @@ export function MessagesInbox({ disabled }: { disabled: boolean }) {
                       {hostHandle} · Open seat
                     </p>
                   </div>
-                  <button
+                  <Button variant="unstyled"
                     type="button"
                     disabled={busy}
                     onClick={() => void handleJoinChallenge(invite)}
                     className="shrink-0 rounded-xl bg-brass px-4 py-2 text-sm font-bold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-95 disabled:opacity-60"
                   >
                     {busy ? '…' : 'Join'}
-                  </button>
+                  </Button>
                 </div>
               );
             })}
@@ -349,7 +349,7 @@ function FilterPill({
   label: string;
 }) {
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       role="tab"
       aria-selected={active}
@@ -361,7 +361,7 @@ function FilterPill({
       }`}
     >
       {label}
-    </button>
+    </Button>
   );
 }
 

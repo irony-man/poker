@@ -1,4 +1,5 @@
 "use client";
+import { Button } from '@/components/ui';
 
 import { useEffect, useMemo, useState } from "react";
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -176,7 +177,7 @@ export function FriendInvitePicker({
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
+        <Button variant="unstyled"
           type="button"
           role="switch"
           aria-checked={onlineOnly}
@@ -190,23 +191,23 @@ export function FriendInvitePicker({
               · {onlineFriends.length}
             </span>
           ) : null}
-        </button>
+        </Button>
         {showSelectOnline && onlineFriends.length > 0 ? (
-          <button
+          <Button variant="unstyled"
             type="button"
             disabled={disabled || selectedIds.length >= maxSelect}
             onClick={selectOnline}
             className={choiceOptionClass("chip", false)}
           >
             Select online
-          </button>
+          </Button>
         ) : null}
       </div>
 
       {groups.length > 0 && !onlineOnly && (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {groups.map((g) => (
-            <button
+            <Button variant="unstyled"
               key={g.id}
               type="button"
               disabled={disabled}
@@ -215,7 +216,7 @@ export function FriendInvitePicker({
               title={`Select friends in ${g.name}`}
             >
               {g.name}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -225,7 +226,7 @@ export function FriendInvitePicker({
       ) : loadTimedOut && !socialLoaded && friends.length === 0 ? (
         <div className="surface-empty mt-2.5 space-y-2 text-xs text-muted">
           <p>Couldn’t load friends. Check your connection and try again.</p>
-          <button
+          <Button variant="unstyled"
             type="button"
             disabled={disabled || retrying}
             className={choiceOptionClass("chip", false)}
@@ -236,7 +237,7 @@ export function FriendInvitePicker({
             }}
           >
             {retrying ? "Retrying…" : "Retry"}
-          </button>
+          </Button>
         </div>
       ) : visibleFriends.length === 0 && q && availableFriends.length > 0 ? (
         <div className="mt-2.5">
@@ -280,13 +281,13 @@ export function FriendInvitePicker({
           })}
         </ul>
         {previewLimit && !listExpanded && visibleFriends.length > previewLimit ? (
-          <button
+          <Button variant="unstyled"
             type="button"
             className="tl-invite-see-all"
             onClick={() => setListExpanded(true)}
           >
             See all · {visibleFriends.length - previewLimit} more
-          </button>
+          </Button>
         ) : null}
         </>
       )}

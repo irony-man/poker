@@ -266,7 +266,7 @@ function FeaturedLineup({
   const description = group.description?.trim() ?? '';
   const names = botNames(group);
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       role="radio"
       aria-checked={selected}
@@ -302,7 +302,7 @@ function FeaturedLineup({
           <span className="text-[13px] leading-5 text-muted">{description}</span>
         ) : null}
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -317,7 +317,7 @@ function LineupCard({
 }) {
   const description = group.description?.trim() ?? '';
   return (
-    <button
+    <Button variant="unstyled"
       type="button"
       role="radio"
       aria-checked={selected}
@@ -340,7 +340,7 @@ function LineupCard({
       {description ? (
         <span className="mt-0.5 block text-xs leading-4 text-muted">{description}</span>
       ) : null}
-    </button>
+    </Button>
   );
 }
 

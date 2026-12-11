@@ -513,7 +513,7 @@ export function LudoView({
               return (
                 <li key={p.seat}>
                   {empty ? (
-                    <button
+                    <Button variant="unstyled"
                       type="button"
                       disabled={mySeat !== null && !isSpectating}
                       onClick={() => sitAt(p.seat)}
@@ -525,7 +525,7 @@ export function LudoView({
                         aria-hidden
                       />
                       Sit {color}
-                    </button>
+                    </Button>
                   ) : (
                     <div
                       className={`flex items-center gap-1.5 rounded-full border px-2 py-1 ${

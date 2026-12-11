@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -8,7 +9,7 @@ import { AuthSplitShell } from '@/components/AuthSplitShell';
 import { GoogleAuthPanel } from '@/components/GoogleAuthPanel';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { AvatarPicker } from '@/components/PlayerAvatar';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { StatusChip, TextField } from '@/components/ui';
 import { signup } from '@/lib/api';
 import { authHref, safeReturnPath } from '@/lib/authRedirect';
 import { loadSavedAvatarId, saveAvatarId } from '@/lib/avatars';
@@ -99,7 +100,8 @@ function SignUpForm() {
                 <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
-              <input
+              <TextField
+                variant="unstyled"
                 id="sign-up-username"
                 type="text"
                 value={username}
@@ -148,7 +150,7 @@ function SignUpForm() {
                 placeholder="At least 6 characters"
                 className="h-11 w-full bg-transparent text-sm text-[#2A0440] placeholder:text-muted/60 focus:outline-none"
               />
-              <button
+              <Button variant="unstyled"
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:text-[#2A0440]"
@@ -183,7 +185,7 @@ function SignUpForm() {
                     <circle cx="12" cy="12" r="3" />
                   </svg>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -205,7 +207,8 @@ function SignUpForm() {
                 <rect width="20" height="16" x="2" y="4" rx="2" />
                 <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
               </svg>
-              <input
+              <TextField
+                variant="unstyled"
                 id="sign-up-email"
                 type="email"
                 value={email}
@@ -235,13 +238,13 @@ function SignUpForm() {
             </StatusChip>
           )}
 
-          <button
+          <Button variant="unstyled"
             disabled={busy}
             type="submit"
             className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#28043F] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#3B0757] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy ? 'Creating…' : 'Create free account'}
-          </button>
+          </Button>
 
           <p className="mt-1 text-center text-xs text-muted">
             Already have an account?{' '}

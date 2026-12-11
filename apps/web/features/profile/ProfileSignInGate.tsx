@@ -60,9 +60,9 @@ export function ProfileSignInGate({
             </h2>
             {summary ? <p className="mt-2 text-sm text-muted">{summary}</p> : null}
           </div>
-          <button type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={onClose}>
+          <Button variant="unstyled" type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={onClose}>
             <ShellIcon name="close" size={18} />
-          </button>
+          </Button>
         </div>
         <div className="mt-5 flex flex-col gap-2">
           <Button href={authHref('sign-in', returnTo)}>Sign in</Button>

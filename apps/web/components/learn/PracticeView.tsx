@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -121,7 +122,7 @@ export function PracticeView() {
 
         <div className="mx-auto mt-4 flex max-w-lg flex-col gap-2 sm:flex-row">
           {script.actions.map((action) => (
-            <button
+            <Button variant="unstyled"
               key={action.label}
               type="button"
               disabled={!action.highlighted || thinking}
@@ -136,7 +137,7 @@ export function PracticeView() {
               )}
             >
               {action.label}
-            </button>
+            </Button>
           ))}
         </div>
         <p className="mt-3 text-center text-xs text-cream-muted">

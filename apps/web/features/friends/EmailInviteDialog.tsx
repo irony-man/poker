@@ -1,8 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Button } from '@/components/ui/Button';
-import { FORM_FIELD_CLASS } from '@/components/ui/TextField';
+import { Button, FORM_FIELD_CLASS, TextField } from '@/components/ui';
 import { sendFriendEmailInvites, type EmailInviteOutcome } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useSession } from '@/lib/store';
@@ -88,7 +87,7 @@ function EmailChip({
       title={invalid ? 'Not a valid email' : email}
     >
       <span className="min-w-0 truncate">{email}</span>
-      <button
+      <Button variant="unstyled"
         type="button"
         onClick={onRemove}
         disabled={disabled}
@@ -96,7 +95,7 @@ function EmailChip({
         className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md opacity-70 transition hover:bg-sidebar/15 hover:opacity-100"
       >
         <XIcon className="h-3.5 w-3.5" />
-      </button>
+      </Button>
     </span>
   );
 }
@@ -228,7 +227,8 @@ export function EmailInviteDialog({ open, onClose }: { open: boolean; onClose: (
                 onRemove={() => removeChip(email)}
               />
             ))}
-            <input
+            <TextField
+              variant="unstyled"
               ref={inputRef}
               type="text"
               inputMode="email"

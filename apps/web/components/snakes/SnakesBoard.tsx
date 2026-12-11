@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import type { SnakesPlayerView } from '@poker/protocol';
 import { SNAKES_TELEPORTS, snakesHexForSeat, snakesNumberAt } from '@/lib/snakesBoard';
@@ -100,14 +101,14 @@ export function SnakesBoard({
           {rolling ? '…' : die != null ? die : '—'}
         </div>
         {canRoll ? (
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={onRoll}
             disabled={rolling}
             className="min-h-11 rounded-lg bg-brass px-5 font-display text-sm font-bold uppercase tracking-wider text-ink hover:brightness-110 disabled:opacity-60"
           >
             {rolling ? 'Rolling…' : 'Roll'}
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>

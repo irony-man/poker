@@ -249,7 +249,7 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
                 const available = availableProviders.includes(id);
                 const threadCount = threads[id].length;
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={id}
                     type="button"
                     disabled={disabled || anyThreadBusy || !available}
@@ -271,18 +271,18 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
                         aria-hidden
                       />
                     ) : null}
-                  </button>
+                  </Button>
                 );
               })}
           </div>
-          <button
+          <Button variant="unstyled"
             type="button"
             onClick={clear}
             disabled={busy || messages.length === 0}
             className="bot-chat-surface shrink-0 rounded-full border border-sidebar/20 px-3 py-2 text-xs font-display font-semibold uppercase tracking-wider text-primary transition hover:border-sidebar/35 disabled:opacity-40"
           >
             Clear chat
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -316,7 +316,7 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
               </p>
               <div className="flex flex-col gap-2.5 sm:grid sm:grid-cols-2">
                 {starters.map((prompt) => (
-                  <button
+                  <Button variant="unstyled"
                     key={prompt}
                     type="button"
                     disabled={disabled || anyThreadBusy}
@@ -325,7 +325,7 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
                   >
                     <BotChatAssistantAvatar provider={llmProvider} size={28} />
                     <span className="min-w-0 flex-1 pt-0.5">{prompt}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -408,7 +408,7 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
             aria-label="Quick starters"
           >
             {starters.slice(0, 4).map((prompt) => (
-              <button
+              <Button variant="unstyled"
                 key={`foot-${prompt}`}
                 type="button"
                 disabled={disabled || anyThreadBusy}
@@ -419,7 +419,7 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
                 <span className="max-w-[14rem] truncate">
                   {prompt.length > 36 ? `${prompt.slice(0, 34)}…` : prompt}
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>

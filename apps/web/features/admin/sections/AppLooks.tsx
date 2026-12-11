@@ -1,5 +1,5 @@
 import { UI_LOOK_IDS, UI_LOOK_LABELS, type UiLooksConfig, type UiTheme } from '@poker/protocol';
-import { Button } from '@/components/ui/Button';
+import { Button, CheckboxField } from '@/components/ui';
 import { ADMIN_SAVE_BTN, AdminList, AdminListRow, SaveBar, Section } from '../ui';
 
 export function AppLooksSection({
@@ -31,9 +31,8 @@ export function AppLooksSection({
             return (
               <AdminListRow key={id} className="flex-wrap gap-3 py-3">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-sm text-primary">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-sidebar"
+                  <CheckboxField
+                    inputClassName="h-4 w-4 accent-sidebar"
                     checked={visible}
                     disabled={busy || (visible && config.visible.length === 1)}
                     onChange={(e) => onToggle(id, e.target.checked)}

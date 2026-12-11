@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import Image from 'next/image';
 import {
@@ -87,7 +88,7 @@ export function AvatarPicker({
         {Array.from({ length: AVATAR_PRESET_COUNT }, (_, id) => {
           const selected = value === id;
           return (
-            <button
+            <Button variant="unstyled"
               key={id}
               type="button"
               onClick={() => onChange(id)}
@@ -100,7 +101,7 @@ export function AvatarPicker({
               aria-pressed={selected}
             >
               <PlayerAvatar avatarId={id} size={chip} />
-            </button>
+            </Button>
           );
         })}
       </div>

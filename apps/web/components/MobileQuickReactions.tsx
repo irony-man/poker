@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { AppleEmoji } from '@/components/AppleEmoji';
@@ -103,18 +104,18 @@ export function MobileQuickReactions({ onEmoji }: { onEmoji: (emoji: string) => 
             <span className="font-kicker-sidebar">
               React
             </span>
-            <button
+            <Button variant="unstyled"
               type="button"
               onClick={() => setMoreOpen(false)}
               aria-label="Close reactions"
               className="rounded px-1.5 py-0.5 text-[11px] font-display font-semibold uppercase tracking-wider text-muted hover:text-sidebar"
             >
               Close
-            </button>
+            </Button>
           </div>
           <div className="grid max-h-[min(34dvh,12rem)] grid-cols-6 gap-0.5 overflow-y-auto overscroll-contain p-2 sm:grid-cols-8">
             {moreList.map((e) => (
-              <button
+              <Button variant="unstyled"
                 key={e}
                 type="button"
                 onClick={() => react(e)}
@@ -122,7 +123,7 @@ export function MobileQuickReactions({ onEmoji }: { onEmoji: (emoji: string) => 
                 aria-label={`React ${e}`}
               >
                 <AppleEmoji emoji={e} size={26} decorative />
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -135,7 +136,7 @@ export function MobileQuickReactions({ onEmoji }: { onEmoji: (emoji: string) => 
       >
         <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {QUICK_REACTIONS.slice(0, 10).map((e) => (
-            <button
+            <Button variant="unstyled"
               key={e}
               type="button"
               onClick={() => react(e)}
@@ -143,10 +144,10 @@ export function MobileQuickReactions({ onEmoji }: { onEmoji: (emoji: string) => 
               aria-label={`React ${e}`}
             >
               <AppleEmoji emoji={e} size={22} decorative />
-            </button>
+            </Button>
           ))}
         </div>
-        <button
+        <Button variant="unstyled"
           type="button"
           onClick={() => setMoreOpen((v) => !v)}
           aria-expanded={moreOpen}
@@ -158,7 +159,7 @@ export function MobileQuickReactions({ onEmoji }: { onEmoji: (emoji: string) => 
           }`}
         >
           {moreOpen ? 'Done' : 'More'}
-        </button>
+        </Button>
       </div>
     </div>
   );

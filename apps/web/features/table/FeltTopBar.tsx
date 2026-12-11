@@ -32,7 +32,6 @@ export function FeltTopBar({
   trailing: ReactNode;
 }) {
   const narrow = useIsNarrow();
-  const detail = [blinds, handLabel].filter(Boolean).join(' · ');
 
   if (narrow) {
     return (
@@ -48,8 +47,17 @@ export function FeltTopBar({
           <LeaveIcon />
         </Button>
         <div className="min-w-0 flex-1 px-1">
-          <p className="truncate font-display text-base font-bold leading-5 text-on-chrome">{mode}</p>
-          <p className="truncate text-xs font-medium text-white/75">{detail}</p>
+          <p className="truncate font-display text-sm font-bold leading-5 text-on-chrome">{mode}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1">
+            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-brass/15 px-2 py-0.5 text-[11px] font-semibold text-brass">
+              {blinds}
+            </span>
+            {handLabel ? (
+              <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/90">
+                {handLabel}
+              </span>
+            ) : null}
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">{trailing}</div>
       </header>

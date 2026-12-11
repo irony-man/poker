@@ -218,7 +218,7 @@ export function OfflineArena({
               <SummaryRow label="Bots" value={botsLabel} />
               <SummaryRow label="Stakes" value="Practice chips" />
             </div>
-            <Button type="submit" form="offline-arena" disabled={!canDeal} className="min-h-12 w-full">
+            <Button type="submit" form="offline-arena" variant="ink" disabled={!canDeal} className="min-h-12 w-full">
               <PlayIcon />
               {startLabel(seats)}
             </Button>
@@ -242,7 +242,7 @@ export function OfflineArena({
           </span>
           <span className="shrink-0">Practice chips</span>
         </div>
-        <Button type="submit" form="offline-arena" disabled={!canDeal} className="min-h-12 w-full">
+        <Button type="submit" form="offline-arena" variant="ink" disabled={!canDeal} className="min-h-12 w-full">
           <PlayIcon />
           {startLabel(seats)}
         </Button>
@@ -444,23 +444,34 @@ function ResumeCard({ detail, onResume }: { detail: string; onResume: () => void
 
 function GuestBanner() {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-brass-light px-4 py-3 text-sidebar sm:flex-row sm:items-center sm:gap-4">
-      <ShellIcon name="sparkles" size={20} className="hidden shrink-0 sm:block" />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold">Playing as a guest. No account needed for this table.</p>
-        <p className="text-sm text-sidebar/80">
-          Practice chips stay on this device. Your wallet is never touched.
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
-        <Button href={authHref('sign-up', '/solo')} variant="ink" size="sm">
-          Create free account
+    <>
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-brass-light px-3.5 py-2.5 text-sidebar sm:hidden">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-bold">Playing as a guest</p>
+          <p className="truncate text-[11px] text-sidebar/80">No account needed · practice chips</p>
+        </div>
+        <Button href={authHref('sign-up', '/solo')} variant="ink" size="sm" className="shrink-0">
+          Join free
         </Button>
-        <Link href={authHref('sign-in', '/solo')} className="text-sm font-semibold text-sidebar">
-          Sign in
-        </Link>
       </div>
-    </div>
+      <div className="hidden flex-row items-center gap-4 rounded-2xl bg-brass-light px-4 py-3 text-sidebar sm:flex">
+        <ShellIcon name="sparkles" size={20} className="shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold">Playing as a guest. No account needed for this table.</p>
+          <p className="text-sm text-sidebar/80">
+            Practice chips stay on this device. Your wallet is never touched.
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <Button href={authHref('sign-up', '/solo')} variant="ink" size="sm">
+            Create free account
+          </Button>
+          <Link href={authHref('sign-in', '/solo')} className="text-sm font-semibold text-sidebar">
+            Sign in
+          </Link>
+        </div>
+      </div>
+    </>
   );
 }
 

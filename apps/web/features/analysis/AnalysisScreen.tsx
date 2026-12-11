@@ -89,13 +89,18 @@ export function AnalysisScreen({
             </span>
           </header>
 
-          <div className="relative overflow-hidden rounded-[24px] border border-line bg-panel p-4 shadow-elev-sm sm:p-6">
-            <div className="pointer-events-none select-none space-y-3 blur-[3px] opacity-60" aria-hidden>
+          <div className="relative min-h-[30rem] overflow-hidden rounded-[24px] border border-line bg-panel p-4 shadow-elev-sm sm:min-h-[26rem] sm:p-6">
+            <div
+              className="pointer-events-none absolute inset-4 select-none space-y-3 opacity-60 blur-[3px] sm:inset-6"
+              aria-hidden
+            >
               {[
                 ['Friday Home Game', '5/10 · 42 hands', '+1,240 chips'],
                 ['Low Stakes Public', '5/10 · 18 hands', '+380 chips'],
                 ['Mid Stakes Table', '10/25 · 31 hands', '-420 chips'],
                 ['Weekend Knockout', 'Contest · 24 hands', '+2,100 chips'],
+                ['Late Night 6-Max', '25/50 · 56 hands', '+890 chips'],
+                ['Sunday Deep Stack', '10/25 · 38 hands', '+610 chips'],
               ].map(([name, meta, delta]) => (
                 <div
                   key={name}
@@ -110,8 +115,8 @@ export function AnalysisScreen({
               ))}
             </div>
 
-            <div className="absolute inset-0 flex items-center justify-center bg-page/40 p-4">
-              <div className="w-full max-w-md rounded-[24px] border border-line bg-panel p-6 text-center shadow-elev-md">
+            <div className="relative z-10 flex min-h-[28rem] items-center justify-center rounded-[20px] bg-page/35 p-2 sm:min-h-[23rem] sm:p-4">
+              <div className="w-full max-w-md rounded-[24px] border border-line bg-panel p-5 text-center shadow-elev-md sm:p-6">
                 <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sidebar text-on-chrome">
                   <ShellIcon name="analysis" size={22} />
                 </span>

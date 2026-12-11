@@ -19,7 +19,7 @@ function Stat({
   many: string;
   live?: boolean;
 }) {
-  if (value == null || value <= 0) return null;
+  if (value == null) return null;
   const label = plural(value, one, many);
   return (
     <span className="inline-flex items-center gap-1.5">
@@ -48,7 +48,7 @@ export function HomeHero({
   offlineVisible?: boolean;
 }) {
   const hasStats =
-    (stats.seatedAtPublic ?? 0) > 0 || (stats.openTables ?? 0) > 0 || (stats.contestsLive ?? 0) > 0;
+    stats.seatedAtPublic != null || stats.openTables != null || stats.contestsLive != null;
 
   return (
     <section className="home-hero" aria-labelledby="home-hero-title">
@@ -110,9 +110,11 @@ export function HomeHero({
           )}
         </div>
         {hasStats ? (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-on-chrome/70">
-            <Stat value={stats.seatedAtPublic} one="at a public table" many="at public tables" live />
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-on-chrome/75">
+            <Stat value={stats.seatedAtPublic} one="playing now" many="playing now" live />
+            {stats.seatedAtPublic != null && stats.openTables != null ? <span aria-hidden>·</span> : null}
             <Stat value={stats.openTables} one="open table" many="open tables" />
+            {stats.openTables != null && stats.contestsLive != null ? <span aria-hidden>·</span> : null}
             <Stat value={stats.contestsLive} one="contest live" many="contests live" />
           </p>
         ) : null}

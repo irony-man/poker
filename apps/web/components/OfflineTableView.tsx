@@ -1103,11 +1103,12 @@ export function OfflineTableView({
               ? `Offline · ${botGroupId.charAt(0).toUpperCase()}${botGroupId.slice(1).replace(/-/g, ' ')}`
               : 'Offline · Medium'
           }
-          blinds={`Blinds ${config.smallBlind} / ${config.bigBlind}${
+          blinds={`Blinds ${config.smallBlind} / ${config.bigBlind}`}
+          handLabel={
             recordedHandsRef.current.size > 0 || publicTable.street !== 'waiting'
-              ? ` · Hand #${recordedHandsRef.current.size + (publicTable.street !== 'waiting' ? 1 : 0)}`
-              : ''
-          }`}
+              ? `Hand #${recordedHandsRef.current.size + (publicTable.street !== 'waiting' ? 1 : 0)}`
+              : null
+          }
           onLeave={leaveOfflineTable}
           trailing={
             narrow ? (
@@ -1158,7 +1159,7 @@ export function OfflineTableView({
 
           <div
             className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 ${
-              landscape ? 'top-[40%]' : narrow ? 'top-[36%]' : 'top-[42%]'
+              landscape ? 'top-[40%]' : narrow ? 'top-[40%]' : 'top-[42%]'
             }`}
           >
             <DealerPotZone

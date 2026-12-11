@@ -319,7 +319,16 @@ export function JoinTableForm({
               })}
             </ul>
           </section>
-        ) : null}
+        ) : (
+          <section className="surface-card flex flex-col gap-1.5 p-4 sm:p-5">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">
+              Recent tables
+            </h3>
+            <p className="text-xs text-muted">
+              Tables you host or join will appear here for quick rejoin.
+            </p>
+          </section>
+        )}
 
         <aside className="surface-card flex items-center gap-3.5 p-4 sm:p-5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-sidebar">

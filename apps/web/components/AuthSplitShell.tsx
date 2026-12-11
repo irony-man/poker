@@ -237,9 +237,9 @@ export function AuthSplitShell({
       <section className="flex flex-col items-center justify-center bg-[rgb(var(--bg-page))] px-5 py-7 sm:px-10 lg:px-14">
         <div className="w-full max-w-[440px]">
           {contextNote ? (
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-semibold text-primary shadow-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-sidebar" aria-hidden />
-              {contextNote}
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#D9CDD5] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2A0440] shadow-sm">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#E8C15A]" aria-hidden />
+              <span>{contextNote}</span>
             </div>
           ) : null}
           <header className="mb-6">

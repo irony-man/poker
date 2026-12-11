@@ -54,11 +54,11 @@
   --ink-strong: 30 5 54;
   --ink-strong-muted: 78 61 90;
 
-  /* Table oval = sidebar purple family */
-  --felt: 29 4 50;
-  --felt-deep: 18 2 32;
-  --felt-rim: 18 2 32;
-  --felt-rim-edge: 168 140 162;
+  /* Table oval = Navy felt default (#142143) */
+  --felt: 20 33 67;
+  --felt-deep: 11 19 40;
+  --felt-rim: 16 24 48;
+  --felt-rim-edge: 148 164 204;
 
   /* Accent — soft champagne that reads on purple panels */
   /* Accent gold — money, the single accent CTA per view, active nav marker. */

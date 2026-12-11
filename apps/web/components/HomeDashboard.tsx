@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { isLobbyNavVisible, type LobbyNavId } from '@poker/protocol';
+import { isGameVisible, isLobbyNavVisible, type LobbyNavId } from '@poker/protocol';
 import { ChipsImage } from '@/components/CurrencyIcon';
 import { HomeClassicHero } from '@/components/HomeClassicHero';
 import { HomeHero } from '@/components/HomeHero';
@@ -27,7 +27,7 @@ import {
 } from '@/lib/homeData';
 import { HOME_FAQ_ITEMS } from '@/lib/site';
 import { useChipTrail, useHomeLiveData } from '@/lib/useHomeData';
-import { useLobbyNav } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { recapHref } from '@/features/recap/recapFormat';
@@ -130,8 +130,8 @@ function quickStartCards(stats: HomeStats, botGroupCount: number | null): {
     cta: 'Review hands',
   };
   return {
-    desktop: [recap, host, join, solo, contests, analysis],
-    mobile: [recap, host, solo, contests, analysis],
+    desktop: [recap, host, join, pub, solo, contests, analysis],
+    mobile: [recap, host, join, pub, solo],
   };
 }
 
@@ -494,6 +494,9 @@ export function HomeDashboard({
   const auth = useHomeAuth();
   const signedIn = auth === 'in';
   const nav = useLobbyNav();
+  const gameCatalog = useGameCatalog();
+  const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
+  const teenPattiVisible = isGameVisible(gameCatalog, 'teen-patti');
   const { tables, contests, botGroupCount } = useHomeLiveData();
   const stats = useMemo(() => homeStats(tables, contests), [tables, contests]);
   const rows = useMemo(() => liveStakeRows(tables), [tables]);
@@ -524,26 +527,32 @@ export function HomeDashboard({
 
   return (
     <div className="home-page">
-      <div className="flex flex-wrap items-center gap-2" role="navigation" aria-label="Games">
-        <span className="inline-flex h-9 items-center rounded-xl bg-panel px-3.5 text-sm font-semibold text-primary shadow-sm">
-          Hold&apos;em
-        </span>
-        <Link
-          href="/court-piece"
-          className="inline-flex h-9 items-center rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
-        >
-          Court Piece
-        </Link>
-        <Link
-          href="/teen-patti"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
-        >
-          Teen Patti
-          <span className="rounded-full bg-[#E8C15A] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#1E0536]">
-            New
+      {courtPieceVisible || teenPattiVisible ? (
+        <div className="flex flex-wrap items-center gap-2" role="navigation" aria-label="Games">
+          <span className="inline-flex h-9 items-center rounded-xl bg-panel px-3.5 text-sm font-semibold text-primary shadow-sm">
+            Hold&apos;em
           </span>
-        </Link>
-      </div>
+          {courtPieceVisible ? (
+            <Link
+              href="/court-piece"
+              className="inline-flex h-9 items-center rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
+            >
+              Court Piece
+            </Link>
+          ) : null}
+          {teenPattiVisible ? (
+            <Link
+              href="/teen-patti"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-muted transition hover:bg-panel/60 hover:text-primary"
+            >
+              Teen Patti
+              <span className="rounded-full bg-[#E8C15A] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#1E0536]">
+                New
+              </span>
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
 
       <HomeHero
         signedIn

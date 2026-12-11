@@ -1282,7 +1282,7 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   .play-table-stage {
-    @apply relative flex min-h-0 flex-1 flex-col;
+    @apply relative mx-auto flex min-h-0 w-full max-w-[1200px] flex-1 flex-col md:px-8 md:py-3;
   }
 
   .play-table-oval-ring {
@@ -1351,6 +1351,28 @@ html[data-ui-theme='v2'] .lobby-tabbar {
    * Status colors (danger/positive/amber) stay global and unused as theme accents.
    */
   .table-theme {
+    --felt: 20 33 67;
+    --felt-deep: 11 19 40;
+    --felt-mid: 30 48 94;
+    --felt-edge: #080f22;
+    --felt-rim: 16 24 48;
+    --felt-rim-edge: 148 164 204;
+    --table-chrome: 16 26 54;
+    --table-chrome-raised: 26 40 78;
+    --table-text-on-chrome: 242 240 246;
+    --table-text-muted: 214 222 242;
+    --table-accent: 232 193 90;
+    --table-accent-hover: 242 208 118;
+    --table-accent-active: 196 158 64;
+    --table-accent-fg: 26 16 8;
+    --table-focus-ring: 232 193 90;
+    --table-chip-face: 20 33 67;
+    --table-chip-rim: 232 193 90;
+    --table-chip-ink: 255 244 214;
+  }
+
+  /* Purple */
+  .table-theme[data-table-color='1'] {
     --felt: 29 4 50;
     --felt-deep: 18 2 32;
     --felt-mid: 52 18 82;
@@ -1369,28 +1391,6 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     --table-chip-face: 29 4 50;
     --table-chip-rim: 214 186 128;
     --table-chip-ink: 255 240 210;
-  }
-
-  /* Indigo (replaces status-conflicting green) */
-  .table-theme[data-table-color='1'] {
-    --felt: 26 40 88;
-    --felt-deep: 14 22 52;
-    --felt-mid: 40 56 112;
-    --felt-edge: #0a1028;
-    --felt-rim: 28 32 48;
-    --felt-rim-edge: 160 168 196;
-    --table-chrome: 18 26 58;
-    --table-chrome-raised: 32 42 78;
-    --table-text-on-chrome: 242 240 246;
-    --table-text-muted: 200 208 228;
-    --table-accent: 192 200 220;
-    --table-accent-hover: 212 218 232;
-    --table-accent-active: 156 166 192;
-    --table-accent-fg: 16 20 36;
-    --table-focus-ring: 220 226 242;
-    --table-chip-face: 18 26 58;
-    --table-chip-rim: 192 200 220;
-    --table-chip-ink: 244 246 252;
   }
 
   /* Royal blue */
@@ -1615,22 +1615,22 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   /* Standalone preview ovals (profile) without full table-theme root */
   .felt-surface[data-table-color='0'],
   .table-theme[data-table-color='0'] .felt-surface {
+    --felt: 20 33 67;
+    --felt-deep: 11 19 40;
+    --felt-mid: 30 48 94;
+    --felt-edge: #080f22;
+    --felt-rim: 16 24 48;
+    --felt-rim-edge: 148 164 204;
+  }
+
+  .felt-surface[data-table-color='1'],
+  .table-theme[data-table-color='1'] .felt-surface {
     --felt: 29 4 50;
     --felt-deep: 18 2 32;
     --felt-mid: 52 18 82;
     --felt-edge: #0a0414;
     --felt-rim: 18 2 32;
     --felt-rim-edge: 168 140 162;
-  }
-
-  .felt-surface[data-table-color='1'],
-  .table-theme[data-table-color='1'] .felt-surface {
-    --felt: 26 40 88;
-    --felt-deep: 14 22 52;
-    --felt-mid: 40 56 112;
-    --felt-edge: #0a1028;
-    --felt-rim: 28 32 48;
-    --felt-rim-edge: 160 168 196;
   }
 
   .felt-surface[data-table-color='2'],

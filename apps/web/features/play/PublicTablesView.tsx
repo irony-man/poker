@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { STAKE_PRESETS, type StakePreset } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
@@ -555,74 +556,77 @@ export function PublicTablesView({
         match={match}
       />
 
-      {guestGate ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-          <button
-            type="button"
-            aria-label="Close sign in sheet"
-            className="absolute inset-0 bg-overlay/60"
-            onClick={() => setGuestGate(null)}
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="public-gate-title"
-            className="relative z-10 w-full max-w-md rounded-t-[28px] border border-line bg-panel p-5 shadow-elev-md sm:rounded-[24px] sm:p-6"
-            style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
-          >
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong/40 sm:hidden" aria-hidden />
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 id="public-gate-title" className="font-display text-xl font-bold text-primary">
-                  Sign in to sit down
-                </h2>
-                <p className="mt-1 text-sm text-muted">
-                  Free account · 1,000 starter chips · no real money.
-                </p>
-              </div>
+      {guestGate && typeof document !== 'undefined'
+        ? createPortal(
+            <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4">
               <button
                 type="button"
+                aria-label="Close sign in sheet"
+                className="absolute inset-0 bg-overlay/60"
                 onClick={() => setGuestGate(null)}
-                aria-label="Close"
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-raised text-primary hover:bg-brand-soft"
+              />
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="public-gate-title"
+                className="relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-line bg-panel p-5 shadow-elev-md sm:rounded-[24px] sm:p-6"
+                style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
               >
-                <ShellIcon name="close" size={18} />
-              </button>
-            </div>
-            <div className="mt-4 rounded-xl border border-line bg-brand-soft/60 px-3.5 py-2.5 text-xs font-semibold text-primary">
-              After you sign in: {guestGate.label} · {guestGate.blinds} · take a seat
-            </div>
-            <div className="mt-4 flex flex-col gap-2.5">
-              <Link
-                href={authHref('sign-up', guestGate.returnTo)}
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
-              >
-                Create free account
-              </Link>
-              <div className="grid grid-cols-2 gap-2.5">
-                <Link
-                  href={authHref('sign-in', guestGate.returnTo)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-3 text-sm font-semibold text-primary hover:bg-brand-soft"
-                >
-                  Sign in
-                </Link>
-                <Link
-                  href={authHref('sign-in', guestGate.returnTo)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-3 text-sm font-semibold text-primary hover:bg-brand-soft"
-                >
-                  Google
-                </Link>
+                <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong/40 sm:hidden" aria-hidden />
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 id="public-gate-title" className="font-display text-xl font-bold text-primary">
+                      Sign in to sit down
+                    </h2>
+                    <p className="mt-1 text-sm text-muted">
+                      Free account · 1,000 starter chips · no real money.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setGuestGate(null)}
+                    aria-label="Close"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-raised text-primary hover:bg-brand-soft"
+                  >
+                    <ShellIcon name="close" size={18} />
+                  </button>
+                </div>
+                <div className="mt-4 rounded-xl border border-line bg-brand-soft/60 px-3.5 py-2.5 text-xs font-semibold text-primary">
+                  After you sign in: {guestGate.label} · {guestGate.blinds} · take a seat
+                </div>
+                <div className="mt-4 flex flex-col gap-2.5">
+                  <Link
+                    href={authHref('sign-up', guestGate.returnTo)}
+                    className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
+                  >
+                    Create free account
+                  </Link>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <Link
+                      href={authHref('sign-in', guestGate.returnTo)}
+                      className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-3 text-sm font-semibold text-primary hover:bg-brand-soft"
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      href={authHref('sign-in', guestGate.returnTo)}
+                      className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-3 text-sm font-semibold text-primary hover:bg-brand-soft"
+                    >
+                      Google
+                    </Link>
+                  </div>
+                  <Link
+                    href="/solo"
+                    className="mt-1 text-center text-xs font-semibold text-muted underline-offset-4 hover:text-primary hover:underline"
+                  >
+                    Not now — play offline as a guest
+                  </Link>
+                </div>
               </div>
-              <Link
-                href="/solo"
-                className="mt-1 text-center text-xs font-semibold text-muted underline-offset-4 hover:text-primary hover:underline"
-              >
-                Not now — play offline as a guest
-              </Link>
-            </div>
-          </div>
-        </div>
-      ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

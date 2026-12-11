@@ -2,6 +2,12 @@ import { isGameVisible, type GameCatalogConfig, type GameCatalogId, type LobbyNa
 import type { ShellIconName } from '@/components/ShellIcon';
 import { GAMES } from '@/lib/gamesCatalog';
 import { isCourtPieceNavActive, isLobbyNavActive, LOBBY_NAV_ITEMS, type LobbyHref } from '@/lib/lobbyNav';
+import { isDevEnvironment } from '@/lib/site';
+
+/** Testing pages (hidden sidebar links & games) are only shown to superadmins on dev. */
+export function canShowTestingPages(isSuperAdmin: boolean, isDev: boolean = isDevEnvironment()): boolean {
+  return isSuperAdmin && isDev;
+}
 
 const NAV_PRESENTATION: Record<LobbyNavId, { label: string; icon: ShellIconName; hint: string }> = {
   host: { label: 'Host a table', icon: 'host', hint: '/play' },

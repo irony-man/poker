@@ -9,6 +9,7 @@ import {
 import { ADMIN_PREVIEW_COOKIE, readAdminPreviewToken } from '@/lib/adminPreviewCookie';
 import { adminHostRoute, requestHost } from '@/lib/adminHost';
 import { isHiddenFromPlayers, isNavGatedPath } from '@/lib/navGate';
+import { isDevEnvironment } from '@/lib/site';
 
 const NAV_CACHE_TTL_MS = 30_000;
 
@@ -103,8 +104,10 @@ export async function middleware(req: NextRequest) {
   if (!isHiddenFromPlayers(gate.nav, gate.games, req.nextUrl.pathname, req.nextUrl.search)) {
     return NextResponse.next();
   }
-  const token = readAdminPreviewToken(req.cookies.get(ADMIN_PREVIEW_COOKIE)?.value);
-  if (token && (await verifiedSuperAdmin(token))) return NextResponse.next();
+  if (isDevEnvironment()) {
+    const token = readAdminPreviewToken(req.cookies.get(ADMIN_PREVIEW_COOKIE)?.value);
+    if (token && (await verifiedSuperAdmin(token))) return NextResponse.next();
+  }
   return NextResponse.rewrite(new URL('/__not-found', req.url));
 }
 

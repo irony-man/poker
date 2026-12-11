@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GAME_CATALOG, DEFAULT_LOBBY_NAV, type GameCatalogConfig } from '@poker/protocol';
 import { readAdminPreviewToken } from './adminPreviewCookie';
-import { adminTestingLinks, isAdminTestingLinkActive } from './adminTestingNav';
+import { adminTestingLinks, canShowTestingPages, isAdminTestingLinkActive } from './adminTestingNav';
 import { isHiddenFromPlayers, isNavGatedPath } from './navGate';
+import { isDevEnvironment } from './site';
 
 describe('adminTestingLinks', () => {
   it('lists pages and games the public sidebar hides', () => {
@@ -54,5 +55,22 @@ describe('readAdminPreviewToken', () => {
     expect(readAdminPreviewToken(encodeURIComponent(token))).toBe(token);
     expect(readAdminPreviewToken('admin')).toBeNull();
     expect(readAdminPreviewToken('')).toBeNull();
+  });
+});
+
+describe('isDevEnvironment & canShowTestingPages', () => {
+  it('detects local dev and dev.* hosts, and rejects production', () => {
+    expect(isDevEnvironment('development', 'pokr.site')).toBe(true);
+    expect(isDevEnvironment('production', 'dev.pokr.site')).toBe(true);
+    expect(isDevEnvironment('production', 'localhost:3000')).toBe(true);
+    expect(isDevEnvironment('production', '127.0.0.1:3000')).toBe(true);
+    expect(isDevEnvironment('production', 'pokr.site')).toBe(false);
+  });
+
+  it('only allows testing pages for superadmins on dev', () => {
+    expect(canShowTestingPages(true, true)).toBe(true);
+    expect(canShowTestingPages(true, false)).toBe(false);
+    expect(canShowTestingPages(false, true)).toBe(false);
+    expect(canShowTestingPages(false, false)).toBe(false);
   });
 });

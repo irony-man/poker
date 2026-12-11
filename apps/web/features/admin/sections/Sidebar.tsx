@@ -69,7 +69,7 @@ export function SidebarSection({
   return (
     <Section
       title="Sidebar"
-      description="Show or hide lobby links and individual games, and choose the shortcuts in the mobile bottom bar. Hidden links and games return a 404 for players. Admins still see them under Testing in the sidebar and can open those pages. Changes reach the site within about a minute."
+      description="Show or hide lobby links and individual games, and choose the shortcuts in the mobile bottom bar. Hidden links and games return a 404 for players. Admins still see them under Testing in the sidebar on dev and can open those pages there. Changes reach the site within about a minute."
     >
       <form onSubmit={onSave} className="space-y-6">
         <div className="space-y-3">

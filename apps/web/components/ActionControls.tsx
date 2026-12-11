@@ -736,14 +736,14 @@ export function ActionControls({
         label="Raise"
         size="lg"
         zClass="z-[70]"
-        overlayClassName="bg-black/55"
-        panelClassName="lobby-paper border border-line bg-panel text-primary shadow-[0_-16px_40px_rgb(29_4_50/0.28)]"
+        overlayClassName="bg-black/60"
+        panelClassName={`${styles.dock} border border-white/15 bg-chrome text-on-chrome shadow-[0_-16px_40px_rgb(0_0_0/0.55)] [--on-chrome:255_255_255]`}
         contentClassName="px-4 pb-4 pt-1"
       >
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-xl font-bold text-sidebar">Raise</h2>
-              <p className="text-sm text-muted">
+              <h2 className="font-display text-xl font-bold text-on-chrome">Raise</h2>
+              <p className="text-sm text-white/65">
                 Pot {formatMoneyAmount(pot)}
                 {callAmount > 0 ? ` · ${formatMoneyAmount(callAmount)} to call` : ''}
               </p>
@@ -757,34 +757,34 @@ export function ActionControls({
               ×
             </Button>
           </div>
-          <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted">Raise to</p>
-          <p className="text-center font-display text-4xl font-bold tabular-nums text-sidebar">
+          <p className="text-center text-xs font-semibold uppercase tracking-wide text-white/60">Raise to</p>
+          <p className="text-center font-display text-4xl font-bold tabular-nums text-on-chrome">
             {formatMoneyAmount(amount)}
           </p>
           <div className="my-3">{slider(true)}</div>
-          <div className="mb-3 flex justify-between text-xs text-muted">
+          <div className="mb-3 flex justify-between text-xs text-white/65">
             <span>Min {formatMoneyAmount(min)}</span>
             <span>Max {formatMoneyAmount(max)}</span>
           </div>
-          <div className="mb-4">{presetButtons(true, true)}</div>
+          <div className="mb-4">{presetButtons(true, false)}</div>
           <div className="flex gap-2">
             <Button type="button" variant="ghost" className="min-h-11 flex-1" onClick={() => setRaiseSheet(false)}>
               Cancel
             </Button>
-            <Button type="button" className="min-h-11 flex-[2]" onClick={() => submitBet(amount)}>
-              {betLabel} to {formatMoneyAmount(amount)}
-            </Button>
+            {legal.types.includes('allin') ? (
+              <Button
+                type="button"
+                variant="danger"
+                className="min-h-11 flex-1"
+                onClick={() => commit('allin', undefined, 'All-in')}
+              >
+                All-in
+              </Button>
+            ) : null}
           </div>
-          {legal.types.includes('allin') ? (
-            <Button
-              type="button"
-              variant="danger"
-              className="mt-2 min-h-11 w-full"
-              onClick={() => commit('allin', undefined, 'All-in')}
-            >
-              All-in
-            </Button>
-          ) : null}
+          <Button type="button" className="mt-2 min-h-11 w-full" onClick={() => submitBet(amount)}>
+            {betLabel} to {formatMoneyAmount(amount)}
+          </Button>
       </Modal>
     ) : null;
 

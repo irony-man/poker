@@ -233,6 +233,25 @@ export async function patchAdminBotChatStarters(
   }) as Promise<{ starters: string[] }>;
 }
 
+export async function fetchAdminTableChatPresets(
+  sessionToken: string,
+): Promise<{ presets: string[] }> {
+  return authedFetch('/api/admin/table-chat-presets', { sessionToken }) as Promise<{
+    presets: string[];
+  }>;
+}
+
+export async function patchAdminTableChatPresets(
+  sessionToken: string,
+  presets: string[],
+): Promise<{ presets: string[] }> {
+  return authedFetch('/api/admin/table-chat-presets', {
+    sessionToken,
+    method: 'PATCH',
+    body: { presets },
+  }) as Promise<{ presets: string[] }>;
+}
+
 export async function fetchAdminLegal(sessionToken: string) {
   return authedFetch('/api/admin/legal', { sessionToken }) as Promise<LegalDocs>;
 }

@@ -157,10 +157,10 @@ export function seatEllipseRadii(opts: {
     };
   }
   return {
-    rx: dense ? 43 : 41,
-    ry: dense ? 39 : 37,
-    betRx: dense ? 25 : 23,
-    betRy: dense ? 21 : 19,
+    rx: dense ? 44 : 43,
+    ry: dense ? 38 : 36,
+    betRx: dense ? 26 : 24,
+    betRy: dense ? 18 : 17,
   };
 }
 

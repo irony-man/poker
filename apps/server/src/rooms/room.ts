@@ -323,9 +323,9 @@ export class Room {
     }
   }
 
-  /** Matchmade public tables deal on a timer instead of waiting for Ready. */
+  /** Non-tournament cash tables deal on a timer instead of waiting for Ready. */
   isAutoDeal(): boolean {
-    return Boolean(this.meta.matchmade) && !this.isTournament();
+    return !this.isTournament() && !this.isLobby();
   }
 
   isSeated(userId: string): boolean {

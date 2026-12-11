@@ -36,6 +36,7 @@ export class SiteController {
       avatarPresets: this.site.getAvatarPresets(),
       cardThemes: this.site.getCardThemes(),
       botChatStarters: this.site.getBotChatStarters(),
+      tableChatPresets: this.site.getTableChatPresets(),
       lobbyNav: this.site.getLobbyNav(),
       mobileTabBar: this.site.getMobileTabBar(),
       gameCatalog: this.site.getGameCatalog(),

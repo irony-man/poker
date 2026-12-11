@@ -18,6 +18,7 @@ import { setSfxMuted } from '@/lib/audio';
 import { saveKeyboardShortcuts } from '@/lib/keyboardShortcuts';
 import { loadSavedTableLayout, saveTableLayout } from '@/lib/tableLayoutPref';
 import { applyUiTheme, configureUiLooks, isTablePlayPath, loadSavedUiTheme, saveUiTheme } from '@/lib/uiTheme';
+import { configureAdminTableChatPresets } from '@/lib/tableChatPresets';
 import { attachPlayFullscreen, attachRecapFullscreen } from '@/lib/mobileFullscreen';
 import { ConfirmProvider } from '@/components/ConfirmPopover';
 import { AvatarPresetsLoader } from '@/components/AvatarPresetsLoader';
@@ -147,7 +148,10 @@ export function AppChrome({ children }: { children: ReactNode }) {
     applyUiTheme(loadSavedUiTheme());
     saveTableLayout(loadSavedTableLayout());
     void fetchPublicSite()
-      .then((site) => configureUiLooks(site.uiLooks))
+      .then((site) => {
+        configureUiLooks(site.uiLooks);
+        if (site.tableChatPresets) configureAdminTableChatPresets(site.tableChatPresets);
+      })
       .catch(() => {
         /* keep cached look visibility */
       });

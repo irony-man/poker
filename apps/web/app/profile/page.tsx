@@ -57,6 +57,7 @@ import {
   parseWalletTrailView,
 } from '@/lib/walletTrail';
 import { HandsMap } from '@/features/progress/HandsMap';
+import { ProfileSkeleton } from '@/features/profile/ProfileSkeleton';
 import { TablesTogether } from '@/features/profile/TablesTogether';
 import { PlayingCard } from '@/components/PlayingCard';
 import { DEFAULT_CARD_THEME_ID } from '@/lib/cardFaceTheme';
@@ -670,7 +671,7 @@ function ProfilePageInner() {
       requireAuth
     >
       {loading && !profile ? (
-        <p className="text-sm text-muted">Loading profile…</p>
+        <ProfileSkeleton />
       ) : null}
 
       {error ? (

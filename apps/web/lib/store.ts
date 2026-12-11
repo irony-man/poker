@@ -92,11 +92,26 @@ export type PublicTable = Omit<PublicTableView, 'players' | 'showdownHands'> & {
 
 export type PrivateView = EnginePrivateView;
 
+export interface ChatHandSummaryLine {
+  seat: number;
+  name: string;
+  amount: number;
+  handName?: string;
+  cards?: string[];
+  holeCards?: string[] | null;
+  isSelf?: boolean;
+  isWinner?: boolean;
+}
+
 export interface ChatMessage {
   userId: string;
   name: string;
   text: string;
   at: number;
+  handSummary?: {
+    handId: string;
+    lines: ChatHandSummaryLine[];
+  };
 }
 
 export interface SocialSnapshot {

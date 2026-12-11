@@ -42,6 +42,7 @@ import { ActionControls } from './ActionControls';
 import { CommunityBoard } from './CommunityBoard';
 import { DealerPotZone } from './DealerPotZone';
 import { SeatView } from './SeatView';
+import { ShuffleDeckOverlay } from './ShuffleDeckOverlay';
 import { HowToPlayHelp } from './HowToPlayHelp';
 import { StreamingModeButton } from './StreamingModeButton';
 import { TableSoundMuteButton } from './TableSoundMuteButton';
@@ -1139,7 +1140,7 @@ export function OfflineTableView({
                 ? 'absolute inset-0 overflow-hidden'
                 : narrow
                   ? 'absolute inset-0 overflow-hidden felt-surface'
-                  : 'absolute inset-0 overflow-hidden felt-surface rounded-[999px] shadow-[0_24px_64px_rgb(0_0_0/0.55)]'
+                  : 'absolute inset-0 overflow-hidden felt-surface table-rim rounded-[999px] border-[8px] shadow-[0_24px_64px_rgb(0_0_0/0.55)]'
             }
           >
           {stacked ? (
@@ -1155,9 +1156,11 @@ export function OfflineTableView({
             />
           ) : (
             <>
+          <ShuffleDeckOverlay handId={publicTable.handId} street={publicTable.street} />
+
           <div
-            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 ${
-              landscape ? 'top-[40%]' : narrow ? 'top-[40%]' : 'top-[42%]'
+            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 ${
+              landscape ? 'top-[40%]' : narrow ? 'top-[40%]' : 'top-[44%]'
             }`}
           >
             <DealerPotZone
@@ -1167,7 +1170,7 @@ export function OfflineTableView({
             <CommunityBoard
               cards={publicTable.community}
               handId={publicTable.handId}
-              cardSize={narrow ? 'sm' : 'md'}
+              cardSize="sm"
               compact={narrow}
               landscape={landscape}
               highlightMode={highlightMode}

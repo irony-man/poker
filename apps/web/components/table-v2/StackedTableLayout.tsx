@@ -124,11 +124,6 @@ function OpponentSeat({
             D
           </span>
         ) : null}
-        {winPct != null ? (
-          <span className="absolute -left-1 -top-1 rounded bg-black/75 px-1 py-0.5 text-[9px] font-bold tabular-nums text-amber-200">
-            {winPct}%
-          </span>
-        ) : null}
       </div>
       <div
         className={`-mt-1 flex max-w-[82px] flex-col items-center rounded-lg border px-1.5 py-0.5 text-center shadow-sm ${

@@ -63,6 +63,7 @@ export type PublicSitePayload = {
   mobileTabBar?: import('@poker/protocol').MobileTabBarConfig;
   gameCatalog?: import('@poker/protocol').GameCatalogConfig;
   uiLooks?: import('@poker/protocol').UiLooksConfig;
+  tableChatPresets?: string[];
 };
 
 export { DEFAULT_AVATAR_PRESET_URLS } from '@/lib/avatars';

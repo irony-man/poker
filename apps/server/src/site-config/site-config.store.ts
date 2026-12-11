@@ -28,6 +28,7 @@ import {
   normalizeAvatarPresets,
   normalizeSiteConfig,
   normalizeBotChatStarters,
+  normalizeTableChatPresets,
   normalizeTableSounds,
   normalizeUiLooks,
   resolveBotNamePool,
@@ -175,6 +176,7 @@ export class SiteConfigStore {
         },
       })),
       botChatStarters: [...this.cache.botChatStarters],
+      tableChatPresets: [...this.cache.tableChatPresets],
       legal: cloneLegalDocs(this.cache.legal),
       lobbyNav: cloneLobbyNavConfig(this.cache.lobbyNav),
       mobileTabBar: cloneMobileTabBarConfig(this.cache.mobileTabBar),
@@ -274,6 +276,10 @@ export class SiteConfigStore {
 
   getBotChatStarters(): string[] {
     return [...this.cache.botChatStarters];
+  }
+
+  getTableChatPresets(): string[] {
+    return [...this.cache.tableChatPresets];
   }
 
   getLegal(): LegalDocs {
@@ -437,6 +443,16 @@ export class SiteConfigStore {
     };
     await this.serialized(() => this.persist());
     return this.getBotChatStarters();
+  }
+
+  async setTableChatPresets(presets: string[]): Promise<string[]> {
+    await this.ensureLoaded();
+    this.cache = {
+      ...this.cache,
+      tableChatPresets: normalizeTableChatPresets(presets),
+    };
+    await this.serialized(() => this.persist());
+    return this.getTableChatPresets();
   }
 
   async setLegal(next: LegalDocs): Promise<LegalDocs> {

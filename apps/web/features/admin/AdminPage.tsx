@@ -1,6 +1,11 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
+import {
+  DEFAULT_TABLE_CHAT_PRESETS,
+  MAX_TABLE_CHAT_PRESETS,
+  MAX_TABLE_CHAT_PRESET_CHARS,
+} from '@/lib/tableChatPresets';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { useConfirm } from '@/components/ConfirmPopover';
@@ -48,6 +53,7 @@ import {
   fetchAdminAvatarPresets,
   fetchAdminCardThemes,
   fetchAdminBotChatStarters,
+  fetchAdminTableChatPresets,
   fetchAdminLegal,
   fetchAdminLobbyNav,
   fetchAdminUiLooks,
@@ -55,6 +61,7 @@ import {
   fetchMe,
   patchAdminAnnouncement,
   patchAdminBotChatStarters,
+  patchAdminTableChatPresets,
   patchAdminLegal,
   patchAdminLobbyNav,
   patchAdminUiLooks,
@@ -216,6 +223,9 @@ function AdminPageInner() {
   const [botChatStarters, setBotChatStarters] = useState<string[]>(() => [
     ...BOT_CHAT_STARTER_PROMPTS,
   ]);
+  const [tableChatPresets, setTableChatPresets] = useState<string[]>(() => [
+    ...DEFAULT_TABLE_CHAT_PRESETS,
+  ]);
   const [legalDocs, setLegalDocs] = useState<LegalDocs>(() => cloneLegalDocs(DEFAULT_LEGAL_DOCS));
   const [lobbyNav, setLobbyNav] = useState<LobbyNavConfig>(() =>
     cloneLobbyNavConfig(DEFAULT_LOBBY_NAV),
@@ -338,7 +348,7 @@ function AdminPageInner() {
         return;
       }
       setIsAdmin(true);
-      const [overview, eco, games, userList, home, pages, rooms, bots, soundCfg, avatarCfg, cardCfg, chatStarters, legal, nav, looks] =
+      const [overview, eco, games, userList, home, pages, rooms, bots, soundCfg, avatarCfg, cardCfg, chatStarters, chatPresets, legal, nav, looks] =
         await Promise.all([
         fetchAdminOverview(token),
         fetchAdminEconomy(token),
@@ -352,6 +362,7 @@ function AdminPageInner() {
         fetchAdminAvatarPresets(token),
         fetchAdminCardThemes(token),
         fetchAdminBotChatStarters(token),
+        fetchAdminTableChatPresets(token),
         fetchAdminLegal(token),
         fetchAdminLobbyNav(token),
         fetchAdminUiLooks(token),
@@ -364,6 +375,9 @@ function AdminPageInner() {
       setUiLooks(normalizeUiLooks(looks));
       setBotChatStarters(
         chatStarters.starters?.length ? chatStarters.starters : [...BOT_CHAT_STARTER_PROMPTS],
+      );
+      setTableChatPresets(
+        chatPresets.presets?.length ? chatPresets.presets : [...DEFAULT_TABLE_CHAT_PRESETS],
       );
       setEconomy(eco);
       setRoomSettings({
@@ -455,6 +469,21 @@ function AdminPageInner() {
       const next = await patchAdminBotChatStarters(token, cleaned);
       setBotChatStarters(next.starters);
       flash('Bot chat starters saved');
+    });
+  }
+
+  async function saveTableChatPresets(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token) return;
+    const cleaned = tableChatPresets.map((s) => s.trim()).filter(Boolean);
+    if (cleaned.length === 0) {
+      setError('Add at least one non-empty table chat preset');
+      return;
+    }
+    await withBusy('table-chat-presets', async () => {
+      const next = await patchAdminTableChatPresets(token, cleaned);
+      setTableChatPresets(next.presets);
+      flash('Table chat presets saved');
     });
   }
 
@@ -1436,19 +1465,80 @@ function AdminPageInner() {
         ) : null}
 
         {tab === 'chat' ? (
-          <ChatStartersSection
-            starters={botChatStarters}
-            busy={busyKey !== null}
-            busyKey={busyKey}
-            onChange={(index, value) =>
-              setBotChatStarters((list) => list.map((s, i) => (i === index ? value : s)))
-            }
-            onAdd={() => setBotChatStarters((list) => [...list, ''])}
-            onRemove={(index) =>
-              setBotChatStarters((list) => list.filter((_, i) => i !== index))
-            }
-            onSave={(e) => void saveBotChatStarters(e)}
-          />
+          <div className="space-y-6">
+            <form
+              onSubmit={(e) => void saveTableChatPresets(e)}
+              className="surface-card space-y-4 p-5"
+            >
+              <div>
+                <h2 className="font-display text-lg font-bold text-primary">
+                  Table quick-chat presets
+                </h2>
+                <p className="text-xs text-muted">
+                  Default one-tap phrases shown in the table chat panel. Players can override these locally.
+                </p>
+              </div>
+              <div className="space-y-2">
+                {tableChatPresets.map((preset, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      maxLength={MAX_TABLE_CHAT_PRESET_CHARS}
+                      value={preset}
+                      onChange={(e) =>
+                        setTableChatPresets((list) =>
+                          list.map((p, i) => (i === index ? e.target.value : p)),
+                        )
+                      }
+                      placeholder="Quick phrase…"
+                      className="min-w-0 flex-1 rounded-xl border border-line bg-panel px-3 py-2 text-sm text-primary"
+                    />
+                    <button
+                      type="button"
+                      disabled={tableChatPresets.length <= 1 || busyKey !== null}
+                      onClick={() =>
+                        setTableChatPresets((list) => list.filter((_, i) => i !== index))
+                      }
+                      className="btn-ghost px-3 py-2 text-xs"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={tableChatPresets.length >= MAX_TABLE_CHAT_PRESETS || busyKey !== null}
+                  onClick={() => setTableChatPresets((list) => [...list, ''])}
+                  className="btn-ghost px-3 py-2 text-xs"
+                >
+                  + Add preset
+                </button>
+                <button
+                  type="submit"
+                  disabled={busyKey !== null}
+                  className="btn-primary ml-auto px-4 py-2 text-xs"
+                >
+                  {busyKey === 'table-chat-presets' ? 'Saving…' : 'Save table presets'}
+                </button>
+              </div>
+            </form>
+
+            <ChatStartersSection
+              starters={botChatStarters}
+              busy={busyKey !== null}
+              busyKey={busyKey}
+              onChange={(index, value) =>
+                setBotChatStarters((list) => list.map((s, i) => (i === index ? value : s)))
+              }
+              onAdd={() => setBotChatStarters((list) => [...list, ''])}
+              onRemove={(index) =>
+                setBotChatStarters((list) => list.filter((_, i) => i !== index))
+              }
+              onSave={(e) => void saveBotChatStarters(e)}
+            />
+          </div>
         ) : null}
 
         {tab === 'sidebar' ? (

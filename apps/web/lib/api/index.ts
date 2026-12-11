@@ -229,6 +229,8 @@ export {
   patchAdminAnnouncement,
   fetchAdminBotChatStarters,
   patchAdminBotChatStarters,
+  fetchAdminTableChatPresets,
+  patchAdminTableChatPresets,
   fetchAdminLegal,
   patchAdminLegal,
   fetchAdminLobbyNav,

@@ -1288,6 +1288,59 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   .play-table-oval-ring {
     @apply pointer-events-none absolute inset-6 z-[1] rounded-[46%] border border-white/10;
   }
+
+  @keyframes card-shuffle-left {
+    0%, 100% {
+      transform: translateX(0) rotate(-3deg);
+    }
+    25% {
+      transform: translateX(-18px) rotate(-14deg);
+    }
+    50% {
+      transform: translateX(2px) rotate(4deg);
+    }
+    75% {
+      transform: translateX(-12px) rotate(-10deg);
+    }
+  }
+
+  @keyframes card-shuffle-right {
+    0%, 100% {
+      transform: translateX(0) rotate(3deg);
+    }
+    25% {
+      transform: translateX(18px) rotate(14deg);
+    }
+    50% {
+      transform: translateX(-2px) rotate(-4deg);
+    }
+    75% {
+      transform: translateX(12px) rotate(10deg);
+    }
+  }
+
+  @keyframes card-fold-to-dealer {
+    0% {
+      transform: translate(-50%, -50%) translate(0, 0) scale(1) rotate(0deg);
+      opacity: 0.95;
+    }
+    100% {
+      transform: translate(-50%, -50%) translate(var(--fold-dx, 0px), var(--fold-dy, 0px)) scale(0.55) rotate(24deg);
+      opacity: 0;
+    }
+  }
+
+  .animate-card-shuffle-left {
+    animation: card-shuffle-left 0.55s ease-in-out;
+  }
+
+  .animate-card-shuffle-right {
+    animation: card-shuffle-right 0.55s ease-in-out;
+  }
+
+  .animate-card-fold {
+    animation: card-fold-to-dealer 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
 }
 
 @layer utilities {

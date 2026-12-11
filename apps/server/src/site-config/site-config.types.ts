@@ -442,6 +442,34 @@ export function normalizeBotChatStarters(raw: unknown): string[] {
   return out.length > 0 ? out : [...DEFAULT_BOT_CHAT_STARTERS];
 }
 
+/** Table quick-chat preset phrases (admin-editable defaults; players can override locally). */
+export const MAX_TABLE_CHAT_PRESETS = 12;
+export const MAX_TABLE_CHAT_PRESET_CHARS = 60;
+
+export const DEFAULT_TABLE_CHAT_PRESETS: readonly string[] = [
+  'Nice hand',
+  'GG',
+  'All in?',
+  'Unlucky',
+  'Good luck!',
+  'Well played',
+] as const;
+
+export function normalizeTableChatPresets(raw: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return [...DEFAULT_TABLE_CHAT_PRESETS];
+  }
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const text = item.trim().slice(0, MAX_TABLE_CHAT_PRESET_CHARS);
+    if (!text) continue;
+    out.push(text);
+    if (out.length >= MAX_TABLE_CHAT_PRESETS) break;
+  }
+  return out.length > 0 ? out : [...DEFAULT_TABLE_CHAT_PRESETS];
+}
+
 /** Classic vs Arcade content bags. Independent of table felt color. */
 export type CopyTheme = 'v1' | 'v2';
 
@@ -466,6 +494,7 @@ export interface SiteConfigPayload {
   /** Admin-designed playing card face themes (users pick in profile). */
   cardThemes: CardFaceTheme[];
   botChatStarters: string[];
+  tableChatPresets: string[];
   /** Privacy Policy and Terms & Conditions (served via `/api/site/legal`, not `/api/site`). */
   legal: LegalDocs;
   /** Lobby sidebar order + visibility; hidden items' pages 404 for players. Admins can still open them. */
@@ -810,6 +839,7 @@ export function defaultSiteConfig(): SiteConfigPayload {
     avatarPresets: defaultAvatarPresets(),
     cardThemes: defaultCardFaceThemes(),
     botChatStarters: [...DEFAULT_BOT_CHAT_STARTERS],
+    tableChatPresets: [...DEFAULT_TABLE_CHAT_PRESETS],
     legal: cloneLegalDocs(DEFAULT_LEGAL_DOCS),
     lobbyNav: cloneLobbyNavConfig(DEFAULT_LOBBY_NAV),
     mobileTabBar: cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR),
@@ -1296,6 +1326,11 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
       ? normalizeBotChatStarters(o.botChatStarters)
       : defaults.botChatStarters;
 
+  const tableChatPresets =
+    o.tableChatPresets !== undefined
+      ? normalizeTableChatPresets(o.tableChatPresets)
+      : defaults.tableChatPresets;
+
   const legal = o.legal !== undefined ? normalizeLegalDocs(o.legal) : defaults.legal;
 
   const lobbyNav = normalizeLobbyNavConfig(o.lobbyNav);
@@ -1318,6 +1353,7 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
     avatarPresets,
     cardThemes,
     botChatStarters,
+    tableChatPresets,
     legal,
     lobbyNav,
     mobileTabBar,

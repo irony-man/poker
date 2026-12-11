@@ -161,8 +161,7 @@ function TableToolsPanel({
   const showSecondaryNeedChips =
     tools.needChips && tools.onNeedChips && !tools.canTopUp && !primaryIsNeedChips;
 
-  const hostRow =
-    tools.canAddBot || tools.canRemoveBots || showSecondaryTopUp || showSecondaryNeedChips;
+  const hostRow = showSecondaryTopUp || showSecondaryNeedChips;
 
   return (
     <div className={shell} role="status" aria-live="polite">
@@ -223,48 +222,7 @@ function TableToolsPanel({
         ) : null}
       </div>
       {hostRow ? (
-        <div className="flex flex-col items-center gap-1.5">
-          {tools.canAddBot && tools.botGroups && tools.botGroups.length > 0 && tools.onBotGroupChange ? (
-            <div className="flex items-center gap-1.5 text-[10px] font-display font-semibold uppercase tracking-wide text-muted">
-              <span className="sr-only sm:not-sr-only" aria-hidden>
-                Bots
-              </span>
-              <Select
-                size="xs"
-                value={tools.botGroupId ?? tools.botGroups[0]!.id}
-                onChange={(id) => tools.onBotGroupChange?.(id)}
-                options={tools.botGroups.map((g) => ({ value: g.id, label: g.name }))}
-                className="w-auto max-w-[10rem] normal-case tracking-normal"
-                aria-label="Bot name pack"
-              />
-            </div>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-center gap-1">
-          {tools.canAddBot && tools.onAddBot ? (
-            <Button type="button" variant="soft" onClick={tools.onAddBot} className="px-2.5 py-1 text-[10px]">
-              + Bot
-            </Button>
-          ) : null}
-          {tools.canAddBot && tools.onFillBots ? (
-            <Button
-              type="button"
-              variant="soft"
-              onClick={tools.onFillBots}
-              className="px-2 py-1 text-[10px] text-muted"
-            >
-              Fill
-            </Button>
-          ) : null}
-          {tools.canRemoveBots && tools.onRemoveBots ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={tools.onRemoveBots}
-              className="rounded px-2 py-1 text-[10px] font-display font-semibold uppercase tracking-wide text-muted hover:text-danger"
-            >
-              − Bots
-            </Button>
-          ) : null}
+        <div className="flex flex-wrap items-center justify-center gap-1">
           {showSecondaryTopUp ? (
             <Button
               type="button"
@@ -285,7 +243,6 @@ function TableToolsPanel({
               Need chips
             </Button>
           ) : null}
-          </div>
         </div>
       ) : null}
     </div>

@@ -1,7 +1,7 @@
 'use client';
 import { Button } from '@/components/ui';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ChipStack } from './ChipStack';
 import { HoleCardFan, PlayingCard, type CardSize } from './PlayingCard';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -97,6 +97,8 @@ export function SeatView({
   winPct,
   focused = false,
   onFocus,
+  botGroups,
+  selectedBotGroupId,
 }: {
   player: PublicPlayer;
   isToAct: boolean;
@@ -110,7 +112,7 @@ export function SeatView({
   turnEndsAt?: number | null;
   turnTotalMs?: number;
   onSit?: () => void;
-  onAddBot?: () => void;
+  onAddBot?: (botGroupId?: string) => void;
   onRemoveBot?: () => void;
   onKick?: () => void;
   canManageBots?: boolean;
@@ -127,24 +129,41 @@ export function SeatView({
   winPct?: number | null;
   focused?: boolean;
   onFocus?: () => void;
+  botGroups?: { id: string; name: string }[];
+  selectedBotGroupId?: string | null;
 }) {
   const rad = (angle * Math.PI) / 180;
-  const rx = landscape ? 41 : compact ? 42 : 38;
-  const ry = landscape ? 34 : compact ? 40 : 34;
+  const rx = landscape ? 41 : compact ? 42 : 43;
+  const ry = landscape ? 34 : compact ? 40 : 37;
   const x = 50 + Math.cos(rad) * rx;
-  const y = 50 + Math.sin(rad) * ry;
+  const y = Math.min(86, Math.max(14, 50 + Math.sin(rad) * ry));
   const isBot = !!player.userId?.startsWith('bot:');
   const sessionToken = useSession((s) => s.sessionToken);
   const actionBurst = useSession((s) => s.actionBurst);
   const [friendMenuOpen, setFriendMenuOpen] = useState(false);
+  const [botPickerOpen, setBotPickerOpen] = useState(false);
+  const [foldAnimKey, setFoldAnimKey] = useState(0);
+  const prevStatusRef = useRef(player.status);
+
+  useEffect(() => {
+    const prev = prevStatusRef.current;
+    prevStatusRef.current = player.status;
+    if (player.status === 'folded' && prev !== 'folded' && prev !== 'empty') {
+      setFoldAnimKey((k) => k + 1);
+      const t = window.setTimeout(() => setFoldAnimKey(0), 520);
+      return () => window.clearTimeout(t);
+    }
+  }, [player.status]);
+
   /** Show Call/Fold/etc float on this seat only while the burst is live. */
   const showAction =
     actionBurst != null &&
     actionBurst.seat === player.seat &&
     isSeatActionLabel(actionBurst.label);
 
-  const betX = 50 + Math.cos(rad) * (landscape ? 22 : compact ? 24 : 23);
-  const betY = 50 + Math.sin(rad) * (landscape ? 18 : compact ? 20 : 19);
+  const isBottomHero = isSelf && !landscape && !compact && Math.abs(angle - 90) < 25;
+  const betX = 50 + Math.cos(rad) * (landscape ? 22 : compact ? 24 : 25) + (isBottomHero ? 8 : 0);
+  const betY = 50 + Math.sin(rad) * (landscape ? 18 : compact ? 20 : 19) - (isBottomHero ? 2 : 0);
 
   const canFriend = canOpenSeatFriendMenu({
     sessionToken,
@@ -182,16 +201,49 @@ export function SeatView({
         >
           Sit
         </Button>
-        {canManageBots && (
-          <Button variant="unstyled"
-            type="button"
-            onClick={onAddBot}
-            className={`min-h-6 rounded border border-dashed border-white/60 bg-black/50 font-bold uppercase tracking-wide text-white hover:border-white ${
-              compact ? 'px-2 py-1 text-[11px]' : 'rounded-md px-2.5 py-1 text-[11px]'
-            }`}
-          >
-            Bot
-          </Button>
+        {canManageBots && onAddBot && (
+          <div className="relative">
+            <Button variant="unstyled"
+              type="button"
+              onClick={() => {
+                if (botGroups && botGroups.length > 1) {
+                  setBotPickerOpen((v) => !v);
+                } else {
+                  onAddBot(selectedBotGroupId ?? botGroups?.[0]?.id);
+                }
+              }}
+              className={`min-h-6 rounded border border-dashed border-white/60 bg-black/50 font-bold uppercase tracking-wide text-white hover:border-white ${
+                compact ? 'px-2 py-1 text-[11px]' : 'rounded-md px-2.5 py-1 text-[11px]'
+              }`}
+            >
+              Bot
+            </Button>
+            {botPickerOpen && botGroups && botGroups.length > 1 ? (
+              <div className="absolute left-1/2 top-full z-40 mt-1.5 w-40 -translate-x-1/2 overflow-hidden rounded-xl border border-white/20 bg-chrome/95 p-1 text-on-chrome shadow-xl backdrop-blur">
+                <div className="px-2 py-1 text-[10px] font-display font-bold uppercase tracking-wider text-brass">
+                  Pick bot group
+                </div>
+                <div className="max-h-44 space-y-0.5 overflow-y-auto">
+                  {botGroups.map((g) => (
+                    <Button
+                      variant="unstyled"
+                      key={g.id}
+                      type="button"
+                      onClick={() => {
+                        setBotPickerOpen(false);
+                        onAddBot(g.id);
+                      }}
+                      className={`block w-full truncate rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition hover:bg-white/15 ${
+                        g.id === selectedBotGroupId ? 'bg-white/10 text-brass' : 'text-on-chrome'
+                      }`}
+                    >
+                      {g.name}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
         )}
       </div>
     );
@@ -203,14 +255,14 @@ export function SeatView({
   const dealKey = handId ?? 'idle';
   const folded = player.status === 'folded';
   const sittingOut = player.status === 'sittingOut';
-  const cardSize: CardSize = landscape ? 'peek' : compact ? 'sm' : isSelf ? 'md' : 'sm';
-  const avatarSize = compact ? (isSelf ? 40 : 34) : isSelf ? 52 : 44;
+  const cardSize: CardSize = landscape ? 'peek' : compact ? 'sm' : 'sm';
+  const avatarSize = compact ? (isSelf ? 40 : 34) : isSelf ? 44 : 38;
   const rawName = player.name ?? 'Seat';
   const displayName = isSelf ? `${rawName.slice(0, 12)} (you)` : rawName.slice(0, landscape ? 10 : compact ? 9 : 12);
   const plateClass = `rounded-xl border px-2 py-1 text-center [--on-chrome:255_255_255] ${
     isSelf || isWinner ? 'border-brass bg-chrome/92' : 'border-white/15 bg-chrome/80'
   }`;
-  const showKick = canKick && !!onKick && !(isBot && canManageBots);
+  const showKick = canKick && !!onKick;
   const hasHoleCards = !folded && !!(faceDown || showCards);
   /** Compact self seats float hole cards above the chrome; lift badge clear of them. */
   const actionLiftRem = hasHoleCards && compact && isSelf ? 4.75 : 0;
@@ -231,6 +283,29 @@ export function SeatView({
 
   return (
     <>
+      {foldAnimKey > 0 && (
+        <div
+          key={`fold-${foldAnimKey}`}
+          style={
+            {
+              left: `${x}%`,
+              top: `${y}%`,
+              '--fold-dx': `${(50 - x) * 4.5}px`,
+              '--fold-dy': `${(44 - y) * 3.5}px`,
+            } as CSSProperties
+          }
+          className="animate-card-fold pointer-events-none absolute z-30 flex -space-x-3"
+          aria-hidden
+        >
+          <div className="-rotate-6">
+            <PlayingCard faceDown size="peek" />
+          </div>
+          <div className="rotate-6">
+            <PlayingCard faceDown size="peek" />
+          </div>
+        </div>
+      )}
+
       {player.bet > 0 && (
         <div
           style={{ left: `${betX}%`, top: `${betY}%` }}
@@ -489,14 +564,6 @@ export function SeatView({
                 }`}
               >
                 {handName}
-                {winPct != null ? (
-                  <span className="ml-1.5 tabular-nums text-amber-200">{winPct}%</span>
-                ) : null}
-              </div>
-            )}
-            {!handName && winPct != null && !compact && (
-              <div className="relative z-[1] mb-0.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-amber-200">
-                {winPct}%
               </div>
             )}
 

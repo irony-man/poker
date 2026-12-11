@@ -10,13 +10,13 @@ import { StreamingModeButton } from './StreamingModeButton';
 import { TableSoundMuteButton } from './TableSoundMuteButton';
 import { LoadingScreen } from './LoadingScreen';
 import { SeatView } from './SeatView';
+import { ShuffleDeckOverlay } from './ShuffleDeckOverlay';
 import { CopyRoomLink } from './CopyRoomLink';
 import { TableOverflowMenu, type OverflowItem } from './TableOverflowMenu';
 import { TableLiveAnnouncer } from './TableLiveAnnouncer';
 import { TableShell } from './TableShell';
 import { FeltTopBar, streetCaption } from '@/features/table/FeltTopBar';
 import { VoiceCallBar } from './VoiceCallBar';
-import { WinHandModal } from './WinHandModal';
 import { MAX_TABLE_SEATS, TableInviteSheet } from './TableInviteFriends';
 import { ChatPanel } from './ChatPanel';
 import { TableLobby } from './TableLobby';
@@ -99,20 +99,22 @@ export function TableView({
     };
   }, []);
 
-  function sendAddBot(opts: { seat?: number; count?: number }) {
+  function sendAddBot(opts: { seat?: number; count?: number; botGroupId?: string | null }) {
     if (!table) return;
+    const chosenGroupId = opts.botGroupId !== undefined ? opts.botGroupId : botGroupId;
+    if (opts.botGroupId) setBotGroupId(opts.botGroupId);
     send({
       type: 'add_bot',
       tableId,
       buyIn: table.config.buyIn,
       ...(opts.seat !== undefined ? { seat: opts.seat } : {}),
       ...(opts.count !== undefined ? { count: opts.count } : {}),
-      ...(botGroupId ? { botGroupId } : {}),
+      ...(chosenGroupId ? { botGroupId: chosenGroupId } : {}),
       ...(botDifficulty ? { difficulty: botDifficulty } : {}),
     });
   }
-  const [dismissedWinHandId, setDismissedWinHandId] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const postedSummaryHandIdRef = useRef<string | null>(null);
   const [chatFocusRequestId, setChatFocusRequestId] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [focusedSeat, setFocusedSeat] = useState<number | null>(null);
@@ -241,9 +243,33 @@ export function TableView({
     handNameBySeat,
     winningCards,
     highlightMode,
-    showWinModal,
     youWon,
-  } = useHandPresentation(table, userId, dismissedWinHandId, priv?.holeCards);
+  } = useHandPresentation(table, userId, null, priv?.holeCards);
+
+  useEffect(() => {
+    if (!table || table.street !== 'payout' || !table.handId || winLines.length === 0) return;
+    if (postedSummaryHandIdRef.current === table.handId) return;
+    postedSummaryHandIdRef.current = table.handId;
+    useSession.getState().pushChat({
+      userId: 'hand_result',
+      name: 'Dealer',
+      text: 'Hand complete',
+      at: Date.now(),
+      handSummary: {
+        handId: table.handId,
+        lines: winLines.map((l) => ({
+          seat: l.seat,
+          name: l.name,
+          amount: l.amount,
+          handName: l.handName,
+          cards: l.cards,
+          holeCards: l.holeCards,
+          isSelf: l.isSelf,
+          isWinner: l.isWinner,
+        })),
+      },
+    });
+  }, [table, winLines]);
   const winPctBySeat = useRevealedWinPct(
     table?.players,
     table?.community,
@@ -933,7 +959,7 @@ export function TableView({
                 ? 'absolute inset-0 overflow-hidden'
                 : narrow
                   ? 'absolute inset-0 overflow-hidden felt-surface'
-                  : 'absolute inset-0 overflow-hidden felt-surface rounded-[999px] shadow-[0_24px_64px_rgb(0_0_0/0.55)]'
+                  : 'absolute inset-0 overflow-hidden felt-surface table-rim rounded-[999px] border-[8px] shadow-[0_24px_64px_rgb(0_0_0/0.55)]'
             }
           >
           {stacked && table ? (
@@ -960,9 +986,11 @@ export function TableView({
             />
           ) : (
             <>
+          <ShuffleDeckOverlay handId={table?.handId} street={table?.street} />
+
           <div
-            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 ${
-              landscape ? 'top-[40%]' : narrow ? 'top-[36%]' : 'top-[42%]'
+            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 ${
+              landscape ? 'top-[40%]' : narrow ? 'top-[36%]' : 'top-[44%]'
             }`}
           >
             <DealerPotZone
@@ -972,7 +1000,7 @@ export function TableView({
             <CommunityBoard
               cards={table?.community ?? []}
               handId={table?.handId}
-              cardSize={narrow ? 'sm' : 'md'}
+              cardSize="sm"
               compact={narrow}
               landscape={landscape}
               highlightMode={highlightMode}
@@ -1014,14 +1042,19 @@ export function TableView({
                 isDealer={table.dealerButton === p.seat}
                 showReady={betweenHands && !autoDeal && !contestOver && !!p.ready}
                 canKick={
-                  isHost &&
-                  betweenHands &&
-                  !isTournament &&
+                  p.status !== 'empty' &&
                   !!p.userId &&
                   p.userId !== userId &&
-                  p.status !== 'empty' &&
-                  !p.ready
+                  betweenHands &&
+                  !isTournament &&
+                  ((botsAllowed && p.userId.startsWith('bot:')) || (isHost && !p.ready))
                 }
+                botGroups={
+                  botsAllowed
+                    ? botGroups.map((g) => ({ id: g.id, name: g.name }))
+                    : undefined
+                }
+                selectedBotGroupId={botGroupId}
                 winPct={
                   p.holeCards && winPctBySeat.has(p.seat) ? winPctBySeat.get(p.seat)! : null
                 }
@@ -1046,7 +1079,7 @@ export function TableView({
                 }
                 onAddBot={
                   botsAllowed
-                    ? () => sendAddBot({ seat: p.seat })
+                    ? (groupId) => sendAddBot({ seat: p.seat, botGroupId: groupId })
                     : undefined
                 }
                 onRemoveBot={
@@ -1054,7 +1087,13 @@ export function TableView({
                     ? () => send({ type: 'remove_bot', tableId, seat: p.seat })
                     : undefined
                 }
-                onKick={() => send({ type: 'kick_player', tableId, seat: p.seat })}
+                onKick={() => {
+                  if (p.userId?.startsWith('bot:')) {
+                    send({ type: 'remove_bot', tableId, seat: p.seat });
+                  } else {
+                    send({ type: 'kick_player', tableId, seat: p.seat });
+                  }
+                }}
               />
             );
           })}
@@ -1078,39 +1117,6 @@ export function TableView({
             />
           ) : null}
 
-          {showWinModal && table && !inLobby && (
-            <WinHandModal
-              youWon={youWon}
-              canStartNext={canReady}
-              readyCount={readyCount}
-              readyTotal={eligiblePlayers.length}
-              isReady={myReady}
-              readyPlayers={autoDeal ? undefined : readyRosterPlayers}
-              nextHandAt={nextHandAt}
-              canTopUp={canTopUp}
-              canSitOut={canSitOut}
-              canSitIn={canSitIn}
-              isTournament={isTournament}
-              needChips={needChips}
-              winners={winLines}
-              onNextHand={() => {
-                send({ type: 'set_ready', tableId, ready: !myReady });
-              }}
-              onTopUp={doTopUp}
-              onSitOut={() => {
-                if (mySeat === undefined) return;
-                send({ type: 'sit_out', tableId, seat: mySeat });
-              }}
-              onSitIn={() => {
-                if (mySeat === undefined) return;
-                send({ type: 'sit_in', tableId, seat: mySeat });
-              }}
-              onNeedChips={() => {
-                void leaveRoom('/profile');
-              }}
-              onDismiss={() => setDismissedWinHandId(table.handId)}
-            />
-          )}
     </TableShell>
   );
 }

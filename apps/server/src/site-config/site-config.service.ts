@@ -109,6 +109,10 @@ export class SiteConfigService implements OnModuleInit {
     return this.store.getBotChatStarters();
   }
 
+  getTableChatPresets(): string[] {
+    return this.store.getTableChatPresets();
+  }
+
   getBotNamePool(groupId?: string | null): string[] {
     return this.store.getBotNamePool(groupId);
   }
@@ -171,6 +175,10 @@ export class SiteConfigService implements OnModuleInit {
 
   setBotChatStarters(starters: string[]): Promise<string[]> {
     return this.store.setBotChatStarters(starters);
+  }
+
+  setTableChatPresets(presets: string[]): Promise<string[]> {
+    return this.store.setTableChatPresets(presets);
   }
 
   getLegal(): LegalDocs {

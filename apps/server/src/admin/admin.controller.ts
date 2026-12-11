@@ -64,6 +64,10 @@ const BotChatStartersBody = z.object({
   starters: z.array(z.string().max(500)).min(1).max(20),
 });
 
+const TableChatPresetsBody = z.object({
+  presets: z.array(z.string().max(60)).min(1).max(12),
+});
+
 const LegalDocBody = z.object({
   title: z.string().trim().min(1).max(MAX_LEGAL_TITLE_CHARS),
   lastUpdated: z.string().trim().regex(LEGAL_DATE_RE, 'Use YYYY-MM-DD'),
@@ -404,6 +408,21 @@ export class AdminController {
     }
     const starters = await this.site.setBotChatStarters(parsed.data.starters);
     return { starters };
+  }
+
+  @Get('table-chat-presets')
+  getTableChatPresets() {
+    return { presets: this.site.getTableChatPresets() };
+  }
+
+  @Patch('table-chat-presets')
+  async patchTableChatPresets(@Body() body: unknown) {
+    const parsed = TableChatPresetsBody.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ error: parsed.error.message });
+    }
+    const presets = await this.site.setTableChatPresets(parsed.data.presets);
+    return { presets };
   }
 
   @Get('legal')

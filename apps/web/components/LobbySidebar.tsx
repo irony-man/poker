@@ -315,6 +315,7 @@ export function LobbySidebar({
                 <li>
                   <Link
                     href="/court-piece"
+                    prefetch={false}
                     aria-current={courtPieceActive ? 'page' : undefined}
                     className={navItemClass(courtPieceActive)}
                   >
@@ -327,6 +328,7 @@ export function LobbySidebar({
                 <li>
                   <Link
                     href="/teen-patti"
+                    prefetch={false}
                     aria-current={teenPattiActive ? 'page' : undefined}
                     className={navItemClass(teenPattiActive)}
                   >

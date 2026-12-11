@@ -69,15 +69,17 @@ function SheetRow({
   title,
   sub,
   badge,
+  prefetch,
 }: {
   href: string;
   icon: ShellIconName;
   title: string;
   sub: string;
   badge?: ReactNode;
+  prefetch?: boolean;
 }) {
   return (
-    <Link href={href} className="sheet-row">
+    <Link href={href} prefetch={prefetch} className="sheet-row">
       <span className="sheet-icon-tile">
         <ShellIcon name={icon} size={22} />
       </span>
@@ -237,6 +239,7 @@ function MoreSheet({
           {isGameVisible(gameCatalog, 'teen-patti') ? (
             <SheetRow
               href="/teen-patti"
+              prefetch={false}
               icon="cards"
               title="Teen Patti"
               sub="3-card classic with friends"
@@ -246,6 +249,7 @@ function MoreSheet({
           {courtPieceVisible ? (
             <SheetRow
               href="/court-piece"
+              prefetch={false}
               icon="cards"
               title="Court Piece"
               sub="4-player team trick-taking · Rang"

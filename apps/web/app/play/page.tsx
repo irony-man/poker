@@ -9,6 +9,7 @@ import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { ShellIcon } from '@/components/ShellIcon';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
+import { canShowTestingPages } from '@/lib/adminTestingNav';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { useSession } from '@/lib/store';
@@ -26,8 +27,9 @@ function PlayPageInner() {
   const { authReady, signedIn, sessionToken, ensureSession } = useLobbySession();
   const lobbyNav = useLobbyNav();
   const isSuperAdmin = useSession((s) => s.isSuperAdmin);
-  const hostVisible = isSuperAdmin || isLobbyNavVisible(lobbyNav, 'host');
-  const joinVisible = isSuperAdmin || isLobbyNavVisible(lobbyNav, 'join');
+  const showTesting = canShowTestingPages(isSuperAdmin);
+  const hostVisible = showTesting || isLobbyNavVisible(lobbyNav, 'host');
+  const joinVisible = showTesting || isLobbyNavVisible(lobbyNav, 'join');
   const [error, setError] = useState<string | null>(null);
 
   const setMode = useCallback(

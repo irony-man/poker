@@ -25,7 +25,7 @@ import {
   isLobbyNavActive,
 } from '@/lib/lobbyNav';
 import { GamepadIcon } from '@/components/games/GamepadIcon';
-import { adminTestingLinks, isAdminTestingLinkActive } from '@/lib/adminTestingNav';
+import { adminTestingLinks, canShowTestingPages, isAdminTestingLinkActive } from '@/lib/adminTestingNav';
 import { useGameCatalog, useLobbyNav, useLobbyShellReady } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
@@ -193,7 +193,7 @@ export function LobbySidebar({
         }
       : g,
   );
-  const testingLinks = isSuperAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
+  const testingLinks = canShowTestingPages(isSuperAdmin) ? adminTestingLinks(lobbyNav, gameCatalog) : [];
 
   return (
     <aside className="lobby-sidebar sidebar-rail" aria-label="Sidebar">

@@ -15,7 +15,7 @@ import { imageAssetUrl } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
 import { loadSavedAvatarId } from '@/lib/avatars';
 import { isGameVisible } from '@poker/protocol';
-import { adminTestingLinks } from '@/lib/adminTestingNav';
+import { adminTestingLinks, canShowTestingPages } from '@/lib/adminTestingNav';
 import { mobileOverflowNav, type MobileBottomIcon } from '@/lib/lobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
@@ -144,7 +144,7 @@ function MoreSheet({
   if (!open) return null;
 
   const overflow = mobileOverflowNav(lobbyNav, mobileTabs);
-  const testingLinks = isSuperAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
+  const testingLinks = canShowTestingPages(isSuperAdmin) ? adminTestingLinks(lobbyNav, gameCatalog) : [];
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end md:hidden">

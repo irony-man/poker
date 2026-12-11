@@ -36,6 +36,16 @@ export const SITE_HOST = (() => {
   }
 })();
 
+/** True on local dev (`NODE_ENV === 'development'`) or the dev deployment (`dev.*` / `localhost`). */
+export function isDevEnvironment(
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+  siteHost: string = SITE_HOST,
+): boolean {
+  if (nodeEnv === 'development') return true;
+  const host = siteHost.toLowerCase().split(':')[0] ?? '';
+  return host === 'localhost' || host === '127.0.0.1' || host.startsWith('dev.');
+}
+
 /** GA4 measurement id (G-…) — loaded in production only unless `NEXT_PUBLIC_GA_ENABLE_IN_DEV=1`. */
 export function gaMeasurementId(): string | undefined {
   const raw = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim();

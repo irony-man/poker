@@ -7,6 +7,7 @@ import { Modal } from '@/components/ui/Modal';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
 import { isGameVisible } from '@poker/protocol';
+import { canShowTestingPages } from '@/lib/adminTestingNav';
 import { GAME_FILTERS, filterCount, filterGames, GAMES, visibleGames, type GameEntry, type GameFilter } from '@/lib/gamesCatalog';
 import { useSession } from '@/lib/store';
 import { useGameCatalog } from '@/lib/useLobbyNav';
@@ -21,7 +22,8 @@ export function GamesLanding() {
   const [rulesFor, setRulesFor] = useState<GameEntry | null>(null);
   const catalog = useGameCatalog();
   const isSuperAdmin = useSession((s) => s.isSuperAdmin);
-  const available = isSuperAdmin ? [...GAMES] : visibleGames(catalog);
+  const showTesting = canShowTestingPages(isSuperAdmin);
+  const available = showTesting ? [...GAMES] : visibleGames(catalog);
   const games = filterGames(filter, available);
 
   return (
@@ -90,7 +92,7 @@ export function GamesLanding() {
               key={g.id}
               game={g}
               signedIn={signedIn}
-              testing={isSuperAdmin && !isGameVisible(catalog, g.id)}
+              testing={showTesting && !isGameVisible(catalog, g.id)}
               onRules={() => setRulesFor(g)}
             />
           ))

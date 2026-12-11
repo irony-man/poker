@@ -371,6 +371,24 @@ export function HostTableForm({
             : "You'll get a room code to share."}
         </p>
       </aside>
+
+      <div className="sticky bottom-0 z-20 -mx-4 mt-2 flex items-center justify-between gap-3 border-t border-line bg-panel/95 px-4 py-3 shadow-[0_-6px_20px_rgb(29_4_50/0.08)] backdrop-blur-md xl:hidden">
+        <div className="min-w-0">
+          <p className="truncate font-display text-sm font-bold text-primary">
+            {stakes.error ? 'Check blinds' : `${stakes.smallBlind} / ${stakes.bigBlind} · ${maxSeats} seats`}
+          </p>
+          <p className="truncate text-xs text-muted">
+            {stakes.error ? stakes.error : `Buy-in ${formatMoneyLabel(stakes.stack)} chips`}
+          </p>
+        </div>
+        <button
+          disabled={locked || !!stakes.error}
+          type="submit"
+          className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome shadow-sm transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+        >
+          {busy ? 'Creating…' : sessionToken ? 'Create table' : 'Sign in'}
+        </button>
+      </div>
     </form>
   );
 }

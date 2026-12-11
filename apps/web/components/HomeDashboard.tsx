@@ -27,8 +27,7 @@ import {
 } from '@/lib/homeData';
 import { HOME_FAQ_ITEMS } from '@/lib/site';
 import { useChipTrail, useHomeLiveData } from '@/lib/useHomeData';
-import { useGameCatalog } from '@/lib/useGameCatalog';
-import { useLobbyNav } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { recapHref } from '@/features/recap/recapFormat';

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Suspense, useCallback, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { isLobbyNavVisible } from '@poker/protocol';
@@ -10,6 +11,7 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { ShellIcon } from '@/components/ShellIcon';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { canShowTestingPages } from '@/lib/adminTestingNav';
+import { authHref } from '@/lib/authRedirect';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { useSession } from '@/lib/store';
@@ -58,9 +60,82 @@ function PlayPageInner() {
 
   const active: PlayMode =
     mode === 'join' && joinVisible ? 'join' : hostVisible ? 'host' : 'join';
+  const publicVisible = showTesting || isLobbyNavVisible(lobbyNav, 'public');
 
   return (
     <LobbyPageShell signedIn={signedIn} error={error} requireAuth={false}>
+      {/* Mobile-only yellow/gold guest banner + 3-tab Host / Join / Public switcher */}
+      <div className="mb-4 flex flex-col gap-3 md:hidden">
+        {!signedIn ? (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#e2c25d] bg-[#f4dc85] px-4 py-3 text-[#1e0536]">
+            <div className="flex min-w-0 items-start gap-2.5">
+              <ShellIcon name="sparkles" size={18} className="mt-0.5 shrink-0 text-[#7a5b08]" />
+              <div className="min-w-0">
+                <p className="text-sm font-bold leading-snug">
+                  {active === 'host'
+                    ? 'Hosting needs a free account'
+                    : 'Joining needs a free account'}
+                </p>
+                <p className="mt-0.5 text-xs leading-snug text-[#4d3806]">
+                  {active === 'host'
+                    ? "Set it up now — we\u2019ll keep your settings."
+                    : 'You can enter the room code first.'}
+                </p>
+              </div>
+            </div>
+            <Link
+              href={authHref('sign-up', active === 'host' ? '/play' : '/play?mode=join')}
+              className="shrink-0 rounded-xl bg-[#1e0536] px-3.5 py-2 text-xs font-semibold text-white"
+            >
+              Join free
+            </Link>
+          </div>
+        ) : null}
+
+        {hostVisible && joinVisible ? (
+          <nav
+            aria-label="Play modes"
+            className={`grid gap-1 rounded-2xl bg-black/[0.06] p-1 ${
+              publicVisible ? 'grid-cols-3' : 'grid-cols-2'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setMode('host')}
+              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition ${
+                active === 'host'
+                  ? 'bg-panel text-primary shadow-sm'
+                  : 'text-muted hover:text-primary'
+              }`}
+            >
+              <ShellIcon name="host" size={15} />
+              Host
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('join')}
+              className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition ${
+                active === 'join'
+                  ? 'bg-panel text-primary shadow-sm'
+                  : 'text-muted hover:text-primary'
+              }`}
+            >
+              <ShellIcon name="join" size={15} />
+              Join
+            </button>
+            {publicVisible ? (
+              <Link
+                href="/public"
+                className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-muted transition hover:text-primary"
+              >
+                <ShellIcon name="public" size={15} />
+                Public
+              </Link>
+            ) : null}
+          </nav>
+        ) : null}
+      </div>
+
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-title-page">{active === 'host' ? 'Host a table' : 'Join with code'}</h1>
@@ -70,7 +145,7 @@ function PlayPageInner() {
               : 'Your host shares a 6-character room code.'}
           </p>
           {!signedIn ? (
-            <p className="mt-2 text-sm text-muted">
+            <p className="mt-2 hidden text-sm text-muted md:block">
               {active === 'host'
                 ? 'Hosting needs a free account so your table and chips are saved.'
                 : 'Taking a seat needs a free account. You can enter the code first.'}
@@ -78,21 +153,23 @@ function PlayPageInner() {
           ) : null}
         </div>
         {hostVisible && joinVisible ? (
-          <ChoiceRow
-            name="play-mode"
-            selected={active}
-            options={['host', 'join'] as const}
-            onSelect={setMode}
-            variant="segmented"
-            trackClassName="w-full sm:w-auto shrink-0"
-            optionClassName="min-h-10 gap-2 whitespace-nowrap px-3.5 text-sm font-semibold"
-            format={(id) => (
-              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <ShellIcon name={id === 'host' ? 'host' : 'join'} size={15} />
-                {id === 'host' ? 'Host a table' : 'Join with code'}
-              </span>
-            )}
-          />
+          <div className="hidden md:block">
+            <ChoiceRow
+              name="play-mode"
+              selected={active}
+              options={['host', 'join'] as const}
+              onSelect={setMode}
+              variant="segmented"
+              trackClassName="w-full sm:w-auto shrink-0"
+              optionClassName="min-h-10 gap-2 whitespace-nowrap px-3.5 text-sm font-semibold"
+              format={(id) => (
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <ShellIcon name={id === 'host' ? 'host' : 'join'} size={15} />
+                  {id === 'host' ? 'Host a table' : 'Join with code'}
+                </span>
+              )}
+            />
+          </div>
         ) : null}
       </div>
 

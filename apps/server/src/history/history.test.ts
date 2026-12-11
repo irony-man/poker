@@ -440,7 +440,7 @@ describe('runTableCoach', () => {
     expect(prompt.system).toBe(custom);
     expect(coachMaxTokens(1)).toBe(610);
     expect(coachMaxTokens(30)).toBe(3_800);
-    expect(coachMaxTokens(100)).toBe(3_800);
+    expect(coachMaxTokens(100)).toBe(4_096);
   });
 
   it('splits and merges chunked coach outputs deterministically', () => {

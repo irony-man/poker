@@ -21,6 +21,91 @@ import { formatMoneyLabel } from '@/lib/currency';
 import { homeStats, plural } from '@/lib/homeData';
 import { useHomeLiveData } from '@/lib/useHomeData';
 
+type ResolvedRoom = {
+  kind: 'poker' | 'contest' | 'ludo' | 'snakes' | 'memory' | 'court-piece';
+  href: string;
+  name: string;
+  badge: string;
+  meta: string;
+  contestId?: string;
+};
+
+async function resolveRoomPreview(code: string): Promise<ResolvedRoom | null> {
+  try {
+    const t = await resolveInvite(code);
+    return {
+      kind: 'poker',
+      href: `/table/${t.tableId}?invite=${t.inviteCode}`,
+      name: t.name,
+      badge: 'Poker',
+      meta: `${t.config.smallBlind}/${t.config.bigBlind} blinds · ${formatMoneyLabel(t.config.buyIn)} buy-in · ${t.config.maxSeats} seats`,
+    };
+  } catch {
+    /* not a poker table */
+  }
+  try {
+    const { contest } = await resolveContestInvite(code);
+    return {
+      kind: 'contest',
+      contestId: contest.id,
+      href: `/contest/${contest.id}`,
+      name: contest.name,
+      badge: 'Contest',
+      meta: `${contest.entrants.length}/${contest.fieldSize} players${contest.entryFee > 0 ? ` · ${formatMoneyLabel(contest.entryFee)} entry` : ' · Free'}`,
+    };
+  } catch {
+    /* not a contest */
+  }
+  try {
+    const board = await resolveLudoInvite(code);
+    return {
+      kind: 'ludo',
+      href: `/ludo/${board.ludoId}?invite=${board.inviteCode}`,
+      name: board.name,
+      badge: 'Ludo',
+      meta: `Up to ${board.maxSeats} players`,
+    };
+  } catch {
+    /* not Ludo */
+  }
+  try {
+    const board = await resolveSnakesInvite(code);
+    return {
+      kind: 'snakes',
+      href: `/snakes/${board.snakesId}?invite=${board.inviteCode}`,
+      name: board.name,
+      badge: 'Snakes & Ladders',
+      meta: `Up to ${board.maxSeats} players`,
+    };
+  } catch {
+    /* not Snakes */
+  }
+  try {
+    const board = await resolveMemoryInvite(code);
+    return {
+      kind: 'memory',
+      href: `/memory/${board.memoryId}?invite=${board.inviteCode}`,
+      name: board.name,
+      badge: 'Memory Match',
+      meta: `${board.gridSize} · Up to ${board.maxSeats} players`,
+    };
+  } catch {
+    /* not Memory */
+  }
+  try {
+    const board = await resolveCourtpieceInvite(code);
+    return {
+      kind: 'court-piece',
+      href: `/court-piece/${board.courtpieceId}?invite=${board.inviteCode}`,
+      name: board.name,
+      badge: 'Court Piece',
+      meta: `4 players · ${board.rulesVariant}`,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function JoinTableForm({
   ensureSession,
   disabled,
@@ -34,6 +119,11 @@ export function JoinTableForm({
   const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
   const [recentTables, setRecentTables] = useState<RecentTableSummary[]>([]);
+  const [preview, setPreview] = useState<{ code: string; room: ResolvedRoom | null; loading: boolean }>({
+    code: '',
+    room: null,
+    loading: false,
+  });
   const { tables } = useHomeLiveData();
   const openSeats = useMemo(() => homeStats(tables, null).openSeats, [tables]);
 
@@ -56,6 +146,29 @@ export function JoinTableForm({
   const code = invite.replace(/\D/g, '').slice(0, 8);
   const ready = /^\d{4,8}$/.test(code);
 
+  useEffect(() => {
+    if (!ready) {
+      setPreview({ code: '', room: null, loading: false });
+      return;
+    }
+    let cancelled = false;
+    setPreview((prev) => ({
+      code,
+      room: prev.code === code ? prev.room : null,
+      loading: true,
+    }));
+    const delay = code.length >= 6 ? 120 : 350;
+    const timer = window.setTimeout(() => {
+      void resolveRoomPreview(code).then((room) => {
+        if (!cancelled) setPreview({ code, room, loading: false });
+      });
+    }, delay);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [code, ready]);
+
   async function paste() {
     try {
       const text = await navigator.clipboard.readText();
@@ -77,51 +190,26 @@ export function JoinTableForm({
     onError(null);
     try {
       const session = await ensureSession();
-      try {
-        const t = await resolveInvite(code);
-        router.push(`/table/${t.tableId}?invite=${t.inviteCode}`);
-        return;
-      } catch {
-        /* not a poker table — try contest, then the other games */
+      const resolved =
+        preview.code === code && preview.room ? preview.room : await resolveRoomPreview(code);
+      if (!resolved) {
+        throw new Error('Invite not found');
       }
-      try {
-        const { contest } = await resolveContestInvite(code);
+      if (resolved.kind === 'contest' && resolved.contestId) {
         const { registerContest } = await import('@/lib/api');
-        await registerContest(contest.id, { sessionToken: session.sessionToken });
-        router.push(`/contest/${contest.id}`);
-        return;
-      } catch {
-        /* not a contest */
+        await registerContest(resolved.contestId, { sessionToken: session.sessionToken });
       }
-      try {
-        const board = await resolveLudoInvite(code);
-        router.push(`/ludo/${board.ludoId}?invite=${board.inviteCode}`);
-        return;
-      } catch {
-        /* not Ludo */
-      }
-      try {
-        const board = await resolveSnakesInvite(code);
-        router.push(`/snakes/${board.snakesId}?invite=${board.inviteCode}`);
-        return;
-      } catch {
-        /* not Snakes */
-      }
-      try {
-        const board = await resolveMemoryInvite(code);
-        router.push(`/memory/${board.memoryId}?invite=${board.inviteCode}`);
-        return;
-      } catch {
-        /* not Memory */
-      }
-      const board = await resolveCourtpieceInvite(code);
-      router.push(`/court-piece/${board.courtpieceId}?invite=${board.inviteCode}`);
+      router.push(resolved.href);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Failed');
     } finally {
       setBusy(false);
     }
   }
+
+  const matchedRoom = preview.code === code ? preview.room : null;
+  const lookingUp = preview.code === code && preview.loading;
+  const notFound = preview.code === code && !preview.loading && !preview.room && code.length >= 6;
 
   const hint =
     code.length === 0
@@ -163,12 +251,29 @@ export function JoinTableForm({
           <ShellIcon name="copy" size={16} />
           Paste from clipboard
         </button>
+        {matchedRoom ? (
+          <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-brand-soft/40 px-4 py-3 text-left">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="truncate text-sm font-bold text-primary">{matchedRoom.name}</p>
+                <span className="shrink-0 rounded-full bg-panel px-2 py-0.5 text-[11px] font-semibold text-sidebar">
+                  {matchedRoom.badge}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted">{matchedRoom.meta}</p>
+            </div>
+          </div>
+        ) : lookingUp ? (
+          <p className="text-xs text-muted">Looking up room…</p>
+        ) : notFound ? (
+          <p className="text-xs text-muted">No active room found for this code.</p>
+        ) : null}
         <button
           disabled={disabled || busy || !ready}
           type="submit"
           className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
         >
-          {busy ? 'Entering…' : 'Enter table'}
+          {busy ? 'Entering…' : matchedRoom ? `Enter ${matchedRoom.name}` : 'Enter table'}
         </button>
         <p className="text-xs text-muted">{hint}</p>
       </form>

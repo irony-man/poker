@@ -11,12 +11,10 @@ export function roomCodeDigits(raw: string, maxLength = DEFAULT_MAX): string {
   return raw.replace(/\D/g, '').slice(0, maxLength);
 }
 
-/** Six boxes until the code is full, then one more so a 7th or 8th digit has a place to land. */
+/** Fixed `boxes` count for standard codes; only expands to fit a longer custom code without adding a trailing empty box. */
 export function roomCodeBoxCount(length: number, boxes = DEFAULT_BOXES, maxLength = DEFAULT_MAX): number {
   const len = Math.min(Math.max(0, length), maxLength);
-  if (len >= maxLength) return maxLength;
-  if (len >= boxes) return len + 1;
-  return boxes;
+  return Math.max(boxes, len);
 }
 
 export function RoomCodeInput({

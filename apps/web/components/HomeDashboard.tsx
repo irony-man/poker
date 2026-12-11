@@ -410,7 +410,7 @@ function FriendsOnline() {
 }
 
 function WaysToPlay({ vis }: { vis: (id: LobbyNavId) => boolean }) {
-  const items: Array<{
+  const allItems: Array<{
     nav?: LobbyNavId;
     href: string;
     icon: ShellIconName;
@@ -452,7 +452,8 @@ function WaysToPlay({ vis }: { vis: (id: LobbyNavId) => boolean }) {
       title: 'Offline arena',
       body: 'Bots with real personalities, themed movie lineups.',
     },
-  ].filter((item) => !item.nav || vis(item.nav));
+  ];
+  const items = allItems.filter((item) => !item.nav || vis(item.nav));
 
   if (items.length === 0) return null;
 

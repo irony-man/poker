@@ -319,7 +319,6 @@ export function AccountRecoveryCard({
               onClick={() => {
                 setBusy('logout-all');
                 setError(null);
-                setMessage(null);
                 void logoutAll(sessionToken)
                   .then(() => {
                     onSignOut();

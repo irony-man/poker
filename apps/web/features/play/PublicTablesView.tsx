@@ -562,23 +562,23 @@ export function PublicTablesView({
               <button
                 type="button"
                 aria-label="Close sign in sheet"
-                className="absolute inset-0 bg-overlay/60"
+                className="absolute inset-0 bg-[#1E0536]/60"
                 onClick={() => setGuestGate(null)}
               />
               <div
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="public-gate-title"
-                className="relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-line bg-panel p-5 shadow-elev-md sm:rounded-[24px] sm:p-6"
+                className="relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-t-[28px] border border-[#D9CDD5] bg-[#FBF7F4] p-5 text-[#1E0536] shadow-[0_20px_50px_rgba(30,5,54,0.28)] sm:rounded-[24px] sm:p-6"
                 style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}
               >
-                <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong/40 sm:hidden" aria-hidden />
+                <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#1E0536]/20 sm:hidden" aria-hidden />
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <h2 id="public-gate-title" className="font-display text-xl font-bold text-primary">
+                    <h2 id="public-gate-title" className="font-display text-xl font-bold text-[#1E0536]">
                       Sign in to sit down
                     </h2>
-                    <p className="mt-1 text-sm text-muted">
+                    <p className="mt-1 text-sm text-[#5E4E6E]">
                       Free account · 1,000 starter chips · no real money.
                     </p>
                   </div>
@@ -586,12 +586,12 @@ export function PublicTablesView({
                     type="button"
                     onClick={() => setGuestGate(null)}
                     aria-label="Close"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-raised text-primary hover:bg-brand-soft"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFE8EC] text-[#1E0536] transition hover:bg-[#E5DCE2]"
                   >
                     <ShellIcon name="close" size={18} />
                   </button>
                 </div>
-                <div className="mt-4 rounded-xl border border-line bg-brand-soft/60 px-3.5 py-2.5 text-xs font-semibold text-primary">
+                <div className="mt-4 rounded-xl border border-[#E4D9E1] bg-[#F3ECF0] px-3.5 py-2.5 text-xs font-semibold text-[#1E0536]">
                   After you sign in: {guestGate.label} · {guestGate.blinds} · take a seat
                 </div>
                 <div className="mt-4 flex flex-col gap-2.5">
@@ -604,20 +604,20 @@ export function PublicTablesView({
                   <div className="grid grid-cols-2 gap-2.5">
                     <Link
                       href={authHref('sign-in', guestGate.returnTo)}
-                      className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-3 text-sm font-semibold text-primary hover:bg-brand-soft"
+                      className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
                     >
                       Sign in
                     </Link>
                     <Link
                       href={authHref('sign-in', guestGate.returnTo)}
-                      className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-3 text-sm font-semibold text-primary hover:bg-brand-soft"
+                      className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
                     >
                       Google
                     </Link>
                   </div>
                   <Link
                     href="/solo"
-                    className="mt-1 text-center text-xs font-semibold text-muted underline-offset-4 hover:text-primary hover:underline"
+                    className="mt-1 text-center text-xs font-semibold text-[#5E4E6E] underline-offset-4 hover:text-[#1E0536] hover:underline"
                   >
                     Not now — play offline as a guest
                   </Link>

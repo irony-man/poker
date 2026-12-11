@@ -1159,7 +1159,7 @@ export function OfflineTableView({
 
           <div
             className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 ${
-              landscape ? 'top-[40%]' : narrow ? 'top-[36%]' : 'top-[42%]'
+              landscape ? 'top-[40%]' : narrow ? 'top-[40%]' : 'top-[42%]'
             }`}
           >
             <DealerPotZone

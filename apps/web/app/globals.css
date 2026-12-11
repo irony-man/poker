@@ -2117,17 +2117,22 @@ html[data-ui-theme='v3'] .play-action-dock select {
  * Glass: match select — light glyphs on dusk fill.
  */
 .play-action-dock input[type='number'],
-.play-action-dock input[type='text'],
-.chat-panel-shell:not(.bot-chat-panel) input:not([type='range']):not([type='checkbox']):not([type='radio']),
-.chat-panel-shell:not(.bot-chat-panel) textarea {
+.play-action-dock input[type='text'] {
   color: rgb(29 4 50);
   caret-color: rgb(29 4 50);
   color-scheme: light;
 }
 
+.chat-panel-shell:not(.bot-chat-panel) input:not([type='range']):not([type='checkbox']):not([type='radio']),
+.chat-panel-shell:not(.bot-chat-panel) textarea {
+  color: rgb(255 255 255);
+  caret-color: rgb(255 255 255);
+  color-scheme: dark;
+}
+
 .chat-panel-shell:not(.bot-chat-panel) input::placeholder,
 .chat-panel-shell:not(.bot-chat-panel) textarea::placeholder {
-  color: rgb(68 48 74 / 0.75);
+  color: rgb(255 255 255 / 0.5);
 }
 
 html[data-ui-theme='v3'] .play-action-dock input[type='number'],
@@ -3792,13 +3797,11 @@ html[data-ui-theme='v2'] .tl-chat-card {
 }
 
 .tl-chat-card .chat-panel-shell {
-  background: transparent;
+  background: rgb(var(--bg-chrome));
 }
 
-html:not([data-ui-theme='v3']) .tl-chat-card .chat-panel-shell {
-  --text-primary: 30 5 54;
-  --text-muted: 78 61 90;
-  --border-subtle: 30 5 54;
+.tl-chat-card .chat-panel-shell > header {
+  padding-right: 3.5rem;
 }
 
 .tl-chat-card .glass-sheet {
@@ -3808,18 +3811,18 @@ html:not([data-ui-theme='v3']) .tl-chat-card .chat-panel-shell {
 
 .tl-chat-hide-btn {
   position: absolute;
-  top: 13px;
+  top: 22px;
   right: 14px;
   z-index: 5;
   font-size: 12px;
   font-weight: 700;
-  color: rgb(var(--text-muted));
+  color: rgb(255 255 255 / 0.75);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-html[data-ui-theme='v3'] .tl-chat-hide-btn {
-  color: rgb(var(--on-chrome) / 0.8);
+.tl-chat-hide-btn:hover {
+  color: #fff;
 }
 
 .tl-chat-count {

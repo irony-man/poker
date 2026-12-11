@@ -57,7 +57,15 @@ function challengeTitle(c: PendingChallenge): string {
 
 const EMPTY_CHALLENGES: PendingChallenge[] = [];
 
-export function MessagesInbox({ disabled }: { disabled: boolean }) {
+export function MessagesInbox({
+  disabled,
+  activePeerUserId = null,
+  embedded = false,
+}: {
+  disabled: boolean;
+  activePeerUserId?: string | null;
+  embedded?: boolean;
+}) {
   const router = useRouter();
   const sessionToken = useSession((s) => s.sessionToken);
   const pendingChallenges = useSession((s) => s.social?.pendingChallenges ?? EMPTY_CHALLENGES);
@@ -146,9 +154,15 @@ export function MessagesInbox({ disabled }: { disabled: boolean }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm">
+    <div
+      className={
+        embedded
+          ? 'flex h-full min-h-0 w-full flex-col bg-page'
+          : 'flex h-full min-h-[32rem] w-full flex-col overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm'
+      }
+    >
       {/* Aubergine header */}
-      <header className="lobby-appbar flex items-center justify-between gap-3 bg-chrome px-4 py-3.5 text-on-chrome">
+      <header className="lobby-appbar flex shrink-0 items-center justify-between gap-3 bg-chrome px-4 py-3.5 text-on-chrome">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/friends"
@@ -188,7 +202,7 @@ export function MessagesInbox({ disabled }: { disabled: boolean }) {
         </Link>
       </header>
 
-      <div className="flex flex-col gap-3.5 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto p-4">
         {/* Search bar */}
         <label className="relative flex items-center">
           <svg
@@ -330,7 +344,11 @@ export function MessagesInbox({ disabled }: { disabled: boolean }) {
         ) : (
           <ul className="overflow-hidden rounded-2xl border border-line bg-panel divide-y divide-line">
             {filteredConversations.map((c) => (
-              <ConversationRow key={c.id} conversation={c} />
+              <ConversationRow
+                key={c.id}
+                conversation={c}
+                active={activePeerUserId === c.peer.userId}
+              />
             ))}
           </ul>
         )}
@@ -365,7 +383,13 @@ function FilterPill({
   );
 }
 
-function ConversationRow({ conversation }: { conversation: DmConversation }) {
+function ConversationRow({
+  conversation,
+  active = false,
+}: {
+  conversation: DmConversation;
+  active?: boolean;
+}) {
   const peer = conversation.peer;
   const handle = peer.username ?? peer.name;
   const preview = conversation.lastMessageText ?? '';
@@ -376,7 +400,11 @@ function ConversationRow({ conversation }: { conversation: DmConversation }) {
     <li>
       <Link
         href={`/messages/${encodeURIComponent(peer.userId)}`}
-        className="flex items-center gap-3 px-3.5 py-3 outline-none transition hover:bg-raised/60 focus-visible:bg-raised/60"
+        className={`flex items-center gap-3 px-3.5 py-3 outline-none transition ${
+          active
+            ? 'bg-brand-soft/80'
+            : 'hover:bg-raised/60 focus-visible:bg-raised/60'
+        }`}
       >
         <span className="relative shrink-0">
           <PlayerAvatar

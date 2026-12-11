@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { MessageThread } from '@/features/messages/MessageThread';
+import { MessagesWorkspace } from '@/features/messages/MessagesWorkspace';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { useLobbySession } from '@/lib/useLobbySession';
@@ -18,7 +18,7 @@ export default function MessageThreadPage() {
 
   return (
     <LobbyPageShell signedIn={signedIn} requireAuth fillHeight>
-      <MessageThread peerUserId={peerUserId} disabled={!signedIn} />
+      <MessagesWorkspace peerUserId={peerUserId} disabled={!signedIn} />
     </LobbyPageShell>
   );
 }

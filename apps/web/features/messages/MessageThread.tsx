@@ -58,9 +58,11 @@ const EMPTY_MESSAGES: DmMessage[] = [];
 export function MessageThread({
   peerUserId,
   disabled,
+  embedded = false,
 }: {
   peerUserId: string;
   disabled: boolean;
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const sessionToken = useSession((s) => s.sessionToken);
@@ -213,12 +215,20 @@ export function MessageThread({
   }
 
   return (
-    <div className="mx-auto flex h-full min-h-[32rem] w-full max-w-2xl flex-col overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm">
+    <div
+      className={
+        embedded
+          ? 'flex h-full min-h-0 w-full flex-col bg-page'
+          : 'flex h-full min-h-[32rem] w-full flex-col overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm'
+      }
+    >
       {/* Aubergine thread header */}
-      <header className="lobby-appbar relative flex items-center gap-3 bg-chrome px-4 py-3 text-on-chrome">
+      <header className="lobby-appbar relative flex shrink-0 items-center gap-3 bg-chrome px-4 py-3 text-on-chrome">
         <Link
           href="/messages"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-on-chrome transition hover:bg-white/15"
+          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-on-chrome transition hover:bg-white/15 ${
+            embedded ? 'lg:hidden' : ''
+          }`}
           aria-label="Back to messages"
         >
           <ShellIcon name="chevron-left" size={20} />

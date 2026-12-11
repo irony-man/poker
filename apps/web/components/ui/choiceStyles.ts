@@ -10,7 +10,7 @@ const option = {
   segmented: {
     idle: 'relative flex min-h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg px-3 py-2 text-center text-sm font-semibold text-muted transition hover:text-primary disabled:opacity-50',
     selected:
-      'relative flex min-h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-panel px-3 py-2 text-center text-sm font-semibold text-primary shadow-sm transition disabled:opacity-50',
+      'relative flex min-h-10 flex-1 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-sidebar px-3 py-2 text-center text-sm font-semibold text-on-chrome shadow-sm transition disabled:opacity-50',
   },
   pill: {
     idle: 'rounded-full border border-sidebar/20 bg-raised/80 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:border-sidebar/35 hover:bg-sidebar/8 disabled:opacity-50',

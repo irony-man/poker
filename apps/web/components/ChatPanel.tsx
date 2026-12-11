@@ -247,19 +247,20 @@ export function ChatPanel({
             submit();
           }}
         >
-          <div className="flex min-w-0 flex-1 items-center rounded-xl border border-white/25 bg-white/6 px-3">
+          <div className="relative min-w-0 flex-1">
             <TextField
-              variant="unstyled"
+              variant="hud"
               ref={inputRef}
               name="text"
+              autoComplete="off"
               maxLength={280}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder="Message the table…"
               aria-label="Message the table"
-              className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-on-chrome outline-none placeholder:text-white/50"
+              className="w-full rounded-xl border-white/25 bg-white/6 py-2.5 pl-3 pr-9 text-sm text-on-chrome placeholder:text-white/50 focus:border-brass/70 focus:outline-none"
             />
-            <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded border border-white/25 px-1 text-[10px] font-bold text-white/70">
+            <span className="pointer-events-none absolute right-2.5 top-1/2 inline-flex h-5 min-w-5 -translate-y-1/2 items-center justify-center rounded border border-white/25 px-1 text-[10px] font-bold text-white/70">
               {formatShortcutKey(shortcuts.chat)}
             </span>
           </div>

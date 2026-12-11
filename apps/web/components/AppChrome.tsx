@@ -17,7 +17,7 @@ import { saveTableColorId } from '@/lib/tableColors';
 import { setSfxMuted } from '@/lib/audio';
 import { saveKeyboardShortcuts } from '@/lib/keyboardShortcuts';
 import { loadSavedTableLayout, saveTableLayout } from '@/lib/tableLayoutPref';
-import { applyUiTheme, configureUiLooks, loadSavedUiTheme, saveUiTheme } from '@/lib/uiTheme';
+import { applyUiTheme, configureUiLooks, isTablePlayPath, loadSavedUiTheme, saveUiTheme } from '@/lib/uiTheme';
 import { attachPlayFullscreen, attachRecapFullscreen } from '@/lib/mobileFullscreen';
 import { ConfirmProvider } from '@/components/ConfirmPopover';
 import { AvatarPresetsLoader } from '@/components/AvatarPresetsLoader';
@@ -39,16 +39,7 @@ export function AppChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const layoutSegment = useSelectedLayoutSegment();
   const router = useRouter();
-  const tablePlay =
-    pathname.startsWith('/table/') ||
-    pathname === '/offline' ||
-    (pathname.startsWith('/ludo/') && pathname !== '/ludo') ||
-    (pathname.startsWith('/snakes/') && pathname !== '/snakes') ||
-    (pathname.startsWith('/memory/') && pathname !== '/memory') ||
-    (pathname.startsWith('/courtpiece/') && pathname !== '/courtpiece') ||
-    (pathname.startsWith('/court-piece/') && pathname !== '/court-piece') ||
-    (pathname.startsWith('/gadha-ladan/') && pathname !== '/gadha-ladan') ||
-    pathname.startsWith('/teen-patti/play');
+  const tablePlay = isTablePlayPath(pathname);
   const isRecap =
     pathname === '/recap' ||
     pathname.startsWith('/recap/') ||
@@ -65,6 +56,10 @@ export function AppChrome({ children }: { children: ReactNode }) {
     pathname.startsWith('/sign-up/');
   const isHome = pathname === '/' && !isAdminRoute;
   const isBotChat = pathname === '/chat';
+
+  useEffect(() => {
+    applyUiTheme(tablePlay ? 'v1' : loadSavedUiTheme());
+  }, [tablePlay]);
 
   useEffect(() => {
     if (!tablePlay) return;

@@ -307,6 +307,34 @@ export function summarizeHand(row: HandHistoryRow): HandHistorySummary {
   };
 }
 
+/** Profile Hands tab stats for the viewer, all-time within the scan budget. */
+export interface HandStatsView {
+  handsPlayed: number;
+  handsWon: number;
+  /** Hands the viewer stayed in until the cards were turned over. */
+  showdownsPlayed: number;
+  showdownsWon: number;
+  /** Viewer's best made hand so far; `at` is the end time of the session it was made in. */
+  bestHand: { handName: string; at: number } | null;
+  favouriteTable: { name: string; hands: number } | null;
+}
+
+/** True when the viewer is still live at the end and at least two seats reached the end, so the hand went to showdown. */
+function liveAtShowdown(result: HandResultPayload, seat: number): boolean {
+  const folded = new Set<number>();
+  for (const a of result.actions ?? []) {
+    const foldSeat = a?.seat;
+    if (a?.type === 'action' && a.action === 'fold' && typeof foldSeat === 'number') {
+      folded.add(foldSeat);
+    }
+  }
+  if (folded.has(seat)) return false;
+  const live = (result.players ?? []).filter(
+    (p) => typeof p?.seat === 'number' && !folded.has(p.seat),
+  );
+  return live.length >= 2;
+}
+
 @Injectable()
 export class HistoryService implements HandHistoryStore, OnModuleInit {
   private store!: HandHistoryStore;
@@ -584,6 +612,74 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     limit?: number,
   ): Promise<HandHistoryRow[]> {
     return this.store.listHandsForUsers(userIdA, userIdB, limit);
+  }
+
+  /**
+   * Profile Hands tab: all-time stats from the viewer's own hand history.
+   * Scans the most recent HAND_SCAN_CAP hands, the same budget the recap uses.
+   */
+  async handStatsForUser(userId: string): Promise<HandStatsView> {
+    const rows: HandHistoryRow[] = [];
+    let before: number | undefined;
+    while (rows.length < HAND_SCAN_CAP) {
+      const batch = await this.listHandsForUserPage({
+        userId,
+        before,
+        limit: Math.min(200, HAND_SCAN_CAP - rows.length),
+      });
+      if (batch.length === 0) break;
+      rows.push(...batch);
+      if (batch.length < 200) break;
+      before = new Date(batch[batch.length - 1]!.startedAt).getTime();
+    }
+
+    const hands = togetherHandsFromRows(rows);
+    const sessions = buildTableSessions({
+      viewerId: userId,
+      otherId: null,
+      hands,
+      tables: await this.tableMetaByIds(hands.map((hand) => hand.tableId)),
+      headsUpTableIds: new Set(),
+    });
+
+    let handsPlayed = 0;
+    let handsWon = 0;
+    let bestHand: HandStatsView['bestHand'] = null;
+    let bestRank = -1;
+    let favourite: (typeof sessions)[number] | null = null;
+    for (const session of sessions) {
+      handsPlayed += session.sharedHands;
+      handsWon += session.viewerHandsWon;
+      if (
+        session.bestHandOwner === 'you' &&
+        session.bestHandName &&
+        session.bestHandRank > bestRank
+      ) {
+        bestRank = session.bestHandRank;
+        bestHand = { handName: session.bestHandName, at: session.endedAt };
+      }
+      if (!favourite || session.sharedHands > favourite.sharedHands) favourite = session;
+    }
+
+    let showdownsPlayed = 0;
+    let showdownsWon = 0;
+    for (const row of rows) {
+      const result = parseResult(row.resultJson) as HandResultPayload | null;
+      if (!result) continue;
+      const seat = result.players?.find((p) => p?.userId === userId)?.seat;
+      if (typeof seat !== 'number' || !liveAtShowdown(result, seat)) continue;
+      showdownsPlayed += 1;
+      if (viewerWon(result, userId)) showdownsWon += 1;
+    }
+
+    return {
+      handsPlayed,
+      handsWon,
+      showdownsPlayed,
+      showdownsWon,
+      bestHand,
+      favouriteTable: favourite ? { name: favourite.name, hands: favourite.sharedHands } : null,
+    };
   }
 
   async presentSharedTables(opts: {

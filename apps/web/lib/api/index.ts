@@ -140,6 +140,7 @@ export {
 export {
   uploadOfflineHand,
   fetchMyHands,
+  fetchMyHandStats,
   fetchAnalysisHands,
   fetchAnalysisTables,
   fetchCoachQuota,
@@ -151,6 +152,7 @@ export {
   type AnalysisTableRow,
   type UploadHandPayload,
   type MyHandRow,
+  type MyHandStats,
 } from './history';
 export { fetchWalletTrail, type WalletTrailQuery } from './wallet';
 export {

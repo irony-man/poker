@@ -18,3 +18,4 @@ export * from './wallet.js';
 export * from './notifications.js';
 export * from './dms.js';
 export * from './recap.js';
+export * from './milestones.js';

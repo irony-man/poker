@@ -170,13 +170,13 @@ function FriendRow({
         ) : null}
       </Link>
       <Button
-        variant="primary"
+        variant="ink"
         size="sm"
         disabled={disabled || challenging || removing}
         onClick={() => onChallenge(friend.userId)}
         aria-label={`Challenge ${friend.name} to heads-up`}
         title={`Challenge ${friend.name} to heads-up`}
-        className="inline-flex shrink-0 items-center gap-1.5"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4"
       >
         <ChallengeIcon className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">{challenging ? "Starting…" : "Challenge"}</span>
@@ -190,7 +190,7 @@ function FriendRow({
           aria-label={`More actions for ${friend.name}`}
           disabled={disabled}
           onClick={onToggleMenu}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line text-primary hover:bg-raised disabled:opacity-40"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-panel text-primary transition hover:bg-raised disabled:opacity-40"
         >
           <DotsIcon />
         </Button>

@@ -6,6 +6,7 @@ import { useConfirm } from '@/components/ConfirmPopover';
 import { CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
+import { MilestoneBadge } from '@/components/MilestoneBadge';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
@@ -256,6 +257,7 @@ function PublicProfilePageInner() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-3">
                   <h1 className="font-display text-3xl font-bold text-primary sm:text-[34px]">{profile.username}</h1>
+                  <MilestoneBadge badgeId={profile.equippedBadgeId} tone="surface" />
                   <span
                     className={`inline-flex items-center gap-1.5 text-sm font-bold ${profile.online || profile.playing ? 'text-positive' : 'text-muted'}`}
                   >

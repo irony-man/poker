@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { ChipsImage, CurrencyIcon } from '@/components/CurrencyIcon';
+import { MilestoneBadge } from '@/components/MilestoneBadge';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Button } from '@/components/ui/Button';
 import { formatMoneyLabel } from '@/lib/currency';
@@ -51,6 +52,7 @@ export function AccountHeader({
               <h2 className="truncate font-display text-3xl font-bold tracking-tight">
                 {profile.username}
               </h2>
+              <MilestoneBadge badgeId={profile.equippedBadgeId} tone="chrome" />
               <span className="inline-flex items-center gap-1.5 text-sm text-on-chrome/80">
                 <span className="h-2 w-2 rounded-full bg-positive" aria-hidden />
                 Online

@@ -59,6 +59,7 @@ export class PublicUsersController {
       avatarUrl: string | null;
       createdAt: number;
       handsPlayed: number;
+      equippedBadgeId: string | null;
       friendCount: number;
       chipBalance: number;
       whuffieBalance: number;
@@ -81,6 +82,7 @@ export class PublicUsersController {
       avatarUrl: user.avatarUrl,
       createdAt: user.createdAt,
       handsPlayed: user.handsPlayed ?? 0,
+      equippedBadgeId: user.equippedBadgeId ?? null,
       friendCount,
       chipBalance: this.wallet.getBalance(user.id),
       whuffieBalance: this.wallet.getWhuffieBalance(user.id),

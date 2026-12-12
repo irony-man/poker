@@ -181,6 +181,10 @@ function normalizeUser(
     chipBalance: normalizeNonNegInt(u.chipBalance, fallbackChips),
     whuffieBalance: normalizeNonNegInt(u.whuffieBalance, fallbackWhuffies),
     handsPlayed: normalizeNonNegInt(u.handsPlayed, 0),
+    equippedBadgeId:
+      typeof u.equippedBadgeId === 'string' && u.equippedBadgeId.trim()
+        ? u.equippedBadgeId.trim().slice(0, 64)
+        : null,
     isAdmin: u.isAdmin === true || u.role === 'admin' || u.role === 'superadmin',
     role: normalizeUserRole(u.role, u.isAdmin === true),
   };
@@ -473,6 +477,7 @@ export class AuthStore {
     await this.pool.query(
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS card_theme_id text NOT NULL DEFAULT 'classic'`,
     );
+    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS equipped_badge_id text`);
     await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email text`);
     await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email_lower text`);
     await this.pool.query(
@@ -529,7 +534,7 @@ export class AuthStore {
       `CREATE INDEX IF NOT EXISTS auth_email_tokens_user_idx ON auth_email_tokens (user_id)`,
     );
     const result = await this.pool.query(
-      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, streaming_mode, keyboard_shortcuts, learn_progress, chip_balance, whuffie_balance, hands_played, is_admin, role, created_at
+      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, streaming_mode, keyboard_shortcuts, learn_progress, chip_balance, whuffie_balance, hands_played, equipped_badge_id, is_admin, role, created_at
        FROM users
        WHERE username IS NOT NULL AND (password_hash IS NOT NULL OR google_sub IS NOT NULL OR instagram_id IS NOT NULL)`,
     );
@@ -559,6 +564,7 @@ export class AuthStore {
       chip_balance?: number | null;
       whuffie_balance?: number | null;
       hands_played?: number | null;
+      equipped_badge_id?: string | null;
       is_admin?: boolean | null;
       role?: string | null;
       created_at: Date | string;
@@ -597,6 +603,10 @@ export class AuthStore {
         chipBalance: normalizeNonNegInt(row.chip_balance, STARTING_CHIP_GRANT),
         whuffieBalance: normalizeNonNegInt(row.whuffie_balance, STARTING_WHUFFIE_GRANT),
         handsPlayed: normalizeNonNegInt(row.hands_played, 0),
+        equippedBadgeId:
+          typeof row.equipped_badge_id === 'string' && row.equipped_badge_id.trim()
+            ? row.equipped_badge_id.trim().slice(0, 64)
+            : null,
         isAdmin: row.is_admin === true || row.role === 'admin' || row.role === 'superadmin',
         role: normalizeUserRole(row.role, row.is_admin === true),
         createdAt,
@@ -1516,6 +1526,24 @@ export class AuthStore {
     if (this.pool) {
       await this.pool.query(`UPDATE users SET card_theme_id = $1 WHERE id = $2`, [
         user.cardThemeId,
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
+  async setEquippedBadgeId(userId: string, equippedBadgeId: string | null): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    user.equippedBadgeId =
+      typeof equippedBadgeId === 'string' && equippedBadgeId.trim()
+        ? equippedBadgeId.trim().slice(0, 64)
+        : null;
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET equipped_badge_id = $1 WHERE id = $2`, [
+        user.equippedBadgeId,
         userId,
       ]);
     } else {

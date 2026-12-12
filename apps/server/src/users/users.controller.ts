@@ -26,6 +26,7 @@ import {
   UpdateMeBodySchema,
   canUseStreamingMode,
   clampKeyboardShortcuts,
+  isMilestoneBadgeUnlocked,
   parseRecapYear,
   resolveUiLook,
   type UiLooksConfig,
@@ -105,6 +106,7 @@ function toMeProfile(
     chipBalance,
     whuffieBalance,
     handsPlayed: user.handsPlayed ?? 0,
+    equippedBadgeId: user.equippedBadgeId ?? null,
     friendCount,
     role: user.role,
     isAdmin: user.isAdmin === true || user.role === 'admin' || user.role === 'superadmin',
@@ -500,6 +502,13 @@ export class UsersController {
         clampKeyboardShortcuts(parsed.data.keyboardShortcuts),
       );
     }
+    if (parsed.data.equippedBadgeId !== undefined) {
+      const nextBadge = parsed.data.equippedBadgeId;
+      if (nextBadge !== null && !isMilestoneBadgeUnlocked(nextBadge, user.handsPlayed ?? 0)) {
+        throw new BadRequestException({ error: 'Badge is not unlocked yet' });
+      }
+      updated = await this.auth.setEquippedBadgeId(user.id, nextBadge);
+    }
     if (!updated) {
       throw new UnauthorizedException({ error: 'Unknown user' });
     }
@@ -511,5 +520,10 @@ export class UsersController {
       friendCount,
       this.site.getUiLooks(),
     );
+  }
+
+  @Get('me/hands/stats')
+  async myHandStats(@CurrentUser() user: User) {
+    return this.history.handStatsForUser(user.id);
   }
 }

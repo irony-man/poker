@@ -334,6 +334,10 @@ export class AuthService implements OnModuleInit {
     return this.store.setCardThemeId(userId, cardThemeId);
   }
 
+  setEquippedBadgeId(userId: string, equippedBadgeId: string | null): Promise<User | null> {
+    return this.store.setEquippedBadgeId(userId, equippedBadgeId);
+  }
+
   setUiTheme(userId: string, uiTheme: string): Promise<User | null> {
     return this.store.setUiTheme(userId, uiTheme);
   }

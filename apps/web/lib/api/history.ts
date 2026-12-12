@@ -167,3 +167,17 @@ export async function fetchMyHands(sessionToken: string, limit = 50) {
     hands: MyHandRow[];
   }>;
 }
+
+export type MyHandStats = {
+  handsPlayed: number;
+  handsWon: number;
+  showdownsPlayed: number;
+  showdownsWon: number;
+  /** `at` is the end time of the session the hand was made in (ms). */
+  bestHand: { handName: string; at: number } | null;
+  favouriteTable: { name: string; hands: number } | null;
+};
+
+export async function fetchMyHandStats(sessionToken: string) {
+  return authedFetch('/api/me/hands/stats', { sessionToken, silent: true }) as Promise<MyHandStats>;
+}

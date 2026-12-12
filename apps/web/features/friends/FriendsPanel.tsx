@@ -34,6 +34,7 @@ import { useFriendSuggestions } from '@/hooks/useFriendSuggestions';
 import { useFriendsSocial } from '@/hooks/useFriendsSocial';
 import { useConfirm } from '@/components/ConfirmPopover';
 import { publicProfileHref } from '@/lib/publicProfile';
+import { formatRelativeTime } from '@/lib/notifications';
 import { FriendGroups } from './FriendGroups';
 import { FriendInvites } from './FriendInvites';
 import { EmailInviteDialog } from './EmailInviteDialog';
@@ -41,7 +42,7 @@ import { FriendLinkDialog } from './FriendLinkDialog';
 import { FriendList } from './FriendList';
 import { FriendSuggestions } from './FriendSuggestions';
 import { FriendSearchField } from './search';
-import { AddFriendIcon, CheckIcon, LinkIcon, MailIcon, XIcon } from './icons';
+import { AddFriendIcon, CheckIcon, InviteTableIcon, LinkIcon, MailIcon, XIcon } from './icons';
 
 type SocialTab = 'pending' | 'friends' | 'groups';
 
@@ -448,11 +449,23 @@ export function FriendsPanel({
 
   const inviteActions = userId ? (
     <>
-      <div className="hidden gap-2 sm:flex">
-        <Button type="button" variant="chrome" disabled={disabled} onClick={() => openInvite("link")}>
+      <div className="hidden gap-2.5 sm:flex">
+        <Button
+          type="button"
+          variant="chrome"
+          disabled={disabled}
+          onClick={() => openInvite("link")}
+          className="h-10 rounded-xl border-line bg-panel px-4 text-sm font-semibold text-primary shadow-elev-sm hover:bg-raised"
+        >
           <LinkIcon /> Copy friend link
         </Button>
-        <Button type="button" variant="chrome" disabled={disabled} onClick={() => openInvite("email")}>
+        <Button
+          type="button"
+          variant="chrome"
+          disabled={disabled}
+          onClick={() => openInvite("email")}
+          className="h-10 rounded-xl border-line bg-panel px-4 text-sm font-semibold text-primary shadow-elev-sm hover:bg-raised"
+        >
           <MailIcon /> Invite by email
         </Button>
       </div>
@@ -519,7 +532,7 @@ export function FriendsPanel({
       {variant === "embedded" ? inviteActions : null}
       {errorAlert}
       <div className="flex flex-col gap-2">
-        <div className="flex gap-2">
+        <div className="flex gap-2.5">
           <FriendSearchField
             value={searchQuery}
             onChange={setSearchQuery}
@@ -529,14 +542,14 @@ export function FriendsPanel({
             disabled={disabled}
             className="min-w-0 flex-1"
           />
-          <Button type="button" variant="ink" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} className="hidden shrink-0 sm:inline-flex">
+          <Button type="button" variant="ink" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} className="hidden shrink-0 rounded-xl px-5 sm:inline-flex">
             <AddFriendIcon /> Add friend
           </Button>
-          <Button type="button" variant="ink" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} aria-label="Add friend" className="inline-flex shrink-0 px-3 sm:hidden">
+          <Button type="button" variant="ink" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} aria-label="Add friend" className="inline-flex shrink-0 rounded-xl px-3 sm:hidden">
             <AddFriendIcon />
           </Button>
         </div>
-        <p className="text-xs text-caption">Usernames are exact. Try the full name.</p>
+        <p className="text-xs text-caption">Usernames are exact — try the full name.</p>
       </div>
 
       {searchResults.length > 0 ? (
@@ -691,64 +704,85 @@ export function FriendsPanel({
 
   const rail = showRail ? (
     <aside className="hidden w-full flex-col gap-4 lg:flex lg:w-[340px] lg:shrink-0">
-      <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-semibold">Pending · {pendingTotal}</h2>
-          <Button variant="unstyled" type="button" className="text-sm font-semibold text-sidebar hover:underline" onClick={() => setSocialTab("pending")}>
+      <section className="rounded-[20px] border border-line bg-panel p-5 shadow-elev-sm">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="font-display text-base font-bold text-primary">Pending · {pendingTotal}</h2>
+          <Button
+            variant="unstyled"
+            type="button"
+            className="text-sm font-semibold text-sidebar underline underline-offset-2 hover:opacity-80"
+            onClick={() => setSocialTab("pending")}
+          >
             View all
           </Button>
         </div>
         {pendingTotal === 0 ? (
           <p className="py-2 text-xs text-muted">No pending friend requests or table invites.</p>
         ) : (
-          <ul>
+          <ul className="divide-y divide-line">
             {incoming.slice(0, 4).map((req) => (
-              <li key={req.id} className="flex items-center gap-2 py-2.5">
+              <li key={req.id} className="flex items-center gap-2.5 py-3 first:pt-1.5 last:pb-0.5">
                 <PlayerAvatar userId={req.from.userId} avatarId={req.from.avatarId} avatarUrl={req.from.avatarUrl} size={36} title={req.from.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{req.from.name}</p>
+                  <p className="truncate text-sm font-semibold text-primary">{req.from.name}</p>
                   <p className="text-xs text-muted">Wants to be friends</p>
                 </div>
-                <Button type="button" size="icon" aria-label={`Accept ${req.from.name}`} disabled={disabled || busy === req.id} onClick={() => void onRespond(req.id, true)}>
+                <Button type="button" variant="ink" size="icon" aria-label={`Accept ${req.from.name}`} disabled={disabled || busy === req.id} onClick={() => void onRespond(req.id, true)}>
                   <CheckIcon />
                 </Button>
-                <Button type="button" size="icon" variant="chrome" aria-label={`Decline ${req.from.name}`} disabled={disabled || busy === req.id} onClick={() => void onRespond(req.id, false)}>
+                <Button type="button" size="icon" variant="chrome" aria-label={`Decline ${req.from.name}`} disabled={disabled || busy === req.id} onClick={() => void onRespond(req.id, false)} className="rounded-xl border-line bg-panel text-primary hover:bg-raised">
                   <XIcon />
                 </Button>
               </li>
             ))}
             {challenges.slice(0, Math.max(0, 4 - incoming.length)).map((challenge) => (
-              <li key={challenge.id} className="flex items-center gap-2 py-2.5">
+              <li key={challenge.id} className="flex items-center gap-2.5 py-3 first:pt-1.5 last:pb-0.5">
                 <PlayerAvatar userId={challenge.challenger.userId} avatarId={challenge.challenger.avatarId} avatarUrl={challenge.challenger.avatarUrl} size={36} title={challenge.challenger.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{challenge.challenger.name}</p>
+                  <p className="truncate text-sm font-semibold text-primary">{challenge.challenger.name}</p>
                   <p className="text-xs text-muted">{challenge.groupName ? challenge.groupName : "Invited you to play"}</p>
                 </div>
-                <Button type="button" size="sm" disabled={disabled || busy === `join-${challenge.id}`} onClick={() => void onJoinChallenge(challenge)}>
+                <Button type="button" variant="ink" size="sm" disabled={disabled || busy === `join-${challenge.id}`} onClick={() => void onJoinChallenge(challenge)} className="rounded-xl">
                   Join
                 </Button>
               </li>
             ))}
             {outgoingChallenges.slice(0, Math.max(0, 4 - incoming.length - challenges.length - outgoing.length)).map((challenge) => (
-              <li key={challenge.id} className="flex items-center gap-2 py-2.5">
+              <li key={challenge.id} className="flex items-center gap-2.5 py-3 first:pt-1.5 last:pb-0.5">
                 <PlayerAvatar userId={challenge.challenged.userId} avatarId={challenge.challenged.avatarId} avatarUrl={challenge.challenged.avatarUrl} size={36} title={challenge.challenged.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{challenge.challenged.name}</p>
-                  <p className="text-xs text-muted">Invite sent</p>
+                  <p className="truncate text-sm font-semibold text-primary">{challenge.challenged.name}</p>
+                  <p className="text-xs text-muted">
+                    {challenge.createdAt ? `Sent ${formatRelativeTime(new Date(challenge.createdAt).toISOString())} · invite` : "Invite sent"}
+                  </p>
                 </div>
-                <Button type="button" variant="ghost" size="sm" disabled={disabled || busy === `cancel-ch-${challenge.id}`} onClick={() => void onCancelChallenge(challenge.id)}>
+                <Button
+                  variant="unstyled"
+                  type="button"
+                  disabled={disabled || busy === `cancel-ch-${challenge.id}`}
+                  onClick={() => void onCancelChallenge(challenge.id)}
+                  className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-primary hover:bg-raised disabled:opacity-40"
+                >
                   Cancel
                 </Button>
               </li>
             ))}
             {outgoing.slice(0, Math.max(0, 4 - incoming.length - challenges.length)).map((req) => (
-              <li key={req.id} className="flex items-center gap-2 py-2.5">
+              <li key={req.id} className="flex items-center gap-2.5 py-3 first:pt-1.5 last:pb-0.5">
                 <PlayerAvatar userId={req.to.userId} avatarId={req.to.avatarId} avatarUrl={req.to.avatarUrl} size={36} title={req.to.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{req.to.name}</p>
-                  <p className="text-xs text-muted">Request sent</p>
+                  <p className="truncate text-sm font-semibold text-primary">{req.to.name}</p>
+                  <p className="text-xs text-muted">
+                    {req.createdAt ? `Sent ${formatRelativeTime(new Date(req.createdAt).toISOString())} · outgoing` : "Request sent"}
+                  </p>
                 </div>
-                <Button type="button" variant="ghost" size="sm" disabled={disabled || busy === `cancel-req-${req.id}`} onClick={() => void onCancelRequest(req.id)}>
+                <Button
+                  variant="unstyled"
+                  type="button"
+                  disabled={disabled || busy === `cancel-req-${req.id}`}
+                  onClick={() => void onCancelRequest(req.id)}
+                  className="shrink-0 rounded-lg px-2 py-1 text-sm font-semibold text-primary hover:bg-raised disabled:opacity-40"
+                >
                   Cancel
                 </Button>
               </li>
@@ -756,12 +790,12 @@ export function FriendsPanel({
           </ul>
         )}
       </section>
-      <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-semibold">Groups · {groups.length}</h2>
+      <section className="rounded-[20px] border border-line bg-panel p-5 shadow-elev-sm">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="font-display text-base font-bold text-primary">Groups · {groups.length}</h2>
           <Button variant="unstyled"
             type="button"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-primary disabled:opacity-40"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline disabled:opacity-40"
             disabled={disabled || friends.length === 0}
             onClick={() => {
               setSocialTab("groups");
@@ -774,14 +808,14 @@ export function FriendsPanel({
         {groups.length === 0 ? (
           <p className="py-2 text-xs text-muted">Create a group to invite your crew in one tap.</p>
         ) : (
-          <ul>
+          <ul className="divide-y divide-line">
             {groups.map((group) => (
               <li key={group.id}>
-                <Button variant="unstyled" type="button" className="flex w-full items-center gap-3 py-2.5 text-left" onClick={() => setSocialTab("groups")}>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-primary">
-                    <AddFriendIcon />
+                <Button variant="unstyled" type="button" className="flex w-full items-center gap-3 py-3 text-left first:pt-1.5 last:pb-0.5 hover:opacity-80" onClick={() => setSocialTab("groups")}>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary">
+                    <InviteTableIcon />
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{group.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-primary">{group.name}</span>
                   <span className="shrink-0 text-xs text-muted">
                     {group.members.length} member{group.members.length === 1 ? "" : "s"}
                   </span>

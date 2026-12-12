@@ -37,6 +37,7 @@ export interface MeProfile {
   chipBalance: number;
   whuffieBalance: number;
   handsPlayed: number;
+  equippedBadgeId?: string | null;
   friendCount: number;
   role?: 'player' | 'admin' | 'superadmin';
   isAdmin?: boolean;
@@ -373,6 +374,7 @@ export async function updateMe(
     sfxMuted?: boolean;
     streamingMode?: boolean;
     keyboardShortcuts?: KeyboardShortcuts;
+    equippedBadgeId?: string | null;
   },
 ): Promise<MeProfile> {
   const res = await apiFetch(`${apiBase()}/api/me`, {

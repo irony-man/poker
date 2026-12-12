@@ -230,6 +230,7 @@ function ProfilePageInner() {
     loadSavedKeyboardShortcuts,
   );
   const [savingKeyboardShortcuts, setSavingKeyboardShortcuts] = useState(false);
+  const [savingBadge, setSavingBadge] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   const token = sessionToken ?? readStoredSession()?.sessionToken ?? null;
@@ -633,6 +634,20 @@ function ProfilePageInner() {
     }
   };
 
+  const saveEquippedBadge = async (nextBadgeId: string | null) => {
+    if (!token || !profile || savingBadge) return;
+    setSavingBadge(true);
+    setError(null);
+    try {
+      const me = await updateMe(token, { equippedBadgeId: nextBadgeId });
+      setProfile(me);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update badge');
+    } finally {
+      setSavingBadge(false);
+    }
+  };
+
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
@@ -839,15 +854,13 @@ function ProfilePageInner() {
                 </Button>
               </div>
               {token ? (
-                <div className="overflow-hidden rounded-2xl border border-line">
-                  <HandsMap
-                    handsPlayed={profile.handsPlayed ?? 0}
-                    onSettings={() => selectTab('theme')}
-                    sessionToken={token}
-                    userId={profile.id}
-                    tableColorId={profile.tableColorId}
-                  />
-                </div>
+                <HandsMap
+                  handsPlayed={profile.handsPlayed ?? 0}
+                  sessionToken={token}
+                  equippedBadgeId={profile.equippedBadgeId ?? null}
+                  savingBadge={savingBadge}
+                  onEquipBadge={(badgeId) => void saveEquippedBadge(badgeId)}
+                />
               ) : null}
             </div>
           ) : tab === 'theme' ? (

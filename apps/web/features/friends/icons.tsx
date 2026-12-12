@@ -11,7 +11,7 @@ export function IconAction({
 }: {
   label: string;
   disabled?: boolean;
-  tone: "primary" | "ghost" | "danger";
+  tone: "primary" | "ink" | "ghost" | "danger";
   onClick: () => void;
   children: ReactNode;
   className?: string;

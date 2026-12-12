@@ -929,6 +929,8 @@ export const UpdateMeBodySchema = z
     streamingMode: z.boolean().optional(),
     /** Remappable table keyboard shortcuts (merged with defaults). */
     keyboardShortcuts: z.record(z.string(), z.string()).optional(),
+    /** Equipped milestone badge id (null to unequip). */
+    equippedBadgeId: z.string().min(1).max(64).nullable().optional(),
   })
   .refine(
     (body) =>
@@ -940,10 +942,11 @@ export const UpdateMeBodySchema = z
       body.tableLayout !== undefined ||
       body.sfxMuted !== undefined ||
       body.streamingMode !== undefined ||
-      body.keyboardShortcuts !== undefined,
+      body.keyboardShortcuts !== undefined ||
+      body.equippedBadgeId !== undefined,
     {
       message:
-        'At least one of avatarId, avatarUrl, tableColorId, cardThemeId, uiTheme, tableLayout, sfxMuted, streamingMode, or keyboardShortcuts is required',
+        'At least one of avatarId, avatarUrl, tableColorId, cardThemeId, uiTheme, tableLayout, sfxMuted, streamingMode, keyboardShortcuts, or equippedBadgeId is required',
     },
   );
 

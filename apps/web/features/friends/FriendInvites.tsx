@@ -99,7 +99,7 @@ export function FriendInvites({
                     <IconAction
                       label="Accept friend request"
                       disabled={disabled || busy === req.id}
-                      tone="primary"
+                      tone="ink"
                       onClick={() => onRespond(req.id, true)}
                     >
                       <CheckIcon className="h-4 w-4" />
@@ -167,7 +167,7 @@ export function FriendInvites({
                     <IconAction
                       label={challengeJoinLabel(c)}
                       disabled={disabled || actionBusy}
-                      tone="primary"
+                      tone="ink"
                       onClick={() => onJoinChallenge(c)}
                     >
                       <JoinTableIcon className="h-4 w-4" />

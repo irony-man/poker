@@ -1,380 +1,323 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PlayingCard } from '@/components/PlayingCard';
-import { Button } from '@/components/ui/Button';
-import { fetchMyHands } from '@/lib/api';
-import { LevelNode } from './LevelNode';
-import { MapPark } from './MapPark';
-import { NODE_SIZE, mapHeight, zigzagPositions } from './pathLayout';
-import {
-  formatHandWhen,
-  handsByLevel,
-  parsePlayedHand,
-  type PlayedHandLevel,
-} from './playedHand';
-import { badgeForNode, chapterProgress, nodeStatus, nodeWindow } from './progress';
+import { useEffect, useState } from 'react';
+import { MILESTONE_BADGES, milestoneProgress } from '@poker/protocol';
+import { fetchMyHandStats, type MyHandStats } from '@/lib/api';
+import { cn } from '@/lib/cn';
 
-function GearIcon() {
+const VIEW_WIDTH = 960;
+const VIEW_HEIGHT = 196;
+const PAD_X = 68;
+const LOW_Y = 104;
+const HIGH_Y = 38;
+const NODE_PX = 48;
+
+function CheckIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3.5v2.2M12 18.3v2.2M4.6 7.4l1.9 1.1M17.5 15.5l1.9 1.1M4.6 16.6l1.9-1.1M17.5 8.5l1.9-1.1" />
-      <path d="M19.4 12H17.2M6.8 12H4.6" />
+    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
+      <path d="M4.5 10.5 8.2 14.2 15.5 6.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-function ListIcon() {
+function FlagIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-      <path d="M8 6h12M8 12h12M8 18h12" strokeLinecap="round" />
-      <circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none" />
-      <circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none" />
-      <circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none" />
+    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden>
+      <path d="M5 17V3.5m0 0h9.5l-2 3.5 2 3.5H5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-function HandBadge({ n }: { n: number }) {
+function LockIcon() {
   return (
-    <span className="inline-flex h-8 min-w-[2rem] items-center justify-center rounded-lg border border-sidebar/15 bg-white px-1.5 font-display text-sm font-extrabold tabular-nums text-sidebar shadow-sm">
-      {n}
-    </span>
-  );
-}
-
-function HoleThumb({ cards }: { cards: [string, string] | null }) {
-  return (
-    <div className="relative h-10 w-11 shrink-0">
-      <div className="absolute bottom-0 left-0 origin-bottom" style={{ transform: 'rotate(-10deg)' }}>
-        <PlayingCard code={cards?.[0]} faceDown={!cards} size="xs" dealDelay={0} />
-      </div>
-      <div
-        className="absolute bottom-0 left-3 z-[1] origin-bottom"
-        style={{ transform: 'rotate(8deg)' }}
-      >
-        <PlayingCard code={cards?.[1]} faceDown={!cards} size="xs" dealDelay={0} />
-      </div>
-    </div>
-  );
-}
-
-function PathLine({
-  positions,
-}: {
-  positions: Array<{ x: number; y: number }>;
-}) {
-  if (positions.length < 2) return null;
-  const d = positions
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y + 62}`)
-    .join(' ');
-  return (
-    <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-      <path
-        d={d}
-        fill="none"
-        stroke="rgb(var(--mushroom) / 0.38)"
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeDasharray="7 12"
-      />
+    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+      <rect x="4.5" y="9" width="11" height="8" rx="2" />
+      <path d="M7 9V6.5a3 3 0 0 1 6 0V9" strokeLinecap="round" />
     </svg>
   );
 }
 
-function HandPeek({
-  level,
-  hand,
-  onClose,
-}: {
-  level: number;
-  hand: PlayedHandLevel;
-  onClose: () => void;
-}) {
-  const when = formatHandWhen(hand.startedAt);
-  return (
-    <div className="rounded-2xl border border-subtle/20 bg-sidebar/92 p-3 text-on-chrome shadow-[0_12px_32px_rgb(0_0_0_/_0.4)] backdrop-blur-md">
-      <div className="flex items-start gap-3">
-        <HoleThumb cards={hand.holeCards} />
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-sm font-bold text-on-chrome">Hand {level}</p>
-          <p className="text-xs text-on-chrome/70">
-            {hand.won ? 'Won' : 'Played'}
-            {hand.handName && hand.handName !== 'Uncontested' ? ` · ${hand.handName}` : ''}
-            {when ? ` · ${when}` : ''}
-            {hand.source === 'offline' ? ' · Solo' : ''}
-          </p>
-          {hand.community.length > 0 ? (
-            <div className="mt-2 flex gap-0.5">
-              {hand.community.map((code, i) => (
-                <PlayingCard key={`${code}-${i}`} code={code} size="xs" dealDelay={0} />
-              ))}
-            </div>
-          ) : null}
-        </div>
-        <Button variant="unstyled"
-          type="button"
-          onClick={onClose}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-on-chrome/60 hover:bg-white/10 hover:text-on-chrome"
-          aria-label="Close hand"
-        >
-          ×
-        </Button>
-      </div>
-    </div>
-  );
+function formatShortDate(ms: number): string {
+  if (!ms) return '';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 export function HandsMap({
   handsPlayed,
-  onSettings,
   sessionToken,
-  userId,
-  tableColorId = 0,
+  equippedBadgeId = null,
+  savingBadge = false,
+  onEquipBadge,
 }: {
   handsPlayed: number;
-  onSettings: () => void;
   sessionToken: string;
-  userId: string;
-  tableColorId?: number;
+  equippedBadgeId?: string | null;
+  savingBadge?: boolean;
+  onEquipBadge?: (badgeId: string | null) => void;
 }) {
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLDivElement>(null);
-  const currentRef = useRef<HTMLButtonElement>(null);
-  const [width, setWidth] = useState(360);
-  const [listOpen, setListOpen] = useState(false);
-  const [hands, setHands] = useState<PlayedHandLevel[]>([]);
-  const [selectedLevel, setSelectedLevel] = useState<number | null>(null);
-
-  const { level, nextMilestone, fill } = chapterProgress(handsPlayed);
-  const { start, end } = nodeWindow(level);
-  const height = mapHeight(end - start + 1);
-  const positions = useMemo(
-    () => zigzagPositions(start, end, width),
-    [start, end, width],
-  );
-  const byLevel = useMemo(() => handsByLevel(hands, handsPlayed), [hands, handsPlayed]);
-  const selectedHand = selectedLevel != null ? byLevel.get(selectedLevel) ?? null : null;
+  const [stats, setStats] = useState<MyHandStats | null>(null);
+  const [loadingStats, setLoadingStats] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
-    void fetchMyHands(sessionToken, 50)
-      .then((res) => {
-        if (cancelled) return;
-        setHands(res.hands.map((row) => parsePlayedHand(row, userId)));
+    setLoadingStats(true);
+    void fetchMyHandStats(sessionToken)
+      .then((data) => {
+        if (!cancelled) setStats(data);
       })
       .catch(() => {
-        if (!cancelled) setHands([]);
+        if (!cancelled) setStats(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingStats(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [sessionToken, userId]);
+  }, [sessionToken]);
 
-  useEffect(() => {
-    const el = canvasRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    setWidth(el.clientWidth);
-    return () => ro.disconnect();
-  }, []);
+  const progress = milestoneProgress(handsPlayed);
+  const stepX = (VIEW_WIDTH - PAD_X * 2) / Math.max(1, MILESTONE_BADGES.length - 1);
 
-  const scrollToCurrent = useCallback(() => {
-    setListOpen(false);
-    currentRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, []);
+  const nodes = MILESTONE_BADGES.map((badge, idx) => ({
+    badge,
+    x: PAD_X + idx * stepX,
+    y: idx % 2 === 0 ? LOW_Y : HIGH_Y,
+    unlocked: handsPlayed >= badge.hands,
+    isNext: idx === progress.nextIndex,
+  }));
 
-  useEffect(() => {
-    if (listOpen) return;
-    const id = window.setTimeout(() => {
-      currentRef.current?.scrollIntoView({ block: 'center', behavior: 'auto' });
-    }, 40);
-    return () => window.clearTimeout(id);
-  }, [level, height, listOpen]);
-
-  const listLevels = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  const winPct =
+    stats && stats.handsPlayed > 0 ? Math.round((stats.handsWon / stats.handsPlayed) * 100) : null;
+  const showdownPct =
+    stats && stats.showdownsPlayed > 0
+      ? Math.round((stats.showdownsWon / stats.showdownsPlayed) * 100)
+      : null;
 
   return (
-    <div className="relative flex h-[min(70vh,640px)] w-full flex-col overflow-hidden bg-sidebar">
-      <header className="relative z-20 flex shrink-0 items-center justify-center border-b border-sidebar/10 bg-white px-3 py-3">
-        <Button variant="unstyled"
-          type="button"
-          onClick={onSettings}
-          className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg border border-sidebar/12 bg-page/50 text-muted transition hover:border-sidebar/25 hover:text-sidebar"
-          aria-label="Theme settings"
-        >
-          <GearIcon />
-        </Button>
-        <div className="flex items-center gap-2">
-          <HandBadge n={level} />
-          <span className="font-heading-section">Hands</span>
+    <div className="flex flex-col gap-4">
+      <section className="rounded-2xl border border-line bg-panel p-5 shadow-elev-sm sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h3 className="font-display text-lg font-bold text-primary">Hands map</h3>
+            <p className="mt-0.5 text-sm text-muted">
+              Every hand you play moves you along the path. Milestones unlock felts, card backs and
+              badges.
+            </p>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="text-xs font-medium text-muted">Hands played</p>
+            <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums text-primary sm:text-3xl">
+              {handsPlayed.toLocaleString()}
+              {progress.next ? (
+                <span className="text-sm font-semibold text-muted">
+                  {' '}
+                  / {progress.next.hands.toLocaleString()}
+                </span>
+              ) : null}
+            </p>
+          </div>
         </div>
-      </header>
 
-      <div className="relative min-h-0 flex-1">
-        <div ref={scrollerRef} className="h-full overflow-y-auto overflow-x-hidden">
-          {listOpen ? (
-            <div className="flex h-full flex-col bg-white">
-              <div className="flex shrink-0 items-center justify-between border-b border-sidebar/10 px-4 py-3">
-                <h3 className="font-display text-sm font-bold text-sidebar">Played hands</h3>
-                <Button variant="unstyled"
-                  type="button"
-                  className="text-xs font-semibold text-muted hover:text-sidebar"
-                  onClick={() => setListOpen(false)}
-                >
-                  Back to map
-                </Button>
-              </div>
-              <ul className="min-h-0 flex-1 overflow-y-auto pb-4">
-                {listLevels.map((n) => {
-                  const status = nodeStatus(n, handsPlayed);
-                  const hand = byLevel.get(n) ?? null;
-                  const when = hand ? formatHandWhen(hand.startedAt) : '';
-                  return (
-                    <li
-                      key={n}
-                      className="flex items-center gap-3 border-b border-sidebar/8 px-4 py-2.5 text-sm last:border-b-0 even:bg-page/35"
-                    >
-                      <HoleThumb cards={status === 'locked' ? null : hand?.holeCards ?? null} />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-medium text-primary">Hand {n}</p>
-                        {hand && status !== 'locked' ? (
-                          <p className="truncate text-xs text-muted">
-                            {hand.won ? 'Won' : 'Played'}
-                            {hand.handName && hand.handName !== 'Uncontested'
-                              ? ` · ${hand.handName}`
-                              : ''}
-                            {when ? ` · ${when}` : ''}
-                          </p>
-                        ) : null}
-                      </div>
-                      <span
-                        className={`text-xs font-semibold uppercase tracking-wide ${
-                          status === 'completed'
-                            ? 'text-positive'
-                            : status === 'current'
-                              ? 'text-sidebar'
-                              : 'text-muted'
-                        }`}
-                      >
-                        {status === 'completed'
-                          ? hand?.won
-                            ? 'Won'
-                            : 'Done'
-                          : status === 'current'
-                            ? 'Current'
-                            : 'Locked'}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : (
-            <div ref={canvasRef} className="relative w-full" style={{ height }}>
-              <MapPark width={width} height={height} tableColorId={tableColorId} />
-              <PathLine positions={positions} />
-              {positions.map((pos) => {
-                const status = nodeStatus(pos.level, handsPlayed);
-                const isCurrent = status === 'current';
-                const hand = byLevel.get(pos.level) ?? null;
-                return (
-                  <Button variant="unstyled"
-                    key={pos.level}
-                    ref={isCurrent ? currentRef : undefined}
-                    type="button"
-                    onClick={() => {
-                      if (hand) setSelectedLevel(pos.level);
-                      else if (isCurrent) scrollToCurrent();
-                    }}
-                    className="absolute -translate-x-1/2"
-                    style={{
-                      left: pos.x,
-                      top: pos.y,
-                      zIndex: isCurrent ? 10 : 1,
-                      width: NODE_SIZE,
-                    }}
-                    aria-label={
-                      status === 'locked'
-                        ? `Hand ${pos.level}, locked`
-                        : status === 'current'
-                          ? `Hand ${pos.level}, current`
-                          : `Hand ${pos.level}, completed`
-                    }
-                  >
-                    <LevelNode
-                      status={status}
-                      badge={badgeForNode(pos.level, handsPlayed, status)}
-                      current={isCurrent}
-                      checked={status === 'completed' || (status === 'current' && handsPlayed > 0)}
-                      hand={hand}
-                      level={pos.level}
-                    />
-                  </Button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-        {!listOpen && selectedHand && selectedLevel != null ? (
-          <div className="absolute inset-x-3 bottom-3 z-20">
-            <HandPeek
-              level={selectedLevel}
-              hand={selectedHand}
-              onClose={() => setSelectedLevel(null)}
+        <div className="mt-5">
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-raised">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-sidebar via-mushroom to-brass transition-[width] duration-500"
+              style={{ width: `${progress.fillPercent}%` }}
             />
           </div>
-        ) : null}
-      </div>
-
-      {!listOpen ? (
-        <Button variant="unstyled"
-          type="button"
-          onClick={scrollToCurrent}
-          className="absolute bottom-[8.5rem] right-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-subtle/25 bg-sidebar/80 text-on-chrome shadow-[0_8px_20px_rgb(0_0_0_/_0.28)] backdrop-blur-sm transition hover:border-subtle/50"
-          aria-label="Jump to current hand"
-        >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
-            <path d="m6 14 6-6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </Button>
-      ) : null}
-
-      <footer className="relative z-20 shrink-0 border-t border-sidebar/10 bg-white px-4 py-3">
-        <div className="mb-3 flex items-center gap-3">
-          <p className="font-display text-lg font-bold tabular-nums tracking-tight text-sidebar">
-            {handsPlayed.toLocaleString()}
-          </p>
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-sidebar/10">
-              <div
-                className="h-full rounded-full bg-sidebar transition-[width] duration-500"
-                style={{ width: `${fill}%` }}
-              />
-            </div>
-            <HandBadge n={nextMilestone} />
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            {progress.next ? (
+              <p className="text-muted">
+                <span className="font-bold text-primary">
+                  {progress.remaining.toLocaleString()}{' '}
+                  {progress.remaining === 1 ? 'hand' : 'hands'}
+                </span>{' '}
+                to unlock <span className="font-bold text-primary">{progress.next.label}</span>
+              </p>
+            ) : (
+              <p className="font-semibold text-primary">All milestones unlocked</p>
+            )}
+            {progress.afterNext ? (
+              <p className="text-muted">
+                Next after that: {progress.afterNext.label} at{' '}
+                {progress.afterNext.hands.toLocaleString()}
+              </p>
+            ) : null}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="soft"
-            size="icon"
-            className="!h-11 !w-11 shrink-0 !rounded-xl"
-            onClick={() => setListOpen((open) => !open)}
-            aria-label={listOpen ? 'Show map' : 'Hand list'}
-            aria-pressed={listOpen}
+
+        <div className="mt-6 overflow-x-auto pb-2">
+          <div
+            className="relative mx-auto min-w-[780px] max-w-[960px]"
+            style={{ height: VIEW_HEIGHT }}
           >
-            <ListIcon />
-          </Button>
-          <Button href="/public" variant="primary" className="min-h-11 flex-1 !rounded-xl">
-            Play Hands
-          </Button>
+            <svg
+              viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              aria-hidden
+            >
+              {nodes.slice(0, -1).map((pt, i) => {
+                const nextPt = nodes[i + 1]!;
+                return (
+                  <line
+                    key={pt.badge.id}
+                    x1={pt.x}
+                    y1={pt.y}
+                    x2={nextPt.x}
+                    y2={nextPt.y}
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    style={{
+                      stroke: pt.unlocked ? 'rgb(var(--sidebar))' : 'rgb(var(--line))',
+                      opacity: pt.unlocked ? 1 : 0.7,
+                    }}
+                  />
+                );
+              })}
+            </svg>
+
+            {nodes.map(({ badge, x, y, unlocked, isNext }) => {
+              const isEquipped = equippedBadgeId === badge.id;
+              return (
+                <div
+                  key={badge.id}
+                  className="absolute flex -translate-x-1/2 flex-col items-center text-center"
+                  style={{ left: `${(x / VIEW_WIDTH) * 100}%`, top: y - NODE_PX / 2, width: 124 }}
+                >
+                  {unlocked && onEquipBadge ? (
+                    <button
+                      type="button"
+                      disabled={savingBadge}
+                      onClick={() => onEquipBadge(isEquipped ? null : badge.id)}
+                      aria-pressed={isEquipped}
+                      aria-label={`${badge.label} at ${badge.hands.toLocaleString()} hands. ${
+                        isEquipped ? 'Equipped. Select to remove.' : 'Select to equip.'
+                      }`}
+                      title={isEquipped ? 'Remove this badge from your profile' : 'Equip this badge on your profile'}
+                      className={cn(
+                        'flex h-12 w-12 items-center justify-center rounded-full bg-sidebar text-white shadow-sm transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-panel disabled:opacity-60',
+                        isEquipped && 'ring-[3px] ring-brass ring-offset-2 ring-offset-panel',
+                      )}
+                    >
+                      <CheckIcon />
+                    </button>
+                  ) : unlocked ? (
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-sidebar text-white shadow-sm">
+                      <CheckIcon />
+                    </div>
+                  ) : isNext ? (
+                    <div
+                      className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-sidebar bg-brass text-sidebar ring-4 ring-brass/35"
+                      aria-label={`Next milestone: ${badge.label} at ${badge.hands.toLocaleString()} hands`}
+                    >
+                      <FlagIcon />
+                    </div>
+                  ) : (
+                    <div
+                      className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-line bg-panel text-muted"
+                      aria-label={`Locked milestone: ${badge.label} at ${badge.hands.toLocaleString()} hands`}
+                    >
+                      <LockIcon />
+                    </div>
+                  )}
+
+                  <p className="mt-2 font-display text-xs font-bold tabular-nums text-primary">
+                    {badge.hands.toLocaleString()} hands
+                  </p>
+                  <p className="mt-0.5 text-[11px] leading-tight text-muted">{badge.label}</p>
+                  {isEquipped ? (
+                    <span className="mt-1 rounded-full bg-brass/25 px-2 py-0.5 text-[10px] font-bold text-primary">
+                      Equipped
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
         </div>
-      </footer>
+
+        {onEquipBadge ? (
+          <p className="mt-3 text-center text-xs text-muted">
+            Select an unlocked milestone to show its badge on your profile.
+          </p>
+        ) : null}
+      </section>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Hands won"
+          loading={loadingStats}
+          value={stats ? stats.handsWon.toLocaleString() : '—'}
+          detail={winPct != null ? `${winPct}% of hands` : 'No hands yet'}
+        />
+        <StatCard
+          label="Showdowns won"
+          loading={loadingStats}
+          value={showdownPct != null ? `${showdownPct}%` : '—'}
+          detail={
+            stats && stats.showdownsPlayed > 0
+              ? `of ${stats.showdownsPlayed.toLocaleString()} showdowns`
+              : 'No showdowns yet'
+          }
+        />
+        <StatCard
+          label="Best hand"
+          loading={loadingStats}
+          value={stats?.bestHand?.handName ?? '—'}
+          detail={
+            stats?.bestHand
+              ? formatShortDate(stats.bestHand.at) || 'Best made hand'
+              : 'No made hands yet'
+          }
+        />
+        <StatCard
+          label="Favourite table"
+          loading={loadingStats}
+          value={stats?.favouriteTable?.name ?? '—'}
+          detail={
+            stats?.favouriteTable
+              ? `${stats.favouriteTable.hands.toLocaleString()} ${
+                  stats.favouriteTable.hands === 1 ? 'hand' : 'hands'
+                }`
+              : 'No tables played yet'
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+function StatCard({
+  label,
+  value,
+  detail,
+  loading,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  loading: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-line bg-panel p-5 shadow-elev-sm">
+      <p className="text-xs font-medium text-muted">{label}</p>
+      {loading ? (
+        <div className="mt-2 animate-pulse space-y-2" aria-hidden>
+          <div className="h-7 w-24 rounded bg-raised" />
+          <div className="h-4 w-32 rounded bg-raised" />
+        </div>
+      ) : (
+        <>
+          <p className="mt-1 truncate font-display text-2xl font-extrabold tabular-nums text-primary">
+            {value}
+          </p>
+          <p className="mt-1 truncate text-xs text-muted">{detail}</p>
+        </>
+      )}
     </div>
   );
 }

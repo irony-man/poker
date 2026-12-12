@@ -17,6 +17,7 @@ export interface PublicProfile {
   avatarUrl: string | null;
   createdAt: number;
   handsPlayed: number;
+  equippedBadgeId?: string | null;
   friendCount: number;
   chipBalance: number;
   whuffieBalance: number;

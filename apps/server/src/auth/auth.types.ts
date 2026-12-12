@@ -44,6 +44,8 @@ export interface User {
   whuffieBalance: number;
   /** Completed online hands this user was dealt into. */
   handsPlayed: number;
+  /** Equipped milestone badge id, or null if none. */
+  equippedBadgeId?: string | null;
   /** Grants access to /admin and the admin API. */
   isAdmin: boolean;
   /** Account role: 'player', 'admin', or 'superadmin'. */

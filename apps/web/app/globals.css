@@ -2853,7 +2853,9 @@ html[data-ui-theme='v3'] .home-step {
 
 /* Arcade: dark chrome heroes (home + learn) need the gold CTA. The default Arcade primary is aubergine, which disappears on bg-chrome. */
 html[data-ui-theme='v2'] .home-hero .btn-primary,
-html[data-ui-theme='v2'] .learn-hero .btn-primary {
+html[data-ui-theme='v2'] .learn-hero .btn-primary,
+html[data-ui-theme='v2'] .ct-hero .btn-primary,
+html[data-ui-theme='v2'] .ct-run .btn-primary {
   background-color: rgb(var(--brass));
   color: rgb(var(--accent-ink));
   border: 3px solid rgb(var(--arcade-ink));
@@ -2861,7 +2863,9 @@ html[data-ui-theme='v2'] .learn-hero .btn-primary {
 }
 
 html[data-ui-theme='v2'] .home-hero .btn-primary:hover,
-html[data-ui-theme='v2'] .learn-hero .btn-primary:hover {
+html[data-ui-theme='v2'] .learn-hero .btn-primary:hover,
+html[data-ui-theme='v2'] .ct-hero .btn-primary:hover,
+html[data-ui-theme='v2'] .ct-run .btn-primary:hover {
   background-color: rgb(var(--brass-light));
   color: rgb(var(--accent-ink));
 }
@@ -2871,6 +2875,252 @@ html[data-ui-theme='v2'] .home-hero .btn-ghost {
   color: rgb(var(--on-chrome));
   border: 2px solid rgb(var(--on-chrome) / 0.6);
   box-shadow: none;
+}
+
+/* ============================================================
+ * Contests hub (/contests): featured hero, pills, invite card, contest cards.
+ * Classic is the base; Arcade and Glass overrides follow.
+ * ============================================================ */
+.ct-hero {
+  @apply relative isolate flex flex-col gap-4 overflow-hidden rounded-[22px] px-5 py-5 md:flex-row md:items-center md:justify-between md:px-6;
+  background-color: rgb(var(--bg-chrome));
+  background-image:
+    radial-gradient(90% 160% at 100% 100%, rgb(96 44 150 / 0.9) 0%, transparent 65%),
+    linear-gradient(160deg, rgb(var(--chrome-top)) 0%, rgb(var(--chrome-bottom)) 100%);
+  color: rgb(255 255 255);
+  box-shadow: var(--shadow-float);
+}
+
+.ct-hero-pill {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none;
+  background-color: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.92);
+}
+
+.ct-hero-pill-featured {
+  background-color: rgb(var(--brass) / 0.18);
+  color: rgb(var(--brass-light));
+}
+
+.ct-hero-pill-access {
+  background-color: rgb(140 160 255 / 0.2);
+  color: rgb(222 228 255);
+}
+
+.ct-hero-label {
+  @apply text-[10px] font-bold uppercase tracking-[0.06em];
+  color: rgb(255 255 255 / 0.7);
+}
+
+.ct-hero-ghost {
+  @apply inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold transition;
+  border-color: rgb(255 255 255 / 0.3);
+  background-color: rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255);
+}
+
+.ct-hero-ghost:hover {
+  background-color: rgb(255 255 255 / 0.16);
+}
+
+.ct-btn-outline {
+  @apply inline-flex items-center justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
+  border-color: rgb(var(--sidebar) / 0.22);
+  background-color: rgb(255 255 255);
+  color: rgb(30 5 54);
+}
+
+.ct-btn-outline:hover:not(:disabled) {
+  border-color: rgb(var(--sidebar) / 0.4);
+  background-color: rgb(250 246 252);
+}
+
+.ct-pill {
+  @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4;
+}
+
+.ct-pill-format {
+  background-color: rgb(var(--brand-soft));
+  color: rgb(var(--brand-hover));
+}
+
+.ct-pill-public {
+  background-color: rgb(221 232 255);
+  color: rgb(38 62 140);
+}
+
+.ct-pill-private {
+  background-color: rgb(var(--bg-chrome));
+  color: rgb(var(--brass));
+}
+
+.ct-pill-live {
+  background-color: rgb(var(--positive) / 0.14);
+  color: color-mix(in srgb, rgb(var(--positive)) 70%, rgb(30 5 54));
+}
+
+.ct-pill-live::before {
+  content: '';
+  @apply h-1.5 w-1.5 rounded-full;
+  background-color: rgb(var(--positive));
+}
+
+.ct-invite {
+  border-color: rgb(var(--brass)) !important;
+  border-width: 1.5px !important;
+  background-image: linear-gradient(145deg, rgb(var(--brass) / 0.1), transparent 60%);
+}
+
+.ct-row + .ct-row {
+  border-top: 1px solid rgb(var(--sidebar) / 0.1);
+}
+
+.ct-tile {
+  @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px];
+  background-color: rgb(var(--bg-chrome));
+  color: rgb(var(--brass));
+}
+
+.ct-tile-rounds {
+  background-color: rgb(var(--brass));
+  color: rgb(30 5 54);
+}
+
+.ct-label {
+  @apply text-[10px] font-bold uppercase tracking-[0.06em] text-caption;
+}
+
+.ct-progress {
+  @apply h-1.5 overflow-hidden rounded-full;
+  background-color: rgb(var(--sidebar) / 0.1);
+}
+
+.ct-progress > span {
+  @apply block h-full rounded-full;
+  background-color: rgb(92 45 145);
+}
+
+.ct-filter-search {
+  @apply h-9 w-full rounded-xl border bg-white pl-8 pr-3 text-sm font-semibold shadow-sm outline-none transition [color-scheme:light];
+  border-color: rgb(var(--sidebar) / 0.15);
+  color: rgb(22 12 40);
+}
+
+.ct-filter-search::placeholder {
+  color: rgb(58 40 82 / 0.75);
+}
+
+.ct-filter-search:focus {
+  border-color: rgb(var(--sidebar) / 0.45);
+  box-shadow: 0 0 0 2px rgb(var(--sidebar) / 0.15);
+}
+
+.ct-empty-icon {
+  @apply flex h-12 w-12 items-center justify-center rounded-[14px];
+  background-color: rgb(var(--brand-soft));
+  color: rgb(var(--brand-hover));
+}
+
+.ct-run {
+  @apply rounded-[18px] p-5;
+  background-color: rgb(var(--bg-chrome));
+  color: rgb(255 255 255);
+}
+
+.ct-guest-banner {
+  @apply flex flex-col gap-3 rounded-2xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between;
+  background-color: rgb(var(--brass-light));
+  color: rgb(30 5 54);
+}
+
+.ct-summary {
+  @apply rounded-2xl border p-3;
+  border-color: rgb(var(--sidebar) / 0.12);
+  background-color: rgb(var(--bg-page) / 0.45);
+}
+
+html[data-ui-theme='v2'] .ct-hero,
+html[data-ui-theme='v2'] .ct-run {
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 6px 6px 0 0 rgb(var(--arcade-ink));
+}
+
+html[data-ui-theme='v2'] .ct-btn-outline,
+html[data-ui-theme='v2'] .ct-guest-banner {
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
+}
+
+html[data-ui-theme='v2'] .ct-invite {
+  border-width: 3px !important;
+}
+
+html[data-ui-theme='v3'] .ct-hero,
+html[data-ui-theme='v3'] .ct-run {
+  border: 1px solid rgb(255 255 255 / 0.18);
+}
+
+html[data-ui-theme='v3'] .ct-run {
+  background-color: rgb(20 3 34 / 0.75);
+}
+
+html[data-ui-theme='v3'] .ct-btn-outline {
+  border-color: rgb(255 255 255 / 0.3);
+  background-color: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .ct-btn-outline:hover:not(:disabled) {
+  background-color: rgb(255 255 255 / 0.18);
+}
+
+html[data-ui-theme='v3'] .ct-pill-format {
+  background-color: rgb(255 255 255 / 0.14);
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .ct-pill-public {
+  background-color: rgb(140 160 255 / 0.22);
+  color: rgb(214 222 255);
+}
+
+html[data-ui-theme='v3'] .ct-pill-private {
+  background-color: rgb(var(--brass) / 0.18);
+  color: rgb(var(--brass-light));
+}
+
+html[data-ui-theme='v3'] .ct-pill-live {
+  color: rgb(170 240 200);
+}
+
+html[data-ui-theme='v3'] .ct-invite {
+  background-image: linear-gradient(145deg, rgb(var(--brass) / 0.12), transparent 60%);
+}
+
+html[data-ui-theme='v3'] .ct-row + .ct-row {
+  border-top-color: rgb(255 255 255 / 0.12);
+}
+
+html[data-ui-theme='v3'] .ct-tile:not(.ct-tile-rounds) {
+  background-color: rgb(20 3 34 / 0.7);
+}
+
+html[data-ui-theme='v3'] .ct-progress {
+  background-color: rgb(255 255 255 / 0.85);
+}
+
+html[data-ui-theme='v3'] .ct-progress > span {
+  background-color: rgb(120 70 190);
+}
+
+html[data-ui-theme='v3'] .ct-empty-icon {
+  background-color: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .ct-summary {
+  border-color: rgb(255 255 255 / 0.14);
+  background-color: rgb(255 255 255 / 0.06);
 }
 
 /* —— Skeleton while the local session is read —— */

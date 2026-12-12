@@ -1,22 +1,28 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { STAKE_PRESETS, type ContestMode, type ContestView } from '@poker/protocol';
+import { ChipsImage } from '@/components/CurrencyIcon';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button, Modal, RoomCodeInput, Select, StatusChip, Tabs, TextField, type SelectOption } from '@/components/ui';
+import { Button, Modal, Select, StatusChip, Tabs, TextField, type SelectOption } from '@/components/ui';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import {
   createContest,
+  declineFriendChallenge,
   listContestBrowse,
   listFriends,
   listMyContests,
   listSocialContests,
+  registerContest,
   type FriendProfile,
+  type PendingChallenge,
 } from '@/lib/api';
 import { authHref } from '@/lib/authRedirect';
+import { cn } from '@/lib/cn';
 import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
 import { shareOrCopy } from '@/lib/share';
@@ -26,6 +32,7 @@ type TabId = 'upcoming' | 'live' | 'past' | 'mine';
 type FormatFilter = 'all' | ContestMode | 'rebuy' | 'sng' | 'turbo';
 type AccessFilter = 'all' | 'public' | 'private';
 type BuyInFilter = 'any' | string;
+type DateFilter = 'any' | 'today' | 'week' | 'month';
 
 export type HostPreset = {
   mode: ContestMode;
@@ -41,11 +48,38 @@ const TABS: { id: TabId; label: string }[] = [
   { id: 'mine', label: 'Mine' },
 ];
 
-function statusText(status: ContestView['status']): string {
-  if (status === 'registering') return 'Upcoming';
-  if (status === 'running') return 'Live';
-  if (status === 'completed') return 'Finished';
-  return 'Cancelled';
+const ACCESS_OPTIONS: SelectOption<AccessFilter>[] = [
+  { value: 'all', label: 'Public & private' },
+  { value: 'public', label: 'Public' },
+  { value: 'private', label: 'Private' },
+];
+
+const FORMAT_OPTIONS: SelectOption<FormatFilter>[] = [
+  { value: 'all', label: 'All formats' },
+  { value: 'chips', label: 'Knockout' },
+  { value: 'rounds', label: 'Rounds' },
+  { value: 'rebuy', label: 'Rebuy' },
+  { value: 'sng', label: 'Sit & Go' },
+  { value: 'turbo', label: 'Turbo' },
+];
+
+const BUY_IN_OPTIONS: SelectOption<BuyInFilter>[] = [
+  { value: 'any', label: 'Any buy-in' },
+  ...STAKE_PRESETS.map((stake) => ({ value: stake.id, label: `${stake.label} · ${formatMoneyLabel(stake.buyIn)}` })),
+];
+
+const DATE_OPTIONS: SelectOption<DateFilter>[] = [
+  { value: 'any', label: 'Any date' },
+  { value: 'today', label: 'Today' },
+  { value: 'week', label: 'This week' },
+  { value: 'month', label: 'This month' },
+];
+
+const DAY_MS = 86_400_000;
+
+function optionLabel<T extends string>(options: readonly SelectOption<T>[], value: T): string {
+  const label = options.find((option) => option.value === value)?.label;
+  return typeof label === 'string' ? label : value;
 }
 
 function hostName(contest: ContestView, userId: string | null, friends: FriendProfile[]): string {
@@ -55,40 +89,102 @@ function hostName(contest: ContestView, userId: string | null, friends: FriendPr
   return contest.entrants.find((entrant) => entrant.userId === contest.hostUserId)?.name ?? 'the host';
 }
 
+function isEntrant(contest: ContestView, userId: string | null): boolean {
+  return Boolean(userId && contest.entrants.some((entrant) => entrant.userId === userId));
+}
+
 function inTab(contest: ContestView, tab: TabId, userId: string | null): boolean {
   if (tab === 'upcoming') return contest.status === 'registering';
   if (tab === 'live') return contest.status === 'running';
   if (tab === 'past') return contest.status === 'completed' || contest.status === 'cancelled';
   if (!userId) return false;
-  return contest.hostUserId === userId || contest.entrants.some((entrant) => entrant.userId === userId);
+  return contest.hostUserId === userId || isEntrant(contest, userId);
+}
+
+function formatDetail(contest: ContestView): string {
+  const shape =
+    contest.mode === 'rounds'
+      ? contest.handLimit
+        ? `${contest.handLimit} hands`
+        : 'Rounds'
+      : 'Knockout freezeout';
+  return `${shape} · ${contest.fieldSize}-max · ${contest.smallBlind}/${contest.bigBlind}`;
+}
+
+function whenLabel(ts: number): string {
+  const date = new Date(ts);
+  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  if (date.toDateString() === new Date().toDateString()) return `Today · ${time}`;
+  const day = date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${day} · ${time}`;
+}
+
+function contestTime(contest: ContestView): number {
+  return contest.completedAt ?? contest.startedAt ?? contest.createdAt;
+}
+
+function inDateRange(ts: number, range: DateFilter): boolean {
+  if (range === 'any') return true;
+  const now = new Date();
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (range === 'today') return ts >= startOfDay && ts < startOfDay + DAY_MS;
+  const span = range === 'week' ? 7 * DAY_MS : 31 * DAY_MS;
+  return Math.abs(ts - now.getTime()) <= span;
+}
+
+function playersLeft(contest: ContestView): number {
+  const left = contest.assignments.filter((row) => !row.eliminated).length;
+  return left > 0 ? left : contest.entrants.length;
+}
+
+function timing(contest: ContestView): { title: string; detail: string } {
+  if (contest.status === 'registering') {
+    return { title: 'Host starts it', detail: `Opened ${whenLabel(contest.createdAt)}` };
+  }
+  if (contest.status === 'running') {
+    const level = contest.blinds ? `${contest.blinds.smallBlind}/${contest.blinds.bigBlind}` : `${contest.smallBlind}/${contest.bigBlind}`;
+    const hands =
+      contest.mode === 'rounds' && contest.handLimit
+        ? `hand ${contest.handsPlayed}/${contest.handLimit}`
+        : `hand ${contest.handsPlayed}`;
+    return { title: `${playersLeft(contest)} left`, detail: `Live · ${level} · ${hands}` };
+  }
+  const when = whenLabel(contest.completedAt ?? contest.createdAt);
+  if (contest.status === 'cancelled') return { title: 'Cancelled', detail: when };
+  const winner = contest.placements.find((row) => row.place === 1);
+  return { title: winner ? `Won by ${winner.name}` : 'Finished', detail: when };
 }
 
 export function ContestHub({
   signedIn,
   sessionToken,
   displayName,
-  onJoinCode,
 }: {
   signedIn: boolean;
   sessionToken: string | null;
   displayName: string;
-  onJoinCode: (code: string) => Promise<void>;
 }) {
+  const router = useRouter();
   const setChipBalance = useSession((s) => s.setChipBalance);
+  const chipBalance = useSession((s) => s.chipBalance);
   const userId = useSession((s) => s.userId);
   const [tab, setTab] = useState<TabId>('upcoming');
   const [format, setFormat] = useState<FormatFilter>('all');
   const [access, setAccess] = useState<AccessFilter>('all');
   const [buyIn, setBuyIn] = useState<BuyInFilter>('any');
+  const [dateRange, setDateRange] = useState<DateFilter>('any');
   const [query, setQuery] = useState('');
   const [browse, setBrowse] = useState<ContestView[]>([]);
   const [mine, setMine] = useState<ContestView[]>([]);
   const [friends, setFriends] = useState<FriendProfile[]>([]);
+  const [challenges, setChallenges] = useState<PendingChallenge[] | null>(null);
+  const [declined, setDeclined] = useState<Set<string>>(() => new Set());
+  const [declining, setDeclining] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [code, setCode] = useState('');
   const [hostOpen, setHostOpen] = useState(false);
   const [preset, setPreset] = useState<HostPreset | null>(null);
+  const [registering, setRegistering] = useState<ContestView | null>(null);
   const [gate, setGate] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -109,8 +205,8 @@ export function ContestHub({
         : Promise.resolve({ invited: [] as ContestView[], friends: [] as ContestView[] });
     const friendReq =
       signedIn && sessionToken
-        ? listFriends({ sessionToken, silent: true }).then((result) => result.friends).catch(() => [] as FriendProfile[])
-        : Promise.resolve([] as FriendProfile[]);
+        ? listFriends({ sessionToken, silent: true }).catch(() => null)
+        : Promise.resolve(null);
     void Promise.all([browseReq, mineReq, socialReq, friendReq])
       .then(([pub, own, social, people]) => {
         if (cancelled) return;
@@ -122,7 +218,8 @@ export function ContestHub({
         for (const c of social.invited) mergedMine.set(c.id, c);
         setBrowse([...mergedBrowse.values()]);
         setMine([...mergedMine.values()]);
-        setFriends(people);
+        setFriends(people?.friends ?? []);
+        setChallenges(people ? (people.pendingChallenges ?? []) : null);
         setError(null);
       })
       .catch((err: unknown) => {
@@ -143,6 +240,13 @@ export function ContestHub({
   }, [browse, mine]);
 
   const friendIds = useMemo(() => new Set(friends.map((friend) => friend.userId)), [friends]);
+  const challengeByContest = useMemo(() => {
+    const byContest = new Map<string, PendingChallenge>();
+    for (const challenge of challenges ?? []) {
+      if (challenge.contestId) byContest.set(challenge.contestId, challenge);
+    }
+    return byContest;
+  }, [challenges]);
   const unsupported = format === 'rebuy' || format === 'sng' || format === 'turbo';
 
   const matches = (contest: ContestView) => {
@@ -151,40 +255,76 @@ export function ContestHub({
     if (access === 'public' && contest.isPrivate) return false;
     if (access === 'private' && !contest.isPrivate) return false;
     if (buyIn !== 'any') {
-      const stake = STAKE_PRESETS.find((preset) => preset.id === buyIn);
+      const stake = STAKE_PRESETS.find((item) => item.id === buyIn);
       if (stake && contest.entryFee !== stake.buyIn) return false;
     }
+    if (!inDateRange(contestTime(contest), dateRange)) return false;
     const q = query.trim().toLowerCase();
     if (q && !contest.name.toLowerCase().includes(q) && !contest.inviteCode.includes(q)) return false;
     return true;
   };
 
-  const counts = {
+  // An invite without a pending friend challenge was declined or has expired.
+  const isInvited = (contest: ContestView) =>
+    Boolean(userId) &&
+    (contest.pendingInvites ?? []).some((invite) => invite.userId === userId) &&
+    !isEntrant(contest, userId) &&
+    !declined.has(contest.id) &&
+    (challenges == null || challengeByContest.has(contest.id));
+
+  const counts: Record<TabId, number> = {
     live: merged.filter((contest) => contest.status === 'running').length,
-    upcoming: merged.filter((contest) => contest.status === 'registering').length,
+    upcoming: merged.filter((contest) => contest.status === 'registering' && !declined.has(contest.id)).length,
     past: merged.filter((contest) => contest.status === 'completed' || contest.status === 'cancelled').length,
     mine: merged.filter((contest) => inTab(contest, 'mine', userId)).length,
   };
 
-  const visible = merged.filter((contest) => inTab(contest, tab, userId) && matches(contest));
-  const filtersOn = format !== 'all' || access !== 'all' || buyIn !== 'any' || query.trim() !== '';
-  const featured =
-    !filtersOn && tab === 'upcoming'
-      ? merged.find((contest) => contest.status === 'registering' && !contest.isPrivate) ??
-        merged.find((contest) => contest.status === 'running' && !contest.isPrivate) ??
-        null
-      : null;
+  const visible = merged.filter(
+    (contest) =>
+      inTab(contest, tab, userId) &&
+      matches(contest) &&
+      !(declined.has(contest.id) && !isEntrant(contest, userId) && contest.hostUserId !== userId),
+  );
+  const filtersOn =
+    format !== 'all' || access !== 'all' || buyIn !== 'any' || dateRange !== 'any' || query.trim() !== '';
 
-  const invited = visible.filter((contest) => userId && (contest.pendingInvites ?? []).some((invite) => invite.userId === userId));
-  const friendsContests = visible.filter(
-    (contest) => friendIds.has(contest.hostUserId) && contest.hostUserId !== userId && !contest.isPrivate,
-  );
-  const yours = visible.filter(
-    (contest) => userId && (contest.hostUserId === userId || contest.entrants.some((entrant) => entrant.userId === userId)),
-  );
+  const featured =
+    merged.find((contest) => contest.status === 'registering' && (isEntrant(contest, userId) || contest.hostUserId === userId)) ??
+    merged.find((contest) => contest.status === 'registering' && !contest.isPrivate) ??
+    merged.find((contest) => contest.status === 'running' && !contest.isPrivate) ??
+    null;
+
   const showSections = signedIn && (tab === 'upcoming' || tab === 'mine');
+  const invited = showSections ? visible.filter(isInvited) : [];
+  const invitedIds = new Set(invited.map((contest) => contest.id));
+  const yours = showSections
+    ? visible.filter((contest) => contest.hostUserId === userId || isEntrant(contest, userId))
+    : [];
+  const yourIds = new Set(yours.map((contest) => contest.id));
+  const friendsContests = showSections
+    ? visible.filter(
+        (contest) =>
+          friendIds.has(contest.hostUserId) &&
+          !contest.isPrivate &&
+          !invitedIds.has(contest.id) &&
+          !yourIds.has(contest.id),
+      )
+    : [];
+  const friendsIds = new Set(friendsContests.map((contest) => contest.id));
+  const others = showSections
+    ? visible.filter(
+        (contest) =>
+          !invitedIds.has(contest.id) &&
+          !yourIds.has(contest.id) &&
+          !friendsIds.has(contest.id) &&
+          !(contest.pendingInvites ?? []).some((invite) => invite.userId === userId),
+      )
+    : visible;
+
   const record = useMemo(() => {
-    const finished = mine.filter((contest) => contest.status === 'completed');
+    const finished = mine
+      .filter((contest) => contest.status === 'completed')
+      .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
     let best: number | null = null;
     let whuffies = 0;
     for (const contest of finished) {
@@ -193,7 +333,9 @@ export function ContestHub({
       whuffies += place.prizeWhuffies ?? 0;
       if (best == null || place.place < best) best = place.place;
     }
-    return { played: finished.length, best, whuffies, latest: finished[0] ?? null };
+    const latest = finished[0] ?? null;
+    const latestPlace = latest?.placements.find((row) => row.userId === userId)?.place ?? null;
+    return { played: finished.length, best, whuffies, latest, latestPlace };
   }, [mine, userId]);
 
   function openHost(next?: HostPreset) {
@@ -205,19 +347,78 @@ export function ContestHub({
     setHostOpen(true);
   }
 
+  function openRegister(contest: ContestView) {
+    if (!signedIn || !sessionToken) {
+      setGate('Sign in to register');
+      return;
+    }
+    setRegistering(contest);
+  }
+
+  async function decline(contest: ContestView) {
+    const challenge = challengeByContest.get(contest.id);
+    if (!challenge || !sessionToken) return;
+    setDeclining(contest.id);
+    try {
+      await declineFriendChallenge(challenge.id, { sessionToken });
+      setDeclined((prev) => new Set(prev).add(contest.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not decline the invite');
+    } finally {
+      setDeclining(null);
+    }
+  }
+
+  function clearFilters() {
+    setFormat('all');
+    setAccess('all');
+    setBuyIn('any');
+    setDateRange('any');
+    setQuery('');
+  }
+
   const tabs = signedIn ? TABS : TABS.filter((item) => item.id !== 'mine');
+  const tabLabel = TABS.find((item) => item.id === tab)?.label ?? 'this tab';
+  const filterSummary = [
+    access !== 'all' ? optionLabel(ACCESS_OPTIONS, access) : null,
+    format !== 'all' ? optionLabel(FORMAT_OPTIONS, format) : null,
+    buyIn !== 'any' ? `${optionLabel(BUY_IN_OPTIONS, buyIn)} buy-in` : null,
+    dateRange !== 'any' ? optionLabel(DATE_OPTIONS, dateRange).toLowerCase() : null,
+    query.trim() ? `“${query.trim()}”` : null,
+  ].filter(Boolean);
+
+  const cardProps = {
+    userId,
+    signedIn,
+    onRegister: openRegister,
+    onGate: () => setGate('Sign in to register'),
+  };
 
   return (
     <div className="flex w-full flex-col gap-5">
       {!signedIn ? (
-        <div className="flex flex-col gap-3 rounded-2xl bg-brass/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-primary">
-            <b>Browse contests freely.</b> Sign in to register or host.
-            <span className="mt-0.5 block text-xs text-muted">Free. Play money only. 18+.</span>
-          </p>
-          <div className="flex gap-2">
-            <Button href={authHref('sign-up', '/contests')} variant="chrome">Create free account</Button>
-            <Button type="button" onClick={() => setGate('Sign in to play contests')}>Sign in</Button>
+        <div className="ct-guest-banner">
+          <div className="flex items-start gap-3">
+            <ShellIcon name="sparkles" size={18} className="mt-0.5 shrink-0" />
+            <p className="text-sm font-bold">
+              Browse contests freely — sign in to register or host.
+              <span className="mt-0.5 block text-xs font-medium opacity-75">Free · play money only · 18+</span>
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
+            <Link
+              href={authHref('sign-up', '/contests')}
+              className="inline-flex h-9 items-center rounded-[10px] bg-[rgb(30_5_54)] px-3 text-xs font-semibold text-white transition hover:bg-[rgb(61_23_102)]"
+            >
+              Create free account
+            </Link>
+            <button
+              type="button"
+              className="text-sm font-semibold underline underline-offset-4"
+              onClick={() => setGate('Sign in to play contests')}
+            >
+              Sign in
+            </button>
           </div>
         </div>
       ) : null}
@@ -225,61 +426,77 @@ export function ContestHub({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-title-page">Contests</h1>
-          <p className="mt-1 text-sm text-muted">Tournaments with friends. Finish top 3 to earn Whuffies.</p>
+          <p className="mt-1 text-sm text-muted">Poker tournaments with chip buy-ins. Every finisher earns a Whuffie.</p>
         </div>
         {signedIn ? (
           <div className="flex flex-wrap gap-2">
-            <Link
-              href="/contests/manage"
-              className="inline-flex h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-4 text-sm font-semibold text-primary transition hover:bg-brand-soft"
-            >
+            <Link href="/contests/manage" className="ct-btn-outline h-10">
+              <ShellIcon name="sliders" size={15} />
               Manage contests
             </Link>
-            <Button variant="unstyled"
-              type="button"
-              className="inline-flex h-11 items-center justify-center rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90"
-              onClick={() => openHost()}
-            >
-              + Create contest
-            </Button>
+            <button type="button" className="btn-ink h-10" onClick={() => openHost()}>
+              <ShellIcon name="plus" size={15} />
+              Create contest
+            </button>
           </div>
         ) : null}
       </div>
 
-      {tab === 'upcoming' && !filtersOn ? (
-        featured ? (
-          <FeaturedContest
-            contest={featured}
-            host={hostName(featured, userId, friends)}
-            signedIn={signedIn}
-            registered={Boolean(userId && featured.entrants.some((entrant) => entrant.userId === userId))}
-            onShare={() => {
-              const link = `${window.location.origin}/contest/${featured.id}`;
-              void shareOrCopy({
-                url: link,
-                title: featured.name,
-                text: `Join ${featured.name} on POKR`,
-              }).then((result) => {
-                if (result !== 'copied') return;
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1600);
-              });
-            }}
-            copied={copied}
-            onGate={() => setGate('Sign in to register')}
-          />
-        ) : (
-          <section className="rounded-[28px] bg-chrome p-6 text-on-chrome [--on-chrome:255_255_255] sm:p-7">
-            <p className="text-xs font-bold uppercase tracking-wide text-brass">Featured</p>
-            <h2 className="mt-2 font-display text-3xl font-bold">No contest is open</h2>
-            <p className="mt-2 max-w-xl text-sm text-on-chrome/80">
-              Knockout and Rounds appear here when a host opens one. The host starts it. Winner takes the pot.
+      {featured ? (
+        <FeaturedContest
+          contest={featured}
+          hostLabel={
+            userId && featured.hostUserId === userId ? `${displayName} (you)` : hostName(featured, userId, friends)
+          }
+          signedIn={signedIn}
+          registered={isEntrant(featured, userId)}
+          copied={copied}
+          onRegister={() => openRegister(featured)}
+          onGate={() => setGate('Sign in to register')}
+          onShare={() => {
+            const link = `${window.location.origin}/contest/${featured.id}`;
+            void shareOrCopy({
+              url: link,
+              title: featured.name,
+              text: `Join ${featured.name} on POKR`,
+            }).then((result) => {
+              if (result !== 'copied') return;
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1600);
+            });
+          }}
+        />
+      ) : loading ? (
+        <div className="h-[140px] animate-pulse rounded-[22px] bg-chrome/80" aria-hidden />
+      ) : (
+        <section className="ct-hero">
+          <div>
+            <span className="ct-hero-pill ct-hero-pill-featured">
+              <ShellIcon name="sparkles" size={11} />
+              Featured
+            </span>
+            <h2 className="mt-3 font-display text-2xl font-bold">No contest is open right now</h2>
+            <p className="mt-1 max-w-xl text-sm text-white/75">
+              Knockout and Rounds contests show up here when a host opens one. Each player pays the buy-in and the winner takes the pot.
             </p>
-          </section>
-        )
-      ) : null}
+          </div>
+          <button type="button" className="btn-primary h-11 shrink-0 px-5" onClick={() => openHost()}>
+            {signedIn ? (
+              <>
+                <ShellIcon name="plus" size={15} />
+                Create a contest
+              </>
+            ) : (
+              <>
+                <ShellIcon name="lock" size={15} />
+                Sign in to host
+              </>
+            )}
+          </button>
+        </section>
+      )}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,18rem)]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(15rem,17.5rem)]">
         <div className="flex min-w-0 flex-col gap-4">
           <Tabs
             label="Contest lists"
@@ -290,187 +507,215 @@ export function ContestHub({
             options={tabs.map((item) => ({
               id: item.id,
               label: item.label,
-              badge: <span className="ml-1.5 text-xs font-semibold text-muted">{counts[item.id]}</span>,
+              badge:
+                item.id !== 'past' && counts[item.id] > 0 ? (
+                  <span className="ml-2 text-xs font-semibold text-caption">{counts[item.id]}</span>
+                ) : null,
             }))}
           />
 
           <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect
-              label="Access"
-              value={access}
-              onChange={setAccess}
-              options={[
-                { value: 'all', label: 'Public and private' },
-                { value: 'public', label: 'Public' },
-                { value: 'private', label: 'Private' },
-              ]}
-            />
-            <FilterSelect
-              label="Format"
-              value={format}
-              onChange={setFormat}
-              options={[
-                { value: 'all', label: 'All formats' },
-                { value: 'chips', label: 'Knockout' },
-                { value: 'rounds', label: 'Rounds' },
-                { value: 'rebuy', label: 'Rebuy' },
-                { value: 'sng', label: 'Sit & Go' },
-                { value: 'turbo', label: 'Turbo' },
-              ]}
-            />
-            <FilterSelect
-              label="Buy-in"
-              value={buyIn}
-              onChange={setBuyIn}
-              options={[
-                { value: 'any', label: 'Any buy-in' },
-                ...STAKE_PRESETS.map((stake) => ({
-                  value: stake.id,
-                  label: formatMoneyLabel(stake.buyIn),
-                })),
-              ]}
-            />
-            <TextField
-              variant="unstyled"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search"
-              aria-label="Search"
-              className="h-10 min-w-[10rem] flex-1 rounded-full border border-line-strong bg-panel px-3 text-sm text-primary"
-            />
+            <FilterSelect label="Access" value={access} onChange={setAccess} options={ACCESS_OPTIONS} active={access !== 'all'} />
+            <FilterSelect label="Format" value={format} onChange={setFormat} options={FORMAT_OPTIONS} active={format !== 'all'} />
+            <FilterSelect label="Buy-in" value={buyIn} onChange={setBuyIn} options={BUY_IN_OPTIONS} active={buyIn !== 'any'} />
+            <FilterSelect label="Date" value={dateRange} onChange={setDateRange} options={DATE_OPTIONS} active={dateRange !== 'any'} />
+            <label className="relative min-w-[7.5rem] flex-1 sm:max-w-[13rem]">
+              <ShellIcon
+                name="search"
+                size={14}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[rgb(58_40_82)]"
+              />
+              <TextField
+                variant="unstyled"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search"
+                aria-label="Search contests"
+                className={cn('ct-filter-search', query.trim() && 'border-[rgb(30_5_54)]')}
+              />
+            </label>
           </div>
 
           {error ? <StatusChip tone="danger">{error}</StatusChip> : null}
 
           {loading ? (
-            <div className="grid gap-3 lg:grid-cols-2" aria-hidden>
-              {[0, 1].map((key) => <div key={key} className="h-44 animate-pulse rounded-[24px] bg-raised" />)}
-            </div>
-          ) : unsupported ? (
-            <EmptyBlock
-              title={`${format === 'rebuy' ? 'Rebuy' : format === 'sng' ? 'Sit & Go' : 'Turbo'} is not available`}
-              body="Knockout and Rounds are the formats you can host. Winner takes the pot."
-              onClear={() => setFormat('all')}
-            />
-          ) : visible.length === 0 ? (
-            <EmptyBlock
-              title={filtersOn ? 'No contests match these filters' : `No ${tab} contests`}
-              body={filtersOn ? 'Clear a filter to see the rest of the list.' : 'Public knockout and rounds contests show up here. Private ones appear under Mine after you host or join.'}
-              onClear={filtersOn ? () => { setFormat('all'); setAccess('all'); setBuyIn('any'); setQuery(''); } : undefined}
-            />
-          ) : showSections ? (
-            <div className="flex flex-col gap-4">
-              {invited.length > 0 ? (
-                <Section title={`Invited to · ${invited.length}`} hint="Private contests. Invite only.">
-                  <ul className="flex flex-col">
-                    {invited.map((contest) => (
-                      <li key={contest.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0">
-                        <PlayerAvatar userId={contest.hostUserId} size={40} />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold text-primary">{contest.name}</p>
-                          <p className="text-xs text-muted">{hostName(contest, userId, friends)} invited you · {formatMoneyLabel(contest.entryFee)} chips · {contest.entrants.length}/{contest.fieldSize}</p>
-                        </div>
-                        <Button href={`/contest/${contest.id}`}>View invite</Button>
-                      </li>
-                    ))}
-                  </ul>
-                </Section>
-              ) : null}
-              {friendsContests.length > 0 ? (
-                <Section title="Friends' contests" hint="Public contests hosted by your friends">
-                  <ul className="flex flex-col">
-                    {friendsContests.map((contest) => (
-                      <li key={contest.id} className="flex flex-wrap items-center gap-3 border-t border-line py-3 first:border-t-0">
-                        <PlayerAvatar userId={contest.hostUserId} size={40} />
-                        <div className="min-w-0 flex-1">
-                          <p className="font-bold text-primary">{contest.name} <AccessPill private={contest.isPrivate} /></p>
-                          <p className="text-xs text-muted">Hosted by {hostName(contest, userId, friends)} · {contest.entrants.length}/{contest.fieldSize} seats</p>
-                        </div>
-                        <Button href={`/contest/${contest.id}`} variant="chrome">
-                          {contest.entryFee > 0 ? `Join · ${formatMoneyLabel(contest.entryFee)}` : 'Join'}
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                </Section>
-              ) : null}
-              <Section title="Your contests">
-                {yours.length === 0 ? (
-                  <p className="text-sm text-muted">Contests you host or join will sit here.</p>
-                ) : (
-                  <div className="grid gap-3 lg:grid-cols-2">
-                    {yours.map((contest) => (
-                      <ContestCard key={contest.id} contest={contest} userId={userId} host={hostName(contest, userId, friends)} />
-                    ))}
-                  </div>
-                )}
-              </Section>
-            </div>
-          ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
-              {visible.map((contest) => (
-                <ContestCard key={contest.id} contest={contest} userId={userId} host={hostName(contest, userId, friends)} />
+            <div className="grid gap-4 lg:grid-cols-2" aria-hidden>
+              {[0, 1].map((key) => (
+                <div key={key} className="h-48 animate-pulse rounded-2xl bg-white/50" />
               ))}
             </div>
-          )}
-
-          <form
-            className="surface-card flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-end sm:justify-between"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const roomCode = code.trim();
-              if (!/^\d{4,8}$/.test(roomCode)) return;
-              if (!signedIn) {
-                setGate('Sign in to join with a code');
-                return;
+          ) : visible.length === 0 ? (
+            <EmptyState
+              title={
+                filtersOn
+                  ? 'No contests match these filters'
+                  : tab === 'mine'
+                    ? "You haven't joined a contest yet"
+                    : `No ${tabLabel.toLowerCase()} contests`
               }
-              void onJoinCode(roomCode);
-            }}
-          >
-            <RoomCodeInput label="Contest code" value={code} onChange={setCode} />
-            <Button variant="unstyled"
-              type="submit"
-              disabled={!/^\d{4,8}$/.test(code)}
-              className="inline-flex h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[12px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:border disabled:border-line-strong disabled:bg-raised disabled:text-primary/70 sm:mb-0.5"
-            >
-              Join with code
-            </Button>
-          </form>
+              body={
+                unsupported
+                  ? `${optionLabel(FORMAT_OPTIONS, format)} isn't available yet. Knockout and Rounds are the formats you can host.`
+                  : filtersOn
+                    ? `Nothing in ${tabLabel} matches ${filterSummary.join(' · ')}. Try a wider filter${tab !== 'upcoming' ? ' or check Upcoming' : ''}.`
+                    : 'Public Knockout and Rounds contests show up here. Private ones appear under Mine after you host or join.'
+              }
+              onClear={filtersOn ? clearFilters : undefined}
+              onCreate={() => openHost()}
+            />
+          ) : (
+            <div className="flex flex-col gap-5">
+              {invited.length > 0 ? (
+                <ListCard title="Invited to" count={invited.length} hint="Private contests · invite only" accent>
+                  {invited.map((contest) => {
+                    const host = hostName(contest, userId, friends);
+                    const friend = friends.find((item) => item.userId === contest.hostUserId);
+                    return (
+                      <ContestRow
+                        key={contest.id}
+                        contest={contest}
+                        avatar={friend}
+                        sub={
+                          <>
+                            <b className="font-semibold text-primary">{host}</b> invited you ·{' '}
+                            {contest.entryFee > 0 ? `${formatMoneyLabel(contest.entryFee)} chips` : 'Free'} ·{' '}
+                            {contest.entrants.length} / {contest.fieldSize}
+                          </>
+                        }
+                      >
+                        {challengeByContest.has(contest.id) ? (
+                          <button
+                            type="button"
+                            className="ct-btn-outline h-9 px-3 text-xs"
+                            disabled={declining === contest.id}
+                            onClick={() => void decline(contest)}
+                          >
+                            {declining === contest.id ? 'Declining…' : 'Decline'}
+                          </button>
+                        ) : null}
+                        <button type="button" className="btn-ink h-9 px-3 py-0 text-xs" onClick={() => openRegister(contest)}>
+                          Accept invite
+                        </button>
+                      </ContestRow>
+                    );
+                  })}
+                </ListCard>
+              ) : null}
+
+              {friendsContests.length > 0 ? (
+                <ListCard title="Friends' contests" hint="Public contests hosted by your friends">
+                  {friendsContests.map((contest) => {
+                    const friend = friends.find((item) => item.userId === contest.hostUserId);
+                    const full = contest.entrants.length >= contest.fieldSize;
+                    return (
+                      <ContestRow
+                        key={contest.id}
+                        contest={contest}
+                        avatar={friend}
+                        sub={
+                          <>
+                            Hosted by <b className="font-semibold text-primary">{hostName(contest, userId, friends)}</b> ·{' '}
+                            {contest.entrants.length}/{contest.fieldSize} seats
+                          </>
+                        }
+                      >
+                        {full ? (
+                          <Link href={`/contest/${contest.id}`} className="ct-btn-outline h-9 px-3 text-xs">
+                            View
+                          </Link>
+                        ) : (
+                          <button type="button" className="btn-ink h-9 px-3 py-0 text-xs" onClick={() => openRegister(contest)}>
+                            {contest.entryFee > 0 ? `Join · ${formatMoneyLabel(contest.entryFee)} chips` : 'Join · Free'}
+                          </button>
+                        )}
+                      </ContestRow>
+                    );
+                  })}
+                </ListCard>
+              ) : null}
+
+              {showSections && yours.length > 0 ? (
+                <CardGrid title="Your contests">
+                  {yours.map((contest) => (
+                    <ContestCard key={contest.id} contest={contest} {...cardProps} />
+                  ))}
+                </CardGrid>
+              ) : null}
+
+              {others.length > 0 ? (
+                <CardGrid title={showSections ? 'More contests' : undefined}>
+                  {others.map((contest) => (
+                    <ContestCard key={contest.id} contest={contest} {...cardProps} />
+                  ))}
+                </CardGrid>
+              ) : null}
+            </div>
+          )}
         </div>
 
-        <aside className="grid gap-3 sm:grid-cols-2 xl:flex xl:flex-col">
+        <aside className="grid gap-4 sm:grid-cols-2 xl:flex xl:flex-col">
           {signedIn ? (
-            <section className="surface-card p-4">
-              <h2 className="text-sm font-bold text-primary">Your record</h2>
-              <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <section className="surface-card !p-5">
+              <h2 className="font-display text-base font-bold text-primary">Your record</h2>
+              <dl className="mt-3 grid grid-cols-3 gap-2">
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wide text-caption">Played</dt>
-                  <dd className="font-display text-xl font-bold text-primary">{record.played}</dd>
+                  <dt className="text-xs text-muted">Played</dt>
+                  <dd className="font-display text-2xl font-bold text-primary">{record.played}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wide text-caption">Best</dt>
-                  <dd className="font-display text-xl font-bold text-primary">{record.best == null ? '—' : `#${record.best}`}</dd>
+                  <dt className="text-xs text-muted">Best</dt>
+                  <dd className="font-display text-2xl font-bold text-primary">{record.best == null ? '—' : `#${record.best}`}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wide text-caption">Whuffies</dt>
-                  <dd className="font-display text-xl font-bold text-brass">+{record.whuffies}</dd>
+                  <dt className="text-xs text-muted">Whuffies</dt>
+                  <dd className="font-display text-2xl font-bold text-primary">+{record.whuffies}</dd>
                 </div>
               </dl>
-              <p className="mt-3 text-xs text-muted">
-                {record.latest ? record.latest.name : 'No finished contests yet.'}
-              </p>
+              <div className="mt-3 border-t border-sidebar/10 pt-3">
+                {record.latest ? (
+                  <Link href={`/contest/${record.latest.id}`} className="flex items-start gap-2">
+                    <ShellIcon name="trophy" size={15} className="mt-0.5 shrink-0 text-brass-dim" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-primary">{record.latest.name}</span>
+                      <span className="block text-xs text-muted">
+                        {new Date(record.latest.completedAt ?? record.latest.createdAt).toLocaleDateString(undefined, {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                        {record.latestPlace ? ` · Finished #${record.latestPlace}` : ''}
+                      </span>
+                    </span>
+                  </Link>
+                ) : (
+                  <p className="text-xs text-muted">No finished contests yet.</p>
+                )}
+              </div>
             </section>
           ) : null}
-          <section className="rounded-[24px] bg-chrome p-4 text-on-chrome [--on-chrome:255_255_255]">
-            <h2 className="font-display text-lg font-bold">Run your own</h2>
-            <p className="mt-1 text-sm text-on-chrome/75">Knockout or Rounds. You start it. Winner takes the pot.</p>
-            <Button variant="unstyled" type="button" className="mt-4 flex h-11 w-full items-center justify-center rounded-xl bg-brass text-sm font-bold text-sidebar" onClick={() => openHost()}>
-              {signedIn ? '+ Create a contest' : 'Sign in to host'}
-            </Button>
+          <section className="ct-run">
+            <h2 className="font-display text-base font-bold">Run your own</h2>
+            <p className="mt-1.5 text-[13px] leading-5 text-white/80">
+              Create Knockout or Rounds contests, invite friends and manage players.
+            </p>
+            <button type="button" className="btn-primary mt-4 h-11 w-full" onClick={() => openHost()}>
+              {signedIn ? (
+                <>
+                  <ShellIcon name="plus" size={15} />
+                  Create a contest
+                </>
+              ) : (
+                <>
+                  <ShellIcon name="lock" size={15} />
+                  Sign in to host
+                </>
+              )}
+            </button>
             {signedIn ? (
-              <Button href="/contests/manage" variant="chrome" className="mt-2 h-11 w-full px-4 text-sm">
+              <Link href="/contests/manage" className="ct-hero-ghost mt-2 h-11 w-full">
+                <ShellIcon name="sliders" size={15} />
                 Manage my contests
-              </Button>
+              </Link>
             ) : null}
           </section>
         </aside>
@@ -484,6 +729,18 @@ export function ContestHub({
           onClose={() => setHostOpen(false)}
           onCreated={(balance) => {
             if (typeof balance === 'number') setChipBalance(balance);
+          }}
+        />
+      ) : null}
+      {registering && sessionToken ? (
+        <RegisterDialog
+          contest={registering}
+          balance={chipBalance}
+          sessionToken={sessionToken}
+          onClose={() => setRegistering(null)}
+          onRegistered={(contest, balance) => {
+            if (typeof balance === 'number') setChipBalance(balance);
+            router.push(`/contest/${contest.id}`);
           }}
         />
       ) : null}
@@ -503,11 +760,13 @@ function FilterSelect<T extends string>({
   value,
   onChange,
   options,
+  active,
 }: {
   label: string;
   value: T;
   onChange: (value: T) => void;
   options: readonly SelectOption<T>[];
+  active: boolean;
 }) {
   return (
     <Select
@@ -516,159 +775,455 @@ function FilterSelect<T extends string>({
       value={value}
       onChange={onChange}
       options={options}
-      className="h-10 w-auto min-w-[8.5rem] rounded-full"
+      icon={<span className="text-[11px] font-medium text-[rgb(78_61_90)]">{label}</span>}
+      className={cn('h-9 w-auto min-w-0 gap-1.5', active && 'border-[rgb(30_5_54)] hover:border-[rgb(30_5_54)]')}
     />
   );
 }
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function ChipAmount({ amount, large = false }: { amount: number; large?: boolean }) {
+  if (amount <= 0) return <span>Free</span>;
   return (
-    <section className="surface-card p-4">
-      <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-lg font-bold text-primary">{title}</h2>
-        {hint ? <p className="text-xs text-muted">{hint}</p> : null}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function EmptyBlock({ title, body, onClear }: { title: string; body: string; onClear?: () => void }) {
-  return (
-    <div className="surface-empty">
-      <p className="text-sm font-semibold text-primary">{title}</p>
-      <p className="mt-1 text-sm text-muted">{body}</p>
-      {onClear ? <Button variant="unstyled" type="button" className="btn-ghost mt-3" onClick={onClear}>Clear filters</Button> : null}
-    </div>
-  );
-}
-
-function AccessPill({ private: isPrivate }: { private: boolean }) {
-  return (
-    <span className="ml-1 rounded-full bg-raised px-2 py-0.5 text-[11px] font-bold text-muted">
-      {isPrivate ? 'Private' : 'Public'}
+    <span className="inline-flex items-center gap-1 tabular-nums">
+      <ChipsImage className={large ? '!h-[18px] !w-[18px]' : '!h-3.5 !w-3.5'} />
+      {formatMoneyLabel(amount)}
     </span>
   );
 }
 
-function ContestCard({ contest, userId, host }: { contest: ContestView; userId: string | null; host: string }) {
-  const registered = Boolean(userId && contest.entrants.some((entrant) => entrant.userId === userId));
-  const filled = Math.min(100, Math.round((contest.entrants.length / Math.max(1, contest.fieldSize)) * 100));
+function AccessPill({ isPrivate }: { isPrivate: boolean }) {
+  return isPrivate ? (
+    <span className="ct-pill ct-pill-private">
+      <ShellIcon name="lock" size={10} strokeWidth={2.5} />
+      Private
+    </span>
+  ) : (
+    <span className="ct-pill ct-pill-public">
+      <ShellIcon name="friends" size={10} strokeWidth={2.5} />
+      Public
+    </span>
+  );
+}
+
+function ListCard({
+  title,
+  count,
+  hint,
+  accent = false,
+  children,
+}: {
+  title: string;
+  count?: number;
+  hint?: string;
+  accent?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <article className="surface-card flex flex-col gap-3 p-4">
+    <section className={cn('surface-card !px-4 !py-3 sm:!px-5 sm:!py-4', accent && 'ct-invite')}>
+      <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-base font-bold text-primary">
+          {title}
+          {count != null ? <span className="ml-2 text-xs font-semibold text-caption">{count}</span> : null}
+        </h2>
+        {hint ? <p className="text-xs text-muted">{hint}</p> : null}
+      </div>
+      <ul>{children}</ul>
+    </section>
+  );
+}
+
+function ContestRow({
+  contest,
+  avatar,
+  sub,
+  children,
+}: {
+  contest: ContestView;
+  avatar?: FriendProfile;
+  sub: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li className="ct-row flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+      <PlayerAvatar
+        userId={contest.hostUserId}
+        avatarId={avatar?.avatarId}
+        avatarUrl={avatar?.avatarUrl}
+        size={36}
+        className="shrink-0"
+      />
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="flex min-w-0 items-center gap-2">
+          <Link href={`/contest/${contest.id}`} className="truncate text-sm font-bold text-primary hover:underline">
+            {contest.name}
+          </Link>
+          <AccessPill isPrivate={contest.isPrivate} />
+        </p>
+        <p className="mt-0.5 text-xs text-muted">{sub}</p>
+      </div>
+      <div className="flex shrink-0 gap-2 max-sm:w-full max-sm:justify-end">{children}</div>
+    </li>
+  );
+}
+
+function CardGrid({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section>
+      {title ? <h2 className="mb-3 font-display text-base font-bold text-primary">{title}</h2> : null}
+      <div className="grid gap-4 lg:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function EmptyState({
+  title,
+  body,
+  onClear,
+  onCreate,
+}: {
+  title: string;
+  body: string;
+  onClear?: () => void;
+  onCreate: () => void;
+}) {
+  return (
+    <div className="surface-empty-lg flex flex-col items-center gap-2 !px-6 !py-10">
+      <span className="ct-empty-icon" aria-hidden>
+        <ShellIcon name="filter" size={22} />
+      </span>
+      <p className="mt-2 font-display text-lg font-bold text-primary">{title}</p>
+      <p className="max-w-sm text-sm text-muted">{body}</p>
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        {onClear ? (
+          <button type="button" className="ct-btn-outline h-10" onClick={onClear}>
+            Clear filters
+          </button>
+        ) : null}
+        <button type="button" className="btn-ink h-10" onClick={onCreate}>
+          <ShellIcon name="plus" size={15} />
+          Create one
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ContestCard({
+  contest,
+  userId,
+  signedIn,
+  onRegister,
+  onGate,
+}: {
+  contest: ContestView;
+  userId: string | null;
+  signedIn: boolean;
+  onRegister: (contest: ContestView) => void;
+  onGate: () => void;
+}) {
+  const registered = isEntrant(contest, userId);
+  const running = contest.status === 'running';
+  const full = contest.entrants.length >= contest.fieldSize;
+  const filled = running
+    ? Math.round((playersLeft(contest) / Math.max(1, contest.entrants.length)) * 100)
+    : Math.round((contest.entrants.length / Math.max(1, contest.fieldSize)) * 100);
+  const when = timing(contest);
+  const href = `/contest/${contest.id}`;
+
+  let action: ReactNode;
+  if (contest.status === 'registering') {
+    if (!signedIn) {
+      action = (
+        <button type="button" className="btn-ink h-10" onClick={onGate}>
+          <ShellIcon name="lock" size={14} />
+          Register
+        </button>
+      );
+    } else if (registered) {
+      action = (
+        <Link href={href} className="ct-btn-outline h-10">
+          <ShellIcon name="check" size={14} />
+          Registered
+        </Link>
+      );
+    } else if (full) {
+      action = (
+        <Link href={href} className="ct-btn-outline h-10">
+          Full · view
+        </Link>
+      );
+    } else {
+      action = (
+        <button type="button" className="btn-ink h-10" onClick={() => onRegister(contest)}>
+          Register
+        </button>
+      );
+    }
+  } else if (running && registered) {
+    action = (
+      <Link href={href} className="btn-primary h-10">
+        Play
+      </Link>
+    );
+  } else {
+    action = (
+      <Link href={href} className="ct-btn-outline h-10">
+        {running ? 'Watch' : contest.status === 'completed' ? 'Results' : 'View'}
+      </Link>
+    );
+  }
+
+  return (
+    <article className="surface-card flex min-w-0 flex-col gap-3 !p-4">
       <div className="flex items-start gap-3">
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-chrome text-on-chrome [--on-chrome:255_255_255]">
-          <ShellIcon name={contest.mode === 'rounds' ? 'cards' : 'trophy'} size={18} />
-        </div>
+        <span className={cn('ct-tile', contest.mode === 'rounds' && 'ct-tile-rounds')} aria-hidden>
+          <ShellIcon name={contest.mode === 'rounds' ? 'refresh' : 'trophy'} size={18} />
+        </span>
         <div className="min-w-0 flex-1">
-          <p className="break-words font-display text-lg font-bold leading-snug text-primary">{contest.name}</p>
-          <p className="mt-0.5 text-xs leading-5 text-muted">
-            {contestModeLabel(contest.mode)} · {contest.smallBlind}/{contest.bigBlind} · host {host}
-          </p>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Link href={href} className="truncate font-display text-[15px] font-bold text-primary hover:underline">
+              {contest.name}
+            </Link>
+            {running ? (
+              <span className="ct-pill ct-pill-live">Live</span>
+            ) : (
+              <span className="ct-pill ct-pill-format">{contestModeLabel(contest.mode)}</span>
+            )}
+            <AccessPill isPrivate={contest.isPrivate} />
+          </div>
+          <p className="mt-0.5 truncate text-xs text-muted">{formatDetail(contest)}</p>
         </div>
-        <AccessPill private={contest.isPrivate} />
       </div>
       <dl className="grid grid-cols-3 gap-2">
-        <Stat label="Buy-in" value={formatMoneyLabel(contest.entryFee)} />
-        <Stat label="Prize pool" value={formatMoneyLabel(contest.prizePool)} />
-        <Stat label="Players" value={`${contest.entrants.length}/${contest.fieldSize}`} />
+        <Stat label="Buy-in" value={<ChipAmount amount={contest.entryFee} />} />
+        <Stat label="Prize pool" value={<ChipAmount amount={contest.prizePool} />} />
+        <Stat
+          label={running ? 'Left' : 'Players'}
+          value={running ? `${playersLeft(contest)}/${contest.entrants.length}` : `${contest.entrants.length}/${contest.fieldSize}`}
+        />
       </dl>
-      <div className="h-1.5 overflow-hidden rounded-full bg-raised">
-        <div className="h-full rounded-full bg-sidebar" style={{ width: `${filled}%` }} />
+      <div className="ct-progress" aria-hidden>
+        <span style={{ width: `${Math.min(100, filled)}%` }} />
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted">
-          {contest.status === 'registering' ? 'Starts when the host starts it' : statusText(contest.status)}
-        </p>
-        {registered && contest.status === 'registering' ? (
-          <span className="inline-flex h-9 items-center gap-1 rounded-full border border-line-strong px-3 text-xs font-bold text-positive">Registered</span>
-        ) : (
-          <Button href={`/contest/${contest.id}`} className="h-9 px-3 text-xs">
-            {contest.status === 'registering' ? 'Register' : 'View'}
-          </Button>
-        )}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-1.5">
+          <ShellIcon name="clock" size={13} className="mt-0.5 shrink-0 text-muted" />
+          <div className="min-w-0">
+            <p className="truncate text-xs font-bold text-primary">{when.title}</p>
+            <p className="truncate text-xs text-muted">{when.detail}</p>
+          </div>
+        </div>
+        <div className="shrink-0">{action}</div>
       </div>
     </article>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div>
-      <dt className="text-[10px] font-bold uppercase tracking-wide text-caption">{label}</dt>
-      <dd className="font-display text-base font-bold text-primary">{value}</dd>
+    <div className="min-w-0">
+      <dt className="ct-label">{label}</dt>
+      <dd className="mt-0.5 text-sm font-bold text-primary">{value}</dd>
     </div>
   );
 }
 
 function FeaturedContest({
   contest,
-  host,
+  hostLabel,
   signedIn,
   registered,
   copied,
+  onRegister,
   onShare,
   onGate,
 }: {
   contest: ContestView;
-  host: string;
+  hostLabel: string;
   signedIn: boolean;
   registered: boolean;
   copied: boolean;
+  onRegister: () => void;
   onShare: () => void;
   onGate: () => void;
 }) {
+  const href = `/contest/${contest.id}`;
+  const running = contest.status === 'running';
+  const full = contest.entrants.length >= contest.fieldSize;
+  const ctaClass = 'btn-primary h-11 px-5';
+
+  let cta: ReactNode;
+  if (!signedIn) {
+    cta = (
+      <button type="button" className={ctaClass} onClick={onGate}>
+        <ShellIcon name="lock" size={15} />
+        Sign in to register
+      </button>
+    );
+  } else if (registered) {
+    cta = (
+      <Link href={href} className={ctaClass}>
+        <ShellIcon name="check" size={15} />
+        {running ? 'Playing · open' : 'Registered · view'}
+      </Link>
+    );
+  } else if (running || full) {
+    cta = (
+      <Link href={href} className={ctaClass}>
+        <ShellIcon name="eye" size={15} />
+        {running ? 'Watch live' : 'Full · view'}
+      </Link>
+    );
+  } else {
+    cta = (
+      <button type="button" className={ctaClass} onClick={onRegister}>
+        Register · <ChipAmount amount={contest.entryFee} />
+      </button>
+    );
+  }
+
   return (
-    <section className="rounded-[28px] bg-chrome p-5 text-on-chrome [--on-chrome:255_255_255] sm:p-6">
-      <div className="flex flex-wrap gap-2 text-[11px] font-bold">
-        <span className="rounded-full bg-white/10 px-2 py-1">Featured</span>
-        <span className="rounded-full bg-white/10 px-2 py-1">Host {host}</span>
-        <span className="rounded-full bg-white/10 px-2 py-1">{contest.isPrivate ? 'Private' : 'Public'}</span>
-      </div>
-      <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="font-display text-3xl font-bold">{contest.name}</h2>
-          <p className="mt-1 text-sm text-on-chrome/75">
-            {contestModeLabel(contest.mode)} · {contest.fieldSize}-max · {contest.smallBlind}/{contest.bigBlind}
-          </p>
+    <section className="ct-hero">
+      <div className="min-w-0">
+        <div className="flex flex-wrap gap-1.5">
+          <span className="ct-hero-pill ct-hero-pill-featured">
+            <ShellIcon name="sparkles" size={11} />
+            {running ? 'Featured · live' : 'Featured'}
+          </span>
+          <span className="ct-hero-pill">Host {hostLabel}</span>
+          <span className="ct-hero-pill ct-hero-pill-access">
+            <ShellIcon name={contest.isPrivate ? 'lock' : 'friends'} size={11} />
+            {contest.isPrivate ? 'Private · invite only' : 'Public · visible to your friends'}
+          </span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {registered ? (
-            <Link href={`/contest/${contest.id}`} className="inline-flex h-11 items-center rounded-xl bg-brass px-4 text-sm font-bold text-sidebar">Registered · view</Link>
-          ) : (
-            <Link
-              href={`/contest/${contest.id}`}
-              onClick={(event) => {
-                if (!signedIn) {
-                  event.preventDefault();
-                  onGate();
-                }
-              }}
-              className="inline-flex h-11 items-center rounded-xl bg-brass px-4 text-sm font-bold text-sidebar"
-            >
-              {signedIn ? 'Register' : 'Sign in to register'}
-            </Link>
-          )}
-          <Button variant="unstyled" type="button" className="inline-flex h-11 items-center rounded-xl border border-white/25 px-4 text-sm font-bold" onClick={onShare}>
-            {copied ? 'Link copied' : 'Share link'}
-          </Button>
-        </div>
+        <h2 className="mt-3 truncate font-display text-[26px] font-bold leading-tight">
+          <Link href={href} className="hover:underline">
+            {contest.name}
+          </Link>
+        </h2>
+        <p className="mt-1 text-sm text-white/75">{formatDetail(contest)}</p>
+        <dl className="mt-4 flex flex-wrap gap-x-7 gap-y-3">
+          <HeroStat label="Buy-in" value={<ChipAmount amount={contest.entryFee} large />} />
+          <HeroStat label="Prize pool" value={<ChipAmount amount={contest.prizePool} large />} />
+          <HeroStat
+            label={running ? 'Players left' : 'Players'}
+            value={running ? `${playersLeft(contest)} / ${contest.entrants.length}` : `${contest.entrants.length} / ${contest.fieldSize}`}
+          />
+          <HeroStat label={running ? 'Hands played' : 'Starts'} value={running ? String(contest.handsPlayed) : 'Host starts'} />
+        </dl>
       </div>
-      <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <HeroStat label="Buy-in" value={formatMoneyLabel(contest.entryFee)} />
-        <HeroStat label="Prize pool" value={formatMoneyLabel(contest.prizePool)} />
-        <HeroStat label="Players" value={`${contest.entrants.length} / ${contest.fieldSize}`} />
-        <HeroStat label="Start" value="When host starts" />
-      </dl>
+      <div className="flex shrink-0 flex-row flex-wrap gap-2 md:flex-col md:items-stretch">
+        {cta}
+        <button type="button" className="ct-hero-ghost" onClick={onShare}>
+          <ShellIcon name={copied ? 'check' : 'share'} size={15} />
+          {copied ? 'Link copied' : 'Share link'}
+        </button>
+      </div>
     </section>
   );
 }
 
-function HeroStat({ label, value }: { label: string; value: string }) {
+function HeroStat({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div>
-      <dt className="text-[10px] font-bold uppercase tracking-wide text-on-chrome/60">{label}</dt>
-      <dd className="font-display text-xl font-bold">{value}</dd>
+      <dt className="ct-hero-label">{label}</dt>
+      <dd className="mt-0.5 font-display text-lg font-bold">{value}</dd>
+    </div>
+  );
+}
+
+function RegisterDialog({
+  contest,
+  balance,
+  sessionToken,
+  onClose,
+  onRegistered,
+}: {
+  contest: ContestView;
+  balance: number | null;
+  sessionToken: string;
+  onClose: () => void;
+  onRegistered: (contest: ContestView, chipBalance?: number) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const after = balance == null ? null : balance - contest.entryFee;
+  const short = after != null && after < 0;
+
+  return (
+    <Modal open onClose={onClose} labelledBy="ct-register-title" size="md" overlayClassName="lobby-paper" panelClassName="surface-card !p-0" bare>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="ct-empty-icon h-11 w-11 shrink-0" aria-hidden>
+            <ShellIcon name="trophy" size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="ct-register-title" className="font-display text-lg font-bold leading-snug text-primary">
+              Register for {contest.name}
+            </h2>
+            <p className="text-xs text-muted">{formatDetail(contest)}</p>
+          </div>
+          <button type="button" className="-mr-1 -mt-1 rounded-lg p-1.5 text-muted transition hover:bg-sidebar/5" aria-label="Close" onClick={onClose}>
+            <ShellIcon name="close" size={18} />
+          </button>
+        </div>
+
+        <dl className="ct-summary mt-4 flex flex-col gap-2.5 text-sm">
+          <SummaryRow label="Access" value={<AccessPill isPrivate={contest.isPrivate} />} />
+          <SummaryRow label="Buy-in" value={<ChipAmount amount={contest.entryFee} />} />
+          {balance != null ? (
+            <>
+              <SummaryRow label="Your balance" value={<ChipAmount amount={balance} />} />
+              <SummaryRow
+                label="After registering"
+                value={short ? <span className="text-danger">Not enough chips</span> : <ChipAmount amount={after ?? 0} />}
+              />
+            </>
+          ) : null}
+          <SummaryRow label="Starting stack" value={`${formatMoneyLabel(contest.startingStack)} contest chips`} />
+        </dl>
+
+        <p className="mt-3 text-xs leading-5 text-muted">
+          Chips are held until the contest starts. Unregister before it starts to get them back. Play money only.
+        </p>
+        {error ? (
+          <StatusChip tone="danger" className="mt-3">
+            {error}
+          </StatusChip>
+        ) : null}
+
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" className="ct-btn-outline h-11" onClick={onClose}>
+            Not now
+          </button>
+          <button
+            type="button"
+            className="btn-ink h-11"
+            disabled={busy || short}
+            onClick={() => {
+              setBusy(true);
+              setError(null);
+              registerContest(contest.id, { sessionToken })
+                .then((result) => onRegistered(result.contest, result.chipBalance))
+                .catch((err: unknown) => {
+                  setError(err instanceof Error ? err.message : 'Could not register');
+                  setBusy(false);
+                });
+            }}
+          >
+            {busy ? 'Registering…' : <>Register · <ChipAmount amount={contest.entryFee} /></>}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-bold text-primary">{value}</dd>
     </div>
   );
 }

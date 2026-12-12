@@ -45,7 +45,11 @@ export type ShellIconName =
   | 'filter'
   | 'bell'
   | 'download'
-  | 'refresh';
+  | 'refresh'
+  | 'sliders'
+  | 'plus'
+  | 'search'
+  | 'clock';
 
 const PATHS: Record<ShellIconName, ReactNode> = {
   sparkles: (
@@ -283,6 +287,25 @@ const PATHS: Record<ShellIconName, ReactNode> = {
       <path d="M3 3v5h5" />
       <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
       <path d="M16 16h5v5" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3" />
+      <path d="M14 2v4M8 10v4M16 18v4" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
     </>
   ),
 };

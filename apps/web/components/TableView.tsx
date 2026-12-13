@@ -32,7 +32,10 @@ import { useTableSounds } from '@/hooks/useTableSounds';
 import { seatAnglesForHero, useIsLandscapePhone, useIsNarrow } from '@/lib/tableLayout';
 import { loadSavedTableColorId } from '@/lib/tableColors';
 import { useTableLayout } from '@/lib/useTableLayout';
+import { useTablePerspective } from '@/lib/useTablePerspective';
 import { StackedTableLayout } from '@/components/table-v2/StackedTableLayout';
+import { Table3dStage } from '@/components/Table3dFelt';
+import { TablePerspectiveToggle } from '@/components/TablePerspectiveToggle';
 import { useConfirm } from './ConfirmPopover';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
@@ -70,6 +73,7 @@ export function TableView({
   const narrow = useIsNarrow();
   const landscape = useIsLandscapePhone();
   const tableLayout = useTableLayout();
+  const tablePerspective = useTablePerspective();
   const stacked = tableLayout === 'v2' && narrow && !landscape;
   const botAddCount = 3;
   const [spectating, setSpectating] = useState(initialSpectate);
@@ -799,6 +803,7 @@ export function TableView({
             trailing={
               narrow ? (
                 <>
+                  <TablePerspectiveToggle compact />
                   {inviteCode ? (
                     <CopyRoomLink tableId={tableId} inviteCode={inviteCode} compact />
                   ) : null}
@@ -811,6 +816,7 @@ export function TableView({
                 </>
               ) : (
                 <>
+                  <TablePerspectiveToggle />
                   {inviteCode ? <CopyRoomLink tableId={tableId} inviteCode={inviteCode} /> : null}
                   {canInviteFriends ? (
                     <Button type="button" variant="chrome" onClick={() => setInviteSheetOpen(true)}>
@@ -953,15 +959,7 @@ export function TableView({
         ) : (
         <div className="play-table-stage">
           <div className="relative min-h-0 min-w-0 flex-1">
-          <div
-            className={
-              stacked
-                ? 'absolute inset-0 overflow-hidden'
-                : narrow
-                  ? 'absolute inset-0 overflow-hidden felt-surface'
-                  : 'absolute inset-0 overflow-hidden felt-surface table-rim rounded-[999px] border-[8px] shadow-[0_24px_64px_rgb(0_0_0/0.55)]'
-            }
-          >
+          <Table3dStage perspective={tablePerspective} stacked={stacked} narrow={narrow}>
           {stacked && table ? (
             <StackedTableLayout
               table={table}
@@ -975,6 +973,7 @@ export function TableView({
               focusedSeat={focusedSeat}
               onFocusSeat={setFocusedSeat}
               winPctBySeat={winPctBySeat}
+              perspective={tablePerspective}
               onSit={(seat) => {
                 send({
                   type: 'sit',
@@ -1099,7 +1098,7 @@ export function TableView({
           })}
             </>
           )}
-          </div>
+          </Table3dStage>
           </div>
 
         </div>

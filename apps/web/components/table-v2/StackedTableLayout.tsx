@@ -192,6 +192,7 @@ export function StackedTableLayout({
   focusedSeat,
   onFocusSeat,
   winPctBySeat,
+  perspective = '2d',
 }: {
   table: PublicTable;
   priv: PrivateView | null;
@@ -205,6 +206,8 @@ export function StackedTableLayout({
   focusedSeat?: number | null;
   onFocusSeat?: (seat: number) => void;
   winPctBySeat?: Map<number, number>;
+  /** When `3d`, the parent `Table3dStage` draws the tilted oval — skip the flat felt. */
+  perspective?: '2d' | '3d';
 }) {
   const mySeat = table.players.find((p) => p.userId === userId)?.seat;
   const hero = mySeat !== undefined ? table.players[mySeat] : undefined;
@@ -237,12 +240,18 @@ export function StackedTableLayout({
       ? table.street.toUpperCase()
       : null;
 
+  const showFlatFelt = perspective !== '3d';
+
   return (
     <div className="absolute inset-0 flex min-h-0 flex-col overflow-hidden px-2 pb-2 pt-1.5">
       {/* Upper oval felt stage with opponents arranged around the perimeter */}
       <div className="relative min-h-0 flex-1">
-        <div className="felt-surface shadow-felt absolute inset-x-5 inset-y-4 rounded-[48%] border-[4px] border-white/10" />
-        <div className="pointer-events-none absolute inset-x-7 inset-y-6 rounded-[48%] border border-white/10" />
+        {showFlatFelt ? (
+          <>
+            <div className="felt-surface shadow-felt absolute inset-x-5 inset-y-4 rounded-[48%] border-[4px] border-white/10" />
+            <div className="pointer-events-none absolute inset-x-7 inset-y-6 rounded-[48%] border border-white/10" />
+          </>
+        ) : null}
 
         {opponents.map((p, idx) => (
           <OpponentSeat

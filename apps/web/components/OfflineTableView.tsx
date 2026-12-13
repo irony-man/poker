@@ -63,7 +63,10 @@ import { useTableSounds } from '@/hooks/useTableSounds';
 import { useSession, type ChatMessage, type PrivateView, type PublicTable } from '@/lib/store';
 import { seatAnglesForHero, useIsLandscapePhone, useIsNarrow } from '@/lib/tableLayout';
 import { useTableLayout } from '@/lib/useTableLayout';
+import { useTablePerspective } from '@/lib/useTablePerspective';
 import { StackedTableLayout } from '@/components/table-v2/StackedTableLayout';
+import { Table3dStage } from '@/components/Table3dFelt';
+import { TablePerspectiveToggle } from '@/components/TablePerspectiveToggle';
 import {
   buildOfflineHandResult,
   flushOfflineHandQueue,
@@ -242,6 +245,7 @@ export function OfflineTableView({
   const narrow = useIsNarrow();
   const landscape = useIsLandscapePhone();
   const tableLayout = useTableLayout();
+  const tablePerspective = useTablePerspective();
   const stacked = tableLayout === 'v2' && narrow && !landscape;
 
   const [state, setState] = useState<HandState>(() => createEmptyTable(config));
@@ -1114,6 +1118,7 @@ export function OfflineTableView({
           trailing={
             narrow ? (
               <>
+                <TablePerspectiveToggle compact />
                 <StreamingModeButton applies />
                 <TableSoundMuteButton />
                 <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
@@ -1121,6 +1126,7 @@ export function OfflineTableView({
               </>
             ) : (
               <>
+                <TablePerspectiveToggle />
                 <StreamingModeButton applies />
                 <TableSoundMuteButton />
                 <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
@@ -1134,15 +1140,7 @@ export function OfflineTableView({
 
         <div className="play-table-stage">
           <div className="relative min-h-0 flex-1">
-          <div
-            className={
-              stacked
-                ? 'absolute inset-0 overflow-hidden'
-                : narrow
-                  ? 'absolute inset-0 overflow-hidden felt-surface'
-                  : 'absolute inset-0 overflow-hidden felt-surface table-rim rounded-[999px] border-[8px] shadow-[0_24px_64px_rgb(0_0_0/0.55)]'
-            }
-          >
+          <Table3dStage perspective={tablePerspective} stacked={stacked} narrow={narrow}>
           {stacked ? (
             <StackedTableLayout
               table={publicTable}
@@ -1153,6 +1151,7 @@ export function OfflineTableView({
               highlightMode={highlightMode}
               winningCards={winningCards}
               winPctBySeat={winPctBySeat}
+              perspective={tablePerspective}
             />
           ) : (
             <>
@@ -1218,7 +1217,7 @@ export function OfflineTableView({
           })}
             </>
           )}
-          </div>
+          </Table3dStage>
           </div>
         </div>
 

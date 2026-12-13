@@ -21,6 +21,7 @@ import { useDms } from '@/lib/dmsStore';
 import { publicProfileHref } from '@/lib/publicProfile';
 import { joinIncomingChallenge } from '@/lib/socialInvites';
 import { useSession } from '@/lib/store';
+import { parseSharedHandLink, SharedHandCard, TableInviteCard } from './messageCards';
 
 function formatDayPill(iso: string): string {
   const d = new Date(iso);
@@ -222,12 +223,20 @@ export function MessageThread({
           : 'flex h-full min-h-[32rem] w-full flex-col overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm'
       }
     >
-      {/* Aubergine thread header */}
-      <header className="lobby-appbar relative flex shrink-0 items-center gap-3 bg-chrome px-4 py-3 text-on-chrome">
+      {/* Mobile: aubergine header. Desktop embedded: cream bar (prototype split view). */}
+      <header
+        className={
+          embedded
+            ? 'relative flex shrink-0 items-center gap-3 border-b border-line bg-panel px-4 py-3 text-primary lg:px-6'
+            : 'lobby-appbar relative flex shrink-0 items-center gap-3 bg-chrome px-4 py-3 text-on-chrome'
+        }
+      >
         <Link
           href="/messages"
-          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-on-chrome transition hover:bg-white/15 ${
-            embedded ? 'lg:hidden' : ''
+          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
+            embedded
+              ? 'bg-brand-soft text-primary hover:brightness-95 lg:hidden'
+              : 'bg-white/10 text-on-chrome hover:bg-white/15'
           }`}
           aria-label="Back to messages"
         >
@@ -249,19 +258,31 @@ export function MessageThread({
               />
               {peer.online ? (
                 <span
-                  className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-chrome bg-positive"
+                  className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 bg-positive ${
+                    embedded ? 'border-panel' : 'border-chrome'
+                  }`}
                   aria-hidden
                 />
               ) : null}
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-[15px] font-bold text-on-chrome">
+              <span
+                className={`block truncate font-display text-[15px] font-bold lg:text-[19px] ${
+                  embedded ? 'text-primary' : 'text-on-chrome'
+                }`}
+              >
                 {handle}
               </span>
               {peer.online != null ? (
                 <span
                   className={`block truncate text-xs font-semibold ${
-                    peer.online ? 'text-brass' : 'text-on-chrome/70'
+                    peer.online
+                      ? embedded
+                        ? 'text-positive'
+                        : 'text-brass'
+                      : embedded
+                        ? 'text-muted'
+                        : 'text-on-chrome/70'
                   }`}
                 >
                   {peer.online ? 'Online' : 'Offline'}
@@ -270,14 +291,20 @@ export function MessageThread({
             </span>
           </Link>
         ) : (
-          <span className="flex-1 text-sm font-bold text-on-chrome">Messages</span>
+          <span className={`flex-1 text-sm font-bold ${embedded ? 'text-primary' : 'text-on-chrome'}`}>
+            Messages
+          </span>
         )}
 
         <div className="relative">
           <Button variant="unstyled"
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-on-chrome transition hover:bg-white/15"
+            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
+              embedded
+                ? 'bg-brand-soft text-primary hover:brightness-95'
+                : 'bg-white/10 text-on-chrome hover:bg-white/15'
+            }`}
             aria-label="Conversation options"
             aria-expanded={menuOpen}
           >
@@ -361,25 +388,21 @@ export function MessageThread({
 
             {peerInvites.map((invite) => (
               <li key={invite.id} className="flex flex-col items-start gap-1">
-                <div className="w-full max-w-[85%] rounded-2xl bg-chrome p-4 text-on-chrome shadow-elev-sm">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-brass">
-                    TABLE INVITE · {formatAge(invite.createdAt)}
-                  </p>
-                  <p className="mt-1 text-base font-bold text-on-chrome">
-                    {invite.groupName ?? "Hold'em Table"}
-                  </p>
-                  <p className="mt-0.5 text-xs text-on-chrome/75">
-                    Open seat · Tap below to join
-                  </p>
-                  <Button variant="unstyled"
-                    type="button"
-                    disabled={joiningId === invite.id}
-                    onClick={() => void handleJoinInvite(invite)}
-                    className="mt-3.5 h-11 w-full rounded-xl bg-brass text-sm font-bold text-accent-ink shadow-sm transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
-                  >
-                    {joiningId === invite.id ? 'Joining…' : 'Join table'}
-                  </Button>
-                </div>
+                <TableInviteCard
+                  title={invite.groupName ?? "Hold'em Table"}
+                  meta="Open seat · Tap below to join"
+                  ageLabel={formatAge(invite.createdAt)}
+                  joining={joiningId === invite.id}
+                  onJoin={() => void handleJoinInvite(invite)}
+                  avatars={[
+                    {
+                      userId: invite.challenger.userId,
+                      avatarId: invite.challenger.avatarId,
+                      avatarUrl: invite.challenger.avatarUrl,
+                      name: invite.challenger.name,
+                    },
+                  ]}
+                />
                 <span className="px-1 text-[11px] text-muted">
                   {formatMessageTime(invite.createdAt)}
                 </span>
@@ -480,18 +503,23 @@ export function MessageThread({
 
 function MessageBubble({ message, mine }: { message: DmMessage; mine: boolean }) {
   const stamp = formatMessageTime(message.createdAt);
+  const shared = parseSharedHandLink(message.text);
 
   return (
     <li className={`flex flex-col gap-1 ${mine ? 'items-end' : 'items-start'}`}>
-      <div
-        className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-soft ${
-          mine
-            ? 'rounded-br-md bg-chrome text-on-chrome'
-            : 'rounded-bl-md bg-panel text-primary'
-        }`}
-      >
-        <p className="whitespace-pre-wrap break-words">{message.text}</p>
-      </div>
+      {shared ? (
+        <SharedHandCard href={shared.href} label={shared.label} mine={mine} />
+      ) : (
+        <div
+          className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-soft ${
+            mine
+              ? 'rounded-br-md bg-chrome text-on-chrome'
+              : 'rounded-bl-md border border-line bg-panel text-primary'
+          }`}
+        >
+          <p className="whitespace-pre-wrap break-words">{message.text}</p>
+        </div>
+      )}
       {stamp ? <span className="px-1 text-[11px] text-muted">{stamp}</span> : null}
     </li>
   );

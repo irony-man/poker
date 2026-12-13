@@ -10,6 +10,7 @@ import { ShellIcon } from '@/components/ShellIcon';
 import { authHref } from '@/lib/authRedirect';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 import { AnalysisPanel } from './AnalysisPanel';
 
 const BLURB =
@@ -79,15 +80,18 @@ export function AnalysisScreen({
         />
       ) : (
         <div>
-          <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div className="max-w-2xl">
-              <h1 className="font-title-page">Hand analysis</h1>
-              <p className="mt-2 text-sm text-muted sm:text-base">{BLURB}</p>
-            </div>
-            <span className="rounded-full border border-line bg-panel px-3 py-1 text-xs font-semibold text-muted">
-              Sample data shown
-            </span>
-          </header>
+          <LobbyPageHead
+            className="mb-5"
+            title="Hand analysis"
+            subtitle={BLURB}
+            artSrc="/chips-stack.webp"
+            artAlt="Chip stacks"
+            aside={
+              <span className="rounded-full border border-line bg-panel px-3 py-1 text-xs font-semibold text-muted">
+                Sample data shown
+              </span>
+            }
+          />
 
           <div className="relative min-h-[34rem] overflow-hidden rounded-[24px] border border-line bg-panel shadow-elev-sm sm:min-h-[28rem]">
             <div

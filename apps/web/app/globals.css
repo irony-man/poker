@@ -2611,6 +2611,18 @@ html[data-ui-theme='v3'] .notify-card {
   color: rgb(var(--on-chrome));
 }
 
+.lobby-page-art {
+  filter: drop-shadow(0 8px 18px rgb(30 5 54 / 0.12));
+}
+
+.way-card-art {
+  @apply relative mb-1 flex h-14 w-full items-center justify-center overflow-hidden rounded-xl bg-brand-soft/70;
+}
+
+.way-card-art img {
+  @apply h-12 w-auto max-w-[85%] object-contain;
+}
+
 .home-hero-art {
   @apply pointer-events-none absolute right-3 top-3 h-14 w-auto select-none opacity-95 md:bottom-6 md:right-10 md:top-auto md:h-48;
 }

@@ -414,44 +414,44 @@ function WaysToPlay({ vis }: { vis: (id: LobbyNavId) => boolean }) {
   const allItems: Array<{
     nav?: LobbyNavId;
     href: string;
-    icon: ShellIconName;
+    art: string;
     title: string;
     body: string;
   }> = [
     {
-      nav: 'contests',
-      href: '/contests',
-      icon: 'contests',
-      title: 'Contests',
-      body: 'Knockout & rounds tournaments with friends. Win Whuffies.',
+      nav: 'host',
+      href: '/play',
+      art: '/host-table.webp',
+      title: 'Host a table',
+      body: 'Private room with a 6-character code.',
     },
     {
       nav: 'public',
       href: '/public',
-      icon: 'public',
-      title: 'Open tables',
-      body: 'Drop into public cash tables at four stake levels.',
+      art: '/public-tables.webp',
+      title: 'Public tables',
+      body: '4 stake levels, open 24/7.',
     },
     {
-      nav: 'friends',
-      href: '/friends',
-      icon: 'friends',
-      title: 'Community',
-      body: 'Friends, groups, chat and emoji reactions at the table.',
-    },
-    {
-      nav: 'friends',
-      href: '/friends',
-      icon: 'swords',
-      title: 'Challenge 1v1',
-      body: 'Heads-up duels — send a challenge from any profile.',
+      nav: 'contests',
+      href: '/contests',
+      art: '/home-knockout.webp',
+      title: 'Contests',
+      body: 'Knockouts & rounds — win Whuffies.',
     },
     {
       nav: 'solo',
       href: '/solo',
-      icon: 'offline',
+      art: '/home-offline.webp',
       title: 'Offline arena',
-      body: 'Bots with real personalities, themed movie lineups.',
+      body: 'Practise vs bots, no account needed.',
+    },
+    {
+      nav: 'friends',
+      href: '/friends',
+      art: '/home-challenge.webp',
+      title: 'Challenge 1v1',
+      body: 'Heads-up duels from any profile.',
     },
   ];
   const items = allItems.filter((item) => !item.nav || vis(item.nav));
@@ -460,9 +460,12 @@ function WaysToPlay({ vis }: { vis: (id: LobbyNavId) => boolean }) {
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="home-ways-title">
-      <h2 id="home-ways-title" className="home-section-title">
-        Ways to play
-      </h2>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="home-ways-title" className="home-section-title">
+          Ways to play
+        </h2>
+        <span className="text-[13px] text-muted">All free · play money only</span>
+      </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         {items.map((item) => (
           <Link
@@ -470,8 +473,9 @@ function WaysToPlay({ vis }: { vis: (id: LobbyNavId) => boolean }) {
             href={item.href}
             className="home-card home-card-link home-card-compact gap-1.5"
           >
-            <span className="text-sidebar" aria-hidden>
-              <ShellIcon name={item.icon} size={18} />
+            <span className="way-card-art" aria-hidden>
+              {/* eslint-disable-next-line @next/next/no-img-element -- static public asset */}
+              <img src={item.art} alt="" draggable={false} />
             </span>
             <span className="home-card-title text-sm">{item.title}</span>
             <span className="home-card-body text-xs">{item.body}</span>

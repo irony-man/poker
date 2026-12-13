@@ -472,7 +472,7 @@ function GuestBanner() {
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <Button href={authHref('sign-up', '/solo')} variant="ink" size="sm">
-            Create free account
+            Join free
           </Button>
           <Link href={authHref('sign-in', '/solo')} className="text-sm font-semibold text-sidebar">
             Sign in
@@ -496,7 +496,7 @@ function GuestProgressCard() {
         </div>
       </div>
       <Button href={authHref('sign-up', '/solo')} variant="ghost" className="w-full">
-        Create free account
+        Join free
       </Button>
     </section>
   );

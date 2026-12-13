@@ -237,7 +237,7 @@ function PublicProfilePageInner() {
                 You&apos;re viewing {profile.username}&apos;s public profile. Sign in to add friends, challenge, and see tables you&apos;ve shared.
               </p>
               <div className="flex shrink-0 gap-2">
-                <Button href={authHref('sign-up', returnPath)}>Create free account</Button>
+                <Button href={authHref('sign-up', returnPath)}>Join free</Button>
                 <Button variant="ghost" href={authHref('sign-in', returnPath)}>
                   Sign in
                 </Button>

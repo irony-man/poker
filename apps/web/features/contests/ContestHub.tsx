@@ -410,7 +410,7 @@ export function ContestHub({
               href={authHref('sign-up', '/contests')}
               className="inline-flex h-9 items-center rounded-[10px] bg-[rgb(30_5_54)] px-3 text-xs font-semibold text-white transition hover:bg-[rgb(61_23_102)]"
             >
-              Create free account
+              Join free
             </Link>
             <button
               type="button"

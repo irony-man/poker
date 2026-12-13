@@ -589,22 +589,17 @@ export function PublicTablesView({
                 href={authHref('sign-up', guestGate.returnTo)}
                 className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
               >
-                Create free account
+                Join free
               </Link>
-              <div className="grid grid-cols-2 gap-2.5">
+              <p className="text-center text-[13px] text-[#5E4E6E]">
+                Already playing?{' '}
                 <Link
                   href={authHref('sign-in', guestGate.returnTo)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
+                  className="font-semibold text-[#1E0536] underline-offset-2 hover:underline"
                 >
                   Sign in
                 </Link>
-                <Link
-                  href={authHref('sign-in', guestGate.returnTo)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
-                >
-                  Google
-                </Link>
-              </div>
+              </p>
               <Link
                 href="/solo"
                 className="mt-1 text-center text-xs font-semibold text-[#5E4E6E] underline-offset-4 hover:text-[#1E0536] hover:underline"

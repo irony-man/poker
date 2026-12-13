@@ -1050,8 +1050,8 @@ html[data-ui-theme='v2'] .lobby-tabbar {
 
   /* 40px row, 20px icon, 14px sentence-case label (ds sidebar navigation). */
   .nav-sidebar-item {
-    @apply relative flex min-h-10 items-center gap-3 rounded-[10px] px-3 text-left text-sm font-medium transition;
-    color: rgb(var(--on-chrome) / 0.78);
+    @apply relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-left text-[15px] font-medium transition;
+    color: rgb(var(--on-chrome) / 0.86);
   }
 
   .nav-sidebar-item:hover {
@@ -1062,8 +1062,12 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   .nav-sidebar-item-active,
   .nav-sidebar-item-active:hover {
     @apply font-semibold;
-    color: rgb(var(--on-chrome));
-    background-color: rgb(var(--on-chrome) / 0.1);
+    color: rgb(var(--brass));
+    background-color: rgb(var(--brass) / 0.12);
+  }
+
+  .nav-sidebar-item-active svg {
+    color: rgb(var(--brass));
   }
 
   /* Gold marker hugging the rail edge (16px gutter). */
@@ -1071,11 +1075,17 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     content: '';
     position: absolute;
     left: -1rem;
-    top: 0.5rem;
-    bottom: 0.5rem;
-    width: 4px;
-    border-radius: 0 4px 4px 0;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    width: 3px;
+    border-radius: 0 2px 2px 0;
     background-color: rgb(var(--brass));
+  }
+
+  .badge-nav-unread {
+    @apply inline-flex h-5 min-w-5 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-xs font-bold leading-none tabular-nums;
+    background-color: rgb(var(--brass));
+    color: rgb(var(--accent-ink));
   }
 
   .nav-sidebar-sub {

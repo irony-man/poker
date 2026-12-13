@@ -224,7 +224,7 @@ function MoreSheet({
                 href={authHref('sign-up', pathname)}
                 className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] bg-[#E8C15A] px-3 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
               >
-                Create free account
+                Join free
               </Link>
               <Link
                 href={authHref('sign-in', pathname)}

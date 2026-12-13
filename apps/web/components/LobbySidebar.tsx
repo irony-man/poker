@@ -31,6 +31,7 @@ import { useGameCatalog, useLobbyNav, useLobbyShellReady } from '@/lib/useLobbyN
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { NotificationBell } from '@/components/NotificationBell';
+import { useDms } from '@/lib/dmsStore';
 
 /** Sidebar copy + icon per lobby item (labels are sentence case in the redesign). */
 export const SIDEBAR_NAV_META: Record<LobbyNavId, { label: string; icon: ShellIconName }> = {
@@ -138,6 +139,9 @@ export function LobbySidebar({
   const avatarUrl = useSession((s) => s.avatarUrl);
   // Friends badge = incoming friend requests only (real social data); hidden at 0.
   const { incomingCount } = useOnlineFriends();
+  const unreadMessages = useDms((s) =>
+    s.conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+  );
   const shellReady = useLobbyShellReady();
   const lobbyNav = useLobbyNav();
   const gameCatalog = useGameCatalog();
@@ -238,6 +242,7 @@ export function LobbySidebar({
                 const meta = SIDEBAR_NAV_META[t.id];
                 const active = isLobbyNavActive(pathname, t.href, search);
                 const isFriends = signedIn && t.id === 'friends';
+                const isMessages = signedIn && t.id === 'messages';
 
                 if (t.id === 'solo' && hotOfflineGroups.length > 0) {
                   return (
@@ -306,6 +311,14 @@ export function LobbySidebar({
                           aria-label={`${incomingCount} pending friend request${incomingCount === 1 ? '' : 's'}`}
                         >
                           {incomingCount > 99 ? '99+' : incomingCount}
+                        </span>
+                      ) : null}
+                      {isMessages && unreadMessages > 0 ? (
+                        <span
+                          className="badge-nav-unread"
+                          aria-label={`${unreadMessages} unread message${unreadMessages === 1 ? '' : 's'}`}
+                        >
+                          {unreadMessages > 99 ? '99+' : unreadMessages}
                         </span>
                       ) : null}
                     </Link>
@@ -476,24 +489,19 @@ export function LobbySidebar({
           </>
         ) : (
           <>
-            <div className="sidebar-card sidebar-card-guest">
-              <p className="text-[15px] font-bold text-on-chrome">Play free with friends</p>
-              <p className="text-[13px] leading-[18px] text-on-chrome/70">
-                Save chips, add friends and earn Whuffies with a free account.
-              </p>
-              <Link href={authHref('sign-up', pathname)} className="btn-accent w-full">
-                <ShellIcon name="user-plus" size={18} />
-                Create free account
-              </Link>
+            <Link href={authHref('sign-up', pathname)} className="btn-accent w-full">
+              Join free
+            </Link>
+            <p className="px-1 pt-1 text-center text-[13px] text-on-chrome/65">
+              Already playing?{' '}
               <Link
                 href={authHref('sign-in', pathname)}
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-on-chrome/20 bg-on-chrome/[0.08] text-[15px] font-semibold text-on-chrome transition hover:bg-on-chrome/15"
+                className="font-semibold text-brass transition hover:text-brass-light"
               >
-                <ShellIcon name="login" size={16} />
                 Sign in
               </Link>
-            </div>
-            <div className="flex flex-col items-start gap-0.5 px-2 pt-1 text-xs text-on-chrome/60">
+            </p>
+            <div className="flex flex-col items-start gap-0.5 px-2 pt-2 text-xs text-on-chrome/60">
               <LegalLinks
                 className="justify-start gap-1"
                 linkClassName="transition hover:text-on-chrome hover:underline"

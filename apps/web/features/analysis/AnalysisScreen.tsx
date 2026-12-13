@@ -137,19 +137,22 @@ export function AnalysisScreen({
                     </li>
                   ))}
                 </ul>
-                <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+                <div className="mt-5 flex flex-col gap-2.5">
                   <Link
                     href={authHref('sign-up', returnTo)}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
                   >
-                    Create free account
+                    Join free
                   </Link>
-                  <Link
-                    href={authHref('sign-in', returnTo)}
-                    className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-4 text-sm font-semibold text-primary hover:bg-brand-soft"
-                  >
-                    Sign in
-                  </Link>
+                  <p className="text-center text-[13px] text-muted">
+                    Already playing?{' '}
+                    <Link
+                      href={authHref('sign-in', returnTo)}
+                      className="font-semibold text-primary underline-offset-2 hover:underline"
+                    >
+                      Sign in
+                    </Link>
+                  </p>
                 </div>
               </div>
             </div>

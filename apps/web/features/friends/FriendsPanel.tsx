@@ -848,7 +848,7 @@ export function FriendsPanel({
               Create a free account to add friends, see when they are online, and challenge them to a table. Play money only.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button href={authHref("sign-up", "/friends")}>Create free account</Button>
+              <Button href={authHref("sign-up", "/friends")}>Join free</Button>
               <Button href={authHref("sign-in", "/friends")} variant="chrome">Sign in</Button>
             </div>
           </div>

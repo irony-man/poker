@@ -1050,8 +1050,8 @@ html[data-ui-theme='v2'] .lobby-tabbar {
 
   /* 40px row, 20px icon, 14px sentence-case label (ds sidebar navigation). */
   .nav-sidebar-item {
-    @apply relative flex min-h-10 items-center gap-3 rounded-[10px] px-3 text-left text-sm font-medium transition;
-    color: rgb(var(--on-chrome) / 0.78);
+    @apply relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-left text-[15px] font-medium transition;
+    color: rgb(var(--on-chrome) / 0.86);
   }
 
   .nav-sidebar-item:hover {
@@ -1062,8 +1062,12 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   .nav-sidebar-item-active,
   .nav-sidebar-item-active:hover {
     @apply font-semibold;
-    color: rgb(var(--on-chrome));
-    background-color: rgb(var(--on-chrome) / 0.1);
+    color: rgb(var(--brass));
+    background-color: rgb(var(--brass) / 0.12);
+  }
+
+  .nav-sidebar-item-active svg {
+    color: rgb(var(--brass));
   }
 
   /* Gold marker hugging the rail edge (16px gutter). */
@@ -1071,11 +1075,17 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     content: '';
     position: absolute;
     left: -1rem;
-    top: 0.5rem;
-    bottom: 0.5rem;
-    width: 4px;
-    border-radius: 0 4px 4px 0;
+    top: 0.75rem;
+    bottom: 0.75rem;
+    width: 3px;
+    border-radius: 0 2px 2px 0;
     background-color: rgb(var(--brass));
+  }
+
+  .badge-nav-unread {
+    @apply inline-flex h-5 min-w-5 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-1.5 text-xs font-bold leading-none tabular-nums;
+    background-color: rgb(var(--brass));
+    color: rgb(var(--accent-ink));
   }
 
   .nav-sidebar-sub {
@@ -1724,6 +1734,78 @@ html[data-ui-theme='v2'] .lobby-tabbar {
       inset 0 0 0 2px rgb(var(--felt-rim-edge) / 0.5),
       0 0 0 1px rgb(var(--sidebar) / 0.35),
       0 16px 40px rgb(29 4 50 / 0.18);
+  }
+
+  /* —— 3D perspective table (CSS 3D tilt; seats stay upright on the content layer) —— */
+  .table3d-scene {
+    perspective: 950px;
+    perspective-origin: 50% 38%;
+  }
+
+  .table3d-shadow {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    top: 18%;
+    bottom: 10%;
+    border-radius: 50%;
+    background: rgb(0 0 0 / 0.55);
+    filter: blur(28px);
+    transform: translateZ(-40px) scaleY(0.85);
+    pointer-events: none;
+  }
+
+  .table3d-oval {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    top: 10%;
+    bottom: 14%;
+    border-radius: 50%;
+    transform: rotateX(38deg);
+    transform-style: preserve-3d;
+    pointer-events: none;
+    padding: 14px;
+    background: linear-gradient(180deg, #3d1a6b, #1e0536);
+    box-shadow:
+      inset 0 0 0 3px rgb(var(--brass)),
+      inset 0 0 0 11px #2b1150,
+      inset 0 0 0 12px rgb(var(--brass) / 0.35),
+      0 28px 48px rgb(0 0 0 / 0.45);
+  }
+
+  .table3d-oval-felt {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    box-shadow:
+      inset 0 0 0 2px #0e1638,
+      inset 0 10px 30px rgb(0 0 0 / 0.35);
+  }
+
+  .table3d-oval-line {
+    position: absolute;
+    inset: 14% 16%;
+    border-radius: 50%;
+    border: 1.5px dashed rgb(255 255 255 / 0.18);
+    pointer-events: none;
+  }
+
+  .table3d-content {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+  }
+
+  @media (max-width: 767px) {
+    .table3d-oval {
+      left: 2%;
+      right: 2%;
+      top: 6%;
+      bottom: 18%;
+      transform: rotateX(34deg) scale(0.98);
+      padding: 10px;
+    }
   }
 
   /* Seat Call/Fold floating label over the player. */
@@ -2599,6 +2681,18 @@ html[data-ui-theme='v3'] .notify-card {
 .home-hero-title {
   @apply font-display text-[30px] font-bold leading-[1.08] tracking-tight md:text-[44px];
   color: rgb(var(--on-chrome));
+}
+
+.lobby-page-art {
+  filter: drop-shadow(0 8px 18px rgb(30 5 54 / 0.12));
+}
+
+.way-card-art {
+  @apply relative mb-1 flex h-14 w-full items-center justify-center overflow-hidden rounded-xl bg-brand-soft/70;
+}
+
+.way-card-art img {
+  @apply h-12 w-auto max-w-[85%] object-contain;
 }
 
 .home-hero-art {

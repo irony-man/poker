@@ -157,25 +157,47 @@ export function MessagesInbox({
     <div
       className={
         embedded
-          ? 'flex h-full min-h-0 w-full flex-col bg-page'
+          ? 'flex h-full min-h-0 w-full flex-col bg-panel'
           : 'flex h-full min-h-[32rem] w-full flex-col overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm'
       }
     >
-      {/* Aubergine header */}
-      <header className="lobby-appbar flex shrink-0 items-center justify-between gap-3 bg-chrome px-4 py-3.5 text-on-chrome">
+      {/* Mobile aubergine; desktop cream title row (3-pane split). */}
+      <header
+        className={
+          embedded
+            ? 'flex shrink-0 items-center justify-between gap-3 border-b border-line bg-panel px-4 py-4 lg:px-5'
+            : 'lobby-appbar flex shrink-0 items-center justify-between gap-3 bg-chrome px-4 py-3.5 text-on-chrome'
+        }
+      >
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/friends"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-on-chrome transition hover:bg-white/15"
+            className={
+              embedded
+                ? 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary transition hover:brightness-95 lg:hidden'
+                : 'inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-on-chrome transition hover:bg-white/15'
+            }
             aria-label="Back to friends"
           >
             <ShellIcon name="chevron-left" size={20} />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-bold leading-tight text-on-chrome">
+            <h1
+              className={
+                embedded
+                  ? 'truncate font-display text-2xl font-bold leading-tight text-primary'
+                  : 'truncate text-lg font-bold leading-tight text-on-chrome'
+              }
+            >
               Messages
             </h1>
-            <p className="text-xs font-semibold text-brass">
+            <p
+              className={
+                embedded
+                  ? 'text-xs font-semibold text-muted'
+                  : 'text-xs font-semibold text-brass'
+              }
+            >
               {totalUnread > 0 ? `${totalUnread} unread` : 'All caught up'}
             </p>
           </div>
@@ -430,7 +452,7 @@ function ConversationRow({
             {when ? (
               <span
                 className={`shrink-0 text-xs ${
-                  unread ? 'font-bold text-primary' : 'text-muted'
+                  unread ? 'font-bold text-[#9a6b00]' : 'text-muted'
                 }`}
               >
                 {when}
@@ -447,7 +469,7 @@ function ConversationRow({
             </span>
             {unread ? (
               <span
-                className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-chrome px-1.5 text-[11px] font-bold text-on-chrome"
+                className="badge-nav-unread"
                 aria-label={`${conversation.unreadCount} unread`}
               >
                 {conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}

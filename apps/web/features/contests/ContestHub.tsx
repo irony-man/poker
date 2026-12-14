@@ -27,6 +27,7 @@ import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
 import { shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 
 type TabId = 'upcoming' | 'live' | 'past' | 'mine';
 type FormatFilter = 'all' | ContestMode | 'rebuy' | 'sng' | 'turbo';
@@ -410,7 +411,7 @@ export function ContestHub({
               href={authHref('sign-up', '/contests')}
               className="inline-flex h-9 items-center rounded-[10px] bg-[rgb(30_5_54)] px-3 text-xs font-semibold text-white transition hover:bg-[rgb(61_23_102)]"
             >
-              Create free account
+              Join free
             </Link>
             <button
               type="button"
@@ -423,24 +424,26 @@ export function ContestHub({
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-title-page">Contests</h1>
-          <p className="mt-1 text-sm text-muted">Poker tournaments with chip buy-ins. Every finisher earns a Whuffie.</p>
-        </div>
-        {signedIn ? (
-          <div className="flex flex-wrap gap-2">
-            <Link href="/contests/manage" className="ct-btn-outline h-10">
-              <ShellIcon name="sliders" size={15} />
-              Manage contests
-            </Link>
-            <button type="button" className="btn-ink h-10" onClick={() => openHost()}>
-              <ShellIcon name="plus" size={15} />
-              Create contest
-            </button>
-          </div>
-        ) : null}
-      </div>
+      <LobbyPageHead
+        title="Contests"
+        subtitle="Poker tournaments with chip buy-ins. Every finisher earns a Whuffie."
+        artSrc="/home-knockout.webp"
+        artAlt="Knockout contest table"
+        aside={
+          signedIn ? (
+            <div className="flex flex-wrap gap-2">
+              <Link href="/contests/manage" className="ct-btn-outline h-10">
+                <ShellIcon name="sliders" size={15} />
+                Manage contests
+              </Link>
+              <button type="button" className="btn-ink h-10" onClick={() => openHost()}>
+                <ShellIcon name="plus" size={15} />
+                Create contest
+              </button>
+            </div>
+          ) : null
+        }
+      />
 
       {featured ? (
         <FeaturedContest

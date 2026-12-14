@@ -604,12 +604,12 @@ export function ActionControls({
             type="button"
             aria-pressed={on}
             onClick={() => setBet(val)}
-            className={`${fill ? 'flex-1' : ''} inline-flex h-8 min-w-0 items-center justify-center whitespace-nowrap rounded-[8px] px-2.5 text-xs font-bold transition ${
+            className={`${fill ? 'flex-1' : ''} inline-flex h-11 min-h-11 min-w-[4.5rem] items-center justify-center whitespace-nowrap rounded-[10px] px-3 text-sm font-bold transition ${
               on
                 ? `border border-brass/50 bg-brass text-[rgb(var(--accent-ink))] shadow-[0_1px_6px_rgb(0_0_0/0.28)]`
                 : paper
                   ? 'border border-line bg-raised text-primary hover:bg-primary/10'
-                  : 'border border-transparent text-white/70 hover:bg-white/10 hover:text-white'
+                  : 'border border-white/20 bg-white/[0.06] text-white/80 hover:bg-white/10 hover:text-white'
             }`}
           >
             {label}
@@ -636,7 +636,7 @@ export function ActionControls({
     <Button
       type="button"
       variant="ghost"
-      className="fold min-h-11 flex-1 whitespace-nowrap px-4"
+      className="fold min-h-12 flex-1 whitespace-nowrap px-4"
       onClick={() => commit('fold', undefined, 'Fold')}
     >
       Fold
@@ -645,12 +645,12 @@ export function ActionControls({
   ) : null;
 
   const midBtn = legal.types.includes('check') ? (
-    <Button type="button" variant="ghost" className="min-h-11 flex-1 whitespace-nowrap px-4" onClick={() => commit('check')}>
+    <Button type="button" variant="ghost" className="min-h-12 flex-1 whitespace-nowrap px-4" onClick={() => commit('check')}>
       Check
       {kbd('check')}
     </Button>
   ) : legal.types.includes('call') ? (
-    <Button type="button" variant="ghost" className="min-h-11 flex-1 whitespace-nowrap px-4" onClick={() => commit('call')}>
+    <Button type="button" variant="ghost" className="min-h-12 flex-1 whitespace-nowrap px-4" onClick={() => commit('call')}>
       Call {formatMoneyAmount(callAmount)}
       {kbd('call')}
     </Button>
@@ -659,7 +659,7 @@ export function ActionControls({
   const raiseBtn = canBet ? (
     <Button
       type="button"
-      className="min-h-11 flex-[1.4] whitespace-nowrap px-4 shadow-[0_4px_14px_rgb(var(--brass)/0.3)]"
+      className="min-h-12 flex-[1.4] whitespace-nowrap px-4 shadow-[0_4px_14px_rgb(var(--brass)/0.3)]"
       onClick={() => (narrow && !landscape ? setRaiseSheet(true) : submitBet(amount))}
     >
       {betLabel} {formatMoneyAmount(amount)}

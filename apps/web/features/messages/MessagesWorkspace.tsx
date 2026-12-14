@@ -17,10 +17,10 @@ export function MessagesWorkspace({
   disabled: boolean;
 }) {
   return (
-    <div className="flex h-[calc(100dvh-10.5rem)] min-h-[32rem] w-full overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm md:h-[calc(100dvh-7rem)]">
-      {/* Left pane: Inbox — always visible on desktop; visible on mobile only when no thread is open */}
+    <div className="flex h-[calc(100dvh-10.5rem)] min-h-[32rem] w-full overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm md:h-[calc(100dvh-7rem)] lg:rounded-none lg:border-0 lg:shadow-none">
+      {/* Left pane: Inbox — 340px on desktop (sidebar + inbox + thread = 3-pane) */}
       <div
-        className={`min-h-0 flex-col border-line lg:flex lg:w-[340px] lg:shrink-0 lg:border-r xl:w-[380px] ${
+        className={`min-h-0 flex-col border-line bg-panel lg:flex lg:w-[340px] lg:shrink-0 lg:border-r ${
           peerUserId ? 'hidden' : 'flex w-full'
         }`}
       >

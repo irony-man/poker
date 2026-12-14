@@ -41,7 +41,7 @@
   --accent-shadow: 184 144 47;
   /* Paper fill for the mobile tab bar / sheets. */
   --bar: 255 255 255;
-  --shell-sidebar-w: 248px;
+  --shell-sidebar-w: 240px;
 
   /* —— Brand primitives (deprecated for chrome; keep until call sites migrate) —— */
   --ink: 14 6 24;

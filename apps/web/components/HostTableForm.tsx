@@ -242,8 +242,8 @@ export function HostTableForm({
             onSelect={setMaxSeats}
             disabled={locked}
             variant="segmented"
-            trackClassName="w-full lg:w-auto"
-            optionClassName="min-h-10 min-w-9 px-2 font-display text-base normal-case tracking-normal"
+            trackClassName="w-full max-w-full flex-nowrap overflow-x-auto lg:w-auto"
+            optionClassName="min-h-11 min-w-0 flex-1 px-1.5 font-display text-sm normal-case tracking-normal sm:px-2 sm:text-base"
           />
         </section>
 

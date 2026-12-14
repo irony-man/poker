@@ -67,7 +67,7 @@ export function ProfileSignInGate({
         <div className="mt-5 flex flex-col gap-2">
           <Button href={authHref('sign-in', returnTo)}>Sign in</Button>
           <Button variant="ghost" href={authHref('sign-up', returnTo)}>
-            Create free account
+            Join free
           </Button>
           <GoogleAuthPanel mode="sign-in" onSession={finish} returnTo={returnTo} />
           <Button variant="ghost" href="/offline">

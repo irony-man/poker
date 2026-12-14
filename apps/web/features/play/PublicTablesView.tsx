@@ -15,6 +15,7 @@ import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
 import { plural } from '@/lib/homeData';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 
 type SortId = 'players' | 'blinds';
 
@@ -355,21 +356,21 @@ export function PublicTablesView({
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-title-page">Public tables</h1>
-          <p className="font-prose-muted mt-2 max-w-2xl">
-            Open tables for everyone. Sit down, play a few orbits, leave anytime.
-          </p>
-        </div>
-        {loaded && list.length > 0 ? (
-          <p className="inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-sm font-semibold text-primary">
-            <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden />
-            On this list · {formatMoneyLabel(seatedSum)} seated · {formatMoneyLabel(openSum)}{' '}
-            {plural(openSum, 'seat open', 'seats open')}
-          </p>
-        ) : null}
-      </header>
+      <LobbyPageHead
+        title="Public tables"
+        subtitle="Watch any game for free. Sign in to take a seat."
+        artSrc="/public-tables.webp"
+        artAlt="Open public ring games"
+        aside={
+          loaded && list.length > 0 ? (
+            <p className="inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-sm font-semibold text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden />
+              On this list · {formatMoneyLabel(seatedSum)} seated · {formatMoneyLabel(openSum)}{' '}
+              {plural(openSum, 'seat open', 'seats open')}
+            </p>
+          ) : null
+        }
+      />
 
       {!signedIn ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8C15A]/50 bg-[#FDF6E3] px-4 py-3 text-sm">
@@ -589,22 +590,17 @@ export function PublicTablesView({
                 href={authHref('sign-up', guestGate.returnTo)}
                 className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
               >
-                Create free account
+                Join free
               </Link>
-              <div className="grid grid-cols-2 gap-2.5">
+              <p className="text-center text-[13px] text-[#5E4E6E]">
+                Already playing?{' '}
                 <Link
                   href={authHref('sign-in', guestGate.returnTo)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
+                  className="font-semibold text-[#1E0536] underline-offset-2 hover:underline"
                 >
                   Sign in
                 </Link>
-                <Link
-                  href={authHref('sign-in', guestGate.returnTo)}
-                  className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-[#D9CDD5] bg-white px-3 text-sm font-semibold text-[#1E0536] transition hover:bg-[#F3ECF0]"
-                >
-                  Google
-                </Link>
-              </div>
+              </p>
               <Link
                 href="/solo"
                 className="mt-1 text-center text-xs font-semibold text-[#5E4E6E] underline-offset-4 hover:text-[#1E0536] hover:underline"

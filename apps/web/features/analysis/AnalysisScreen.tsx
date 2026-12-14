@@ -10,6 +10,7 @@ import { ShellIcon } from '@/components/ShellIcon';
 import { authHref } from '@/lib/authRedirect';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 import { AnalysisPanel } from './AnalysisPanel';
 
 const BLURB =
@@ -79,15 +80,18 @@ export function AnalysisScreen({
         />
       ) : (
         <div>
-          <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <div className="max-w-2xl">
-              <h1 className="font-title-page">Hand analysis</h1>
-              <p className="mt-2 text-sm text-muted sm:text-base">{BLURB}</p>
-            </div>
-            <span className="rounded-full border border-line bg-panel px-3 py-1 text-xs font-semibold text-muted">
-              Sample data shown
-            </span>
-          </header>
+          <LobbyPageHead
+            className="mb-5"
+            title="Hand analysis"
+            subtitle={BLURB}
+            artSrc="/chips-stack.webp"
+            artAlt="Chip stacks"
+            aside={
+              <span className="rounded-full border border-line bg-panel px-3 py-1 text-xs font-semibold text-muted">
+                Sample data shown
+              </span>
+            }
+          />
 
           <div className="relative min-h-[34rem] overflow-hidden rounded-[24px] border border-line bg-panel shadow-elev-sm sm:min-h-[28rem]">
             <div
@@ -137,19 +141,22 @@ export function AnalysisScreen({
                     </li>
                   ))}
                 </ul>
-                <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+                <div className="mt-5 flex flex-col gap-2.5">
                   <Link
                     href={authHref('sign-up', returnTo)}
-                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[12px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
+                    className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
                   >
-                    Create free account
+                    Join free
                   </Link>
-                  <Link
-                    href={authHref('sign-in', returnTo)}
-                    className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-line bg-panel px-4 text-sm font-semibold text-primary hover:bg-brand-soft"
-                  >
-                    Sign in
-                  </Link>
+                  <p className="text-center text-[13px] text-muted">
+                    Already playing?{' '}
+                    <Link
+                      href={authHref('sign-in', returnTo)}
+                      className="font-semibold text-primary underline-offset-2 hover:underline"
+                    >
+                      Sign in
+                    </Link>
+                  </p>
                 </div>
               </div>
             </div>

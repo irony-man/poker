@@ -97,7 +97,7 @@ export function HomeHero({
             <>
               <Link href={authHref('sign-up', '/')} className={buttonClass('primary', 'md', 'min-h-11 px-5')}>
                 <ShellIcon name="user-plus" size={18} />
-                Create free account
+                Join free
               </Link>
               {offlineVisible ? (
                 <Link href="/solo" className={buttonClass('ghost', 'md', 'min-h-11 px-5')}>

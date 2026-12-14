@@ -13,6 +13,7 @@ import type { BotGroupLabels, PublicBotGroup } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import type { OfflineSessionSnapshot } from '@/lib/offlineSession';
 import { loadSavedTableColorId, tableColorPreset } from '@/lib/tableColors';
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 
 /** Seats the offline table already accepts. */
 const SEAT_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -91,12 +92,12 @@ export function OfflineArena({
     <div className="flex flex-col gap-5">
       {!signedIn ? <GuestBanner /> : null}
 
-      <header>
-        <h1 className="font-title-page">Offline arena</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted sm:text-base">
-          Play bots anytime. Practice chips only. Your wallet is never touched.
-        </p>
-      </header>
+      <LobbyPageHead
+        title="Offline arena"
+        subtitle="Play bots anytime. Practice chips only. Your wallet is never touched."
+        artSrc="/home-offline.webp"
+        artAlt="Practice against bots"
+      />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">
         <form
@@ -472,7 +473,7 @@ function GuestBanner() {
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <Button href={authHref('sign-up', '/solo')} variant="ink" size="sm">
-            Create free account
+            Join free
           </Button>
           <Link href={authHref('sign-in', '/solo')} className="text-sm font-semibold text-sidebar">
             Sign in
@@ -496,7 +497,7 @@ function GuestProgressCard() {
         </div>
       </div>
       <Button href={authHref('sign-up', '/solo')} variant="ghost" className="w-full">
-        Create free account
+        Join free
       </Button>
     </section>
   );

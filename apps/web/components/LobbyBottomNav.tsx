@@ -132,6 +132,7 @@ export function LobbyBottomNav() {
                   avatarUrl={avatarUrl}
                   userId={userId}
                   size={26}
+                  ring={profileActive ? 'gold' : 'white'}
                   title="Profile"
                 />
               </span>

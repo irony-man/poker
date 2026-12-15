@@ -12,6 +12,7 @@ import { GAME_FILTERS, filterCount, filterGames, GAMES, visibleGames, type GameE
 import { useSession } from '@/lib/store';
 import { useGameCatalog } from '@/lib/useLobbyNav';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { GamepadIcon } from './GamepadIcon';
 import { GAME_ICON, SVG_ART } from './gameArtSvg';
 
@@ -43,25 +44,24 @@ export function GamesLanding() {
         </div>
       ) : null}
 
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="font-title-page flex flex-wrap items-center gap-3">
-            Games
-            <span className="inline-flex h-7 items-center rounded-full bg-brand-soft px-3 text-xs font-semibold text-primary md:hidden">
-              Play money only
-            </span>
-          </h1>
-          <p className="mt-1 max-w-xl text-sm text-muted sm:text-base">
-            Board games, card classics, and quick challenges — play solo, vs bots, or with friends.
-          </p>
+      <ArtHero
+        art="home-ludo.webp"
+        tone="blush"
+        height={300}
+        className="lobby-art-bleed"
+        artWidthClass="w-[55%] max-w-[520px]"
+      >
+        <ArtHeroEyebrow>Arcade</ArtHeroEyebrow>
+        <h1 className="mt-2 font-heading text-[34px] font-bold tracking-tight text-primary md:text-[42px]">
+          Games
+        </h1>
+        <p className="mt-2 max-w-md text-sm text-caption sm:text-base">
+          Board games, card classics, and quick challenges — play solo, vs bots, or with friends.
+        </p>
+        <div className="mt-4 hidden md:block">
+          <FilterGroup filter={filter} games={available} onSelect={setFilter} className="rounded-2xl border border-line bg-panel/80 p-1" />
         </div>
-        <div className="hidden items-center gap-3 md:flex">
-          <span className="inline-flex h-7 items-center rounded-full bg-brand-soft px-3 text-xs font-semibold text-primary">
-            Free · Play money only
-          </span>
-          <FilterGroup filter={filter} games={available} onSelect={setFilter} className="rounded-2xl border border-line bg-raised p-1" />
-        </div>
-      </header>
+      </ArtHero>
 
       <FilterGroup
         filter={filter}

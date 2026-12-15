@@ -81,11 +81,13 @@ export function AnalysisScreen({
       ) : (
         <div>
           <LobbyPageHead
-            className="mb-5"
+            hero={{ tone: 'blush', height: 320 }}
+            className="lobby-art-bleed mb-5"
+            eyebrow="Review & improve"
             title="Hand analysis"
             subtitle={BLURB}
-            artSrc="/chips-stack.webp"
-            artAlt="Chip stacks"
+            artSrc="/art/art-analysis.webp"
+            artAlt="Coach reviewing hand stats"
             aside={
               <span className="rounded-full border border-line bg-panel px-3 py-1 text-xs font-semibold text-muted">
                 Sample data shown

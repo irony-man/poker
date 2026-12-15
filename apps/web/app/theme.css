@@ -69,6 +69,8 @@
   /* Light text on dark chrome (alias target: prefer --on-chrome / text-on-chrome) */
   --cream: 242 234 232;
   --cream-muted: 206 190 204;
+  /* v3 content ground under art heroes (matches Glass cream paper). */
+  --cream-page: 251 247 244;
 
   /* State */
   --danger: 184 38 43; /* red-600 */
@@ -192,8 +194,17 @@
   --cream: 255 255 255;
 }
 
-/* Mobile tab bar + More sheet: white paper, dark ink. Same in every look. */
-.lobby-tabbar,
+/* Mobile tab bar (v3): purple chrome, light glyphs. */
+.lobby-tabbar {
+  --text-primary: 255 255 255;
+  --text-muted: 206 190 204;
+  --text-subtle: 191 174 211;
+  --on-chrome: 255 255 255;
+  --border-subtle: 255 255 255;
+  --focus-ring: 243 217 143;
+}
+
+/* More sheet: white paper, dark ink. */
 .lobby-sheet {
   --text-primary: 30 5 54;
   --text-muted: 78 61 90;

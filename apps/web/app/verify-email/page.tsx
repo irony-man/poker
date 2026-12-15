@@ -2,6 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
@@ -62,9 +63,10 @@ function VerifyEmailStatus() {
 export default function VerifyEmailPage() {
   return (
     <div className="lobby-page-intro mx-auto w-full max-w-md">
-      <div className="mb-4 sm:mb-5">
-        <h1 className="font-title-page">Confirm email</h1>
-      </div>
+      <ArtHero art="/art/art-welcome.webp" tone="blush" height={220} className="mb-4">
+        <ArtHeroEyebrow>Account</ArtHeroEyebrow>
+        <h1 className="mt-2 font-heading text-2xl font-bold text-primary">Confirm email</h1>
+      </ArtHero>
       <Suspense fallback={<LoadingScreen compact label="Loading…" />}>
         <VerifyEmailStatus />
       </Suspense>

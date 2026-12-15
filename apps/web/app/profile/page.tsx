@@ -71,7 +71,8 @@ import { SelectedCheck } from '@/components/ui/SelectedCheck';
 import { NewBadge } from '@/components/NewBadge';
 import { choiceCardClass } from '@/components/ui/choiceStyles';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { Tabs } from '@/components/ui/Tabs';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
+import { ProfileSubNav, type ProfileSubNavTab } from '@/components/ProfileSubNav';
 import { NotificationSettings } from '@/components/NotificationBell';
 import { useRadioGroupKeyboard } from '@/lib/useRadioGroupKeyboard';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
@@ -90,7 +91,8 @@ type ProfileTab =
   | 'shortcuts'
   | 'contests'
   | 'friends'
-  | 'notifications';
+  | 'notifications'
+  | 'account';
 
 type ContestMatchRow = {
   contest: ContestView;
@@ -179,7 +181,8 @@ function parseProfileTab(raw: string | null): ProfileTab {
     raw === 'shortcuts' ||
     raw === 'hands' ||
     raw === 'tables' ||
-    raw === 'notifications'
+    raw === 'notifications' ||
+    raw === 'account'
   ) {
     return raw;
   }
@@ -697,6 +700,16 @@ function ProfilePageInner() {
 
       {profile ? (
         <div className="flex w-full flex-col gap-5 sm:gap-6">
+          <ArtHero
+            art="home-host.webp"
+            tone="dark"
+            height={280}
+            className="lobby-art-bleed relative"
+            artWidthClass="w-[50%] max-w-[480px] opacity-90"
+          >
+            <ArtHeroEyebrow onDark>Profile</ArtHeroEyebrow>
+            <p className="mt-2 text-sm text-on-chrome/75">{profile.username}</p>
+          </ArtHero>
           <AccountHeader
             profile={profile}
             joined={joined}
@@ -740,38 +753,12 @@ function ProfilePageInner() {
             }
           />
 
-          <div className="overflow-x-auto rounded-[16px] border border-line bg-panel px-2 py-1 shadow-elev-sm">
-            <Tabs
-              label="Profile sections"
-              variant="underline"
-              idPrefix="profile-tab"
-              selected={tab}
-              onSelect={selectTab}
-              options={[
-                { id: 'overview', label: 'Overview', panelId: 'profile-panel-overview' },
-                { id: 'wallet', label: 'Wallet', panelId: 'profile-panel-wallet' },
-                { id: 'hands', label: 'Hands', panelId: 'profile-panel-hands' },
-                { id: 'tables', label: 'Tables', panelId: 'profile-panel-tables' },
-                { id: 'theme', label: 'Theme', panelId: 'profile-panel-theme' },
-                { id: 'shortcuts', label: 'Shortcuts', panelId: 'profile-panel-shortcuts' },
-                {
-                  id: 'notifications',
-                  label: 'Notifications',
-                  panelId: 'profile-panel-notifications',
-                },
-                { id: 'contests', label: 'Contests', panelId: 'profile-panel-contests' },
-                {
-                  id: 'friends',
-                  label: 'Friends',
-                  panelId: 'profile-panel-friends',
-                  badge:
-                    pendingCount > 0 ? (
-                      <PendingCountBadge count={pendingCount} />
-                    ) : null,
-                },
-              ]}
-            />
-          </div>
+          <ProfileSubNav
+            selected={tab as ProfileSubNavTab}
+            onSelect={(next) => selectTab(next as ProfileTab)}
+            onDark={false}
+            className="-mt-2"
+          />
 
           {tab === 'overview' ? (
             <div
@@ -791,6 +778,13 @@ function ProfilePageInner() {
                   onOpen={(next) => selectTab(next)}
                 />
               ) : null}
+            </div>
+          ) : tab === 'account' ? (
+            <section
+              role="tabpanel"
+              id="profile-panel-account"
+              className="flex flex-col gap-5"
+            >
               {token ? (
                 <AccountRecoveryCard
                   profile={profile}
@@ -800,7 +794,7 @@ function ProfilePageInner() {
                   signingOut={signingOut}
                 />
               ) : null}
-            </div>
+            </section>
           ) : tab === 'tables' ? (
             <section
               role="tabpanel"

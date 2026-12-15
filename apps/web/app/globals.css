@@ -158,6 +158,11 @@ body > * {
 }
 
 .lobby-sidebar,
+.lobby-appbar--transparent {
+  background-color: transparent;
+  background-image: none;
+}
+
 .lobby-appbar {
   background-color: rgb(var(--bg-chrome));
   background-image: linear-gradient(
@@ -173,15 +178,22 @@ body > * {
   background-image: linear-gradient(180deg, rgb(var(--chrome-top)), rgb(var(--bg-chrome)));
 }
 
-/* Mobile tab bar: white paper with a hairline, same in every look. */
+/* Mobile tab bar — v3 purple chrome with gold active pill. */
 .lobby-tabbar {
-  background-color: rgb(var(--bar));
-  border-top: 1px solid rgb(var(--line));
-  color: rgb(var(--text-primary));
+  background-image: linear-gradient(180deg, rgb(var(--brand-hover)), rgb(var(--bg-chrome)));
+  border-top: none;
+  border-radius: 22px 22px 0 0;
+  color: rgb(var(--cream-muted));
+  min-height: 84px;
 }
 
 html[data-ui-theme='v2'] .lobby-tabbar {
   border-top: 3px solid rgb(var(--arcade-ink));
+  border-radius: 0;
+  background-image: none;
+  background-color: rgb(var(--bar));
+  color: rgb(var(--text-primary));
+  min-height: unset;
 }
 
 .lobby-main {
@@ -1059,27 +1071,21 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     background-color: rgb(var(--on-chrome) / 0.06);
   }
 
+  /* v3: solid gold pill for the active sidebar item. */
   .nav-sidebar-item-active,
   .nav-sidebar-item-active:hover {
-    @apply font-semibold;
-    color: rgb(var(--brass));
-    background-color: rgb(var(--brass) / 0.12);
+    @apply font-bold;
+    color: rgb(var(--accent-ink));
+    background-color: rgb(var(--brass));
   }
 
   .nav-sidebar-item-active svg {
-    color: rgb(var(--brass));
+    color: rgb(var(--accent-ink));
   }
 
-  /* Gold marker hugging the rail edge (16px gutter). */
+  /* Retained for sub-items; primary nav uses the gold fill instead. */
   .nav-sidebar-item-active::before {
-    content: '';
-    position: absolute;
-    left: -1rem;
-    top: 0.75rem;
-    bottom: 0.75rem;
-    width: 3px;
-    border-radius: 0 2px 2px 0;
-    background-color: rgb(var(--brass));
+    display: none;
   }
 
   .badge-nav-unread {
@@ -1176,23 +1182,31 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     color: rgb(255 255 255);
   }
 
-  /* —— Shell: mobile tab bar —— */
+  /* —— Shell: mobile tab bar (v3 gold active pill) —— */
   .tabbar-item {
-    @apply relative flex h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition;
-    color: rgb(var(--text-subtle));
+    @apply relative flex h-[54px] flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold transition;
+    color: rgb(var(--cream-muted));
   }
 
-  .tabbar-item:hover,
+  .tabbar-item:hover {
+    color: rgb(var(--on-chrome));
+  }
+
   .tabbar-item-active {
-    color: rgb(var(--text-primary));
+    color: rgb(var(--accent-ink));
   }
 
   .tabbar-icon {
-    @apply relative flex h-[30px] w-14 items-center justify-center rounded-full transition;
+    @apply relative flex h-[30px] w-14 items-center justify-center rounded-2xl transition;
   }
 
   .tabbar-item-active .tabbar-icon {
-    background-color: rgb(var(--brand-soft));
+    background-color: rgb(var(--brass));
+    color: rgb(var(--accent-ink));
+  }
+
+  .tabbar-item-active {
+    border-radius: 16px;
   }
 
   /* —— Shell: bottom sheet (More menu) —— */
@@ -2685,6 +2699,62 @@ html[data-ui-theme='v3'] .notify-card {
 
 .lobby-page-art {
   filter: drop-shadow(0 8px 18px rgb(30 5 54 / 0.12));
+}
+
+/* Break out of lobby main padding for full-bleed art heroes (px-4 / md:px-10). */
+.lobby-art-bleed {
+  width: calc(100% + 2rem);
+  max-width: none;
+  margin-left: -1rem;
+  margin-right: -1rem;
+}
+@media (min-width: 768px) {
+  .lobby-art-bleed {
+    width: calc(100% + 5rem);
+    margin-left: -2.5rem;
+    margin-right: -2.5rem;
+  }
+}
+
+/* —— v3 artwork-led heroes —— */
+.art-hero-dark {
+  background: radial-gradient(700px 400px at 72% 65%, #4a1a80, #1e0536 78%);
+  color: rgb(var(--on-chrome));
+}
+
+.art-hero-blush {
+  background: radial-gradient(700px 480px at 72% 60%, #f6ebe9, #e8dad8);
+  color: rgb(var(--text-primary));
+}
+
+.art-hero-dark .art-hero-stat {
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+}
+
+.avatar-ring-white {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 6px 18px rgb(30 5 54 / 0.18);
+}
+
+.avatar-ring-gold {
+  box-shadow:
+    0 0 0 3px rgb(var(--brass)),
+    0 0 0 6px rgb(232 193 90 / 0.35),
+    0 6px 18px rgb(30 5 54 / 0.18);
+}
+
+.avatar-turn-glow {
+  box-shadow:
+    0 0 0 6px rgb(232 193 90 / 0.35),
+    0 0 40px rgb(232 193 90 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-turn-glow,
+  .art-hero {
+    transition: none !important;
+  }
 }
 
 .way-card-art {

@@ -425,10 +425,13 @@ export function ContestHub({
       ) : null}
 
       <LobbyPageHead
+        hero={{ tone: 'dark', height: 360 }}
+        className="lobby-art-bleed"
+        eyebrow="Knockouts & rounds"
         title="Contests"
         subtitle="Poker tournaments with chip buy-ins. Every finisher earns a Whuffie."
-        artSrc="/home-knockout.webp"
-        artAlt="Knockout contest table"
+        artSrc="/chips-stack.webp"
+        artAlt="Chip stacks"
         aside={
           signedIn ? (
             <div className="flex flex-wrap gap-2">

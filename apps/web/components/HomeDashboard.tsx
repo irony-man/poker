@@ -572,14 +572,16 @@ export function HomeDashboard({
 
   if (!signedIn) {
     return (
-      <>
+      <div className="flex min-w-0 flex-col">
         <HomeClassicHero />
-        <HomeLanding
-          initialFeatures={initialFeatures}
-          initialHomeFeatures={initialHomeFeatures}
-          initialHomeFeaturesByTheme={initialHomeFeaturesByTheme}
-        />
-      </>
+        <div className="relative z-[1] -mt-5 rounded-t-[28px] bg-cream-page px-0 pb-12 pt-8 md:-mt-7 md:pt-10">
+          <HomeLanding
+            initialFeatures={initialFeatures}
+            initialHomeFeatures={initialHomeFeatures}
+            initialHomeFeaturesByTheme={initialHomeFeaturesByTheme}
+          />
+        </div>
+      </div>
     );
   }
 
@@ -622,6 +624,7 @@ export function HomeDashboard({
         offlineVisible={vis('solo')}
       />
 
+      <div className="relative z-[1] -mt-5 flex flex-col gap-6 rounded-t-[28px] bg-cream-page px-0 pb-6 pt-8 md:-mt-7 md:gap-8 md:pt-10">
       <section className="flex flex-col gap-3" aria-label="Quick start">
         <SectionHeader
           title="Quick start"
@@ -675,6 +678,7 @@ export function HomeDashboard({
       </div>
 
       <WaysToPlay vis={vis} />
+      </div>
     </div>
   );
 }

@@ -107,27 +107,34 @@ export function RecapEmpty({
   isOwner: boolean;
 }) {
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center bg-gradient-to-br from-[#1E0536] via-[#2B0B4A] to-[#170329] px-6 text-center text-[#E6D9D7]">
-      <p className="font-display text-xs font-bold uppercase tracking-[0.28em] opacity-80">
-        POKR Recap
-      </p>
-      <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-        Not enough hands in {year}
-      </h1>
-      <p className="mt-3 max-w-md text-sm text-[#E6D9D7]/opacity-80">
-        {hands === 0
-          ? `Play at least ${RECAP_MIN_HANDS} hands this year to unlock your story.`
-          : `${hands} so far — need ${RECAP_MIN_HANDS} to unlock Recap.`}
-      </p>
-      {isOwner ? (
-        <Button href="/play" className="mt-8" variant="primary">
-          Host a table
-        </Button>
-      ) : (
-        <Button href="/" className="mt-8" variant="ghost">
-          Back to POKR
-        </Button>
-      )}
+    <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-gradient-to-br from-[#1E0536] via-[#2B0B4A] to-[#170329] text-[#E6D9D7]">
+      {/* Decorative art — keeps Recap aligned with v3 artwork-led pages when empty. */}
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-[55%] opacity-40 max-md:inset-x-0 max-md:top-0 max-md:h-[40%] max-md:w-full" aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/art/art-trophy.webp" alt="" className="h-full w-full object-contain object-bottom-right p-6" />
+      </div>
+      <div className="relative z-[1] flex flex-1 flex-col items-center justify-center px-6 text-center">
+        <p className="font-display text-xs font-bold uppercase tracking-[0.28em] text-brass">
+          POKR Recap
+        </p>
+        <h1 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+          Not enough hands in {year}
+        </h1>
+        <p className="mt-3 max-w-md text-sm text-[#E6D9D7]/opacity-80">
+          {hands === 0
+            ? `Play at least ${RECAP_MIN_HANDS} hands this year to unlock your story.`
+            : `${hands} so far — need ${RECAP_MIN_HANDS} to unlock Recap.`}
+        </p>
+        {isOwner ? (
+          <Button href="/play" className="mt-8" variant="gold">
+            Host a table
+          </Button>
+        ) : (
+          <Button href="/" className="mt-8" variant="ghost">
+            Back to POKR
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

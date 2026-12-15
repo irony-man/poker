@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 import { NotificationList, NotificationSettings } from '@/components/NotificationBell';
 import { Button } from '@/components/ui/Button';
 import { useNotifications } from '@/lib/notifications';
@@ -18,17 +19,22 @@ export default function NotificationsPage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl">
-      <div className="flex items-center gap-3">
-        <h1 className="flex-1 font-display text-2xl font-bold text-primary">Notifications</h1>
-        {sessionToken && unreadCount > 0 ? (
-          <Button variant="ghost" size="sm" onClick={() => void markAllRead(sessionToken)}>
-            Mark all read
-          </Button>
-        ) : null}
-      </div>
-      <p className="mt-1 text-sm text-muted">
-        Friend invites, contest updates, wallet credits and account security — newest first.
-      </p>
+      <LobbyPageHead
+        hero={{ tone: 'blush', height: 260 }}
+        className="lobby-art-bleed mb-4"
+        eyebrow="Activity"
+        title="Notifications"
+        subtitle="Friend invites, contest updates, wallet credits and account security — newest first."
+        artSrc="/art/art-settings.webp"
+        artAlt="Settings and notifications"
+        aside={
+          sessionToken && unreadCount > 0 ? (
+            <Button variant="ghost" size="sm" onClick={() => void markAllRead(sessionToken)}>
+              Mark all read
+            </Button>
+          ) : null
+        }
+      />
 
       <section className="glass-sheet mt-5 overflow-hidden rounded-2xl" aria-label="Notification history">
         <NotificationList />

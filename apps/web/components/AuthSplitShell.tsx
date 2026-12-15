@@ -205,8 +205,15 @@ export function AuthSplitShell({
 
         {/* Center illustration + hero copy (mobile + desktop) */}
         <div className="my-auto py-5 lg:py-10">
-          <div className="mx-auto max-w-[220px] lg:max-w-none">
-            <PokerTableIllustration />
+          <div className="relative mx-auto aspect-[4/3] max-w-[280px] lg:max-w-[340px]">
+            <Image
+              src="/art/art-welcome.webp"
+              alt=""
+              fill
+              className="object-contain object-center"
+              sizes="(max-width: 1024px) 240px, 340px"
+              priority
+            />
           </div>
           <div className="mt-4 max-w-sm lg:mt-10">
             <h2 className="font-display text-2xl font-bold tracking-tight text-white lg:text-3xl xl:text-[34px]">

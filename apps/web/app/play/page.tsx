@@ -9,7 +9,7 @@ import { HostTableForm } from '@/components/HostTableForm';
 import { JoinTableForm } from '@/components/JoinTableForm';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { LoadingScreen } from '@/components/LoadingScreen';
-import { LobbyPageArt } from '@/components/LobbyPageArt';
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 import { ShellIcon } from '@/components/ShellIcon';
 import { ChoiceRow } from '@/components/ui/ChoiceRow';
 import { canShowTestingPages } from '@/lib/adminTestingNav';
@@ -138,48 +138,40 @@ function PlayPageInner() {
         ) : null}
       </div>
 
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3 sm:gap-4">
-          <LobbyPageArt
-            src={active === 'host' ? '/host-table.webp' : '/join-table.webp'}
-            alt={active === 'host' ? 'Host a private table' : 'Join with a room code'}
-          />
-          <div className="min-w-0">
-            <h1 className="font-title-page">{active === 'host' ? 'Host a table' : 'Join with code'}</h1>
-            <p className="font-prose-muted mt-2 max-w-xl">
-              {active === 'host'
-                ? "Set up a private No-Limit Hold'em game in under a minute."
-                : 'Your host shares a 6-character room code.'}
-            </p>
-            {!signedIn ? (
-              <p className="mt-2 hidden text-sm text-muted md:block">
-                {active === 'host'
-                  ? 'Hosting needs a free account so your table and chips are saved.'
-                  : 'Taking a seat needs a free account. You can enter the code first.'}
-              </p>
-            ) : null}
-          </div>
-        </div>
-        {hostVisible && joinVisible ? (
-          <div className="hidden md:block">
-            <ChoiceRow
-              name="play-mode"
-              selected={active}
-              options={['host', 'join'] as const}
-              onSelect={setMode}
-              variant="segmented"
-              trackClassName="w-full sm:w-auto shrink-0"
-              optionClassName="min-h-10 gap-2 whitespace-nowrap px-3.5 text-sm font-semibold"
-              format={(id) => (
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <ShellIcon name={id === 'host' ? 'host' : 'join'} size={15} />
-                  {id === 'host' ? 'Host a table' : 'Join with code'}
-                </span>
-              )}
-            />
-          </div>
-        ) : null}
-      </div>
+      <LobbyPageHead
+        hero={{ tone: 'blush', height: 320 }}
+        className="lobby-art-bleed mb-6"
+        eyebrow={active === 'host' ? 'Private table' : 'Room code'}
+        title={active === 'host' ? 'Host a table' : 'Join with code'}
+        subtitle={
+          active === 'host'
+            ? "Set up a private No-Limit Hold'em game in under a minute."
+            : 'Your host shares a 6-character room code.'
+        }
+        artSrc={active === 'host' ? '/host-table.webp' : '/art/art-join-code.webp'}
+        artAlt={active === 'host' ? 'Host a private table' : 'Join with a room code'}
+        aside={
+          hostVisible && joinVisible ? (
+            <div className="hidden md:block">
+              <ChoiceRow
+                name="play-mode"
+                selected={active}
+                options={['host', 'join'] as const}
+                onSelect={setMode}
+                variant="segmented"
+                trackClassName="w-full sm:w-auto shrink-0"
+                optionClassName="min-h-10 gap-2 whitespace-nowrap px-3.5 text-sm font-semibold"
+                format={(id) => (
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <ShellIcon name={id === 'host' ? 'host' : 'join'} size={15} />
+                    {id === 'host' ? 'Host a table' : 'Join with code'}
+                  </span>
+                )}
+              />
+            </div>
+          ) : null
+        }
+      />
 
       <div
         id={active === 'host' ? 'play-panel-host' : 'play-panel-join'}

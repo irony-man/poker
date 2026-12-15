@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { PlayingCard } from '@/components/PlayingCard';
 import { ShellIcon } from '@/components/ShellIcon';
 import { LearnFrame } from '@/components/learn/LearnFrame';
@@ -23,12 +24,25 @@ export function RankingsView() {
 
   return (
     <LearnFrame
-      title="Hand rankings"
-      subtitle="Best to worst, in the order the hand evaluator uses. The % is a published chance of making that category by the river with 7 cards."
+      title=""
+      subtitle=""
       crumb="Hand rankings"
       back={{ href: '/learn', label: 'Learn hub' }}
       next={{ href: '/learn/hand?step=1', label: 'Next: How a hand plays out', onClick: () => completeModule('rank') }}
     >
+      <ArtHero
+        art="/art/art-trophy.webp"
+        tone="blush"
+        height={260}
+        className="lobby-art-bleed mb-4"
+        artAlt="Gold trophy"
+      >
+        <ArtHeroEyebrow>Learn</ArtHeroEyebrow>
+        <h1 className="mt-2 font-heading text-[32px] font-bold tracking-tight text-primary">Hand rankings</h1>
+        <p className="mt-2 max-w-lg text-sm text-caption">
+          Best to worst, in the order the hand evaluator uses.
+        </p>
+      </ArtHero>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <ol className="flex flex-col gap-2">
           {rows.map((row) => (

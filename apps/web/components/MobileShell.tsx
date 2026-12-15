@@ -24,6 +24,26 @@ import { useGameCatalog, useLobbyNav, useLobbyShellReady, useMobileTabBar } from
 import { useSession } from '@/lib/store';
 import { useSheetSwipe } from '@/lib/useSheetSwipe';
 import { NotificationBell } from '@/components/NotificationBell';
+import { cn } from '@/lib/cn';
+
+/** Routes where the first viewport uses a dark art hero under the mobile bar. */
+function mobileAppBarTransparent(pathname: string): boolean {
+  if (pathname === '/') return true;
+  if (pathname === '/public' || pathname.startsWith('/public/')) return true;
+  if (pathname === '/contests' || pathname.startsWith('/contest/')) return true;
+  if (pathname === '/play' || pathname === '/solo') return true;
+  if (pathname === '/analysis' || pathname.startsWith('/analysis/')) return true;
+  if (pathname === '/friends') return true;
+  if (pathname === '/messages') return true;
+  if (pathname === '/chat') return true;
+  if (pathname === '/learn' || pathname.startsWith('/learn/')) return true;
+  if (pathname === '/profile') return true;
+  if (pathname === '/games' || pathname === '/arcade') return true;
+  if (pathname.startsWith('/u/')) return true;
+  if (pathname.startsWith('/f/')) return true;
+  if (pathname.startsWith('/recap/')) return true;
+  return false;
+}
 
 /** More-sheet rows for lobby items that don't fit the tab bar (descriptions are generic, not data). */
 const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; title: string; sub: string }>> = {
@@ -397,12 +417,29 @@ export function MobileAppBar({
     setHowToOpen(false);
   }, [pathname]);
 
+  const userId = useSession((s) => s.userId);
+  const sessionAvatarId = useSession((s) => s.avatarId);
+  const avatarUrl = useSession((s) => s.avatarUrl);
+  const [savedAvatarId, setSavedAvatarId] = useState(0);
+  const avatarId = sessionAvatarId ?? savedAvatarId;
+  const barTransparent = mobileAppBarTransparent(pathname);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    setSavedAvatarId(loadSavedAvatarId());
+  }, [signedIn, userId, sessionAvatarId]);
+
   if (!shellReady) {
     return <MobileAppBarSkeleton />;
   }
 
   return (
-    <header className="lobby-appbar relative z-30 flex shrink-0 flex-col md:hidden">
+    <header
+      className={cn(
+        'lobby-appbar relative z-30 flex shrink-0 flex-col md:hidden',
+        barTransparent && 'lobby-appbar--transparent',
+      )}
+    >
       <div className="flex h-14 items-center gap-2 pl-4 pr-2.5">
         <Link href="/" className="flex min-w-0 flex-1 items-center" aria-label="POKR home">
           <Image
@@ -418,6 +455,16 @@ export function MobileAppBar({
           <>
             <NotificationBell />
             <WalletPill />
+            <Link href="/profile" className="shrink-0" aria-label="Profile">
+              <PlayerAvatar
+                avatarId={avatarId}
+                avatarUrl={avatarUrl}
+                userId={userId}
+                size={40}
+                ring="gold"
+                title="Your profile"
+              />
+            </Link>
           </>
         ) : (
           <div className="flex items-center gap-2">

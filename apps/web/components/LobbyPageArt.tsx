@@ -2,8 +2,11 @@
 
 import Image from 'next/image';
 import type { ReactNode } from 'react';
+import { ArtHero, ArtHeroEyebrow, type ArtHeroTone } from '@/components/ArtHero';
 import { imageAssetUrl } from '@/lib/assets';
 import { cn } from '@/lib/cn';
+
+export { ArtHero, ArtHeroEyebrow };
 
 /** Compact classic Pokr illustration beside a lobby page title. */
 export function LobbyPageArt({
@@ -44,6 +47,9 @@ export function LobbyPageHead({
   artAlt = '',
   aside,
   className,
+  /** When set with artSrc, renders as a full ArtHero instead of the compact title row. */
+  hero,
+  eyebrow,
 }: {
   title: string;
   subtitle?: string;
@@ -51,7 +57,44 @@ export function LobbyPageHead({
   artAlt?: string;
   aside?: ReactNode;
   className?: string;
+  hero?: boolean | { tone?: ArtHeroTone; height?: number | string };
+  eyebrow?: ReactNode;
 }) {
+  if (hero && artSrc) {
+    const opts = typeof hero === 'object' ? hero : {};
+    return (
+      <ArtHero
+        art={artSrc}
+        artAlt={artAlt}
+        tone={opts.tone ?? 'blush'}
+        height={opts.height}
+        className={className}
+      >
+        {eyebrow ? <ArtHeroEyebrow onDark={opts.tone === 'dark'}>{eyebrow}</ArtHeroEyebrow> : null}
+        <h1
+          className={cn(
+            'font-heading text-[34px] font-bold leading-[1.05] tracking-tight md:text-[46px]',
+            opts.tone === 'dark' ? 'text-on-chrome' : 'text-primary',
+            eyebrow ? 'mt-3' : '',
+          )}
+        >
+          {title}
+        </h1>
+        {subtitle ? (
+          <p
+            className={cn(
+              'mt-3 max-w-md text-[15px] leading-relaxed md:text-base',
+              opts.tone === 'dark' ? 'text-on-chrome/80' : 'text-caption',
+            )}
+          >
+            {subtitle}
+          </p>
+        ) : null}
+        {aside ? <div className="mt-5">{aside}</div> : null}
+      </ArtHero>
+    );
+  }
+
   return (
     <header
       className={cn(

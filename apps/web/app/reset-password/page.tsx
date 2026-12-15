@@ -2,6 +2,7 @@
 
 import { useSearchParams } from 'next/navigation';
 import { FormEvent, Suspense, useEffect, useState } from 'react';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
@@ -152,10 +153,11 @@ function ResetPasswordForm() {
 export default function ResetPasswordPage() {
   return (
     <div className="lobby-page-intro mx-auto w-full max-w-md">
-      <div className="mb-4 sm:mb-5">
-        <h1 className="font-title-page">Reset password</h1>
-        <p className="mt-2 text-sm text-muted">Choose a new password for your account.</p>
-      </div>
+      <ArtHero art="/art/art-join-code.webp" tone="blush" height={220} className="mb-4">
+        <ArtHeroEyebrow>Account</ArtHeroEyebrow>
+        <h1 className="mt-2 font-heading text-2xl font-bold text-primary">Reset password</h1>
+        <p className="mt-2 text-sm text-caption">Choose a new password for your account.</p>
+      </ArtHero>
       <Suspense fallback={<LoadingScreen compact label="Loading…" />}>
         <ResetPasswordForm />
       </Suspense>

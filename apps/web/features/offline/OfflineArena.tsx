@@ -93,10 +93,13 @@ export function OfflineArena({
       {!signedIn ? <GuestBanner /> : null}
 
       <LobbyPageHead
+        hero={{ tone: 'dark', height: 360 }}
+        className="lobby-art-bleed"
+        eyebrow="Solo practice"
         title="Offline arena"
         subtitle="Play bots anytime. Practice chips only. Your wallet is never touched."
-        artSrc="/home-offline.webp"
-        artAlt="Practice against bots"
+        artSrc="/art/art-solo-bots.webp"
+        artAlt="Kabir vs bot opponents"
       />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">

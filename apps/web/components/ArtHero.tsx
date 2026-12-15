@@ -15,12 +15,14 @@ export type ArtHeroArtPosition =
   | 'cover';
 
 function resolveArtSrc(art: string): string {
-  if (art.startsWith('http://') || art.startsWith('https://') || art.startsWith('/')) {
-    if (art.startsWith('/art/')) return assetUrl(art);
-    if (art.startsWith('/')) return resolvePublicImage(art.slice(1));
-    return art;
-  }
-  if (art.startsWith('art/')) return assetUrl(`/${art}`);
+  // v3 illustrations live in public/art and ship with the web app. Prefer the
+  // same-origin path so heroes work before `npm run sync:assets` copies them to S3.
+  // Classic marketing images still go through imageAssetUrl / CDN.
+  if (art.startsWith('http://') || art.startsWith('https://')) return art;
+  if (art.startsWith('/art/')) return art;
+  if (art.startsWith('art/')) return `/${art}`;
+  if (art.startsWith('/')) return resolvePublicImage(art.slice(1));
+  if (art.includes('/')) return assetUrl(art.startsWith('/') ? art : `/${art}`);
   return imageAssetUrl(art);
 }
 

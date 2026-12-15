@@ -7,12 +7,11 @@ import { assetUrl, imageAssetUrl, resolvePublicImage } from '@/lib/assets';
 import { cn } from '@/lib/cn';
 
 function resolveArtSrc(art: string): string {
-  if (art.startsWith('http://') || art.startsWith('https://') || art.startsWith('/')) {
-    if (art.startsWith('/art/')) return assetUrl(art);
-    if (art.startsWith('/')) return resolvePublicImage(art.slice(1));
-    return art;
-  }
-  if (art.startsWith('art/')) return assetUrl(`/${art}`);
+  if (art.startsWith('http://') || art.startsWith('https://')) return art;
+  if (art.startsWith('/art/')) return art;
+  if (art.startsWith('art/')) return `/${art}`;
+  if (art.startsWith('/')) return resolvePublicImage(art.slice(1));
+  if (art.includes('/')) return assetUrl(art.startsWith('/') ? art : `/${art}`);
   return imageAssetUrl(art);
 }
 

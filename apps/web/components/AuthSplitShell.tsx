@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { LEGAL_DOC_PATHS } from '@poker/protocol';
-import { assetUrl, imageAssetUrl } from '@/lib/assets';
+import { imageAssetUrl } from '@/lib/assets';
 import { LEGAL_MIN_AGE } from '@/lib/site';
 
 function PokerTableIllustration() {
@@ -207,7 +207,7 @@ export function AuthSplitShell({
         <div className="my-auto py-5 lg:py-10">
           <div className="relative mx-auto aspect-[4/3] max-w-[280px] lg:max-w-[340px]">
             <Image
-              src={assetUrl('/art/art-welcome.webp')}
+              src="/art/art-welcome.webp"
               alt=""
               fill
               className="object-contain object-center"

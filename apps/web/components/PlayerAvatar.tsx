@@ -2,16 +2,33 @@
 import { Button } from '@/components/ui';
 
 import Image from 'next/image';
+import type { ReactNode } from 'react';
 import {
   AVATAR_LABELS,
   AVATAR_PRESET_COUNT,
-  avatarSrc,
   resolveAvatarId,
   resolveAvatarSrc,
 } from '@/lib/avatars';
+import { cn } from '@/lib/cn';
 
 function isRemoteAvatarSrc(src: string): boolean {
   return src.startsWith('http://') || src.startsWith('https://');
+}
+
+/** Named size scale for v3 (numeric `size` still accepted for call sites). */
+export const AVATAR_SIZE_PX = {
+  xs: 24,
+  sm: 32,
+  md: 46,
+  lg: 72,
+  xl: 112,
+  '2xl': 180,
+} as const;
+
+export type AvatarSizeToken = keyof typeof AVATAR_SIZE_PX;
+
+function resolveSizePx(size: number | AvatarSizeToken): number {
+  return typeof size === 'number' ? size : AVATAR_SIZE_PX[size];
 }
 
 export function PlayerAvatar({
@@ -22,49 +39,112 @@ export function PlayerAvatar({
   className = '',
   title,
   fill = false,
+  ring,
+  online,
 }: {
   avatarId?: number | null;
   avatarUrl?: string | null;
   userId?: string | null;
-  size?: number;
+  /** Pixel size or named token (xs–2xl). */
+  size?: number | AvatarSizeToken;
   className?: string;
   title?: string;
   /** Expand to parent size (parent should set dimensions). */
   fill?: boolean;
+  /** White ring (default for ≥ md) or gold ring for “you” / acting seat. */
+  ring?: 'white' | 'gold' | 'none';
+  /** Show online status dot. */
+  online?: boolean;
 }) {
   const id = resolveAvatarId(userId, avatarId);
   const src = resolveAvatarSrc({ avatarUrl, avatarId: id, userId });
   const label = title ?? AVATAR_LABELS[id] ?? `Avatar ${id + 1}`;
   const remote = isRemoteAvatarSrc(src);
+  const px = resolveSizePx(size);
+  const ringMode = ring ?? (px >= 46 ? 'white' : 'none');
 
   return (
     <div
-      className={`relative overflow-hidden rounded-full bg-raised ${
-        fill ? 'h-full w-full' : 'shrink-0'
-      } ${className}`}
-      style={fill ? undefined : { width: size, height: size }}
+      className={cn(
+        'relative shrink-0 rounded-full bg-lobby-card',
+        fill ? 'h-full w-full' : '',
+        ringMode === 'white' && 'avatar-ring-white',
+        ringMode === 'gold' && 'avatar-ring-gold',
+        className,
+      )}
+      style={fill ? undefined : { width: px, height: px }}
       title={label}
       aria-hidden={!title}
     >
-      {remote ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt=""
-          className="h-full w-full object-cover object-center"
-          draggable={false}
+      <div className="relative h-full w-full overflow-hidden rounded-full">
+        {remote ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src}
+            alt={title ? label : ''}
+            className="h-full w-full object-cover object-center"
+            draggable={false}
+          />
+        ) : (
+          <Image
+            src={src}
+            alt={title ? label : ''}
+            fill
+            loading="eager"
+            sizes={`${Math.max(px, 48)}px`}
+            className="object-cover object-center"
+            draggable={false}
+          />
+        )}
+      </div>
+      {online != null ? (
+        <span
+          className={cn(
+            'absolute bottom-0 right-0 rounded-full border-2 border-white',
+            online ? 'bg-positive' : 'bg-caption',
+          )}
+          style={{ width: Math.max(8, Math.round(px * 0.22)), height: Math.max(8, Math.round(px * 0.22)) }}
+          aria-hidden
         />
-      ) : (
-        <Image
-          src={src}
-          alt=""
-          fill
-          loading="eager"
-          sizes={`${Math.max(size, 48)}px`}
-          className="object-cover object-center"
-          draggable={false}
-        />
-      )}
+      ) : null}
+    </div>
+  );
+}
+
+/** Overlapping avatar stack (−1/3 overlap). */
+export function AvatarStack({
+  avatars,
+  size = 'sm',
+  max = 5,
+  className,
+}: {
+  avatars: {
+    avatarId?: number | null;
+    avatarUrl?: string | null;
+    userId?: string | null;
+    title?: string;
+  }[];
+  size?: number | AvatarSizeToken;
+  max?: number;
+  className?: string;
+}) {
+  const px = resolveSizePx(size);
+  const shown = avatars.slice(0, max);
+  const overlap = Math.round(px / 3);
+  return (
+    <div className={cn('flex items-center', className)} style={{ paddingLeft: overlap }}>
+      {shown.map((a, i) => (
+        <div key={a.userId ?? a.avatarId ?? i} style={{ marginLeft: -overlap }} className="relative">
+          <PlayerAvatar
+            avatarId={a.avatarId}
+            avatarUrl={a.avatarUrl}
+            userId={a.userId}
+            title={a.title}
+            size={size}
+            ring="white"
+          />
+        </div>
+      ))}
     </div>
   );
 }

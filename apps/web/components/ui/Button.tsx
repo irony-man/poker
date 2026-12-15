@@ -4,6 +4,8 @@ import { cn } from '@/lib/cn';
 
 const variants = {
   primary: 'btn-primary',
+  /** Gold CTA with 3px brass pressed shadow (v3 art-led surfaces). */
+  gold: 'btn-accent',
   /** Dark ink row action (e.g. Live now "Sit down"); quieter than the gold primary. */
   ink: 'btn-ink',
   ghost: 'btn-ghost',

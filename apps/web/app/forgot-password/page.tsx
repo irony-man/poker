@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { TextField } from '@/components/ui/TextField';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { forgotPassword } from '@/lib/api';
 
 export default function ForgotPasswordPage() {
@@ -30,13 +31,19 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="lobby-page-intro mx-auto w-full max-w-md">
-      <div className="mb-4 sm:mb-5">
-        <h1 className="font-title-page">Forgot password</h1>
-        <p className="mt-2 text-sm text-muted">
+      <ArtHero
+        art="/art/art-join-code.webp"
+        tone="blush"
+        height={240}
+        className="mb-4"
+      >
+        <ArtHeroEyebrow>Account</ArtHeroEyebrow>
+        <h1 className="mt-2 font-heading text-2xl font-bold text-primary">Forgot password</h1>
+        <p className="mt-2 text-sm text-caption">
           Enter your username or recovery email. If the account has a confirmed recovery email,
           we&apos;ll send a link to reset your password.
         </p>
-      </div>
+      </ArtHero>
       <div className="surface-card-lg flex flex-col gap-4">
         {sent ? (
           <>

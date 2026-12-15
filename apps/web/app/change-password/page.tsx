@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { Button } from '@/components/ui/Button';
@@ -80,12 +81,17 @@ export default function ChangePasswordPage() {
         >
           ← Profile
         </Link>
-        <h1 className="mt-3 font-title-page">{setting ? 'Set a password' : 'Change password'}</h1>
-        <p className="mt-2 text-sm text-muted">
-          {setting
-            ? 'Add a password so you can also sign in with your username.'
-            : 'Other devices will be signed out. You stay signed in here.'}
-        </p>
+        <ArtHero art="/art/art-settings.webp" tone="blush" height={220} className="mb-4">
+          <ArtHeroEyebrow>Security</ArtHeroEyebrow>
+          <h1 className="mt-2 font-heading text-2xl font-bold text-primary">
+            {setting ? 'Set a password' : 'Change password'}
+          </h1>
+          <p className="mt-2 text-sm text-caption">
+            {setting
+              ? 'Add a password so you can also sign in with your username.'
+              : 'Other devices will be signed out. You stay signed in here.'}
+          </p>
+        </ArtHero>
 
         {hasPassword === null ? (
           <LoadingScreen compact label="Loading…" />

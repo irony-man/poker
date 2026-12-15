@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useConfirm } from '@/components/ConfirmPopover';
 import { CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { MilestoneBadge } from '@/components/MilestoneBadge';
@@ -223,6 +224,25 @@ function PublicProfilePageInner() {
     <LobbyPageShell signedIn={signedIn} requireAuth={false} error={error}>
       {profile ? (
         <div className="flex w-full flex-col gap-4">
+          <ArtHero
+            art="/art/art-history.webp"
+            tone="dark"
+            height={260}
+            className="lobby-art-bleed"
+          >
+            <ArtHeroEyebrow onDark>Player profile</ArtHeroEyebrow>
+            <div className="mt-3 flex items-center gap-4">
+              <PlayerAvatar
+                avatarId={profile.avatarId}
+                avatarUrl={profile.avatarUrl}
+                userId={profile.id}
+                size="xl"
+                ring="gold"
+                title={profile.username}
+              />
+              <h1 className="font-heading text-3xl font-bold text-on-chrome">{profile.username}</h1>
+            </div>
+          </ArtHero>
           <p className="flex items-center gap-1.5 text-sm text-muted">
             <Button variant="unstyled" type="button" className="font-semibold text-primary" onClick={() => router.push('/friends')}>
               Friends

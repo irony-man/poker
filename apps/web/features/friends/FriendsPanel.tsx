@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { NewBadge } from '@/components/NewBadge';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { AnchoredMenu, Button, Tabs } from '@/components/ui';
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 import { resolvePublicImage } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
@@ -832,10 +833,15 @@ export function FriendsPanel({
     return (
       <div className="flex flex-col gap-5">
         {variant === "page" ? (
-          <header>
-            <h1 className="font-title-page">Friends</h1>
-            <p className="mt-1 text-sm text-muted sm:text-base">Play, challenge and keep tabs on your crew.</p>
-          </header>
+          <LobbyPageHead
+            hero={{ tone: 'blush', height: 300 }}
+            className="lobby-art-bleed"
+            eyebrow="Your crew"
+            title="Friends"
+            subtitle="Play, challenge and keep tabs on your crew."
+            artSrc="/art/art-friends.webp"
+            artAlt="Friends around the table"
+          />
         ) : null}
         <section className="flex flex-col gap-5 rounded-[20px] border border-line bg-panel p-5 shadow-elev-sm sm:flex-row sm:items-center sm:p-8">
           {imageSrc ? (
@@ -860,13 +866,16 @@ export function FriendsPanel({
   return (
     <div className="flex flex-col gap-5">
       {variant === "page" ? (
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-title-page">Friends</h1>
-            <p className="mt-1 text-sm text-muted sm:text-base">Play, challenge, and keep tabs on your crew.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">{inviteActions}</div>
-        </header>
+        <LobbyPageHead
+          hero={{ tone: 'blush', height: 300 }}
+          className="lobby-art-bleed"
+          eyebrow="Your crew"
+          title="Friends"
+          subtitle="Play, challenge, and keep tabs on your crew."
+          artSrc="/art/art-friends.webp"
+          artAlt="Friends around the table"
+          aside={<div className="flex flex-wrap gap-2">{inviteActions}</div>}
+        />
       ) : null}
       <div className={cn("flex flex-col items-start gap-5", showRail && "lg:flex-row")}>
         <div className="min-w-0 w-full flex-1">{workspace}</div>

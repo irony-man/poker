@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Button } from '@/components/ui/Button';
@@ -43,7 +44,8 @@ function OwnerCard({ owner, line }: { owner: FriendLinkOwner; line: string }) {
         userId={owner.userId}
         avatarId={owner.avatarId}
         avatarUrl={owner.avatarUrl}
-        size={72}
+        size="xl"
+        ring="gold"
         title={owner.name}
       />
       <p className="text-base font-semibold text-primary">{line}</p>
@@ -118,9 +120,15 @@ export default function FriendLinkPage() {
 
   return (
     <div className="lobby-page-intro mx-auto w-full max-w-md">
-      <div className="mb-4 sm:mb-5">
-        <h1 className="font-title-page">Friend invite</h1>
-      </div>
+      <ArtHero
+        art="/art/art-friends.webp"
+        tone="blush"
+        height={220}
+        className="lobby-art-bleed mb-4"
+      >
+        <ArtHeroEyebrow>Invite</ArtHeroEyebrow>
+        <h1 className="mt-2 font-heading text-2xl font-bold text-primary">Friend invite</h1>
+      </ArtHero>
       {state.kind === 'loading' ? (
         <LoadingScreen compact label="Loading invite…" />
       ) : (

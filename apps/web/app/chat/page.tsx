@@ -1,5 +1,6 @@
 'use client';
 
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 import { BotChatPanel } from '@/components/BotChatPanel';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
@@ -22,6 +23,15 @@ export default function ChatPage() {
       requireAuth
       fillHeight
     >
+      <LobbyPageHead
+        hero={{ tone: 'dark', height: 240 }}
+        className="lobby-art-bleed mb-4 max-lg:hidden"
+        eyebrow="Banter bot"
+        title={pageCopy.title}
+        subtitle={pageCopy.subtitle}
+        artSrc="/art/art-solo-bots.webp"
+        artAlt="Pokr assistant"
+      />
       <div className="bot-chat-page">
         <BotChatPanel disabled={!signedIn} />
       </div>

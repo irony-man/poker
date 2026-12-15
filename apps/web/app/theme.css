@@ -69,6 +69,8 @@
   /* Light text on dark chrome (alias target: prefer --on-chrome / text-on-chrome) */
   --cream: 242 234 232;
   --cream-muted: 206 190 204;
+  /* v3 content ground under art heroes (matches Glass cream paper). */
+  --cream-page: 251 247 244;
 
   /* State */
   --danger: 184 38 43; /* red-600 */

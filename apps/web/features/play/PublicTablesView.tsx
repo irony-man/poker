@@ -357,6 +357,9 @@ export function PublicTablesView({
   return (
     <div className="flex flex-col gap-5">
       <LobbyPageHead
+        hero={{ tone: 'dark', height: 340 }}
+        className="lobby-art-bleed"
+        eyebrow="Open hold'em"
         title="Public tables"
         subtitle="Watch any game for free. Sign in to take a seat."
         artSrc="/public-tables.webp"

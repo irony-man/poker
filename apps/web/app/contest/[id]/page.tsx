@@ -15,6 +15,7 @@ import {
   unregisterContest,
 } from '@/lib/api';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Card, Table, Tabs } from '@/components/ui';
@@ -271,34 +272,43 @@ export default function ContestPage() {
 
   return (
     <div className="lobby-fade-up w-full">
-      <p className="text-xs text-muted">
-        <Link href="/contests" className="font-semibold text-primary">Contests</Link>
-        <span aria-hidden> › </span>
-        {contest.name}
-      </p>
-
-      <header className="mt-3 flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-chrome text-on-chrome [--on-chrome:255_255_255]">
-            <ShellIcon name="trophy" size={22} />
-          </div>
+      <ArtHero
+        art="/art/art-leaderboard.webp"
+        tone="dark"
+        height={320}
+        className="lobby-art-bleed mb-5"
+        artAlt="Contest leaderboard podium"
+      >
+        <ArtHeroEyebrow onDark>Contest</ArtHeroEyebrow>
+        <p className="mt-2 text-xs text-on-chrome/70">
+          <Link href="/contests" className="font-semibold text-brass">
+            Contests
+          </Link>
+          <span aria-hidden> › </span>
+          <span>{contest.name}</span>
+        </p>
+        <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-title-page">{contest.name}</h1>
-              <span className="rounded-full bg-raised px-2 py-0.5 text-[11px] font-bold text-muted">{contest.isPrivate ? 'Private' : 'Public'}</span>
+              <h1 className="font-heading text-[32px] font-bold tracking-tight text-on-chrome md:text-[40px]">
+                {contest.name}
+              </h1>
+              <span className="rounded-full bg-on-chrome/15 px-2 py-0.5 text-[11px] font-bold text-on-chrome">
+                {contest.isPrivate ? 'Private' : 'Public'}
+              </span>
             </div>
-            <p className="mt-1 text-sm text-muted">
-              Hosted by {hostName} · {contestModeLabel(contest.mode)} · {contest.fieldSize}-max tables · {blinds}
+            <p className="mt-2 text-sm text-on-chrome/75">
+              Hosted by {hostName} · {contestModeLabel(contest.mode)} · {contest.fieldSize}-max · {blinds}
               {handMeta}
             </p>
           </div>
+          {isHost ? (
+            <Button href="/contests/manage" variant="ghost" className="h-11 !border-on-chrome/30 !text-on-chrome">
+              Manage
+            </Button>
+          ) : null}
         </div>
-        {isHost ? (
-          <Button href="/contests/manage" variant="ghost" className="h-11">
-            Manage
-          </Button>
-        ) : null}
-      </header>
+      </ArtHero>
 
       {error && (
         <StatusChip tone="danger" role="alert" className="mt-4 text-xs">

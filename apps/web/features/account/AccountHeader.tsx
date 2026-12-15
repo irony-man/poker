@@ -42,7 +42,8 @@ export function AccountHeader({
               avatarId={profile.avatarId}
               avatarUrl={profile.avatarUrl}
               userId={profile.id}
-              size={88}
+              size="2xl"
+              ring="gold"
               title={profile.username}
             />
           </Button>

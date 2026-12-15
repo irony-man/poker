@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { LobbyPageHead } from '@/components/LobbyPageArt';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { AnchoredMenu, Button, Modal, StatusChip, TextField } from '@/components/ui';
@@ -454,17 +455,20 @@ export function AnalysisList({ sessionToken, vs }: { sessionToken: string; vs?: 
 
   return (
     <div>
-      <header className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="max-w-2xl">
-          <h1 className="font-title-page">{apiVs ? `Analysis vs ${vsLabel || 'player'}` : 'Hand analysis'}</h1>
-          <p className="mt-2 text-sm text-muted sm:text-base">
-            {apiVs
-              ? `Tables and hands where you played against ${vsLabel || 'this player'}. Open one to see each hand, your win chance and the coach’s notes.`
-              : 'Every table you play is saved here. Open one to see each hand, your win chance and the coach’s notes.'}
-          </p>
-        </div>
-        {quota ? <AnalysisQuotaCard quota={quota} /> : null}
-      </header>
+      <LobbyPageHead
+        hero={{ tone: 'blush', height: 300 }}
+        className="lobby-art-bleed mb-5"
+        eyebrow="Coach review"
+        title={apiVs ? `Analysis vs ${vsLabel || 'player'}` : 'Hand analysis'}
+        subtitle={
+          apiVs
+            ? `Tables and hands where you played against ${vsLabel || 'this player'}. Open one to see each hand, your win chance and the coach’s notes.`
+            : 'Every table you play is saved here. Open one to see each hand, your win chance and the coach’s notes.'
+        }
+        artSrc="/art/art-analysis.webp"
+        artAlt="Hand analysis coach"
+        aside={quota ? <AnalysisQuotaCard quota={quota} /> : null}
+      />
 
       {showSkeleton ? (
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5" aria-hidden>

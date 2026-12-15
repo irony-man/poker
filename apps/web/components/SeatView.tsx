@@ -256,7 +256,7 @@ export function SeatView({
   const folded = player.status === 'folded';
   const sittingOut = player.status === 'sittingOut';
   const cardSize: CardSize = landscape ? 'peek' : compact ? 'sm' : 'sm';
-  const avatarSize = compact ? (isSelf ? 40 : 34) : isSelf ? 44 : 38;
+  const avatarSize = compact ? (isSelf ? 56 : 48) : isSelf ? 112 : 104;
   const rawName = player.name ?? 'Seat';
   const displayName = isSelf ? `${rawName.slice(0, 12)} (you)` : rawName.slice(0, landscape ? 10 : compact ? 9 : 12);
   const plateClass = `rounded-xl border px-2 py-1 text-center [--on-chrome:255_255_255] ${
@@ -625,7 +625,9 @@ export function SeatView({
               </div>
             ) : (
               <div className="relative z-[1] flex flex-col items-center gap-1">
-                <div className={`relative shrink-0 rounded-full ${isSelf || isToAct ? 'ring-2 ring-brass' : ''}`}>
+                <div
+                  className={`relative shrink-0 rounded-full ${isToAct ? 'avatar-turn-glow' : ''} ${isSelf && !isToAct ? 'ring-2 ring-brass' : ''}`}
+                >
                   {isToAct && (
                     <div className="pointer-events-none absolute -inset-1.5">
                       <SeatTurnRing
@@ -647,6 +649,7 @@ export function SeatView({
                       avatarUrl={player.avatarUrl}
                       userId={player.userId}
                       size={avatarSize}
+                      ring={isSelf || isToAct ? 'gold' : 'white'}
                       className="relative z-[1]"
                     />
                   </FriendableSeatHit>

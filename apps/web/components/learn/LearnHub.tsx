@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo } from 'react';
+import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
 import { PlayingCard } from '@/components/PlayingCard';
 import { ShellIcon } from '@/components/ShellIcon';
 import { LearnFrame } from '@/components/learn/LearnFrame';
@@ -37,8 +38,8 @@ export function LearnHub() {
 
   return (
     <LearnFrame
-      title="Learn"
-      subtitle="Poker basics for new players — No-Limit Hold'em."
+      title=""
+      subtitle=""
       headerAction={
         <Link href="/learn/rankings" className={buttonClass('ghost', 'sm')}>
           <ShellIcon name="cards" size={16} />
@@ -46,74 +47,59 @@ export function LearnHub() {
         </Link>
       }
     >
-      <div className="flex flex-col gap-4">
-        <section className="learn-hero rounded-xl bg-chrome p-5 text-cream shadow-elev-md sm:p-6">
-          <p className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1 text-xs font-semibold text-brass">
-            <ShellIcon name="cards" size={14} />
-            No-Limit Hold&apos;em · for beginners
-          </p>
-          <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-center">
-            <div>
-              <h2 className="font-heading text-3xl font-bold leading-tight text-cream sm:text-4xl">
-                Learn poker in about 10 minutes.
-              </h2>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-cream-muted sm:text-base">
-                Six short modules, a quiz and one coached practice hand. Play money only. Nothing to lose.
-              </p>
-              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                <Link href={next.href} className={buttonClass('primary')}>
-                  <ShellIcon name="play" size={16} />
-                  {primaryLabel}
-                </Link>
-                {signedIn ? (
-                  <Link href="/learn/quiz?q=1" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-cream/40 px-4 text-sm font-semibold text-cream hover:bg-cream/10">
-                    <ShellIcon name="help" size={16} />
-                    Take the quiz
-                  </Link>
-                ) : (
-                  <Link
-                    href={authHref('sign-in', '/learn')}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-cream/40 px-4 text-sm font-semibold text-cream hover:bg-cream/10"
-                  >
-                    <ShellIcon name="login" size={16} />
-                    Sign in
-                  </Link>
-                )}
-              </div>
-            </div>
-            <div className="rounded-xl border border-cream/20 bg-cream/10 p-4">
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-brass">
-                <span>{signedIn ? 'Your progress' : 'This tab'}</span>
-                <span>
-                  {finished} / {LEARN_MODULES.length}
-                  {signedIn ? ' · saved' : ''}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-cream/20" aria-hidden>
-                <div
-                  className="h-full rounded-full bg-brass motion-safe:transition-[width] motion-safe:duration-500"
-                  style={{ width: `${Math.round((finished / LEARN_MODULES.length) * 100)}%` }}
-                />
-              </div>
-              <p className="mt-2 text-sm text-cream-muted">
-                {finished === 0
-                  ? signedIn
-                    ? 'Start any module to save your progress.'
-                    : 'Nothing finished in this tab yet.'
-                  : `${finished} ${finished === 1 ? 'module' : 'modules'} done · about ${minutesLeft} min left`}
-              </p>
-              <p className="mt-1 text-xs text-cream-muted">
-                {signedIn
-                  ? 'Saved to your account across devices.'
-                  : 'Sign in to save your progress to your account.'}
-              </p>
-              <div className="mt-3 flex gap-1">
-                <PlayingCard code="As" size="xs" />
-                <PlayingCard code="Kh" size="xs" />
-              </div>
-            </div>
+      <ArtHero
+        art="/art/art-learn.webp"
+        tone="blush"
+        height={320}
+        className="lobby-art-bleed mb-4"
+        artAlt="Meera teaching poker basics"
+      >
+        <ArtHeroEyebrow>Learn poker</ArtHeroEyebrow>
+        <h2 className="mt-2 font-heading text-[32px] font-bold tracking-tight text-primary md:text-[40px]">
+          Learn poker in about 10 minutes.
+        </h2>
+        <p className="mt-2 max-w-md text-sm text-caption sm:text-base">
+          Six short modules, a quiz and one coached practice hand. Play money only.
+        </p>
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+          <Link href={next.href} className={buttonClass('gold', 'md', 'min-h-11 px-5')}>
+            <ShellIcon name="play" size={16} />
+            {primaryLabel}
+          </Link>
+          {signedIn ? (
+            <Link href="/learn/quiz?q=1" className={buttonClass('ghost', 'md', 'min-h-11 px-5')}>
+              <ShellIcon name="help" size={16} />
+              Take the quiz
+            </Link>
+          ) : (
+            <Link href={authHref('sign-in', '/learn')} className={buttonClass('ghost', 'md', 'min-h-11 px-5')}>
+              <ShellIcon name="login" size={16} />
+              Sign in
+            </Link>
+          )}
+        </div>
+        <div className="mt-4 max-w-sm rounded-xl border border-line bg-panel/90 p-3">
+          <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-brass-dim">
+            <span>{signedIn ? 'Your progress' : 'Progress'}</span>
+            <span>
+              {finished} / {LEARN_MODULES.length}
+            </span>
           </div>
-        </section>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden>
+            <div
+              className="h-full rounded-full bg-brass motion-safe:transition-[width] motion-safe:duration-500"
+              style={{ width: `${Math.round((finished / LEARN_MODULES.length) * 100)}%` }}
+            />
+          </div>
+          <p className="mt-2 text-xs text-caption">
+            {finished === 0
+              ? 'Start any module to track progress.'
+              : `About ${minutesLeft} min left`}
+          </p>
+        </div>
+      </ArtHero>
+
+      <div className="flex flex-col gap-4">
 
         {!signedIn ? (
           <div className="flex flex-col gap-3 rounded-xl border border-brass/50 bg-brass/15 p-4 sm:flex-row sm:items-center">

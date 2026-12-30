@@ -41,7 +41,7 @@
   --accent-shadow: 184 144 47;
   /* Paper fill for the mobile tab bar / sheets. */
   --bar: 255 255 255;
-  --shell-sidebar-w: 240px;
+  --shell-sidebar-w: 248px;
 
   /* —— Brand primitives (deprecated for chrome; keep until call sites migrate) —— */
   --ink: 14 6 24;
@@ -62,7 +62,7 @@
 
   /* Accent — soft champagne that reads on purple panels */
   /* Accent gold — money, the single accent CTA per view, active nav marker. */
-  --brass: 232 193 90; /* gold-500 */
+  --brass: 230 194 97; /* gold-500 ≈ #E6C261 (lobby active nav / CTAs) */
   --brass-light: 243 217 143; /* gold-300 */
   --brass-dim: 138 101 16; /* gold-700 */
 
@@ -272,7 +272,7 @@ html[data-ui-theme='v2'] {
 
 html[data-ui-theme='v2'] .lobby-shell,
 html[data-ui-theme='v2'] .lobby-paper {
-  --bg-panel: 255 255 255;
+  --bg-panel: 255 245 157;
   --bg-raised: 255 245 157;
   --text-primary: 30 5 54;
   --text-muted: 61 42 69;
@@ -280,7 +280,7 @@ html[data-ui-theme='v2'] .lobby-paper {
 }
 
 html[data-ui-theme='v2'] .lobby-shell .hud-panel {
-  --bg-panel: 255 255 255;
+  --bg-panel: 255 245 157;
   --bg-raised: 255 245 157;
   --text-primary: 30 5 54;
   --text-muted: 61 42 69;
@@ -298,7 +298,15 @@ html[data-ui-theme='v2'] .lobby-appbar {
   --border-subtle: 255 255 255;
 }
 
-html[data-ui-theme='v2'] .lobby-tabbar,
+html[data-ui-theme='v2'] .lobby-tabbar {
+  --mushroom: 255 255 255;
+  --cream: 255 255 255;
+  --on-chrome: 255 255 255;
+  --text-primary: 255 255 255;
+  --text-muted: 214 202 224;
+  --border-subtle: 255 255 255;
+}
+
 html[data-ui-theme='v2'] .lobby-sheet {
   --text-primary: 30 5 54;
   --text-muted: 61 42 69;
@@ -338,8 +346,9 @@ html[data-ui-theme='v3'] {
   --border-subtle: 214 204 232;
   --border-strong: 210 236 255;
   --focus-ring: 243 217 143;
-  --line: 255 255 255;
-  --line-strong: 255 255 255;
+  /* Opaque lavender hairlines read like white/18% over dusk. */
+  --line: 108 84 140;
+  --line-strong: 176 154 204;
 
   --ink: 10 6 22;
   --ink-panel: 28 18 56;
@@ -347,7 +356,7 @@ html[data-ui-theme='v3'] {
   --ink-overlay: 6 4 16;
   --sidebar: 96 64 168;
   --mushroom: 43 11 74;
-  --lobby-card: 244 240 250;
+  --lobby-card: 76 46 108;
   --ink-strong: 22 12 40;
   --ink-strong-muted: 214 204 232;
   --cream: 255 255 255;
@@ -431,7 +440,9 @@ html[data-ui-theme='v3'] .glass-sheet {
   /* Legacy brand ink: light lavender text; bg-sidebar fills carry dark on-chrome labels. */
   --sidebar: 216 196 255;
   --on-chrome: 30 5 54;
-  --line: 255 255 255;
+  /* Hairlines are opaque: muted lavender reads like white/18% over dusk. */
+  --line: 108 84 140;
+  --line-strong: 176 154 204;
   color: rgb(255 255 255);
 }
 
@@ -446,7 +457,7 @@ html[data-ui-theme='v3'] .lobby-appbar {
   --sidebar: 30 5 54;
 }
 
-/* More sheet stays white paper in Glass; bottom tab bar is dark translucent (per review). */
+/* More sheet is dark frost in Glass; tab bar keeps the shared purple chrome. */
 html[data-ui-theme='v3'] .lobby-tabbar {
   --bg-page: 28 18 56;
   --bg-panel: 28 18 56;
@@ -459,27 +470,26 @@ html[data-ui-theme='v3'] .lobby-tabbar {
   --focus-ring: 243 217 143;
   --sidebar: 216 196 255;
   --on-chrome: 255 255 255;
-  --line: 255 255 255;
+  --line: 108 84 140;
   color: rgb(255 255 255);
 }
 
 html[data-ui-theme='v3'] .lobby-sheet {
-  --bg-page: 251 247 244;
-  --bg-panel: 251 247 244;
-  --bg-raised: 242 233 231;
-  /* White paper sheet: soft chips/tiles keep the light wash + dark brand ink. */
-  --brand-soft: 239 230 246;
-  --brand-hover: 61 23 102;
-  --text-primary: 30 5 54;
-  --text-muted: 78 61 90;
-  --text-subtle: 106 88 115;
-  --border-subtle: 30 5 54;
-  --border-strong: 30 5 54;
-  --focus-ring: 123 79 214;
-  --sidebar: 30 5 54;
-  --on-chrome: 255 255 255;
-  --line: 226 211 208;
-  color: rgb(30 5 54);
+  --bg-page: 43 11 74;
+  --bg-panel: 43 11 74;
+  --bg-raised: 76 46 108;
+  --brand-soft: 76 46 108;
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  --text-subtle: 222 212 238;
+  --border-subtle: 255 255 255;
+  --border-strong: 255 255 255;
+  --focus-ring: 243 217 143;
+  --sidebar: 216 196 255;
+  --on-chrome: 30 5 54;
+  --line: 108 84 140;
+  --line-strong: 176 154 204;
+  color: rgb(255 255 255);
 }
 
 /* Play docks on dusk — light semantic text */

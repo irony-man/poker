@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, buttonClass } from '@/components/ui/Button';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 export function VoiceCallBar({
   inVoice,
@@ -23,6 +24,7 @@ export function VoiceCallBar({
   onToggleMute: () => void;
   compact?: boolean;
 }) {
+  useToastOnMessage(error);
   const peerLabel =
     peers.length === 0
       ? 'No one else yet'
@@ -85,11 +87,6 @@ export function VoiceCallBar({
             {compact ? '×' : 'Leave call'}
           </Button>
         </>
-      )}
-      {error && (
-        <span className="px-1 text-[10px] font-medium text-danger" title={error}>
-          Mic error
-        </span>
       )}
     </div>
   );

@@ -23,6 +23,7 @@ import { cn } from '@/lib/cn';
 import { subscribeSocketMessages } from '@/lib/socketMessages';
 import { useSession } from '@/lib/store';
 import { sessionSocketSend } from '@/lib/ws';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 const SUIT_ORDER: Record<string, number> = { s: 0, h: 1, d: 2, c: 3 };
 
@@ -39,6 +40,7 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
   const [draft, setDraft] = useState('');
   const [copied, setCopied] = useState(false);
   const pendingCard = useRef<string | null>(null);
+  useToastOnMessage(room.view ? room.error : null);
 
   useEffect(() => {
     pendingCard.current = null;
@@ -151,11 +153,11 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">Round {view.round}</span>
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs capitalize">{view.phase}</span>
         {displayCode ? (
-          <Button variant="unstyled" type="button" className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold" onClick={copyCode}>
+          <Button variant="choiceOnChrome" type="button" onClick={copyCode}>
             {copied ? 'Copied' : `Code ${displayCode}`}
           </Button>
         ) : null}
-        <Button variant="unstyled" type="button" className="ml-auto text-sm font-semibold text-brass" onClick={() => setRulesOpen(true)}>
+        <Button variant="textBrass" type="button" className="ml-auto" onClick={() => setRulesOpen(true)}>
           Rules
         </Button>
       </header>
@@ -233,7 +235,6 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
             {view.lastRound && view.pile.length === 0 && view.phase === 'playing' ? (
               <p className="mb-2 text-sm text-primary">{view.lastRound.summary}</p>
             ) : null}
-            {room.error ? <p className="mb-2 text-sm text-danger">{room.error}</p> : null}
             {view.phase === 'playing' ? (
               <div className="flex justify-center gap-1 overflow-x-auto overflow-y-hidden pb-1">
                 {hand.map((card) => {
@@ -306,7 +307,7 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
                 {view.paused ? 'Resume' : 'Pause'}
               </Button>
             ) : null}
-            <Button variant="unstyled" type="button" className="mt-1 text-xs font-semibold text-muted md:hidden" onClick={() => setLogOpen((open) => !open)}>
+            <Button variant="text" size="sm" type="button" className="mt-1 md:hidden" onClick={() => setLogOpen((open) => !open)}>
               {logOpen ? 'Hide table' : 'Chat and log'}
             </Button>
           </section>
@@ -365,7 +366,7 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
                 className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-sm text-on-chrome outline-none"
                 placeholder="Say something"
               />
-              <Button variant="unstyled" type="submit" className="text-sm font-semibold text-brass">
+              <Button variant="textBrass" type="submit">
                 Send
               </Button>
             </form>
@@ -447,7 +448,7 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
       ) : null}
       <GadhaRules open={rulesOpen} onClose={() => setRulesOpen(false)} botLevel={view.botLevel} />
       {logOpen ? (
-        <Button variant="unstyled" type="button" className="fixed inset-0 z-20 bg-overlay/40 md:hidden" aria-label="Close chat and log" onClick={() => setLogOpen(false)} />
+        <Button variant="overlay" type="button" className="fixed z-20 md:hidden" aria-label="Close chat and log" onClick={() => setLogOpen(false)} />
       ) : null}
     </div>
   );
@@ -584,12 +585,12 @@ function FeltSeat({
 }) {
   if (!player.userId && !player.isBot) {
     return (
-      <Button variant="unstyled"
+      <Button variant="choiceOnChrome"
         type="button"
         disabled={!canSit}
         onClick={onSit}
         className={cn(
-          'rounded-full bg-chrome px-3 py-1 text-xs font-semibold text-on-chrome disabled:opacity-60',
+          'px-3 py-1 text-xs',
           className,
         )}
         style={{ ['--on-chrome' as string]: '255 255 255' }}

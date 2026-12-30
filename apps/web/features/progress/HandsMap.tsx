@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { MILESTONE_BADGES, milestoneProgress } from '@poker/protocol';
+import { Button } from '@/components/ui/Button';
 import { fetchMyHandStats, type MyHandStats } from '@/lib/api';
 import { cn } from '@/lib/cn';
 
@@ -189,8 +190,9 @@ export function HandsMap({
                   style={{ left: `${(x / VIEW_WIDTH) * 100}%`, top: y - NODE_PX / 2, width: 124 }}
                 >
                   {unlocked && onEquipBadge ? (
-                    <button
+                    <Button
                       type="button"
+                      variant={isEquipped ? 'choiceSelected' : 'ink'}
                       disabled={savingBadge}
                       onClick={() => onEquipBadge(isEquipped ? null : badge.id)}
                       aria-pressed={isEquipped}
@@ -198,13 +200,10 @@ export function HandsMap({
                         isEquipped ? 'Equipped. Select to remove.' : 'Select to equip.'
                       }`}
                       title={isEquipped ? 'Remove this badge from your profile' : 'Equip this badge on your profile'}
-                      className={cn(
-                        'flex h-12 w-12 items-center justify-center rounded-full bg-sidebar text-white shadow-sm transition hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-panel disabled:opacity-60',
-                        isEquipped && 'ring-[3px] ring-brass ring-offset-2 ring-offset-panel',
-                      )}
+                      className="h-12 w-12 rounded-full px-0"
                     >
                       <CheckIcon />
-                    </button>
+                    </Button>
                   ) : unlocked ? (
                     <div className="flex h-12 w-12 items-center justify-center rounded-full bg-sidebar text-white shadow-sm">
                       <CheckIcon />

@@ -157,12 +157,8 @@ body > * {
   color: rgb(var(--text-primary));
 }
 
+/* Desktop sidebar + mobile app bar share aubergine chrome; transparent bar is opt-in. */
 .lobby-sidebar,
-.lobby-appbar--transparent {
-  background-color: transparent;
-  background-image: none;
-}
-
 .lobby-appbar {
   background-color: rgb(var(--bg-chrome));
   background-image: linear-gradient(
@@ -178,6 +174,23 @@ body > * {
   background-image: linear-gradient(180deg, rgb(var(--chrome-top)), rgb(var(--bg-chrome)));
 }
 
+.lobby-appbar--transparent {
+  background-color: transparent;
+  background-image: none;
+}
+
+/* Light lobby pages: transparent bar sits on paper, so glyphs must be ink. */
+html:not([data-ui-theme='v3']) .lobby-appbar--transparent {
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --on-chrome: 30 5 54;
+  --border-subtle: 30 5 54;
+  --cream: 30 5 54;
+  background-color: rgb(var(--bg-page));
+  background-image: none;
+  color: rgb(var(--text-primary));
+}
+
 /* Mobile tab bar — v3 purple chrome with gold active pill. */
 .lobby-tabbar {
   background-image: linear-gradient(180deg, rgb(var(--brand-hover)), rgb(var(--bg-chrome)));
@@ -185,15 +198,6 @@ body > * {
   border-radius: 22px 22px 0 0;
   color: rgb(var(--cream-muted));
   min-height: 84px;
-}
-
-html[data-ui-theme='v2'] .lobby-tabbar {
-  border-top: 3px solid rgb(var(--arcade-ink));
-  border-radius: 0;
-  background-image: none;
-  background-color: rgb(var(--bar));
-  color: rgb(var(--text-primary));
-  min-height: unset;
 }
 
 .lobby-main {
@@ -260,7 +264,7 @@ html[data-ui-theme='v2'] .lobby-tabbar {
  */
 .lobby-shell .hud-panel {
   border-color: rgb(var(--sidebar) / 0.12);
-  background-color: rgb(255 252 250 / 0.92);
+  background-color: rgb(var(--lobby-card));
   box-shadow:
     0 1px 0 0 rgb(255 255 255 / 0.65) inset,
     0 14px 36px rgb(29 4 50 / 0.08);
@@ -595,6 +599,10 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     @apply inline-flex items-center justify-center gap-1.5 rounded-full border border-sidebar/30 bg-transparent px-4 py-2 text-xs font-semibold text-sidebar transition hover:border-sidebar hover:bg-sidebar/5 disabled:opacity-50;
   }
 
+  .btn-pill-selected {
+    @apply border-sidebar bg-sidebar text-on-chrome hover:border-sidebar hover:bg-sidebar;
+  }
+
   /* Darkened from --positive so white text stays readable (about 4.6:1). */
   .btn-positive {
     @apply inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50;
@@ -618,8 +626,210 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     border-color: rgb(var(--sidebar) / 0.35);
   }
 
-  .btn-segment {
-    @apply min-h-9 min-w-0 flex-1 px-3 py-2 text-xs font-semibold;
+  /* Gold radio chips — host seats, solo table size / lineup type. */
+  .btn-choice {
+    @apply inline-flex min-h-10 items-center justify-center rounded-[12px] border px-3 font-display text-base font-semibold tabular-nums transition disabled:opacity-50;
+    border-color: rgb(var(--line));
+    background-color: rgb(255 255 255);
+    /* White paper chips stay readable on Classic, Arcade, and Glass. */
+    color: rgb(var(--accent-ink));
+  }
+
+  .btn-choice:hover:not(:disabled):not(.btn-choice-selected) {
+    border-color: rgb(var(--line-strong));
+  }
+
+  .btn-choice-selected {
+    /* Nested text-muted labels sit on gold in every look. */
+    --text-muted: 78 61 90;
+    border-color: rgb(var(--brass));
+    background-color: rgb(var(--brass));
+    color: rgb(var(--accent-ink));
+    box-shadow: 0 2px 0 rgb(var(--accent-shadow));
+  }
+
+  .btn-choice-card {
+    @apply border transition disabled:opacity-50;
+    border-color: rgb(var(--line));
+    background-color: rgb(var(--lobby-card));
+    color: rgb(var(--text-primary));
+    border-radius: 12px;
+  }
+
+  .btn-choice-card:hover:not(:disabled):not(.btn-choice-card-selected) {
+    border-color: rgb(var(--line-strong));
+  }
+
+  .btn-choice-card:focus-visible {
+    outline: 2px solid rgb(var(--brass));
+    outline-offset: 2px;
+  }
+
+  .btn-choice-card-selected {
+    border-color: rgb(var(--brass));
+    box-shadow: 0 0 0 2px rgb(var(--brass) / 0.4), var(--shadow-soft);
+  }
+
+  .btn-choice-card-correct {
+    border-color: rgb(var(--positive));
+  }
+
+  .btn-choice-card-wrong {
+    border-color: rgb(var(--danger));
+  }
+
+  .btn-stake-card {
+    @apply flex h-full flex-col rounded-[18px] border bg-panel p-3 text-left shadow-elev-sm transition hover:-translate-y-0.5 disabled:opacity-50;
+    border-color: rgb(var(--line));
+    color: rgb(var(--text-primary));
+  }
+
+  .btn-stake-card:hover:not(:disabled):not(.btn-stake-card-selected) {
+    border-color: rgb(var(--line-strong));
+  }
+
+  .btn-stake-card-selected {
+    border-color: rgb(var(--brass));
+    box-shadow: 0 0 0 2px rgb(var(--brass) / 0.4), var(--shadow-soft);
+  }
+
+  .btn-filter {
+    @apply inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition disabled:opacity-50;
+    border-color: rgb(var(--line));
+    background-color: rgb(255 255 255);
+    color: rgb(var(--accent-ink));
+  }
+
+  .btn-filter-selected {
+    border-color: rgb(var(--brass));
+    background-color: rgb(var(--brass));
+    color: rgb(var(--accent-ink));
+  }
+
+  .btn-segmented {
+    @apply inline-flex h-8 items-center justify-center rounded-lg px-3 text-sm font-bold text-muted transition disabled:opacity-50;
+  }
+
+  .btn-segmented:hover:not(:disabled):not(.btn-segmented-selected) {
+    @apply text-primary;
+  }
+
+  .btn-segmented-selected {
+    @apply bg-sidebar text-on-chrome;
+  }
+
+  .btn-choice-on-chrome {
+    @apply inline-flex items-center justify-center rounded-full px-3.5 py-2 text-sm font-semibold transition disabled:opacity-50;
+    background-color: rgb(255 255 255 / 0.1);
+    color: rgb(var(--on-chrome));
+  }
+
+  .btn-choice-on-chrome-selected {
+    background-color: rgb(var(--brass));
+    color: rgb(var(--accent-ink));
+  }
+
+  .btn-ghost-on-chrome {
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50;
+    border-color: rgb(var(--on-chrome) / 0.28);
+    background-color: transparent;
+    color: rgb(var(--on-chrome));
+  }
+
+  .btn-ghost-on-chrome:hover:not(:disabled) {
+    border-color: rgb(var(--on-chrome) / 0.5);
+    background-color: rgb(var(--on-chrome) / 0.1);
+  }
+
+  .btn-icon-ghost {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted transition hover:bg-sidebar/[0.06] hover:text-primary disabled:opacity-40;
+  }
+
+  .btn-icon-on-chrome {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-on-chrome/70 transition hover:bg-on-chrome/10 hover:text-on-chrome disabled:opacity-40;
+  }
+
+  .btn-text {
+    @apply inline-flex items-center gap-1 text-sm font-semibold text-primary transition hover:underline disabled:opacity-40;
+  }
+
+  .btn-text-brass {
+    @apply font-bold text-brass;
+  }
+
+  .btn-text-danger {
+    @apply text-danger;
+  }
+
+  .btn-text-on-chrome {
+    @apply inline-flex items-center gap-1 text-sm font-semibold text-on-chrome/70 transition hover:text-on-chrome hover:underline disabled:opacity-40;
+  }
+
+  .btn-menu {
+    @apply flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary transition hover:bg-raised disabled:opacity-40;
+  }
+
+  .btn-menu-danger {
+    @apply text-danger hover:bg-danger/10;
+  }
+
+  .btn-row {
+    @apply flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-raised disabled:opacity-50;
+  }
+
+  .btn-row-selected {
+    @apply bg-brand-soft;
+  }
+
+  .btn-close {
+    @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted transition hover:bg-raised hover:text-primary;
+  }
+
+  .btn-overlay {
+    @apply absolute inset-0 bg-overlay/60;
+  }
+
+  .btn-underline {
+    @apply relative inline-flex items-center gap-2 py-3.5 text-sm font-display font-bold tracking-wide text-muted transition hover:text-sidebar disabled:opacity-50;
+  }
+
+  .btn-underline-selected {
+    @apply text-sidebar;
+  }
+
+  .btn-underline-selected::after {
+    content: '';
+    @apply absolute inset-x-0 bottom-0 h-[3px] rounded-t-sm bg-sidebar;
+  }
+
+  .btn-underline-chrome {
+    @apply relative inline-flex items-center gap-2 py-3.5 text-sm font-display font-bold tracking-wide text-on-chrome/55 transition hover:text-on-chrome disabled:opacity-50;
+  }
+
+  .btn-underline-chrome-selected {
+    @apply text-on-chrome;
+  }
+
+  .btn-underline-chrome-selected::after {
+    content: '';
+    @apply absolute inset-x-0 bottom-0 h-[3px] rounded-t-sm bg-on-chrome;
+  }
+
+  .btn-setting-row {
+    @apply mt-4 flex w-full items-center justify-between border-t border-line pt-4 text-left first:mt-3 first:border-t-0 first:pt-0 disabled:opacity-60;
+  }
+
+  .btn-switch {
+    @apply relative h-6 w-11 rounded-full bg-line-strong/40 transition disabled:opacity-50;
+  }
+
+  .btn-switch-on {
+    @apply bg-positive;
+  }
+
+  .btn-field {
+    @apply relative flex w-full cursor-pointer items-center gap-2 border border-sidebar/15 bg-white text-left text-[rgb(22_12_40)] shadow-sm outline-none transition hover:border-sidebar/35 focus-visible:border-sidebar/45 focus-visible:ring-2 focus-visible:ring-sidebar/15 disabled:cursor-not-allowed disabled:opacity-50;
+    color-scheme: light;
   }
 
   .status-chip {
@@ -718,11 +928,11 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   .surface-card {
-    @apply rounded-2xl border border-sidebar/10 bg-white p-4 shadow-[0_8px_28px_rgb(29_4_50/0.06)] sm:p-6;
+    @apply rounded-2xl border border-sidebar/10 bg-lobby-card p-4 shadow-[0_8px_28px_rgb(29_4_50/0.06)] sm:p-6;
   }
 
   .surface-card-lg {
-    @apply rounded-2xl border bg-white p-5 sm:p-7;
+    @apply rounded-2xl border bg-lobby-card p-5 sm:p-7;
     border-color: rgb(var(--sidebar) / 0.12);
     box-shadow: 0 10px 28px rgb(29 4 50 / 0.06);
   }
@@ -744,7 +954,7 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   .surface-modal {
-    @apply overflow-hidden rounded-2xl border bg-white;
+    @apply overflow-hidden rounded-2xl border bg-lobby-card;
     border-color: rgb(var(--sidebar) / 0.12);
     box-shadow: 0 18px 48px rgb(29 4 50 / 0.18);
   }
@@ -757,6 +967,7 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   .surface-list {
     @apply divide-y divide-sidebar/10 overflow-hidden rounded-xl border;
     border-color: rgb(var(--sidebar) / 0.12);
+    background-color: rgb(var(--lobby-card));
   }
 
   .lobby-page-intro {
@@ -765,7 +976,7 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   .lobby-page-fill {
-    @apply min-h-0 flex-1 flex-col;
+    @apply flex min-h-0 w-full flex-1 flex-col;
   }
 
   .bot-chat-page {
@@ -790,20 +1001,21 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   html[data-ui-theme='v3'] .bot-chat-panel .bot-chat-surface {
-    background-color: rgb(var(--bg-page));
+    background-color: rgb(255 255 255 / 0.05);
   }
 
-  /* Paper ink inside lobby bot chat — overrides play-dock .chat-panel-shell tokens on v3. */
+  /* Dark frost lobby bot chat — overrides play-dock .chat-panel-shell tokens on v3. */
   html[data-ui-theme='v3'] .bot-chat-panel.chat-panel-shell {
-    --bg-page: 255 252 250;
-    --bg-panel: 255 252 250;
-    --bg-raised: 244 240 250;
-    --text-primary: 22 12 40;
-    --text-muted: 58 40 82;
-    --border-subtle: 56 32 120;
-    --border-strong: 56 32 120;
-    --focus-ring: 56 32 120;
-    --sidebar: 56 32 120;
+    --bg-page: 43 11 74;
+    --bg-panel: 58 30 90;
+    --bg-raised: 76 46 108;
+    --text-primary: 255 255 255;
+    --text-muted: 222 212 238;
+    --border-subtle: 255 255 255;
+    --border-strong: 255 255 255;
+    --focus-ring: 243 217 143;
+    --sidebar: 216 196 255;
+    --on-chrome: 30 5 54;
   }
 
   .bot-chat-composer {
@@ -822,8 +1034,8 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   html[data-ui-theme='v3'] .bot-chat-composer {
-    background-color: rgb(255 252 250);
-    border-color: rgb(var(--sidebar) / 0.5);
+    background-color: rgb(255 255 255 / 0.08);
+    border-color: rgb(255 255 255 / 0.24);
   }
 
   html[data-ui-theme='v2'] .bot-chat-composer {
@@ -875,8 +1087,8 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   html[data-ui-theme='v3'] .bot-chat-assistant-avatar {
-    background-color: rgb(255 252 250);
-    border-color: rgb(var(--sidebar) / 0.45);
+    background-color: rgb(var(--bg-raised));
+    border-color: rgb(255 255 255 / 0.24);
   }
 
   .bot-chat-user-avatar {
@@ -960,15 +1172,13 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   html[data-ui-theme='v3'] .bot-chat-fab-shell {
-    background-color: rgb(255 252 250);
-    border-color: rgb(var(--sidebar) / 0.45);
-    box-shadow:
-      0 1px 0 rgb(255 255 255 / 0.5) inset,
-      0 8px 24px rgb(8 4 20 / 0.28);
+    background-color: rgb(58 30 90 / 0.94);
+    border-color: rgb(255 255 255 / 0.24);
+    box-shadow: 0 8px 24px rgb(8 4 20 / 0.4);
   }
 
   html[data-ui-theme='v3'] .bot-chat-fab-label {
-    color: rgb(22 12 40);
+    color: rgb(255 255 255);
   }
 
   .bot-chat-starter-pill {
@@ -1004,8 +1214,13 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   html[data-ui-theme='v3'] .bot-chat-starter-pill {
-    background-color: rgb(255 252 250);
-    border-color: rgb(var(--sidebar) / 0.5);
+    background-color: rgb(255 255 255 / 0.08);
+    border-color: rgb(255 255 255 / 0.22);
+  }
+
+  html[data-ui-theme='v3'] .bot-chat-starter-pill:hover:not(:disabled) {
+    background-color: rgb(255 255 255 / 0.14);
+    border-color: rgb(255 255 255 / 0.4);
   }
 
   .bot-chat-panel button:focus-visible {
@@ -1033,7 +1248,7 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   html[data-ui-theme='v3'] .bot-chat-panel.chat-panel-shell textarea {
     background-color: transparent;
     border: none;
-    color-scheme: light;
+    color-scheme: dark;
   }
 
   /* —— Shell: sidebar (desktop) —— */
@@ -1060,23 +1275,24 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     background-color: rgb(var(--on-chrome) / 0.08);
   }
 
-  /* 40px row, 20px icon, 14px sentence-case label (ds sidebar navigation). */
+  /* 44px row, sentence-case label — aubergine rail, gold active pill. */
   .nav-sidebar-item {
-    @apply relative flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-left text-[15px] font-medium transition;
-    color: rgb(var(--on-chrome) / 0.86);
+    @apply relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium transition;
+    color: rgb(var(--on-chrome) / 0.78);
   }
 
   .nav-sidebar-item:hover {
     color: rgb(var(--on-chrome));
-    background-color: rgb(var(--on-chrome) / 0.06);
+    background-color: rgb(var(--on-chrome) / 0.08);
   }
 
-  /* v3: solid gold pill for the active sidebar item. */
+  /* Solid gold pill for the active sidebar item (matches lobby mock). */
   .nav-sidebar-item-active,
   .nav-sidebar-item-active:hover {
     @apply font-bold;
     color: rgb(var(--accent-ink));
     background-color: rgb(var(--brass));
+    box-shadow: 0 2px 0 rgb(var(--accent-shadow) / 0.55);
   }
 
   .nav-sidebar-item-active svg {
@@ -1156,7 +1372,8 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     background-color: rgb(var(--on-chrome) / 0.25);
   }
 
-  /* Accent (gold) CTA — the single most important action on a view. */
+  /* Accent (gold) CTA — the single most important action on a view.
+   * Hover is in @layer utilities (`.btn-accent` + `.btn-accent-hover`) so it beats ad-hoc bg utilities. */
   .btn-accent {
     @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-semibold transition;
     min-height: 2.75rem;
@@ -1165,8 +1382,10 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     box-shadow: 0 3px 0 rgb(var(--accent-shadow));
   }
 
-  .btn-accent:hover {
-    background-color: rgb(var(--brass-light));
+  .btn-accent:disabled,
+  .btn-accent[aria-disabled='true'] {
+    opacity: 0.6;
+    cursor: not-allowed;
   }
 
   /* Count + NEW badges (red-500, at least 12px). */
@@ -1192,8 +1411,11 @@ html[data-ui-theme='v2'] .lobby-tabbar {
     color: rgb(var(--on-chrome));
   }
 
-  .tabbar-item-active {
-    color: rgb(var(--accent-ink));
+  /* Gold marks the icon; the label stays light so it reads on the purple bar. */
+  .tabbar-item-active,
+  .tabbar-item-active:hover {
+    color: rgb(var(--brass-light));
+    border-radius: 16px;
   }
 
   .tabbar-icon {
@@ -1203,10 +1425,6 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   .tabbar-item-active .tabbar-icon {
     background-color: rgb(var(--brass));
     color: rgb(var(--accent-ink));
-  }
-
-  .tabbar-item-active {
-    border-radius: 16px;
   }
 
   /* —— Shell: bottom sheet (More menu) —— */
@@ -1306,7 +1524,7 @@ html[data-ui-theme='v2'] .lobby-tabbar {
   }
 
   .play-table-stage {
-    @apply relative mx-auto flex min-h-0 w-full max-w-[1040px] flex-1 flex-col md:px-12 md:py-7;
+    @apply relative mx-auto flex min-h-0 w-full max-w-[1040px] flex-1 flex-col md:px-8 md:py-4;
   }
 
   .play-table-oval-ring {
@@ -1375,6 +1593,12 @@ html[data-ui-theme='v2'] .lobby-tabbar {
 
   .shadow-raised {
     box-shadow: var(--shadow-raised);
+  }
+
+  /* Shared gold CTA hover — prefer `.btn-accent` for full chrome; add `.btn-accent-hover` on custom gold fills. */
+  .btn-accent:hover:not(:disabled):not([aria-disabled='true']),
+  .btn-accent-hover:hover:not(:disabled):not([aria-disabled='true']) {
+    background-color: rgb(var(--brass-light));
   }
 
   .font-kicker {
@@ -1934,6 +2158,12 @@ html[data-ui-theme='v2'] .btn-accent {
   box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
 }
 
+html[data-ui-theme='v2'] .btn-accent:hover:not(:disabled):not([aria-disabled='true']),
+html[data-ui-theme='v2'] .btn-accent-hover:hover:not(:disabled):not([aria-disabled='true']) {
+  background-color: rgb(var(--brass-light));
+  color: rgb(var(--accent-ink));
+}
+
 html[data-ui-theme='v2'] .lobby-sheet .sheet-card {
   border: 3px solid rgb(var(--arcade-ink));
   box-shadow: 4px 4px 0 0 rgb(var(--arcade-ink));
@@ -1953,7 +2183,7 @@ html[data-ui-theme='v2'] .hud-panel::before {
 }
 
 html[data-ui-theme='v2'] .lobby-shell .hud-panel {
-  background-color: #fff;
+  background-color: rgb(var(--lobby-card));
   color: rgb(var(--text-primary));
   box-shadow: 4px 4px 0 0 rgb(var(--arcade-ink));
 }
@@ -1968,9 +2198,15 @@ html[data-ui-theme='v2'] .lobby-shell .hud-panel .surface-card-lg {
 html[data-ui-theme='v2'] .surface-card,
 html[data-ui-theme='v2'] .surface-card-lg {
   border: 3px solid rgb(var(--arcade-ink));
-  background-color: #fff;
+  background-color: rgb(var(--lobby-card));
   box-shadow: 6px 6px 0 0 rgb(var(--arcade-ink));
   border-radius: var(--radius-xl);
+}
+
+html[data-ui-theme='v2'] .profile-identity-card {
+  border: 3px solid rgb(var(--arcade-ink));
+  background-color: rgb(var(--lobby-card));
+  box-shadow: 6px 6px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .surface-row,
@@ -2086,7 +2322,7 @@ html[data-ui-theme='v2'] .notice-danger {
 }
 
 html[data-ui-theme='v2'] .notice-info {
-  background-color: #fff;
+  background-color: rgb(var(--lobby-card));
 }
 
 html[data-ui-theme='v2'] .play-chrome-control,
@@ -2104,6 +2340,36 @@ html[data-ui-theme='v2'] .play-chrome-control-active {
 html[data-ui-theme='v2'] .play-chrome-leave {
   border: 3px solid rgb(var(--arcade-ink));
   box-shadow: 3px 3px 0 0 rgb(var(--arcade-ink));
+}
+
+/* Primary lobby cards use the home card fill (Classic rose / Arcade lemon), not white.
+ * Glass keeps frost. Buttons, fields, chips, and play chrome stay white. */
+html:not([data-ui-theme='v3']) .lobby-shell .bg-white,
+html:not([data-ui-theme='v3']) .lobby-paper .bg-white,
+html:not([data-ui-theme='v3']) .lobby-shell .bg-white\/95,
+html:not([data-ui-theme='v3']) .lobby-paper .bg-white\/95,
+html:not([data-ui-theme='v3']) .lobby-shell .bg-white\/90,
+html:not([data-ui-theme='v3']) .lobby-paper .bg-white\/90 {
+  background-color: rgb(var(--lobby-card));
+}
+
+html:not([data-ui-theme='v3']) .lobby-shell :is(button, input, textarea, select).bg-white,
+html:not([data-ui-theme='v3']) .lobby-paper :is(button, input, textarea, select).bg-white,
+html:not([data-ui-theme='v3']) .lobby-shell :is(.btn-ghost, .btn-soft, .btn-secondary, .btn-pill, .hud-input, .field-select, .ct-filter-search).bg-white,
+html:not([data-ui-theme='v3']) .lobby-paper :is(.btn-ghost, .btn-soft, .btn-secondary, .btn-pill, .hud-input, .field-select, .ct-filter-search).bg-white,
+html:not([data-ui-theme='v3']) .lobby-shell span.rounded-full.bg-white,
+html:not([data-ui-theme='v3']) .lobby-paper span.rounded-full.bg-white,
+html:not([data-ui-theme='v3']) .lobby-shell nav.bg-white,
+html:not([data-ui-theme='v3']) .lobby-paper nav.bg-white,
+html:not([data-ui-theme='v3']) .lobby-shell a.rounded-full.bg-white,
+html:not([data-ui-theme='v3']) .lobby-paper a.rounded-full.bg-white {
+  background-color: #fff;
+}
+
+html:not([data-ui-theme='v3']) .notify-card,
+html:not([data-ui-theme='v3']) .lobby-shell .glass-sheet,
+html:not([data-ui-theme='v3']) .lobby-paper .glass-sheet {
+  background-color: rgb(var(--lobby-card));
 }
 
 /* —— Glass (v3) —— */
@@ -2282,6 +2548,17 @@ html[data-ui-theme='v3'] .play-action-dock select {
 .chat-panel-shell:not(.bot-chat-panel) input::placeholder,
 .chat-panel-shell:not(.bot-chat-panel) textarea::placeholder {
   color: rgb(255 255 255 / 0.5);
+}
+
+/* Table chat is dark chrome even when mounted inside .lobby-shell. */
+.chat-panel-shell:not(.bot-chat-panel) .hud-input {
+  border-color: rgb(255 255 255 / 0.25);
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+.chat-panel-shell:not(.bot-chat-panel) .hud-input:focus {
+  border-color: rgb(var(--brass) / 0.7);
+  box-shadow: 0 0 0 2px rgb(var(--brass) / 0.2);
 }
 
 html[data-ui-theme='v3'] .play-action-dock input[type='number'],
@@ -2474,6 +2751,25 @@ html[data-ui-theme='v3'] .lobby-shell .choice-chip-selected .text-muted,
   color: rgb(255 255 255 / 0.9);
 }
 
+/* Glass choice chips: translucent fill + light label. */
+html[data-ui-theme='v3'] .btn-choice:not(.btn-choice-selected) {
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  border-color: rgb(255 255 255 / 0.24);
+  background-color: rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .btn-choice:hover:not(:disabled):not(.btn-choice-selected) {
+  border-color: rgb(255 255 255 / 0.45);
+  background-color: rgb(255 255 255 / 0.14);
+}
+
+html[data-ui-theme='v3'] :is(.host-card, .host-page, .tl-card, .site-legal-footer) {
+  --line: 108 84 140;
+  --line-strong: 176 154 204;
+}
+
 html[data-ui-theme='v3'] .status-chip,
 html[data-ui-theme='v3'] .lobby-shell .status-chip {
   border-color: rgb(255 255 255 / 0.18);
@@ -2573,12 +2869,6 @@ html[data-ui-theme='v3'] .text-brass-dim {
   color: rgb(var(--brass-light));
 }
 
-/* Solid white pills/keys inside dark Glass surfaces keep dark ink. */
-html[data-ui-theme='v3'] .bg-white.text-sidebar,
-html[data-ui-theme='v3'] .bg-white.text-primary {
-  color: rgb(30 5 54);
-}
-
 html[data-ui-theme='v3'] .play-chrome-control,
 html[data-ui-theme='v3'] .play-chrome-control-icon {
   border-color: rgb(var(--glass-highlight) / 0.35);
@@ -2627,7 +2917,7 @@ html[data-ui-theme='v3'] .table-felt::after {
  * which re-bind --text-* to white-on-purple — inherited, that left white text on this
  * near-white card. Re-binding here keeps glyphs readable wherever the card is mounted. */
 .notify-card {
-  background-color: rgb(255 252 250 / 0.97);
+  background-color: rgb(var(--lobby-card) / 0.97);
   --text-primary: 30 5 54;
   --text-muted: 78 61 90;
   --text-subtle: 106 88 115;
@@ -2662,11 +2952,258 @@ html[data-ui-theme='v3'] .notify-card {
 }
 
 /* ============================================================
- * Home (redesign area 2): hero card, quick start, live now, bankroll, friends.
+ * Status pages (404 / 5xx) — empty-table art + lobby CTAs.
+ * Matches design/desktop/25_not_found and design/mobile/m26_not_found.
+ * ============================================================ */
+.status-page {
+  @apply mx-auto grid w-full max-w-xl flex-1 lg:max-w-[1180px] content-center items-center gap-6 py-2 lg:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.15fr)] lg:gap-4 lg:py-6 xl:gap-6;
+}
+
+.status-copy {
+  @apply order-2 flex min-w-0 flex-col lg:order-1 xl:pl-6;
+}
+
+.status-eyebrow {
+  @apply mb-3 text-xs font-bold uppercase tracking-[0.12em] lg:mb-4;
+}
+
+.status-title {
+  @apply font-display text-[34px] lg:max-w-[9ch] font-extrabold leading-[1.02] tracking-tight text-primary lg:text-[52px] xl:text-[60px];
+}
+
+.status-body {
+  @apply mt-3 max-w-[26rem] text-[15px] leading-relaxed text-muted lg:mt-4 lg:text-base;
+}
+
+.status-details {
+  @apply mt-2 max-w-md font-mono text-[11px] text-muted/80;
+}
+
+.status-actions {
+  @apply mt-6 flex flex-row flex-wrap gap-3 lg:mt-8;
+}
+
+.status-actions .status-btn {
+  @apply min-h-12 flex-1 justify-center whitespace-nowrap rounded-[12px] px-5 text-[15px] font-bold sm:flex-none lg:px-6;
+}
+
+html:not([data-ui-theme='v2']):not([data-ui-theme='v3']) .status-actions .status-btn-secondary {
+  border-color: rgb(var(--sidebar) / 0.16);
+  background-color: rgb(255 255 255);
+  color: rgb(var(--text-primary));
+}
+
+html:not([data-ui-theme='v2']):not([data-ui-theme='v3']) .status-actions .status-btn-secondary:hover {
+  border-color: rgb(var(--sidebar) / 0.32);
+  background-color: rgb(250 246 252);
+}
+
+.status-live-card {
+  @apply mt-6 flex max-w-[27rem] items-center gap-3 rounded-2xl border border-sidebar/10 px-3.5 py-3 lg:mt-8 lg:px-4 lg:py-4;
+  background-color: rgb(255 255 255);
+  box-shadow: 0 8px 24px rgb(29 4 50 / 0.08);
+}
+
+.status-live-icon {
+  @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-chrome text-on-chrome;
+  --on-chrome: 255 255 255;
+}
+
+.status-live-card .status-live-join {
+  @apply min-h-10 shrink-0 rounded-[10px] px-4 text-[13px] font-bold;
+}
+
+.status-art {
+  @apply relative order-1 flex items-end justify-center overflow-hidden rounded-[28px] px-3 pb-4 pt-14 lg:order-2 lg:overflow-visible lg:rounded-none lg:px-0 lg:pb-0 lg:pt-[18%];
+  background-color: rgb(var(--bg-raised));
+}
+
+@media (min-width: 1024px) {
+  .status-art {
+    background-color: transparent;
+  }
+}
+
+.status-watermark {
+  @apply pointer-events-none absolute right-4 top-3 select-none font-display text-[96px] font-extrabold leading-[0.8] tracking-tight text-primary/10 lg:right-[6%] lg:top-0 lg:text-[120px] xl:text-[200px];
+}
+
+.status-art-img {
+  @apply relative z-[1] h-auto w-full max-w-[420px] object-contain lg:max-w-none;
+}
+
+/* Root-layout failure: no AppChrome — keep brand chrome + paper ground. */
+.status-standalone {
+  @apply flex min-h-dvh flex-col;
+  background-color: rgb(var(--bg-page));
+  color: rgb(var(--text-primary));
+}
+
+.status-standalone-bar {
+  @apply flex items-center px-5 py-4;
+  background-color: rgb(var(--bg-chrome));
+}
+
+.status-standalone-main {
+  @apply flex flex-1 items-center px-4 py-8 sm:px-6;
+}
+
+html[data-ui-theme='v2'] .status-art {
+  background-color: rgb(var(--bg-raised));
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 5px 5px 0 0 rgb(var(--arcade-ink));
+}
+
+html[data-ui-theme='v2'] .status-live-card {
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 4px 4px 0 0 rgb(var(--arcade-ink));
+}
+
+html[data-ui-theme='v3'] .status-art {
+  background-color: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.14);
+}
+
+html[data-ui-theme='v3'] .status-live-card {
+  background-color: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.16);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+html[data-ui-theme='v3'] .status-live-icon {
+  background-color: rgb(255 255 255 / 0.14);
+}
+
+html[data-ui-theme='v3'] .status-watermark {
+  color: rgb(255 255 255 / 0.12);
+}
+
+@media (min-width: 1024px) {
+  html[data-ui-theme='v2'] .status-art,
+  html[data-ui-theme='v3'] .status-art {
+    border: none;
+    box-shadow: none;
+    background-color: transparent;
+  }
+}
+
+/* ============================================================
+ * Home (redesign area 2): welcome card, ways to play, live now, bankroll, friends.
  * Semantic tokens only; Glass gets dark frost via .surface-card-like rules below.
  * ============================================================ */
 .home-page {
   @apply flex w-full min-w-0 flex-col gap-6 pb-6 md:gap-8;
+}
+
+.home-guest {
+  @apply grid items-center gap-6 md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] md:gap-8;
+}
+
+.home-guest-title {
+  @apply mt-3 font-display text-[40px] font-bold leading-[0.98] tracking-tight text-primary md:text-[56px];
+}
+
+.home-guest-art {
+  @apply relative min-h-[280px];
+}
+
+.home-guest-toast {
+  @apply absolute right-3 top-4 flex items-center gap-2 rounded-2xl border border-line bg-lobby-card px-3 py-2 text-xs shadow-elev-sm;
+}
+
+.home-guest-toast strong {
+  @apply block font-semibold text-primary;
+}
+
+.home-guest-toast em {
+  @apply not-italic text-muted;
+}
+
+/* Signed-in welcome dashboard — blush paper, gold CTAs (matches lobby home mock). */
+.home-welcome {
+  @apply relative isolate grid overflow-hidden rounded-[28px] md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)];
+  background-color: rgb(var(--bg-raised));
+  background-image:
+    radial-gradient(90% 120% at 100% 0%, rgb(255 255 255 / 0.55) 0%, transparent 55%),
+    linear-gradient(165deg, rgb(var(--lobby-card)) 0%, rgb(var(--bg-raised)) 100%);
+  box-shadow: var(--shadow-soft);
+  min-height: 280px;
+}
+
+.home-welcome-copy {
+  @apply relative z-[1] flex flex-col justify-center px-5 py-6 md:px-8 md:py-8;
+}
+
+.home-welcome-name {
+  @apply mt-1 font-display text-[34px] font-bold leading-none tracking-tight text-primary md:text-[44px];
+}
+
+.home-welcome-chip {
+  @apply inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold;
+}
+
+.home-welcome-chip-ink {
+  background-color: rgb(var(--bg-chrome));
+  color: rgb(var(--on-chrome));
+}
+
+.home-welcome-chip-friends {
+  background-color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--text-primary));
+  border: 1px solid rgb(var(--line));
+}
+
+.home-welcome-chip-bonus {
+  background-color: rgb(var(--brass) / 0.28);
+  color: rgb(var(--accent-ink));
+}
+
+.home-welcome-art {
+  @apply pointer-events-none relative hidden min-h-[220px] select-none md:block;
+}
+
+.home-welcome-art img {
+  @apply absolute inset-0 h-full w-full object-contain object-right-bottom p-2;
+}
+
+/* Ways to play — illustration tile + white footer with gold arrow. */
+.way-play-card {
+  @apply flex min-w-0 flex-col overflow-hidden rounded-[22px] transition;
+  background-color: rgb(var(--bg-raised));
+  box-shadow: var(--shadow-soft);
+}
+
+.way-play-card:hover {
+  box-shadow: var(--shadow-float);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .way-play-card:hover {
+    transform: none;
+  }
+}
+
+.way-play-art {
+  @apply relative flex h-40 items-center justify-center overflow-hidden px-4 pt-4;
+  background:
+    radial-gradient(80% 100% at 50% 100%, rgb(255 255 255 / 0.45) 0%, transparent 70%),
+    rgb(var(--lobby-card));
+}
+
+.way-play-art img {
+  @apply h-full w-auto max-w-[92%] object-contain;
+}
+
+.way-play-footer {
+  @apply flex items-center gap-3 bg-lobby-card px-4 py-3.5;
+}
+
+.way-play-arrow {
+  @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full;
+  background-color: rgb(var(--brass));
+  color: rgb(var(--accent-ink));
+  box-shadow: 0 2px 0 rgb(var(--accent-shadow));
 }
 
 .home-hero {
@@ -2724,6 +3261,11 @@ html[data-ui-theme='v3'] .notify-card {
 
 .art-hero-blush {
   background: radial-gradient(700px 480px at 72% 60%, #f6ebe9, #e8dad8);
+  /* Blush art stays light paper in every look, so copy stays dark ink. */
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --text-subtle: 106 88 115;
+  --on-chrome: 30 5 54;
   color: rgb(var(--text-primary));
 }
 
@@ -2778,9 +3320,8 @@ html[data-ui-theme='v3'] .notify-card {
 }
 
 .home-card {
-  @apply flex min-w-0 max-w-full flex-col gap-1.5 rounded-[18px] border p-4 md:p-5;
-  background-color: rgb(var(--bg-panel));
-  border-color: rgb(var(--line) / 0.9);
+  @apply flex min-w-0 max-w-full flex-col gap-1.5 rounded-[22px] p-4 md:p-5;
+  background-color: rgb(var(--bg-raised));
   box-shadow: var(--shadow-soft);
   color: rgb(var(--text-primary));
 }
@@ -2794,15 +3335,13 @@ html[data-ui-theme='v3'] .notify-card {
 }
 
 .home-card-link:hover {
-  border-color: rgb(var(--line-strong) / 0.5);
   box-shadow: var(--shadow-float);
 }
 
 .home-card-accent {
-  border-color: rgb(var(--brass));
   background:
     linear-gradient(145deg, rgb(var(--brass) / 0.14), transparent 55%),
-    rgb(var(--bg-panel));
+    rgb(var(--bg-raised));
 }
 
 .home-card-accent .home-card-cta {
@@ -2890,7 +3429,7 @@ html[data-ui-theme='v3'] .notify-card {
 }
 
 .home-segment-btn-on {
-  background-color: rgb(var(--bg-panel));
+  background-color: rgb(var(--bg-raised));
   color: rgb(var(--text-primary));
   box-shadow: var(--shadow-soft);
 }
@@ -2964,7 +3503,7 @@ html[data-ui-theme='v3'] .home-step-icon {
 html[data-ui-theme='v2'] .home-card {
   border: 3px solid rgb(var(--arcade-ink));
   box-shadow: 5px 5px 0 0 rgb(var(--arcade-ink));
-  background-color: #fff;
+  background-color: rgb(var(--bg-raised));
 }
 
 html[data-ui-theme='v2'] .home-hero {
@@ -3019,17 +3558,19 @@ html[data-ui-theme='v3'] .home-step {
 html[data-ui-theme='v2'] .home-hero .btn-primary,
 html[data-ui-theme='v2'] .learn-hero .btn-primary,
 html[data-ui-theme='v2'] .ct-hero .btn-primary,
-html[data-ui-theme='v2'] .ct-run .btn-primary {
+html[data-ui-theme='v2'] .ct-featured .btn-primary,
+html[data-ui-theme='v2'] .ct-body .btn-primary {
   background-color: rgb(var(--brass));
   color: rgb(var(--accent-ink));
-  border: 3px solid rgb(var(--arcade-ink));
-  box-shadow: 3px 3px 0 0 rgb(0 0 0 / 0.45);
+  border: none;
+  box-shadow: 0 3px 0 rgb(var(--accent-shadow));
 }
 
 html[data-ui-theme='v2'] .home-hero .btn-primary:hover,
 html[data-ui-theme='v2'] .learn-hero .btn-primary:hover,
 html[data-ui-theme='v2'] .ct-hero .btn-primary:hover,
-html[data-ui-theme='v2'] .ct-run .btn-primary:hover {
+html[data-ui-theme='v2'] .ct-featured .btn-primary:hover,
+html[data-ui-theme='v2'] .ct-body .btn-primary:hover {
   background-color: rgb(var(--brass-light));
   color: rgb(var(--accent-ink));
 }
@@ -3042,9 +3583,126 @@ html[data-ui-theme='v2'] .home-hero .btn-ghost {
 }
 
 /* ============================================================
- * Contests hub (/contests): featured hero, pills, invite card, contest cards.
+ * Contests hub (/contests): dusk featured hero + cream body (design 04).
  * Classic is the base; Arcade and Glass overrides follow.
  * ============================================================ */
+
+.ct-page {
+  @apply flex w-full flex-col;
+}
+
+.ct-featured {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1rem;
+  /* Featured paper stays light in every look; keep nested text-primary readable. */
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --text-subtle: 106 88 115;
+  color: rgb(30 5 54);
+  background-color: rgb(var(--lobby-card));
+  border: 1px solid rgb(30 5 54 / 0.12);
+  box-shadow: 0 8px 28px rgb(29 4 50 / 0.06);
+}
+
+.ct-featured-skel {
+  min-height: 280px;
+  border-radius: 1rem;
+  background-color: rgb(var(--lobby-card));
+  border: 1px solid rgb(30 5 54 / 0.12);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.ct-featured-inner {
+  @apply relative z-[1] grid gap-6 px-4 pb-10 pt-6 sm:px-8 sm:pb-12 sm:pt-8 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:items-end md:px-10 md:pb-14 md:pt-10 lg:px-14;
+  min-height: 0;
+}
+
+@media (min-width: 768px) {
+  .ct-featured-inner {
+    min-height: 340px;
+  }
+}
+
+.ct-featured-inner-compact {
+  @apply pb-8 pt-5 sm:pb-10 sm:pt-6 md:pb-10 md:pt-8;
+}
+
+@media (min-width: 768px) {
+  .ct-featured-inner-compact {
+    min-height: 220px;
+  }
+}
+
+.ct-featured-copy {
+  @apply relative z-[1] min-w-0 md:max-w-[34rem];
+}
+
+.ct-featured-pill {
+  @apply inline-flex max-w-full items-center rounded-full px-3 py-1 text-xs font-semibold leading-snug;
+  background-color: rgb(var(--brand-soft));
+  color: rgb(var(--brand-hover));
+}
+
+.ct-featured-title {
+  @apply mt-4 font-display text-[40px] font-bold leading-[0.95] tracking-tight md:text-[52px];
+  color: rgb(30 5 54);
+}
+
+.ct-featured-title a {
+  color: inherit;
+}
+
+.ct-featured-prize {
+  @apply mt-3 font-display text-[28px] font-bold leading-tight md:text-[34px];
+  color: rgb(30 5 54);
+}
+
+.ct-featured-art {
+  @apply pointer-events-none absolute inset-y-0 right-0 z-0 hidden w-[48%] max-w-[560px] items-end justify-end md:flex;
+}
+
+.ct-featured-art img {
+  @apply h-full max-h-[320px] w-full object-contain object-right-bottom drop-shadow-[0_18px_40px_rgb(0_0_0/0.35)];
+}
+
+.ct-countdown {
+  @apply inline-flex items-stretch gap-1.5;
+}
+
+.ct-countdown > span {
+  @apply flex min-w-[3.4rem] flex-col items-center justify-center rounded-[12px] px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide;
+  background-color: rgb(var(--brand-soft));
+  color: rgb(78 61 90);
+  border: 1px solid rgb(30 5 54 / 0.1);
+}
+
+.ct-countdown > span > b {
+  @apply font-display text-lg font-bold leading-none tracking-tight;
+  color: rgb(30 5 54);
+}
+
+.ct-body {
+  @apply flex w-full flex-col gap-5 pt-5;
+  /* Dark ink for list copy; panel/page fills inherit lobby-shell theme tokens (no cream lock). */
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --text-subtle: 106 88 115;
+  --border-subtle: 30 5 54;
+  --brand-soft: 239 230 246;
+  --brand-hover: 61 23 102;
+  --on-chrome: 255 255 255;
+  --sidebar: 30 5 54;
+  color: rgb(30 5 54);
+}
+
+html[data-ui-theme='v2'] .ct-body {
+  --text-muted: 61 42 69;
+  --text-subtle: 61 42 69;
+  color: rgb(30 5 54);
+}
+
 .ct-hero {
   @apply relative isolate flex flex-col gap-4 overflow-hidden rounded-[22px] px-5 py-5 md:flex-row md:items-center md:justify-between md:px-6;
   background-color: rgb(var(--bg-chrome));
@@ -3185,12 +3843,6 @@ html[data-ui-theme='v2'] .home-hero .btn-ghost {
   color: rgb(var(--brand-hover));
 }
 
-.ct-run {
-  @apply rounded-[18px] p-5;
-  background-color: rgb(var(--bg-chrome));
-  color: rgb(255 255 255);
-}
-
 .ct-guest-banner {
   @apply flex flex-col gap-3 rounded-2xl px-4 py-3 sm:flex-row sm:items-center sm:justify-between;
   background-color: rgb(var(--brass-light));
@@ -3203,10 +3855,23 @@ html[data-ui-theme='v2'] .home-hero .btn-ghost {
   background-color: rgb(var(--bg-page) / 0.45);
 }
 
-html[data-ui-theme='v2'] .ct-hero,
-html[data-ui-theme='v2'] .ct-run {
+html[data-ui-theme='v2'] .ct-hero {
   border: 3px solid rgb(var(--arcade-ink));
   box-shadow: 6px 6px 0 0 rgb(var(--arcade-ink));
+}
+
+html[data-ui-theme='v2'] .ct-featured,
+html[data-ui-theme='v2'] .ct-featured-skel {
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 4px 4px 0 0 rgb(var(--arcade-ink));
+  border-radius: var(--radius-xl);
+  background-color: rgb(var(--lobby-card));
+}
+
+html[data-ui-theme='v2'] .ct-body .surface-card,
+html[data-ui-theme='v2'] .ct-body .surface-empty-lg {
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 4px 4px 0 0 rgb(var(--arcade-ink));
 }
 
 html[data-ui-theme='v2'] .ct-btn-outline,
@@ -3219,13 +3884,71 @@ html[data-ui-theme='v2'] .ct-invite {
   border-width: 3px !important;
 }
 
-html[data-ui-theme='v3'] .ct-hero,
-html[data-ui-theme='v3'] .ct-run {
+html[data-ui-theme='v3'] .ct-hero {
   border: 1px solid rgb(255 255 255 / 0.18);
 }
 
-html[data-ui-theme='v3'] .ct-run {
-  background-color: rgb(20 3 34 / 0.75);
+html[data-ui-theme='v3'] .ct-featured-skel {
+  background-color: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: var(--radius-xl);
+}
+
+/* Glass featured heroes and lobby page headers share the dark frost of the cards below them. */
+html[data-ui-theme='v3'] .ct-featured {
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  --text-subtle: 222 212 238;
+  --border-subtle: 255 255 255;
+  --line: 108 84 140;
+  --line-strong: 176 154 204;
+  --sidebar: 216 196 255;
+  --on-chrome: 30 5 54;
+  --bg-page: 92 62 128;
+  --bg-panel: 58 30 90;
+  --bg-raised: 76 46 108;
+  --lobby-card: 76 46 108;
+  color: rgb(255 255 255);
+  background-color: rgb(255 255 255 / 0.08);
+  background-image: radial-gradient(70% 120% at 100% 100%, rgb(123 79 214 / 0.35) 0%, transparent 70%);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+html[data-ui-theme='v3'] .ct-featured .bg-white {
+  background-color: rgb(255 255 255 / 0.12);
+}
+
+html[data-ui-theme='v3'] .ct-featured-title,
+html[data-ui-theme='v3'] .ct-featured-prize {
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .ct-featured-pill {
+  background-color: rgb(255 255 255 / 0.14);
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .ct-countdown > span {
+  background-color: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.16);
+  color: rgb(222 212 238);
+}
+
+html[data-ui-theme='v3'] .ct-countdown > span > b {
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .ct-body {
+  --text-primary: 255 255 255;
+  --text-muted: 226 218 242;
+  --text-subtle: 214 204 232;
+  --border-subtle: 255 255 255;
+  --brand-soft: 76 46 108;
+  --on-chrome: 30 5 54;
+  --sidebar: 216 196 255;
+  color: rgb(255 255 255);
 }
 
 html[data-ui-theme='v3'] .ct-btn-outline {
@@ -3235,6 +3958,7 @@ html[data-ui-theme='v3'] .ct-btn-outline {
 }
 
 html[data-ui-theme='v3'] .ct-btn-outline:hover:not(:disabled) {
+  border-color: rgb(255 255 255 / 0.5);
   background-color: rgb(255 255 255 / 0.18);
 }
 
@@ -3270,11 +3994,11 @@ html[data-ui-theme='v3'] .ct-tile:not(.ct-tile-rounds) {
 }
 
 html[data-ui-theme='v3'] .ct-progress {
-  background-color: rgb(255 255 255 / 0.85);
+  background-color: rgb(255 255 255 / 0.14);
 }
 
 html[data-ui-theme='v3'] .ct-progress > span {
-  background-color: rgb(120 70 190);
+  background-color: rgb(var(--brass));
 }
 
 html[data-ui-theme='v3'] .ct-empty-icon {
@@ -3287,14 +4011,60 @@ html[data-ui-theme='v3'] .ct-summary {
   background-color: rgb(255 255 255 / 0.06);
 }
 
-/* —— Skeleton while the local session is read —— */
+/* —— Skeleton bones (page + home auth hydrate) —— */
+.skel,
 .home-skel {
-  @apply block animate-pulse rounded-full;
+  @apply block animate-pulse;
   background-color: rgb(var(--text-primary) / 0.1);
 }
 
-.home-skel-hero .home-skel {
-  background-color: rgb(var(--on-chrome) / 0.14);
+.home-skel {
+  @apply rounded-full;
+}
+
+.home-skel-hero .home-skel,
+.home-skel-hero .skel {
+  background-color: rgb(var(--text-primary) / 0.1);
+}
+
+html[data-ui-theme='v2'] .home-welcome,
+html[data-ui-theme='v2'] .way-play-card {
+  border: 3px solid rgb(var(--arcade-ink));
+  box-shadow: 6px 6px 0 0 rgb(var(--arcade-ink));
+}
+
+html[data-ui-theme='v2'] .way-play-card:hover {
+  box-shadow: 6px 6px 0 0 rgb(var(--arcade-ink));
+  transform: none;
+}
+
+html[data-ui-theme='v3'] .home-welcome {
+  background-color: rgb(255 255 255 / 0.1);
+  background-image: none;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+}
+
+html[data-ui-theme='v3'] .home-welcome-chip-friends {
+  background-color: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.18);
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .way-play-card {
+  background-color: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+}
+
+html[data-ui-theme='v3'] .way-play-art {
+  background: rgb(255 255 255 / 0.06);
+}
+
+html[data-ui-theme='v3'] .way-play-footer {
+  background-color: rgb(255 255 255 / 0.1);
 }
 
 .home-card .home-skel.h-9 {
@@ -3313,20 +4083,8 @@ html[data-ui-theme='v3'] .ct-summary {
   background-color: rgb(var(--text-primary) / 0.1);
 }
 
-/* —— Glass shell: dark translucent bottom tab bar (tokens in theme.css) —— */
-html[data-ui-theme='v3'] .lobby-tabbar {
-  background-color: rgb(var(--bg-panel) / 0.82);
-  border-top: 1px solid rgb(var(--line) / 0.14);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
-  backdrop-filter: blur(18px) saturate(1.25);
-}
-
-html[data-ui-theme='v3'] .lobby-tabbar .tabbar-item-active .tabbar-icon {
-  background-color: rgb(var(--text-primary) / 0.16);
-}
-
 html[data-ui-theme='v3'] .lobby-tabbar .badge-notify {
-  --tw-ring-color: rgb(var(--bg-panel));
+  --tw-ring-color: rgb(var(--bg-chrome));
 }
 
 /* Dark ink action: chrome fill, white label. Glass uses a light frost pill on its dark cards. */
@@ -3354,6 +4112,63 @@ html[data-ui-theme='v3'] .btn-ink {
 
 html[data-ui-theme='v3'] .btn-ink:hover:not(:disabled) {
   background-color: rgb(255 255 255 / 0.22);
+}
+
+/* Gold banners keep the solid ink action in Glass. */
+html[data-ui-theme='v3'] .bg-brass-light .btn-ink {
+  background-color: rgb(var(--bg-chrome));
+  border-color: rgb(var(--bg-chrome));
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .bg-brass-light .btn-ink:hover:not(:disabled) {
+  background-color: rgb(var(--brand-hover));
+}
+
+html[data-ui-theme='v3'] .bg-brass-light .text-brass-dim {
+  color: rgb(var(--brass-dim));
+}
+
+/* Solo arena (Glass): frost controls and soft hairlines throughout. */
+html[data-ui-theme='v3'] .offline-arena {
+  --line: 108 84 140;
+  --line-strong: 176 154 204;
+}
+
+html[data-ui-theme='v3'] .offline-arena .btn-choice-card {
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+html[data-ui-theme='v3'] .offline-arena .btn-choice-card-selected {
+  background-color: rgb(var(--brass) / 0.12);
+}
+
+html[data-ui-theme='v3'] .offline-arena .offline-arena-faces {
+  background-color: rgb(var(--bg-chrome) / 0.6);
+}
+
+html[data-ui-theme='v3'] .offline-arena .offline-arena-pill {
+  background-color: rgb(var(--brass) / 0.18);
+  color: rgb(var(--brass-light));
+}
+
+html[data-ui-theme='v3'] .offline-arena input {
+  border-color: rgb(255 255 255 / 0.28);
+  background-color: rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255);
+  caret-color: rgb(255 255 255);
+  color-scheme: dark;
+  box-shadow: none;
+}
+
+html[data-ui-theme='v3'] .offline-arena input:focus {
+  border-color: rgb(var(--brass));
+}
+
+html[data-ui-theme='v3'] .offline-arena .offline-arena-dock {
+  background-color: rgb(43 11 74 / 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 /* —— Area 2b: Waiting lobby (/table/<id> when table.lobby === true) —— */
@@ -3387,6 +4202,18 @@ html[data-ui-theme='v2'] .tl-root {
   html:not([data-ui-theme='v2']):not([data-ui-theme='v3']) .tl-root {
     background: rgb(var(--bg-page));
     color: rgb(var(--tl-ink));
+  }
+}
+
+/*
+ * Desktop play chrome remaps --on-chrome to ink for the light felt page.
+ * The Classic waiting room stays a dark canvas, so keep light glyphs here —
+ * otherwise banner copy, seat names, steppers, and Invite chips vanish.
+ */
+@media (min-width: 1024px) {
+  html:not([data-ui-theme='v2']):not([data-ui-theme='v3']) .tl-root {
+    --on-chrome: 255 255 255;
+    color: rgb(255 255 255);
   }
 }
 
@@ -3940,6 +4767,7 @@ html[data-ui-theme='v2'] .tl-mini-inv {
   --bg-panel: 251 247 244;
   --bg-raised: 242 233 231;
   --border-subtle: 30 5 54;
+  --on-chrome: 255 255 255;
   border-radius: 20px;
   padding: 18px;
   background: rgb(var(--bar));
@@ -4866,6 +5694,29 @@ html[data-ui-theme='v3'] .tl-invite-card .tl-invite-see-all {
   border-color: rgb(var(--tl-ink) / 0.35);
   box-shadow: 0 0 0 3px rgb(var(--tl-ink) / 0.08);
 }
+/* Host / join cards follow lobby tokens so Classic, Arcade, and Glass stay aligned. */
+.host-card {
+  border: 1px solid rgb(var(--line));
+  background-color: rgb(var(--lobby-card));
+  color: rgb(var(--text-primary));
+  box-shadow: var(--shadow-soft);
+}
+
+html[data-ui-theme='v2'] .host-card {
+  border: 3px solid rgb(var(--arcade-ink));
+  background-color: rgb(var(--lobby-card));
+  box-shadow: 6px 6px 0 0 rgb(var(--arcade-ink));
+}
+
+html[data-ui-theme='v3'] .lobby-shell .host-card {
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background-color: rgb(255 255 255 / 0.08);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.25);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+  color: rgb(var(--text-primary));
+}
+
 .tl-invite-card .choice-chip {
   background: transparent;
   color: rgb(var(--tl-ink));
@@ -4943,4 +5794,86 @@ html[data-ui-theme='v3'] .tl-invite-card .btn-ink:disabled {
   border-color: rgb(var(--on-chrome) / 0.2);
   color: rgb(var(--on-chrome) / 0.5);
   box-shadow: none;
+}
+
+/* —— Poker table chrome (/table/<id>, /offline) —— */
+.poker-table-main {
+  background-color: rgb(var(--bg-chrome));
+}
+
+/* Loading, sign-in, and error states shown before the felt mounts. */
+.poker-table-main:not(:has(.felt-chrome)) {
+  --bg-panel: 46 16 72;
+  --bg-raised: 61 23 102;
+  --lobby-card: 46 16 72;
+  --text-primary: 255 255 255;
+  --text-muted: 214 202 224;
+  --text-subtle: 214 202 224;
+  --border-subtle: 255 255 255;
+  --border-strong: 255 255 255;
+  --line-strong: 176 154 204;
+  --focus-ring: 243 217 143;
+  color: rgb(255 255 255);
+}
+
+.poker-table-main:not(:has(.felt-chrome)) .hud-panel {
+  --bg-panel: 46 16 72;
+  --bg-raised: 61 23 102;
+  --text-primary: 255 255 255;
+  --text-muted: 214 202 224;
+  --border-subtle: 255 255 255;
+  --border-strong: 255 255 255;
+  color: rgb(255 255 255);
+  border-color: rgb(255 255 255 / 0.15);
+  box-shadow: var(--shadow-panel);
+}
+
+.felt-chrome .play-action-dock,
+.felt-chrome .play-chat-column,
+.felt-chrome .chat-panel-shell {
+  --bg-panel: 46 16 72;
+  --bg-raised: 61 23 102;
+  --text-primary: 255 255 255;
+  --text-muted: 214 202 224;
+  --text-subtle: 214 202 224;
+  --border-subtle: 255 255 255;
+  --border-strong: 255 255 255;
+  --line-strong: 176 154 204;
+  --focus-ring: 243 217 143;
+}
+
+html:not([data-ui-theme='v3']) .felt-chrome .play-chat-toggle.play-chrome-control,
+html:not([data-ui-theme='v3']) .felt-chrome .felt-tournament-strip .play-chrome-control {
+  border-color: rgb(255 255 255 / 0.2);
+  background-color: rgb(var(--bg-chrome));
+  color: rgb(255 255 255);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.35);
+}
+
+html:not([data-ui-theme='v3']) .felt-chrome .play-chat-toggle.play-chrome-control:hover,
+html:not([data-ui-theme='v3']) .felt-chrome .felt-tournament-strip .play-chrome-control:hover {
+  border-color: rgb(255 255 255 / 0.35);
+  background-color: rgb(var(--brand-hover));
+}
+
+.felt-chrome .felt-tournament-strip .status-chip {
+  border-color: rgb(255 255 255 / 0.2);
+  background-color: rgb(255 255 255 / 0.1);
+  color: rgb(255 255 255);
+}
+
+.felt-chrome .felt-tournament-strip .status-chip[data-tone='brass'] {
+  border-color: rgb(var(--brass) / 0.4);
+  background-color: rgb(var(--brass) / 0.15);
+  color: rgb(var(--brass-light));
+}
+
+.poker-table-main .felt-chrome .mobile-quick-reactions .glass-sheet {
+  --text-primary: 255 255 255;
+  --text-muted: 214 202 224;
+  --sidebar: 243 217 143;
+  --on-chrome: 30 5 54;
+  border-color: rgb(255 255 255 / 0.15);
+  background-color: rgb(var(--bg-chrome) / 0.94);
+  color: rgb(255 255 255);
 }

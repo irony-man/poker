@@ -1,15 +1,18 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { NotificationDto, NotificationPreferences } from '@poker/protocol';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { PageSkeleton } from '@/components/skeleton';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button, CheckboxField } from '@/components/ui';
+import { respondFriendRequest } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatRelativeTime, useNotifications } from '@/lib/notifications';
 import { disablePush, enablePush, getPushState } from '@/lib/push';
 import { useSession } from '@/lib/store';
+import { toast } from '@/lib/toast';
 
 const CATEGORY_DOT: Record<NotificationDto['category'], string> = {
   social: 'bg-sidebar',
@@ -135,12 +138,12 @@ function NotificationRow({
         setOffsetX(revealed ? -CLEAR_WIDTH : 0);
       }}
     >
-      <Button variant="unstyled"
+      <Button variant="danger"
         type="button"
         tabIndex={revealed ? 0 : -1}
         aria-hidden={!revealed}
         aria-label={`Clear notification: ${n.title}`}
-        className="absolute inset-y-0 right-0 flex items-center justify-center bg-danger text-sm font-semibold text-on-chrome"
+        className="absolute inset-y-0 right-0 rounded-none"
         style={{ width: CLEAR_WIDTH }}
         onClick={clearNotification}
       >
@@ -158,16 +161,16 @@ function NotificationRow({
           touchAction: 'pan-y',
         }}
       >
-        <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', CATEGORY_DOT[n.category])} aria-hidden />
-        <Button variant="unstyled" type="button" className="min-w-0 flex-1 text-left" onClick={openRow}>
+        <Button variant="row" type="button" className="min-w-0 flex-1 px-2" onClick={openRow}>
+          <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', CATEGORY_DOT[n.category])} aria-hidden />
           <span className="block truncate text-sm font-semibold leading-snug text-primary">{n.title}</span>
           <span className="mt-0.5 line-clamp-2 block text-[13px] leading-snug text-muted">{n.body}</span>
           <span className="mt-0.5 block text-[11px] text-muted">{formatRelativeTime(n.createdAt)}</span>
         </Button>
-        <Button variant="unstyled"
+        <Button variant="iconGhost"
           type="button"
           aria-label={`Clear notification: ${n.title}`}
-          className="hidden h-7 w-7 shrink-0 rounded-full text-muted transition hover:bg-white/70 hover:text-sidebar sm:inline-flex sm:items-center sm:justify-center sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
+          className="hidden shrink-0 sm:inline-flex sm:items-center sm:justify-center sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
           onClick={clearNotification}
         >
           ×
@@ -177,12 +180,108 @@ function NotificationRow({
   );
 }
 
+function inboxTime(iso: string): string {
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return '';
+  const diff = Math.max(0, Date.now() - then);
+  const min = Math.floor(diff / 60_000);
+  if (min < 1) return 'now';
+  if (min < 60) return `${min}m`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h`;
+  const day = Math.floor(hr / 24);
+  if (day < 7) return new Date(iso).toLocaleDateString(undefined, { weekday: 'short' });
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function inboxActionLabel(n: NotificationDto): string | null {
+  if (n.type === 'friend_request') return 'Accept';
+  if (!n.href) return null;
+  if (n.type === 'table_invite' || n.type === 'challenge_invite') return 'Join';
+  if (n.type === 'challenge_accepted') return 'Play';
+  if (n.type.startsWith('contest_')) return 'View';
+  if (n.type === 'analysis_ready') return 'Review';
+  return 'View';
+}
+
+function InboxNotificationCard({ n, sessionToken }: { n: NotificationDto; sessionToken: string }) {
+  const router = useRouter();
+  const markRead = useNotifications((s) => s.markRead);
+  const remove = useNotifications((s) => s.remove);
+  const [busy, setBusy] = useState(false);
+  const unread = !n.readAt;
+  const action = inboxActionLabel(n);
+
+  async function open() {
+    void markRead(n.id, sessionToken);
+    if (n.href) router.push(n.href);
+  }
+
+  async function runAction() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      void markRead(n.id, sessionToken);
+      if (n.type === 'friend_request' && typeof n.payload.requestId === 'string') {
+        await respondFriendRequest(n.payload.requestId, true, { sessionToken, silent: true });
+        toast.success('Friend added');
+      } else if (n.href) {
+        router.push(n.href);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not complete that action');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex items-center gap-3 rounded-[20px] border border-line bg-white px-3.5 py-3 shadow-soft">
+      <Button type="button" variant="row" onClick={() => void open()} className="min-w-0 flex-1">
+        <span className="relative shrink-0">
+          {n.actorUserId ? (
+            <PlayerAvatar userId={n.actorUserId} size={44} title={n.title} />
+          ) : (
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-chrome text-on-chrome">
+              <ShellIcon name={n.category === 'game' ? 'trophy' : n.category === 'social' ? 'friends' : 'bell'} size={18} />
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold leading-snug text-primary">{n.title}</span>
+          {n.body && n.body !== n.title ? (
+            <span className="mt-0.5 block text-sm leading-snug text-muted">{n.body}</span>
+          ) : null}
+          <span className="mt-0.5 block text-xs text-muted">{inboxTime(n.createdAt)}</span>
+        </span>
+      </Button>
+      {action ? (
+        <Button type="button" variant={unread ? 'gold' : 'ghost'} size="sm" disabled={busy} onClick={() => void runAction()}>
+          {busy ? '…' : action}
+        </Button>
+      ) : null}
+      {unread ? <span className="h-2 w-2 shrink-0 rounded-full bg-brass" aria-label="Unread" /> : null}
+      <Button
+        variant="iconGhost"
+        type="button"
+        aria-label={`Clear notification: ${n.title}`}
+        className="hidden shrink-0 sm:inline-flex sm:items-center sm:justify-center"
+        onClick={() => void remove(n.id, sessionToken)}
+      >
+        ×
+      </Button>
+    </li>
+  );
+}
+
 export function NotificationList({
   onNavigate,
   compact = false,
+  layout = 'panel',
 }: {
   onNavigate?: () => void;
   compact?: boolean;
+  layout?: 'panel' | 'page';
 }) {
   const sessionToken = useSession((s) => s.sessionToken);
   const items = useNotifications((s) => s.items);
@@ -194,13 +293,52 @@ export function NotificationList({
   if (!sessionToken) {
     return <p className="px-4 py-8 text-center text-sm text-muted">Sign in to see notifications.</p>;
   }
+  if (loading && items.length === 0) {
+    return <PageSkeleton variant="rows" label="Loading notifications…" />;
+  }
   if (items.length === 0) {
     return (
       <div className="px-4 py-8 text-center">
         <p className="text-sm font-semibold text-primary">You&apos;re all caught up</p>
         <p className="mt-1 text-xs text-muted">
-          {loading ? 'Loading…' : 'Friend invites, contest results and account updates will appear here.'}
+          Friend invites, contest results and account updates will appear here.
         </p>
+      </div>
+    );
+  }
+
+  if (layout === 'page') {
+    const fresh = items.filter((n) => !n.readAt);
+    const earlier = items.filter((n) => n.readAt);
+    return (
+      <div className="flex flex-col gap-5">
+        {fresh.length > 0 ? (
+          <section>
+            <p className="mb-2 px-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-brass-dim">
+              New · {fresh.length}
+            </p>
+            <ul className="flex flex-col gap-2.5">
+              {fresh.map((n) => (
+                <InboxNotificationCard key={n.id} n={n} sessionToken={sessionToken} />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {earlier.length > 0 ? (
+          <section>
+            <p className="mb-2 px-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-muted">Earlier</p>
+            <ul className="flex flex-col gap-2.5">
+              {earlier.map((n) => (
+                <InboxNotificationCard key={n.id} n={n} sessionToken={sessionToken} />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {nextCursor ? (
+          <Button variant="ghost" size="sm" className="w-full" disabled={loading} onClick={() => void fetchMore(sessionToken)}>
+            {loading ? 'Loading…' : 'Load more'}
+          </Button>
+        ) : null}
       </div>
     );
   }
@@ -256,7 +394,41 @@ function PrefToggle({
   );
 }
 
-export function NotificationSettings() {
+function InboxSwitch({
+  label,
+  checked,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-3">
+      <span className="text-sm font-semibold text-primary">{label}</span>
+      <Button
+        type="button"
+        variant={checked ? 'switchOn' : 'switch'}
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+      >
+        <span
+          className={cn(
+            'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-soft transition',
+            checked ? 'left-5' : 'left-0.5',
+          )}
+        />
+      </Button>
+    </div>
+  );
+}
+
+export function NotificationSettings({ variant = 'detailed' }: { variant?: 'detailed' | 'inbox' } = {}) {
   const sessionToken = useSession((s) => s.sessionToken);
   const preferences = useNotifications((s) => s.preferences);
   const savePreferences = useNotifications((s) => s.savePreferences);
@@ -282,6 +454,35 @@ export function NotificationSettings() {
       setBusy(false);
     }
   };
+
+  if (variant === 'inbox') {
+    const socialOn = preferences.social.inApp;
+    const gameOn = preferences.game.inApp;
+    const setSocial = (v: boolean) => save({ social: { inApp: v, push: v } });
+    const setGame = (v: boolean) => save({ game: { ...preferences.game, inApp: v, push: v } });
+    return (
+      <div>
+        <InboxSwitch label="Table invites" checked={socialOn} onChange={setSocial} />
+        <InboxSwitch label="Contest reminders" checked={gameOn} onChange={setGame} />
+        <InboxSwitch label="Friend requests" checked={socialOn} onChange={setSocial} />
+        <InboxSwitch label="Challenges" checked={socialOn} onChange={setSocial} />
+        <InboxSwitch label="Messages" checked={socialOn} onChange={setSocial} />
+        <InboxSwitch
+          label="Push on this device"
+          checked={pushState === 'subscribed'}
+          disabled={busy || pushState === 'unsupported' || pushState === 'denied'}
+          onChange={(v) => void onPushToggle(v)}
+        />
+        {pushState === 'unsupported' ? (
+          <p className="pb-2 text-xs text-muted">Push is not supported in this browser.</p>
+        ) : null}
+        {pushState === 'denied' ? (
+          <p className="pb-2 text-xs text-muted">Push is blocked in browser settings.</p>
+        ) : null}
+        {busy ? <p className="pb-2 text-xs text-muted">Working…</p> : null}
+      </div>
+    );
+  }
 
   return (
     <div className="divide-y divide-line/60 px-3">
@@ -359,7 +560,8 @@ export function NotificationBell({
 
   return (
     <div ref={rootRef} className="relative shrink-0">
-      <Button variant="unstyled"
+      <Button
+        variant={tone === 'dark' ? 'iconOnChrome' : 'iconGhost'}
         type="button"
         aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
         aria-haspopup="dialog"
@@ -369,10 +571,7 @@ export function NotificationBell({
           setShowSettings(false);
           if (!open) void fetchInitial(sessionToken);
         }}
-        className={cn(
-          'relative flex h-11 w-11 items-center justify-center rounded-xl transition',
-          tone === 'dark' ? 'text-on-chrome hover:bg-on-chrome/10' : 'text-primary hover:bg-brand-soft',
-        )}
+        className="relative h-11 w-11"
       >
         <ShellIcon name="bell" size={22} />
         {unreadCount > 0 ? (
@@ -396,20 +595,19 @@ export function NotificationBell({
               {showSettings ? 'Notification settings' : 'Notifications'}
             </p>
             {showSettings ? (
-              <Button variant="unstyled" type="button" className="text-xs font-semibold text-sidebar underline underline-offset-2" onClick={() => setShowSettings(false)}>
+              <Button variant="text" type="button" onClick={() => setShowSettings(false)}>
                 Back
               </Button>
             ) : (
               <>
                 {unreadCount > 0 ? (
-                  <Button variant="unstyled" type="button" className="text-xs font-semibold text-sidebar underline underline-offset-2" onClick={() => void markAllRead(sessionToken)}>
+                  <Button variant="text" type="button" onClick={() => void markAllRead(sessionToken)}>
                     Mark all read
                   </Button>
                 ) : null}
-                <Button variant="unstyled"
+                <Button variant="iconOnChrome"
                   type="button"
                   aria-label="Notification settings"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition hover:bg-white/70 hover:text-sidebar"
                   onClick={() => setShowSettings(true)}
                 >
                   <ShellIcon name="palette" size={16} />
@@ -423,13 +621,14 @@ export function NotificationBell({
             <>
               <NotificationList compact onNavigate={() => setOpen(false)} />
               <div className="border-t border-line/60 p-2">
-                <Link
+                <Button
                   href="/notifications"
-                  className="block rounded-lg px-2 py-1.5 text-center text-xs font-semibold text-sidebar transition hover:bg-brand-soft"
+                  variant="menu"
+                  className="justify-center text-xs"
                   onClick={() => setOpen(false)}
                 >
                   See all notifications
-                </Link>
+                </Button>
               </div>
             </>
           )}

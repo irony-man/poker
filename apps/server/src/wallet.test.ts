@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AuthStore } from './auth/auth.store.js';
+import { makeBotUserId } from './bot.js';
 import { MemoryKv } from './kv/kv.store.js';
 import { memoryHistoryStore, type HandHistoryStore } from './history/history.store.js';
 import { completedTableGames, type Room, RoomManager } from './rooms/room.js';
@@ -39,6 +40,7 @@ describe('AuthWalletStore', () => {
     auth = new AuthStore(dir);
     await auth.init();
     await auth.seedUser('u1', 'alice', 'password1');
+    await auth.seedUser('u2', 'bob', 'password1');
     wallet = new AuthWalletStore(auth);
   });
 
@@ -70,6 +72,66 @@ describe('AuthWalletStore', () => {
       WalletError,
     );
     expect(wallet.getBalance('u1')).toBe(STARTING_CHIP_GRANT);
+  });
+
+  it('transfers Whuffies between two players', async () => {
+    const result = await wallet.transferWhuffies('u1', 'u2', 2, {
+      fromUsername: 'alice',
+      toUsername: 'bob',
+    });
+    expect(result).toEqual({
+      ok: true,
+      fromBalance: STARTING_WHUFFIE_GRANT - 2,
+      toBalance: STARTING_WHUFFIE_GRANT + 2,
+    });
+    expect(wallet.getWhuffieBalance('u1')).toBe(STARTING_WHUFFIE_GRANT - 2);
+    expect(wallet.getWhuffieBalance('u2')).toBe(STARTING_WHUFFIE_GRANT + 2);
+  });
+
+  it('rejects a gift larger than the sender balance', async () => {
+    await expect(
+      wallet.transferWhuffies('u1', 'u2', STARTING_WHUFFIE_GRANT + 1, {
+        fromUsername: 'alice',
+        toUsername: 'bob',
+      }),
+    ).rejects.toMatchObject({ code: 'insufficient' });
+    expect(wallet.getWhuffieBalance('u1')).toBe(STARTING_WHUFFIE_GRANT);
+    expect(wallet.getWhuffieBalance('u2')).toBe(STARTING_WHUFFIE_GRANT);
+  });
+
+  it('rejects self, bot, unknown, and invalid gift amounts', async () => {
+    const refs = { fromUsername: 'alice', toUsername: 'bob' };
+    await expect(wallet.transferWhuffies('u1', 'u1', 1, refs)).rejects.toMatchObject({
+      code: 'not_eligible',
+    });
+    await expect(
+      wallet.transferWhuffies('u1', makeBotUserId('seat'), 1, refs),
+    ).rejects.toMatchObject({ code: 'not_eligible' });
+    await expect(wallet.transferWhuffies('u1', 'missing', 1, refs)).rejects.toMatchObject({
+      code: 'unknown_user',
+    });
+    await expect(wallet.transferWhuffies('u1', 'u2', 0, refs)).rejects.toMatchObject({
+      code: 'invalid_amount',
+    });
+    expect(wallet.getWhuffieBalance('u1')).toBe(STARTING_WHUFFIE_GRANT);
+  });
+
+  it('does not overdraft when two gifts race', async () => {
+    await auth.seedUser('u3', 'carol', 'password1');
+    const refsBob = { fromUsername: 'alice', toUsername: 'bob' };
+    const refsCarol = { fromUsername: 'alice', toUsername: 'carol' };
+    const results = await Promise.allSettled([
+      wallet.transferWhuffies('u1', 'u2', 3, refsBob),
+      wallet.transferWhuffies('u1', 'u3', 3, refsCarol),
+    ]);
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(wallet.getWhuffieBalance('u1')).toBe(STARTING_WHUFFIE_GRANT - 3);
+    expect(wallet.getWhuffieBalance('u2') + wallet.getWhuffieBalance('u3')).toBe(
+      STARTING_WHUFFIE_GRANT * 2 + 3,
+    );
   });
 
   it('allows free refill only below threshold', async () => {
@@ -132,6 +194,7 @@ describe('AuthWalletStore ledger trail', () => {
     auth = new AuthStore(dir);
     await auth.init();
     await auth.seedUser('u1', 'alice', 'password1');
+    await auth.seedUser('u2', 'bob', 'password1');
     wallet = new AuthWalletStore(auth);
     pool = new FakeLedgerPool();
     wallet.setPool(pool);
@@ -200,6 +263,31 @@ describe('AuthWalletStore ledger trail', () => {
         delta: -100,
         reason: 'admin_reset',
         balanceAfter: STARTING_WHUFFIE_GRANT + 150,
+      },
+    ]);
+  });
+
+  it('records gift_sent and gift_received with the other username', async () => {
+    await wallet.transferWhuffies('u1', 'u2', 2, {
+      fromUsername: 'alice',
+      toUsername: 'bob',
+    });
+    expect(pool.inserts.filter((r) => r.reason === 'gift_sent' || r.reason === 'gift_received')).toEqual([
+      {
+        table: 'whuffie_ledger',
+        userId: 'u1',
+        tableId: 'bob',
+        delta: -2,
+        reason: 'gift_sent',
+        balanceAfter: STARTING_WHUFFIE_GRANT - 2,
+      },
+      {
+        table: 'whuffie_ledger',
+        userId: 'u2',
+        tableId: 'alice',
+        delta: 2,
+        reason: 'gift_received',
+        balanceAfter: STARTING_WHUFFIE_GRANT + 2,
       },
     ]);
   });

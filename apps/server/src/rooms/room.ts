@@ -24,6 +24,7 @@ import type { HandHistoryStore } from '../history/history.store.js';
 import type { TableChipStore } from '../table-chips/table-chips.store.js';
 import { MemoryTableChipStore } from '../table-chips/table-chips.store.js';
 import type { TableStakeStore } from '../table-chips/table-stakes.store.js';
+import type { RatedHand } from '../ratings/rating.service.js';
 import {
   TABLE_GAME_MIN_HANDS,
   TABLE_GAME_WHUFFIES,
@@ -141,6 +142,8 @@ export type TournamentHandEndedHook = (room: Room) => void;
 /** Fired after a contest seat's stack changes outside a hand (top-up). */
 export type TournamentStacksChangedHook = (room: Room) => void;
 /** Fired when it becomes a human player's turn (for closed-tab push alerts). */
+export type HandRatingHook = (hand: RatedHand) => void;
+
 export type TurnHook = (info: { userId: string; tableId: string; handId: string; tableName: string }) => void;
 
 export interface ConnectionContext {
@@ -212,6 +215,9 @@ export class Room {
   private tournamentHook: TournamentHandEndedHook | null = null;
   private tournamentStacksHook: TournamentStacksChangedHook | null = null;
   private turnHook: TurnHook | null = null;
+  private handRatingHook: HandRatingHook | null = null;
+  /** Seat → player dealt into the current hand; `left` holds chips committed by a mid-hand leaver. */
+  private handSeats = new Map<number, { userId: string; left: number | null }>();
   /** Last handId for which the turn hook fired per user (edge detection). */
   private lastTurnNotified = new Map<string, string>();
   private autoStartTimer: NodeJS.Timeout | null = null;
@@ -257,6 +263,8 @@ export class Room {
   private exploitLlm: PlayerExploitLlmService | null = null;
   /** True when this user has streaming mode on (allowlisted accounts only). */
   private streamingEnabled: (userId: string) => boolean = () => false;
+  /** Optional private-table seat veto. Returns an error string, or null to allow. */
+  private seatGuard: ((userId: string) => string | null) | null = null;
   /** Admin bot group id (e.g. station-crushers) for adaptive exploit + LLM refresh. */
   private botGroupId: string | null = null;
   private exploitCounters = new Map<string, TendencyCounters>();
@@ -522,6 +530,10 @@ export class Room {
     this.streamingEnabled = enabled;
   }
 
+  setSeatGuard(guard: ((userId: string) => string | null) | null): void {
+    this.seatGuard = guard;
+  }
+
   private usesAdaptiveExploit(): boolean {
     return (
       this.botGroupId === 'station-crushers' ||
@@ -769,6 +781,43 @@ export class Room {
     this.turnHook = hook;
   }
 
+  setHandRatingHook(hook: HandRatingHook | null): void {
+    this.handRatingHook = hook;
+  }
+
+  /** Remember a dealt-in player's committed chips before their seat is vacated mid-hand. */
+  private noteHandLeaver(seat: number): void {
+    if (this.state.street === 'waiting' || this.state.street === 'payout') return;
+    const entry = this.handSeats.get(seat);
+    const p = this.state.players[seat];
+    if (!entry || entry.left !== null || !p || p.userId !== entry.userId) return;
+    entry.left = p.committed;
+  }
+
+  private rateHand(): void {
+    const hook = this.handRatingHook;
+    if (!hook || !this.state.handId || this.isTournament() || this.meta.playMoney) return;
+    const players = [...this.handSeats].map(([seat, entry]) => {
+      if (entry.left !== null) return { userId: entry.userId, net: -entry.left };
+      const awarded = this.state.winners
+        .filter((w) => w.seat === seat)
+        .reduce((sum, w) => sum + w.amount, 0);
+      const committed = this.state.players[seat]?.committed ?? 0;
+      return { userId: entry.userId, net: awarded - committed };
+    });
+    try {
+      hook({
+        tableId: this.meta.id,
+        tableName: this.meta.name,
+        handId: this.state.handId,
+        bigBlind: this.config.bigBlind,
+        players,
+      });
+    } catch (err) {
+      console.error('[ratings] hand hook failed', this.meta.id, err);
+    }
+  }
+
   isTournament(): boolean {
     return Boolean(this.meta.tournament);
   }
@@ -882,6 +931,16 @@ export class Room {
    */
   scheduleTournamentAutoStart(_delayMs = 2200): void {
     // no-op: humans must Ready up before each deal on cash and contest tables
+  }
+
+  hostUserId(): string {
+    return this.meta.hostUserId;
+  }
+
+  seatedUserIds(): string[] {
+    return this.state.players
+      .filter((p) => p.userId && p.status !== 'empty')
+      .map((p) => p.userId as string);
   }
 
   get config(): TableConfig {
@@ -1134,6 +1193,7 @@ export class Room {
       const stack = this.state.players[seat]?.stack ?? 0;
       const result = leaveSeat(this.state, seat);
       if (result.ok) {
+        this.noteHandLeaver(seat);
         this.state = result.state;
         this.announceEngineEvents(result.events);
         this.systemChat('Dealer', `${name} leaves the table`);
@@ -1436,6 +1496,7 @@ export class Room {
     }
     const result = standUp(this.state, seat);
     if (!result.ok) return { ok: false, error: result.error };
+    this.noteHandLeaver(seat);
     this.state = result.state;
     this.systemChat('Dealer', `${name} leaves the table`);
     void this.afterStateChange();
@@ -1452,6 +1513,7 @@ export class Room {
       if (p.userId) this.clearBotReady(p.userId);
       const result = standUp(this.state, p.seat);
       if (result.ok) {
+        this.noteHandLeaver(p.seat);
         this.state = result.state;
         removed += 1;
       }
@@ -1591,6 +1653,7 @@ export class Room {
         this.lastGameCheckedHandId = this.state.handId;
         this.recordStakes();
         this.awardCompletedGames();
+        this.rateHand();
       }
       if (this.state.handId && this.state.handId !== this.lastRecordedHandId) {
         this.lastRecordedHandId = this.state.handId;
@@ -1863,6 +1926,11 @@ export class Room {
     this.dealtIn = new Set(
       this.state.players.filter((p) => p.userId && p.holeCards).map((p) => p.userId!),
     );
+    this.handSeats = new Map(
+      this.state.players
+        .filter((p) => p.userId && p.holeCards)
+        .map((p) => [p.seat, { userId: p.userId!, left: null }]),
+    );
     for (const userId of this.dealtIn) {
       this.gameHands.set(userId, (this.gameHands.get(userId) ?? 0) + 1);
     }
@@ -1907,6 +1975,7 @@ export class Room {
     if (isBotUserId(kickedId)) {
       const result = standUp(this.state, seat);
       if (!result.ok) return { ok: false, error: result.error };
+      this.noteHandLeaver(seat);
       this.state = result.state;
       this.systemChat('Dealer', `Host removed ${kickedName}`);
       void this.afterStateChange();
@@ -1916,6 +1985,7 @@ export class Room {
     // Human: vacate seat, return or hold the stack, and drop connection if present.
     const result = leaveSeat(this.state, seat);
     if (!result.ok) return { ok: false, error: result.error };
+    this.noteHandLeaver(seat);
     this.state = result.state;
     this.announceEngineEvents(result.events);
     if (this.usesWallet(kickedId)) {
@@ -1972,6 +2042,10 @@ export class Room {
     }
     if (targetSeat.status !== 'empty' || this.pendingSeats.has(seat)) {
       return { ok: false, error: 'Seat taken' };
+    }
+    if (this.meta.isPrivate && this.seatGuard) {
+      const blocked = this.seatGuard(userId);
+      if (blocked) return { ok: false, error: blocked };
     }
 
     this.pendingSeats.add(seat);
@@ -2069,6 +2143,7 @@ export class Room {
     const stack = this.state.players[seat]?.stack ?? 0;
     const result = standUp(this.state, seat);
     if (!result.ok) return { ok: false, error: result.error };
+    this.noteHandLeaver(seat);
     this.state = result.state;
     void this.cashOut(userId, stack);
     this.refreshIdleClock();
@@ -2569,10 +2644,13 @@ export class RoomManager {
   private tournamentHook: TournamentHandEndedHook | null = null;
   private tournamentStacksHook: TournamentStacksChangedHook | null = null;
   private turnHook: TurnHook | null = null;
+  private handRatingHook: HandRatingHook | null = null;
   private onPublicLobbyChange: (() => void) | null = null;
   private banterLlm: BotBanterLlmService | null = null;
   private exploitLlm: PlayerExploitLlmService | null = null;
   private streamingEnabled: (userId: string) => boolean = () => false;
+  private seatGuardFor: ((hostUserId: string, seatedUserIds: string[], userId: string) => string | null) | null =
+    null;
 
   constructor(
     kv: KvStore,
@@ -2616,6 +2694,13 @@ export class RoomManager {
     }
   }
 
+  setHandRatingHook(hook: HandRatingHook | null): void {
+    this.handRatingHook = hook;
+    for (const room of this.rooms.values()) {
+      room.setHandRatingHook(hook);
+    }
+  }
+
   setTurnHook(hook: TurnHook | null): void {
     this.turnHook = hook;
     for (const room of this.rooms.values()) {
@@ -2642,6 +2727,22 @@ export class RoomManager {
     for (const room of this.rooms.values()) {
       room.setStreamingEnabled(enabled);
     }
+  }
+
+  setSeatGuard(
+    guard: ((hostUserId: string, seatedUserIds: string[], userId: string) => string | null) | null,
+  ): void {
+    this.seatGuardFor = guard;
+    for (const room of this.rooms.values()) {
+      room.setSeatGuard(this.guardFor(room));
+    }
+  }
+
+  private guardFor(room: Room): ((userId: string) => string | null) | null {
+    if (!this.seatGuardFor) return null;
+    return (userId: string) => {
+      return this.seatGuardFor!(room.hostUserId(), room.seatedUserIds(), userId);
+    };
   }
 
   setPublicLobbyChangeHandler(handler: (() => void) | null): void {
@@ -2713,9 +2814,11 @@ export class RoomManager {
     );
     room.setTournamentStacksHook(this.tournamentStacksHook);
     room.setTurnHook(this.turnHook);
+    room.setHandRatingHook(this.handRatingHook);
     room.setTableGameRules(this.tableGameRules);
     room.setStakeStore(this.stakes);
     room.setStreamingEnabled(this.streamingEnabled);
+    room.setSeatGuard(this.guardFor(room));
     this.rooms.set(id, room);
     this.byInvite.set(inviteCode, id);
     void this.history.recordTable(meta).catch((err) => {
@@ -2815,6 +2918,8 @@ export class RoomManager {
     seatedCount: number;
     maxSeats: number;
     config: TableConfig;
+    pot: number;
+    players: { userId: string; name: string; avatarId: number; avatarUrl: string | null }[];
   }[] {
     return this.listMatchmade().map((r) => ({
       tableId: r.meta.id,
@@ -2824,6 +2929,13 @@ export class RoomManager {
       seatedCount: r.seatedCount(),
       maxSeats: r.meta.config.maxSeats,
       config: r.meta.config,
+      pot: r.state?.pot ?? 0,
+      players: r.seatedPlayersSnapshot().map((p) => ({
+        userId: p.userId,
+        name: p.name ?? 'Player',
+        avatarId: 0,
+        avatarUrl: null,
+      })),
     }));
   }
 

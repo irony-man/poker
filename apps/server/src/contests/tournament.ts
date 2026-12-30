@@ -1,7 +1,9 @@
 import { nanoid } from 'nanoid';
 import {
   buildBlindSchedule,
-  CONTEST_COMPLETION_WHUFFIES,
+  contestChipPayouts,
+  contestPayoutTable,
+  contestWhuffieForPlace,
   resolveHandLimit,
   type BlindLevel,
   type ContestBlindInfo,
@@ -19,6 +21,9 @@ import { Room, RoomManager } from '../rooms/room.js';
 import { WalletError, type WalletStore } from '../wallet/wallet.constants.js';
 import type { ContestPersistence, PersistedContest } from './contest.store.js';
 import { UnlimitedWalletStore } from '../wallet/wallet.store.js';
+import type { RatedContest, RatingDelta } from '../ratings/rating.service.js';
+
+export type ContestRatingHook = (contest: RatedContest) => Promise<Map<string, RatingDelta>>;
 
 export interface CreateContestOpts {
   name: string;
@@ -38,6 +43,7 @@ export interface CreateContestOpts {
   inviteCode?: string;
   autoStart: boolean;
   handLimit?: number;
+  startsAt?: number | null;
 }
 
 export interface ContestEntrantInternal extends ContestEntrant {
@@ -76,6 +82,7 @@ export interface ContestState {
   createdAt: number;
   startedAt: number | null;
   completedAt: number | null;
+  startsAt: number | null;
   /** userId → current table. */
   activeTableByUser: Map<string, string>;
   /** Tables owned by this contest. */
@@ -87,6 +94,8 @@ export interface ContestState {
   entryPaid: Set<string>;
   /** userId → stack after the last finished hand / top-up; used to refund if a restart interrupts play. */
   lastStacks: Map<string, number>;
+  /** userId → tie key for rating draws (same knockout hand or equal final stack). */
+  ratingTies?: Map<string, string>;
 }
 
 type SendFn = (msg: unknown) => void;
@@ -118,6 +127,12 @@ export class TournamentManager {
 
   setListChangeHandler(handler: ((c: ContestState) => void) | null): void {
     this.onListChange = handler;
+  }
+
+  private ratingHook: ContestRatingHook | null = null;
+
+  setRatingHook(hook: ContestRatingHook | null): void {
+    this.ratingHook = hook;
   }
 
   setPersistence(persistence: ContestPersistence | null): void {
@@ -260,6 +275,7 @@ export class TournamentManager {
       createdAt: c.createdAt,
       startedAt: c.startedAt,
       completedAt: c.completedAt,
+      startsAt: c.startsAt,
       activeTableByUser: [...c.activeTableByUser],
       tableIds: [...c.tableIds],
       entryPaid: [...c.entryPaid],
@@ -300,6 +316,7 @@ export class TournamentManager {
       createdAt: p.createdAt,
       startedAt: p.startedAt,
       completedAt: p.completedAt,
+      startsAt: p.startsAt ?? null,
       activeTableByUser: new Map(p.activeTableByUser ?? []),
       tableIds: new Set(p.tableIds ?? []),
       entryPaid: new Set(p.entryPaid ?? []),
@@ -355,6 +372,7 @@ export class TournamentManager {
       createdAt: Date.now(),
       startedAt: null,
       completedAt: null,
+      startsAt: opts.startsAt ?? null,
       activeTableByUser: new Map(),
       tableIds: new Set(),
       entryPaid: new Set(),
@@ -829,6 +847,7 @@ export class TournamentManager {
     const busted = room.playersBusted();
     if (busted.length > 0) {
       const ordered = [...busted].sort((a, b) => a.seat - b.seat);
+      for (const p of ordered) this.markRatingTie(c, p.userId, `hand:${c.handsPlayed}`);
       this.eliminatePlayers(
         c,
         ordered.map((p) => p.userId),
@@ -878,6 +897,7 @@ export class TournamentManager {
     const seated = room.seatedPlayersSnapshot();
     seated.sort((a, b) => b.stack - a.stack || a.seat - b.seat);
     seated.forEach((p, i) => {
+      this.markRatingTie(c, p.userId, `stack:${p.stack}`);
       this.placePlayer(c, p.userId, i + 1);
     });
     const winner = seated[0];
@@ -930,9 +950,9 @@ export class TournamentManager {
       paid = new Set();
       this.prizeSettled.set(c.id, paid);
     }
-    const amount = CONTEST_COMPLETION_WHUFFIES;
     for (const p of c.placements) {
       if (isBotUserId(p.userId)) continue;
+      const amount = contestWhuffieForPlace(p.place);
       p.prizeWhuffies = amount;
       if (paid.has(p.userId)) continue;
       paid.add(p.userId);
@@ -946,10 +966,7 @@ export class TournamentManager {
           paid!.delete(p.userId);
         });
     }
-    room?.systemChatPublic(
-      'Dealer',
-      `Contest complete — every player earns ${amount} ${amount === 1 ? 'Whuffie' : 'Whuffies'}`,
-    );
+    room?.systemChatPublic('Dealer', 'Contest complete — Whuffies awarded by finish');
   }
 
   /**
@@ -964,22 +981,57 @@ export class TournamentManager {
       void this.refundPaidEntries(c).then(() => this.persist(c));
       return;
     }
-    winner.prizeChips = pot;
+    const payouts = contestChipPayouts(pot, c.placements.length);
     const settled = this.walletSettled.get(c.id) ?? new Set<string>();
     this.walletSettled.set(c.id, settled);
-    if (settled.has(winner.userId)) return;
-    settled.add(winner.userId);
+    for (const placement of c.placements) {
+      const chips = payouts[placement.place - 1] ?? 0;
+      placement.prizeChips = chips;
+      if (chips <= 0 || isBotUserId(placement.userId) || settled.has(placement.userId)) continue;
+      settled.add(placement.userId);
+      void this.wallet
+        .credit(placement.userId, chips, 'contest_payout', c.id)
+        .then((result) => room?.notifyWallet(placement.userId, result.balance))
+        .catch((err) => {
+          console.error('[wallet] contest payout failed', c.id, placement.userId, err);
+          settled.delete(placement.userId);
+          this.persist(c);
+        });
+    }
     room?.systemChatPublic(
       'Dealer',
-      `${winner.name} wins the ${pot.toLocaleString('en-US')} chip pot!`,
+      `${winner.name} wins ${((winner.prizeChips ?? 0)).toLocaleString('en-US')} chips from the pot!`,
     );
-    void this.wallet
-      .credit(winner.userId, pot, 'contest_payout', c.id)
-      .then((result) => room?.notifyWallet(winner.userId, result.balance))
+  }
+
+  private markRatingTie(c: ContestState, userId: string, key: string): void {
+    if (c.placements.some((p) => p.userId === userId)) return;
+    c.ratingTies ??= new Map();
+    c.ratingTies.set(userId, key);
+  }
+
+  private rateContest(c: ContestState): void {
+    const hook = this.ratingHook;
+    if (!hook || c.handsPlayed === 0) return;
+    const bots = new Set(c.entrants.filter((e) => e.isBot).map((e) => e.userId));
+    const finishes = c.placements
+      .filter((p) => !bots.has(p.userId))
+      .map((p) => ({ userId: p.userId, place: p.place, tieKey: c.ratingTies?.get(p.userId) ?? null }));
+    void Promise.resolve()
+      .then(() => hook({ contestId: c.id, name: c.name, finishes }))
+      .then((deltas) => {
+        if (deltas.size === 0) return;
+        for (const p of c.placements) {
+          const d = deltas.get(p.userId);
+          if (!d) continue;
+          p.ratingBefore = d.before;
+          p.ratingAfter = d.after;
+        }
+        this.broadcast(c.id);
+        this.notifyListChange(c);
+      })
       .catch((err) => {
-        console.error('[wallet] contest payout failed', c.id, winner.userId, err);
-        settled.delete(winner.userId);
-        this.persist(c);
+        console.error('[ratings] contest rating failed', c.id, err);
       });
   }
 
@@ -998,6 +1050,7 @@ export class TournamentManager {
       room ?? (c.tableId ? this.rooms.get(c.tableId) ?? null : null);
     this.payCompletionWhuffies(c, tableRoom);
     this.payWinner(c, tableRoom);
+    this.rateContest(c);
     // Drop table assignments so clients stop routing back into the finished table.
     c.activeTableByUser.clear();
     if (tableRoom && !tableRoom.meta.tournament?.frozen) {
@@ -1108,7 +1161,17 @@ export class TournamentManager {
       createdAt: c.createdAt,
       startedAt: c.startedAt,
       completedAt: c.completedAt,
+      startsAt: c.startsAt,
+      payouts: contestPayoutTable(this.prizePool(c), c.fieldSize),
     };
+  }
+
+  async startDueContests(now = Date.now()): Promise<void> {
+    for (const c of this.contests.values()) {
+      if (c.status !== 'registering' || c.startsAt == null || c.startsAt > now) continue;
+      if (c.entrants.length < 2) continue;
+      await this.startContest(c);
+    }
   }
 
   private prizePool(c: ContestState): number {

@@ -55,7 +55,12 @@ describe('normalizeMobileTabBarConfig', () => {
   it('falls back to the default bar for missing or invalid input', () => {
     expect(normalizeMobileTabBarConfig(undefined)).toEqual(DEFAULT_MOBILE_TAB_BAR);
     expect(normalizeMobileTabBarConfig('games')).toEqual(DEFAULT_MOBILE_TAB_BAR);
-    expect(DEFAULT_MOBILE_TAB_BAR).toEqual(['games', 'contests', 'friends']);
+    expect(DEFAULT_MOBILE_TAB_BAR).toEqual(['public', 'contests', 'messages']);
+    expect(normalizeMobileTabBarConfig(['games', 'contests', 'friends'])).toEqual([
+      'public',
+      'contests',
+      'messages',
+    ]);
   });
 
   it('keeps the given order, drops unknown ids and duplicates, and caps at 3', () => {
@@ -70,12 +75,12 @@ describe('normalizeMobileTabBarConfig', () => {
 });
 
 describe('lobbyNavIdForPath', () => {
-  it('splits /play into host and join by mode', () => {
+  it('maps host and join routes, and legacy /play by mode', () => {
+    expect(lobbyNavIdForPath('/host')).toBe('host');
+    expect(lobbyNavIdForPath('/join')).toBe('join');
     expect(lobbyNavIdForPath('/play')).toBe('host');
     expect(lobbyNavIdForPath('/play', '?mode=join')).toBe('join');
     expect(lobbyNavIdForPath('/play', 'mode=join&x=1')).toBe('join');
-    expect(lobbyNavIdForPath('/host')).toBe('host');
-    expect(lobbyNavIdForPath('/join')).toBe('join');
   });
 
   it('maps lobby routes and their subpaths', () => {
@@ -119,7 +124,9 @@ describe('isHrefHiddenByLobbyNav', () => {
       { id: 'join', visible: false },
       { id: 'chat', visible: false },
     ]);
+    expect(isHrefHiddenByLobbyNav(config, '/join')).toBe(true);
     expect(isHrefHiddenByLobbyNav(config, '/play?mode=join')).toBe(true);
+    expect(isHrefHiddenByLobbyNav(config, '/host')).toBe(false);
     expect(isHrefHiddenByLobbyNav(config, '/play')).toBe(false);
     expect(isHrefHiddenByLobbyNav(config, '/chat')).toBe(true);
     expect(isHrefHiddenByLobbyNav(config, '/friends')).toBe(false);

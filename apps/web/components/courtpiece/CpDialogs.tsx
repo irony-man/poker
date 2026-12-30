@@ -55,8 +55,7 @@ export function CpDialog({
     >
       {dismissible ? (
         <IconButton
-          variant="unstyled"
-          className={s.dialogClose}
+          variant="close"
           onClick={onClose}
           label="Close"
           icon={<CloseIcon />}
@@ -122,12 +121,12 @@ export function HowToPlayDialog({ open, onClose }: { open: boolean; onClose: () 
       <p className={s.dialogSub}>Also called Rang or Coat Piece · 4 players · 2 teams · 52 cards</p>
       <div className={s.dialogTabs} role="tablist">
         {tabs.map((t) => (
-          <Button variant="unstyled"
+          <Button
+            variant={tab === t.id ? 'underlineSelected' : 'underline'}
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
-            className={s.dialogTab}
             onClick={() => setTab(t.id)}
           >
             {t.label}
@@ -160,7 +159,7 @@ export function HowToPlayDialog({ open, onClose }: { open: boolean; onClose: () 
         <span className={s.summary} style={{ flex: 'none', alignSelf: 'center' }}>
           Press <kbd>?</kbd> any time during a game
         </span>
-        <Button variant="unstyled" type="button" className="btn-primary" style={{ flex: 'none' }} onClick={onClose}>
+        <Button variant="primary" type="button" style={{ flex: 'none' }} onClick={onClose}>
           Got it
         </Button>
       </div>
@@ -278,12 +277,12 @@ export function SignInGate({
         </div>
       ) : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
-        <a className={cn('btn-primary', s.btnBlock)} href={authHref('sign-up', next)}>
+        <Button href={authHref('sign-up', next)} variant="primary" className={s.btnBlock}>
           Create free account
-        </a>
-        <a className={cn('btn-ghost', s.btnBlock)} href={authHref('sign-in', next)}>
+        </Button>
+        <Button href={authHref('sign-in', next)} variant="ghost" className={s.btnBlock}>
           Sign in
-        </a>
+        </Button>
       </div>
       <p className={s.summary} style={{ textAlign: 'center', marginTop: 12, fontSize: 12 }}>
         Free · play money only — chips have no cash value
@@ -446,11 +445,11 @@ export function DealResultDialog({
           </div>
         </div>
         <div className={s.dialogFoot}>
-          <Button variant="unstyled" type="button" className="btn-ghost" onClick={onLeave}>
+          <Button variant="ghost" type="button" onClick={onLeave}>
             Leave table
           </Button>
           {canReady ? (
-            <Button variant="unstyled" type="button" className="btn-primary" onClick={onReady}>
+            <Button variant="primary" type="button" onClick={onReady}>
               {isReady
                 ? `Waiting for players · ${readyCount}/${readyTotal}`
                 : nextIn != null
@@ -460,7 +459,7 @@ export function DealResultDialog({
                     : 'Next deal'}
             </Button>
           ) : (
-            <Button variant="unstyled" type="button" className="btn-primary" onClick={onClose}>
+            <Button variant="primary" type="button" onClick={onClose}>
               {nextIn != null ? `Keep watching · ${nextIn}s` : 'Keep watching'}
             </Button>
           )}
@@ -694,23 +693,23 @@ export function MatchOverDialog({
             </dl>
           ) : null}
           {historyHref ? (
-            <a className={s.textLink} href={historyHref}>
+            <Button href={historyHref} variant="text">
               Trick-by-trick replay →
-            </a>
+            </Button>
           ) : null}
         </div>
       </div>
       <div className={s.matchFoot}>
-        <Button variant="unstyled" type="button" className="btn-ghost" onClick={onBack}>
+        <Button variant="ghost" type="button" onClick={onBack}>
           Back to Court Piece
         </Button>
         {canReady && isHost && onSwapRematch && !isReady ? (
-          <Button variant="unstyled" type="button" className="btn-ghost" onClick={onSwapRematch}>
+          <Button variant="ghost" type="button" onClick={onSwapRematch}>
             ⟳ Rematch · swap partners
           </Button>
         ) : null}
         {canReady ? (
-          <Button variant="unstyled" type="button" className="btn-primary" onClick={onRematch}>
+          <Button variant="primary" type="button" onClick={onRematch}>
             {isReady
               ? `Waiting for rematch · ${readyCount}/${readyTotal}`
               : readyTotal > 1
@@ -718,7 +717,7 @@ export function MatchOverDialog({
                 : '▷ Rematch'}
           </Button>
         ) : (
-          <Button variant="unstyled" type="button" className="btn-primary" onClick={onClose}>
+          <Button variant="primary" type="button" onClick={onClose}>
             Close
           </Button>
         )}

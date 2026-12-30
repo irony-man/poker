@@ -54,6 +54,7 @@ import {
   type DealRecord,
   type SeatPosition,
 } from '@/lib/courtpieceUi';
+import { useTableNoticeToasts } from '@/components/TableActionToast';
 import { useSession } from '@/lib/store';
 import { useCourtpieceSocket } from '@/lib/ws';
 import { CpCard, CpCardBack } from './CpCard';
@@ -100,7 +101,6 @@ export function CourtPieceTable({
   const connection = useSession((st) => st.connection);
   const board = useSession((st) => st.courtpiece);
   const you = useSession((st) => st.courtpieceYou);
-  const lastError = useSession((st) => st.lastError);
   const lastErrorCode = useSession((st) => st.lastErrorCode);
   const boundId = useSession((st) => st.boundCourtpieceId);
   const setError = useSession((st) => st.setError);
@@ -110,6 +110,7 @@ export function CourtPieceTable({
   const [spectating, setSpectating] = useState(initialSpectate);
   const { send, leaveCourtpiece } = useCourtpieceSocket(courtpieceId, { spectate: spectating });
   const { muted, setMuted } = useSfxMuted();
+  useTableNoticeToasts();
 
   const [sideTab, setSideTab] = useState<SideTab>('score');
   const [sideOpen, setSideOpen] = useState(false);
@@ -400,7 +401,7 @@ export function CourtPieceTable({
     return (
       <div className={cn(s.root, s.center, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
         <p>This table is gone.</p>
-        <Button variant="unstyled" type="button" className="btn-primary" onClick={() => router.push('/court-piece')}>
+        <Button variant="primary" type="button" onClick={() => router.push('/court-piece')}>
           Back to Court Piece
         </Button>
       </div>
@@ -411,10 +412,10 @@ export function CourtPieceTable({
       <div className={cn(s.root, s.center, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
         <p>{lastErrorCode === 'bad_auth' ? 'Session expired' : "Can't reach the table"}</p>
         <div style={{ display: 'flex', gap: 10 }}>
-          <Button variant="unstyled" type="button" className="btn-primary" onClick={() => window.location.reload()}>
+          <Button variant="primary" type="button" onClick={() => window.location.reload()}>
             Retry
           </Button>
-          <Button variant="unstyled" type="button" className="btn-ghost" onClick={() => router.push('/court-piece')}>
+          <Button variant="ghost" type="button" onClick={() => router.push('/court-piece')}>
             Back to Court Piece
           </Button>
         </div>
@@ -530,7 +531,7 @@ export function CourtPieceTable({
       return (
         <div key={p.seat} className={cn(s.seat, posCls)}>
           {waiting && mySeat === null ? (
-            <Button variant="unstyled" type="button" className={s.openSeat} onClick={() => sitAt(p.seat)} aria-label={`Sit in seat ${p.seat + 1}`}>
+            <Button variant="choiceOnChrome" type="button" onClick={() => sitAt(p.seat)} aria-label={`Sit in seat ${p.seat + 1}`}>
               +
             </Button>
           ) : (
@@ -545,16 +546,16 @@ export function CourtPieceTable({
           {waiting ? (
             <span className={s.seatActions}>
               {isHost ? (
-                <Button variant="unstyled" type="button" className={cn('btn-ghost', s.btnSm)} onClick={() => addBot(p.seat)}>
+                <Button variant="ghost" type="button" size="sm" onClick={() => addBot(p.seat)}>
                   Bot
                 </Button>
               ) : null}
               {mySeat === null ? (
-                <Button variant="unstyled" type="button" className={cn('btn-primary', s.btnSm)} onClick={() => sitAt(p.seat)}>
+                <Button variant="primary" type="button" size="sm" onClick={() => sitAt(p.seat)}>
                   Sit
                 </Button>
               ) : displayCode ? (
-                <Button variant="unstyled" type="button" className={cn('btn-primary', s.btnSm)} onClick={() => void shareLink()}>
+                <Button variant="primary" type="button" size="sm" onClick={() => void shareLink()}>
                   Invite
                 </Button>
               ) : null}
@@ -593,7 +594,7 @@ export function CourtPieceTable({
               </span>
             ) : null}
             {waiting && isHost && p.isBot ? (
-              <Button variant="unstyled" type="button" className={cn('btn-ghost', s.btnSm)} style={{ minHeight: 24, padding: '0 8px', fontSize: 11 }} onClick={() => removeBot(p.seat)}>
+              <Button variant="ghost" type="button" size="sm" onClick={() => removeBot(p.seat)}>
                 Remove
               </Button>
             ) : null}
@@ -619,7 +620,7 @@ export function CourtPieceTable({
           Partners sit opposite. <b style={{ color: '#f3d98f' }}>Gold</b> is seats 1 + 3, <b style={{ color: '#8fd9cf' }}>Teal</b> is seats 2 + 4.
         </span>
         {mySeat === null && emptySeats.length > 0 ? (
-          <Button variant="unstyled" type="button" className="btn-primary" onClick={() => sitAt(emptySeats[0]!.seat)}>
+          <Button variant="primary" type="button" onClick={() => sitAt(emptySeats[0]!.seat)}>
             Take a seat
           </Button>
         ) : null}
@@ -673,7 +674,7 @@ export function CourtPieceTable({
         Watching
         {emptySeats.length > 0 ? ' · ' : ''}
         {emptySeats.length > 0 ? (
-          <Button variant="unstyled" type="button" className={cn('btn-primary', s.btnSm)} style={{ minHeight: 24 }} onClick={() => sitAt(emptySeats[0]!.seat)}>
+          <Button variant="primary" type="button" size="sm" onClick={() => sitAt(emptySeats[0]!.seat)}>
             Sit
           </Button>
         ) : null}
@@ -725,7 +726,7 @@ export function CourtPieceTable({
         <>
           <div className={s.tabs} role="tablist">
             {(['score', 'chat', 'rules'] as const).map((t) => (
-              <Button variant="unstyled" key={t} type="button" role="tab" aria-selected={sideTab === t} className={s.tab} onClick={() => setSideTab(t)}>
+              <Button variant={sideTab === t ? 'underlineSelected' : 'underline'} key={t} type="button" role="tab" aria-selected={sideTab === t} onClick={() => setSideTab(t)}>
                 {t === 'score' ? 'Score' : t === 'chat' ? `Chat${chat.length ? ` · ${chat.filter((c) => c.userId !== 'system').length}` : ''}` : 'Rules'}
               </Button>
             ))}
@@ -778,7 +779,7 @@ export function CourtPieceTable({
     <div className={cn(s.root, s.table, 'bg-chrome text-on-chrome [--on-chrome:255_255_255]')}>
       <div className={s.stage}>
         <header className={s.topBar}>
-          <Button variant="unstyled" type="button" className={cn('btn-ghost', s.leaveBtn)} onClick={() => leaveRoom()} aria-label="Leave table">
+          <Button variant="chrome" type="button" onClick={() => leaveRoom()} aria-label="Leave table">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden>
               <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -793,24 +794,13 @@ export function CourtPieceTable({
               Trump
             </span>
           ) : null}
-          <Button variant="unstyled"
-            type="button"
-            className={s.iconBtn}
-            aria-pressed={muted}
-            aria-label={muted ? 'Unmute table sounds' : 'Mute table sounds'}
-            onClick={() => setMuted(!muted)}
-          >
+          <Button variant={muted ? 'chromeActive' : 'chrome'} size="icon" type="button" aria-pressed={muted} aria-label={muted ? 'Unmute table sounds' : 'Mute table sounds'} onClick={() => setMuted(!muted)}>
             <SpeakerIcon muted={muted} />
           </Button>
-          <Button variant="unstyled" type="button" className={s.iconBtn} aria-label="How to play" onClick={() => setHowOpen(true)}>
+          <Button variant="chrome" size="icon" type="button" aria-label="How to play" onClick={() => setHowOpen(true)}>
             ?
           </Button>
-          <Button variant="unstyled"
-            type="button"
-            className={cn(s.iconBtn, s.mobileOnlyBtn)}
-            aria-label={waiting ? 'Waiting room' : 'Score and chat'}
-            onClick={() => setSideOpen(true)}
-          >
+          <Button variant="chrome" size="icon" type="button" className={s.mobileOnlyBtn} aria-label={waiting ? 'Waiting room' : 'Score and chat'} onClick={() => setSideOpen(true)}>
             <ChatIcon />
           </Button>
         </header>
@@ -897,11 +887,6 @@ export function CourtPieceTable({
         </div>
 
         <div className={s.handArea}>
-          {lastError ? (
-            <span className={cn(s.hintBanner, 'text-danger')} role="alert">
-              {lastError}
-            </span>
-          ) : null}
           {banner}
           {canPlay && raised ? (
             <span className={s.hintBanner}>
@@ -926,7 +911,7 @@ export function CourtPieceTable({
         <div className={s.seatDesktopOnly}>{renderSeat(bottom, 'bottom')}</div>
       </div>
 
-      {sideOpen ? <Button variant="unstyled" type="button" className={s.sheetBackdrop} aria-label="Close panel" onClick={() => setSideOpen(false)} /> : null}
+      {sideOpen ? <Button variant="overlay" type="button" aria-label="Close panel" onClick={() => setSideOpen(false)} /> : null}
       {sidePanel}
 
       <HowToPlayDialog open={howOpen} onClose={() => setHowOpen(false)} />
@@ -1017,10 +1002,11 @@ function TrumpSelect({
       </h2>
       <div className={s.suitGrid}>
         {CP_SUITS.map((suit) => (
-          <Button variant="unstyled"
+          <Button
+            variant={suit === best && counts[suit] > 0 ? 'choiceCardSelected' : 'choiceCard'}
             key={suit}
             type="button"
-            className={cn(s.suitTile, suit === best && counts[suit] > 0 && s.suitTileOn)}
+            className="w-full flex-col"
             onClick={() => onPick(suit)}
           >
             <span className={isRedSuit(suit) ? s.suitGlyphRed : s.suitGlyph}>{SUIT_SYMBOL[suit]}</span>
@@ -1237,7 +1223,7 @@ function RulesEditor({ rules, onChange }: { rules: RulesInfo; onChange: (patch: 
       <span className={s.ruleEditLabel}>{label}</span>
       <div className={cn(s.segDark, s.segTiny)} role="radiogroup" aria-label={label}>
         {options.map((o) => (
-          <Button variant="unstyled" key={String(o)} type="button" role="radio" aria-checked={o === value} className={s.segItem} onClick={() => o !== value && pick(o)}>
+          <Button variant={o === value ? 'segmentSelected' : 'segment'} key={String(o)} type="button" role="radio" aria-checked={o === value} className="flex-1" onClick={() => o !== value && pick(o)}>
             {text(o)}
           </Button>
         ))}
@@ -1263,7 +1249,7 @@ function RulesPane({ rules, onHow }: { rules: RulesInfo; onHow: () => void }) {
       <p className={s.muted} style={{ margin: 0 }}>
         {turnTimeText(rules.turnTimeMs)} · {courtText(rules.variant)}
       </p>
-      <Button variant="unstyled" type="button" className="btn-ghost" onClick={onHow}>
+      <Button variant="ghost" type="button" onClick={onHow}>
         How to play
       </Button>
     </>
@@ -1304,7 +1290,7 @@ function ChatPane({
       </ul>
       <div className={s.emojiRow} style={{ marginBottom: 8 }}>
         {QUICK_EMOJI.map((e) => (
-          <Button variant="unstyled" key={e} type="button" className={s.emojiBtn} onClick={() => onSend(e)} aria-label={`Send ${e}`}>
+          <Button variant="iconGhost" key={e} type="button" onClick={() => onSend(e)} aria-label={`Send ${e}`}>
             {e}
           </Button>
         ))}
@@ -1328,7 +1314,7 @@ function ChatPane({
           maxLength={280}
           aria-label="Message the table"
         />
-        <Button variant="unstyled" type="submit" className={s.sendBtn} aria-label="Send">
+        <Button variant="gold" size="icon" type="submit" aria-label="Send">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
             <path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" strokeLinejoin="round" />
           </svg>
@@ -1391,10 +1377,10 @@ function WaitingRoomPanel({
             <div className={s.panelRow}>
               <span className={s.roomCode}>{code}</span>
               <span style={{ display: 'flex', gap: 6 }}>
-                <Button variant="unstyled" type="button" className={s.iconBtn} onClick={onCopy} aria-label="Copy invite link">
+                <Button variant="chrome" size="icon" type="button" onClick={onCopy} aria-label="Copy invite link">
                   {copied ? '✓' : <CopyIcon />}
                 </Button>
-                <Button variant="unstyled" type="button" className={s.iconBtn} onClick={onShare} aria-label="Share invite link">
+                <Button variant="chrome" size="icon" type="button" onClick={onShare} aria-label="Share invite link">
                   <ShareIcon />
                 </Button>
               </span>
@@ -1419,13 +1405,13 @@ function WaitingRoomPanel({
       </div>
       <div className={s.sideFoot}>
         {isHost && emptyCount > 0 ? (
-          <Button variant="unstyled" type="button" className="btn-ghost" onClick={onFillBot}>
+          <Button variant="ghost" type="button" onClick={onFillBot}>
             Fill empty seat with a bot
           </Button>
         ) : null}
         {seated ? (
           isHost ? (
-            <Button variant="unstyled" type="button" className="btn-primary" onClick={ready ? onToggleReady : onStart}>
+            <Button variant="primary" type="button" onClick={ready ? onToggleReady : onStart}>
               {ready
                 ? humanCount > 1
                   ? `Ready · ${readyCount}/${humanCount} — tap to unready`
@@ -1433,13 +1419,13 @@ function WaitingRoomPanel({
                 : 'Start game'}
             </Button>
           ) : (
-            <Button variant="unstyled" type="button" className={ready ? 'btn-ghost' : 'btn-primary'} onClick={onToggleReady}>
+            <Button variant={ready ? 'ghost' : 'primary'} type="button" onClick={onToggleReady}>
               {ready ? 'Not ready' : 'Ready'}
             </Button>
           )
         ) : null}
         {seated && onStand ? (
-          <Button variant="unstyled" type="button" className={cn('btn-ghost', s.btnSm)} onClick={onStand}>
+          <Button variant="ghost" type="button" size="sm" onClick={onStand}>
             Stand up
           </Button>
         ) : null}

@@ -1,16 +1,22 @@
 import type { Metadata } from 'next';
+import { parseSiteEnv, parseSiteUrl, type SiteEnv } from '@/lib/siteEnv';
 
 /** Canonical public site URL for metadata, sitemap, and structured data. */
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://pokr.site').replace(/\/$/, '');
+export const SITE_URL = parseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
+
+/** `production` is indexable; `staging` is kept out of search. */
+export const SITE_ENV: SiteEnv = parseSiteEnv(process.env.SITE_ENV, { nodeEnv: process.env.NODE_ENV });
+
+export const SITE_INDEXABLE = SITE_ENV === 'production';
 
 export const SITE_NAME = 'pokr.site';
 
 export const SITE_BRAND = 'POKR';
 
 export const SITE_DESCRIPTION =
-  "Play free No-Limit Texas Hold'em online with friends and family. Host private tables, join contests, or practice offline on pokr.site.";
+  "Play 100% free No-Limit Texas Hold'em online with play money only. Practice against bots, join public tables and contests, or host a private table with friends.";
 
-export const SITE_TITLE_DEFAULT = "Play free Texas Hold'em online | pokr.site";
+export const SITE_TITLE_DEFAULT = "Free Play-Money Texas Hold'em Online | pokr.site";
 
 /**
  * Values substituted into the admin-editable Privacy Policy and Terms (`{{operatorName}}` etc.).
@@ -24,26 +30,15 @@ export const LEGAL_JURISDICTION =
   process.env.NEXT_PUBLIC_LEGAL_JURISDICTION?.trim() || '[JURISDICTION]';
 export const LEGAL_MIN_AGE = 18;
 
-/** Stable sitemap lastModified (avoids a new date on every request). */
-export const SITEMAP_LAST_MODIFIED = new Date('2026-03-01T00:00:00.000Z');
+/** Site hostname (no protocol), derived from `NEXT_PUBLIC_SITE_URL`. */
+export const SITE_HOST = new URL(SITE_URL).host;
 
-/** Apex hostname (no protocol), e.g. pokr.site */
-export const SITE_HOST = (() => {
-  try {
-    return new URL(SITE_URL).host;
-  } catch {
-    return 'pokr.site';
-  }
-})();
-
-/** True on local dev (`NODE_ENV === 'development'`) or the dev deployment (`dev.*` / `localhost`). */
+/** True on local dev (`NODE_ENV === 'development'`) or a `SITE_ENV=staging` deployment. */
 export function isDevEnvironment(
   nodeEnv: string | undefined = process.env.NODE_ENV,
-  siteHost: string = SITE_HOST,
+  siteEnv: SiteEnv = SITE_ENV,
 ): boolean {
-  if (nodeEnv === 'development') return true;
-  const host = siteHost.toLowerCase().split(':')[0] ?? '';
-  return host === 'localhost' || host === '127.0.0.1' || host.startsWith('dev.');
+  return nodeEnv === 'development' || siteEnv === 'staging';
 }
 
 /** GA4 measurement id (G-…) — loaded in production only unless `NEXT_PUBLIC_GA_ENABLE_IN_DEV=1`. */
@@ -75,10 +70,118 @@ export function siteVerification(): {
   };
 }
 
-/** Absolute URL for a site path (`/` or `/play`, etc.). */
+/** Absolute URL for a site path (`/` or `/host`, etc.). */
 export function absoluteUrl(path: string): string {
   if (!path || path === '/') return SITE_URL;
   return `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
+/**
+ * Indexable public routes included in `sitemap.xml` (filtered later by lobby nav / games).
+ * `lastModified` is the date that route's content last changed; bump it with content edits.
+ * `/privacy` and `/terms` use the legal documents' own dates in `app/sitemap.ts`.
+ */
+export const SITEMAP_ROUTES: {
+  path: string;
+  lastModified: string;
+  changeFrequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
+  priority: number;
+}[] = [
+  { path: '/', lastModified: '2026-12-30', changeFrequency: 'weekly', priority: 1 },
+  { path: '/solo', lastModified: '2026-12-30', changeFrequency: 'weekly', priority: 0.9 },
+  { path: '/public', lastModified: '2026-12-30', changeFrequency: 'daily', priority: 0.85 },
+  { path: '/contests', lastModified: '2026-12-30', changeFrequency: 'daily', priority: 0.85 },
+  { path: '/host', lastModified: '2026-12-30', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/join', lastModified: '2026-12-30', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/learn', lastModified: '2026-12-30', changeFrequency: 'weekly', priority: 0.85 },
+  { path: '/learn/rankings', lastModified: '2026-12-30', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/learn/hand', lastModified: '2026-12-30', changeFrequency: 'monthly', priority: 0.75 },
+  { path: '/learn/actions', lastModified: '2026-12-22', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/learn/tips', lastModified: '2026-12-30', changeFrequency: 'monthly', priority: 0.65 },
+  { path: '/learn/quiz', lastModified: '2026-12-22', changeFrequency: 'monthly', priority: 0.6 },
+  { path: '/learn/practice', lastModified: '2026-12-22', changeFrequency: 'monthly', priority: 0.6 },
+  { path: '/games', lastModified: '2026-12-23', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/ludo', lastModified: '2026-12-23', changeFrequency: 'monthly', priority: 0.6 },
+  { path: '/snakes', lastModified: '2026-12-23', changeFrequency: 'monthly', priority: 0.55 },
+  { path: '/memory', lastModified: '2026-12-23', changeFrequency: 'monthly', priority: 0.55 },
+  { path: '/court-piece', lastModified: '2026-12-23', changeFrequency: 'monthly', priority: 0.55 },
+  { path: '/teen-patti', lastModified: '2026-12-23', changeFrequency: 'monthly', priority: 0.55 },
+  { path: '/teen-patti/how-to-play', lastModified: '2026-12-30', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/gadha-ladan', lastModified: '2026-12-23', changeFrequency: 'monthly', priority: 0.55 },
+  { path: '/privacy', lastModified: '2026-10-04', changeFrequency: 'yearly', priority: 0.3 },
+  { path: '/terms', lastModified: '2026-10-04', changeFrequency: 'yearly', priority: 0.3 },
+];
+
+/** Paths crawlers should skip. Keep public hubs such as `/teen-patti` and `/learn` allowed. */
+export const ROBOTS_DISALLOW = [
+  '/table/',
+  '/ludo/',
+  '/snakes/',
+  '/memory/',
+  '/courtpiece/',
+  '/court-piece/',
+  '/gadha-ladan/',
+  '/teen-patti/play',
+  '/contest/',
+  '/contests/manage',
+  '/offline',
+  '/sign-in',
+  '/sign-up',
+  '/friends',
+  '/messages',
+  '/chat',
+  '/admin',
+  '/profile',
+  '/u/',
+  '/analysis',
+  '/recap',
+  '/notifications',
+  '/auth/',
+  '/f/',
+  '/verify-email',
+  '/forgot-password',
+  '/reset-password',
+  '/change-password',
+] as const;
+
+/** Metadata for private or session-only routes. */
+export function privatePageMetadata(title: string, description?: string): Metadata {
+  return {
+    title,
+    ...(description ? { description } : {}),
+    robots: { index: false, follow: false },
+  };
+}
+
+/** Robots directive for public pages in the current `SITE_ENV`. */
+export function siteRobots(siteEnv: SiteEnv = SITE_ENV): Exclude<NonNullable<Metadata['robots']>, string> {
+  if (siteEnv !== 'production') return { index: false, follow: false };
+  return {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
+  };
+}
+
+/** Routes with their own `opengraph-image.tsx`; every other route shares the root card. */
+const ROUTE_OG_IMAGES = new Set(['/contests', '/host']);
+
+/** Absolute Open Graph / Twitter card for a route. */
+export function socialImage(path = '/', alt = SITE_TITLE_DEFAULT) {
+  const route = ROUTE_OG_IMAGES.has(path) ? path : '';
+  return {
+    url: absoluteUrl(`${route}/opengraph-image`),
+    width: 1200,
+    height: 630,
+    alt,
+    type: 'image/png',
+  };
 }
 
 /** Metadata for indexable public routes (title, canonical, OG + Twitter parity). */
@@ -91,13 +194,16 @@ export function publicPageMetadata({
   description: string;
   path: string;
 }): Metadata {
-  const url = path.startsWith('/') ? path : `/${path}`;
+  const route = path.startsWith('/') ? path : `/${path}`;
+  const url = absoluteUrl(route);
   const ogTitle = `${title} | ${SITE_NAME}`;
+  const image = socialImage(route, ogTitle);
 
   return {
     title,
     description,
     alternates: { canonical: url },
+    robots: siteRobots(),
     openGraph: {
       title: ogTitle,
       description,
@@ -105,11 +211,13 @@ export function publicPageMetadata({
       siteName: SITE_NAME,
       locale: 'en_US',
       type: 'website',
+      images: [image],
     },
     twitter: {
       card: 'summary_large_image',
       title: ogTitle,
       description,
+      images: [image],
     },
   };
 }
@@ -118,17 +226,17 @@ export const HOME_FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: 'Is pokr.site free to play?',
     answer:
-      'Yes. POKR is free to use. You play with virtual chips for fun — not real money gambling.',
+      'Yes. POKR is 100% free. Every table uses play money only, and there is no real-money gambling.',
   },
   {
     question: 'Do I need to download an app?',
     answer:
-      'No install is required. Open pokr.site in a modern browser on desktop or mobile..',
+      'No install is required. Open pokr.site in a modern browser on desktop or mobile.',
   },
   {
     question: "How do I play Texas Hold'em with friends?",
     answer:
-      'Create a private table from Host or join, set stakes and seats, then share the invite code. Friends enter the code on Join with code to take a seat.',
+      'Create a private table on Host a table, set stakes and seats, then share the invite code. Friends enter the code on Join with code to take a seat.',
   },
   {
     question: 'What are contests on POKR?',
@@ -136,9 +244,9 @@ export const HOME_FAQ_ITEMS: { question: string; answer: string }[] = [
       'Contests are Knockout freezeouts (play until you bust) or fixed-round games with a set number of hands. They are free competitive formats with standings on pokr.site.',
   },
   {
-    question: 'Can I practice poker offline?',
+    question: 'Can I practice poker against bots?',
     answer:
-      "Yes. Offline arena runs No-Limit Hold'em against bots on your device with no connection, using the same rules as live tables.",
+      "Yes. Solo vs bots lets you pick a bot lineup and play No-Limit Hold'em on your device with practice chips, using the same rules as live tables.",
   },
   {
     question: 'Who can use pokr.site?',
@@ -152,6 +260,8 @@ export function homeFaqJsonLd() {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
+    '@id': `${SITE_URL}/#faq`,
+    url: SITE_URL,
     mainEntity: HOME_FAQ_ITEMS.map(({ question, answer }) => ({
       '@type': 'Question',
       name: question,
@@ -215,6 +325,27 @@ export function homeJsonLd() {
   };
 }
 
+/** HowTo JSON-LD for the Hold'em hand-flow lesson. */
+export function learnHandHowToJsonLd(
+  steps: readonly { name: string; body: string }[],
+) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    '@id': `${absoluteUrl('/learn/hand')}#howto`,
+    url: absoluteUrl('/learn/hand'),
+    name: "How a Hold'em hand plays out",
+    description: "One No-Limit Hold'em hand from blinds to showdown. Play money only.",
+    step: steps.map((step, index) => ({
+      '@type': 'HowToStep',
+      position: index + 1,
+      url: `${absoluteUrl('/learn/hand')}#step-${index + 1}`,
+      name: step.name,
+      text: step.body,
+    })),
+  };
+}
+
 /** WebPage + BreadcrumbList JSON-LD for indexable non-home public routes. */
 export function pageJsonLd({
   path,
@@ -260,5 +391,27 @@ export function pageJsonLd({
         ],
       },
     ],
+  };
+}
+
+/** ItemList JSON-LD for the bot catalog on `/solo`. */
+export function botCatalogJsonLd(
+  entries: readonly { id: string; name: string; description: string }[],
+) {
+  const pageUrl = absoluteUrl('/solo');
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    '@id': `${pageUrl}#bot-catalog`,
+    url: pageUrl,
+    name: 'Poker bot lineups',
+    numberOfItems: entries.length,
+    itemListElement: entries.map((entry, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: entry.name,
+      description: entry.description,
+      url: `${pageUrl}#bot-${entry.id}`,
+    })),
   };
 }

@@ -57,6 +57,7 @@ export async function createTeenpatti(input: CreateTeenpattiBody, sessionToken: 
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(input),
+    silent: true,
   });
   if (!res.ok) {
     throw new Error(await parseError(res, 'Failed to create Teen Patti table'));
@@ -74,7 +75,7 @@ export async function createTeenpatti(input: CreateTeenpattiBody, sessionToken: 
 }
 
 export async function resolveTeenpattiInvite(code: string) {
-  const res = await apiFetch(`${apiBase()}/api/teenpatti/invite/${encodeURIComponent(code)}`);
+  const res = await apiFetch(`${apiBase()}/api/teenpatti/invite/${encodeURIComponent(code)}`, { silent: true });
   if (!res.ok) throw new Error(await parseError(res, 'Invite not found'));
   const raw = asRecord(await res.json()) ?? {};
   const teenpattiId = pickTeenpattiId(raw);

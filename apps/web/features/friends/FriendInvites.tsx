@@ -8,7 +8,8 @@ import type {
 } from '@/lib/api';
 import { challengeInvitePath } from '@/lib/socialInvites';
 import { publicProfileHref } from '@/lib/publicProfile';
-import { CheckIcon, IconAction, JoinTableIcon, XIcon } from './icons';
+import { Button } from '@/components/ui/Button';
+import { IconAction, JoinTableIcon, XIcon } from './icons';
 
 function challengeInviteLabel(c: PendingChallenge | OutgoingChallenge): string {
   const isContest = c.kind === 'contest' || Boolean(c.contestId);
@@ -96,14 +97,15 @@ export function FriendInvites({
                     {req.from.name}
                   </Link>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <IconAction
-                      label="Accept friend request"
+                    <Button
+                      type="button"
+                      variant="gold"
+                      size="sm"
                       disabled={disabled || busy === req.id}
-                      tone="ink"
                       onClick={() => onRespond(req.id, true)}
                     >
-                      <CheckIcon className="h-4 w-4" />
-                    </IconAction>
+                      Accept
+                    </Button>
                     <IconAction
                       label="Decline friend request"
                       disabled={disabled || busy === req.id}
@@ -275,12 +277,9 @@ export function FriendInvites({
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {openPath ? (
-                        <Link
-                          href={openPath}
-                          className="rounded-lg border border-sidebar/20 px-2 py-1 text-xs font-semibold text-sidebar hover:bg-sidebar/8"
-                        >
+                        <Button href={openPath} variant="ghost" size="sm" className="px-2 py-1 text-xs">
                           Open
-                        </Link>
+                        </Button>
                       ) : null}
                       {onCancelChallenge ? (
                         <IconAction

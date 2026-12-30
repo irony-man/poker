@@ -1,9 +1,10 @@
 'use client';
 import { Button } from '@/components/ui';
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ChipStack } from './ChipStack';
 import { HoleCardFan, PlayingCard, type CardSize } from './PlayingCard';
+import { sortHoleCards } from '@/lib/sortCards';
 import { PlayerAvatar } from './PlayerAvatar';
 import {
   canOpenSeatFriendMenu,
@@ -55,7 +56,8 @@ function SeatKickButton({
   compact?: boolean;
 }) {
   return (
-    <Button variant="unstyled"
+    <Button
+      variant="unstyled"
       type="button"
       onClick={onKick}
       aria-label="Kick player"
@@ -68,6 +70,44 @@ function SeatKickButton({
       {compact ? '×' : 'Kick'}
     </Button>
   );
+}
+
+/** Nudge a centered seat inward so cards, avatar, and nameplate stay inside the table stage. */
+function useSeatInset(x: number, y: number, enabled: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shift, setShift] = useState({ dx: 0, dy: 0 });
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const stage = el?.offsetParent as HTMLElement | null | undefined;
+    if (!enabled || !el || !stage) {
+      setShift((s) => (s.dx || s.dy ? { dx: 0, dy: 0 } : s));
+      return;
+    }
+    const fit = (center: number, size: number, limit: number) => {
+      const pad = 6;
+      const half = size / 2;
+      if (size + pad * 2 >= limit) return limit / 2 - center;
+      const clamped = Math.min(limit - pad - half, Math.max(pad + half, center));
+      return Math.round(clamped - center);
+    };
+    const measure = () => {
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      if (!w || !h) return;
+      const dx = fit((x / 100) * w, el.offsetWidth, w);
+      const dy = fit((y / 100) * h, el.offsetHeight, h);
+      setShift((s) => (s.dx === dx && s.dy === dy ? s : { dx, dy }));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [x, y, enabled]);
+
+  return { ref, shift };
 }
 
 export function SeatView({
@@ -133,10 +173,21 @@ export function SeatView({
   selectedBotGroupId?: string | null;
 }) {
   const rad = (angle * Math.PI) / 180;
-  const rx = landscape ? 41 : compact ? 42 : 43;
-  const ry = landscape ? 34 : compact ? 40 : 37;
-  const x = 50 + Math.cos(rad) * rx;
-  const y = Math.min(86, Math.max(14, 50 + Math.sin(rad) * ry));
+  const rx = landscape ? 41 : compact ? 42 : 42;
+  const ry = landscape ? 34 : compact ? 40 : 38;
+  /** Desktop seats follow a squarer ring so neighbours stay clear of the hero and the board. */
+  const squircle = !landscape && !compact;
+  const cosA = Math.cos(rad);
+  const sinA = Math.sin(rad);
+  const ux = squircle ? Math.sign(cosA) * Math.abs(cosA) ** 0.5 : cosA;
+  const uy = squircle
+    ? Math.abs(cosA) > 0.1 && sinA > 0
+      ? sinA
+      : Math.sign(sinA) * Math.abs(sinA) ** 0.6
+    : sinA;
+  const x = 50 + ux * rx;
+  const y = Math.min(86, Math.max(14, 50 + uy * ry));
+  const { ref: seatRef, shift } = useSeatInset(x, y, player.status !== 'empty');
   const isBot = !!player.userId?.startsWith('bot:');
   const sessionToken = useSession((s) => s.sessionToken);
   const actionBurst = useSession((s) => s.actionBurst);
@@ -162,8 +213,8 @@ export function SeatView({
     isSeatActionLabel(actionBurst.label);
 
   const isBottomHero = isSelf && !landscape && !compact && Math.abs(angle - 90) < 25;
-  const betX = 50 + Math.cos(rad) * (landscape ? 22 : compact ? 24 : 25) + (isBottomHero ? 8 : 0);
-  const betY = 50 + Math.sin(rad) * (landscape ? 18 : compact ? 20 : 19) - (isBottomHero ? 2 : 0);
+  const betX = 50 + Math.cos(rad) * (landscape ? 22 : compact ? 24 : 22) + (isBottomHero ? 12 : 0);
+  const betY = 50 + Math.sin(rad) * (landscape ? 18 : compact ? 20 : 18) - (isBottomHero ? 2 : 0);
 
   const canFriend = canOpenSeatFriendMenu({
     sessionToken,
@@ -192,18 +243,16 @@ export function SeatView({
         style={{ left: `${x}%`, top: `${y}%` }}
         className={`absolute -translate-x-1/2 -translate-y-1/2 flex gap-0.5 ${compact ? 'scale-90' : ''}`}
       >
-        <Button variant="unstyled"
+        <Button variant="choiceOnChrome"
           type="button"
           onClick={onSit}
-          className={`min-h-6 rounded border border-dashed border-white/60 bg-black/50 font-bold uppercase tracking-wide text-white hover:border-white ${
-            compact ? 'px-2 py-1 text-[11px]' : 'rounded-md px-2.5 py-1 text-[11px]'
-          }`}
+          className={compact ? 'min-h-6 px-2 py-1 text-[11px]' : 'min-h-6 px-2.5 py-1 text-[11px]'}
         >
           Sit
         </Button>
         {canManageBots && onAddBot && (
           <div className="relative">
-            <Button variant="unstyled"
+            <Button variant="choiceOnChrome"
               type="button"
               onClick={() => {
                 if (botGroups && botGroups.length > 1) {
@@ -212,30 +261,26 @@ export function SeatView({
                   onAddBot(selectedBotGroupId ?? botGroups?.[0]?.id);
                 }
               }}
-              className={`min-h-6 rounded border border-dashed border-white/60 bg-black/50 font-bold uppercase tracking-wide text-white hover:border-white ${
-                compact ? 'px-2 py-1 text-[11px]' : 'rounded-md px-2.5 py-1 text-[11px]'
-              }`}
+              className={compact ? 'min-h-6 px-2 py-1 text-[11px]' : 'min-h-6 px-2.5 py-1 text-[11px]'}
             >
               Bot
             </Button>
             {botPickerOpen && botGroups && botGroups.length > 1 ? (
-              <div className="absolute left-1/2 top-full z-40 mt-1.5 w-40 -translate-x-1/2 overflow-hidden rounded-xl border border-white/20 bg-chrome/95 p-1 text-on-chrome shadow-xl backdrop-blur">
+              <div className="absolute left-1/2 top-full z-40 mt-1.5 w-40 -translate-x-1/2 overflow-hidden rounded-xl border border-white/20 bg-chrome/95 p-1 text-on-chrome shadow-xl backdrop-blur [--bg-raised:61_23_102] [--text-primary:255_255_255]">
                 <div className="px-2 py-1 text-[10px] font-display font-bold uppercase tracking-wider text-brass">
                   Pick bot group
                 </div>
                 <div className="max-h-44 space-y-0.5 overflow-y-auto">
                   {botGroups.map((g) => (
                     <Button
-                      variant="unstyled"
+                      variant={g.id === selectedBotGroupId ? 'choiceOnChromeSelected' : 'menu'}
                       key={g.id}
                       type="button"
                       onClick={() => {
                         setBotPickerOpen(false);
                         onAddBot(g.id);
                       }}
-                      className={`block w-full truncate rounded-lg px-2 py-1.5 text-left text-xs font-semibold transition hover:bg-white/15 ${
-                        g.id === selectedBotGroupId ? 'bg-white/10 text-brass' : 'text-on-chrome'
-                      }`}
+                      className="w-full truncate text-xs"
                     >
                       {g.name}
                     </Button>
@@ -249,14 +294,17 @@ export function SeatView({
     );
   }
 
-  const showCards = isSelf && myCards ? myCards : player.holeCards;
+  const showCards = sortHoleCards(isSelf && myCards ? myCards : player.holeCards);
   /** Landscape shows opponent backs; portrait shows opponent backs so folds stay readable. */
   const faceDown = !showCards && player.hasCards;
   const dealKey = handId ?? 'idle';
   const folded = player.status === 'folded';
   const sittingOut = player.status === 'sittingOut';
-  const cardSize: CardSize = landscape ? 'peek' : compact ? 'sm' : 'sm';
-  const avatarSize = compact ? (isSelf ? 56 : 48) : isSelf ? 112 : 104;
+  const cardSize: CardSize = landscape || compact ? 'peek' : 'xs';
+  const avatarSize = compact ? (isSelf ? 48 : 42) : isSelf ? 60 : 52;
+  const timerOn = isToAct && !!turnEndsAt;
+  /** Desktop hole cards sit beside the avatar, on the side facing the table centre. */
+  const cardsOnLeft = x > 55;
   const rawName = player.name ?? 'Seat';
   const displayName = isSelf ? `${rawName.slice(0, 12)} (you)` : rawName.slice(0, landscape ? 10 : compact ? 9 : 12);
   const plateClass = `rounded-xl border px-2 py-1 text-center [--on-chrome:255_255_255] ${
@@ -280,6 +328,71 @@ export function SeatView({
   ]
     .filter(Boolean)
     .join(', ');
+
+  const desktopStatuses = [
+    player.status === 'allin' ? { label: 'All-in', tone: 'bg-white/15 text-white' } : null,
+    folded ? { label: 'Fold', tone: 'bg-white/15 text-white' } : null,
+    sittingOut ? { label: 'Sitting out', tone: 'bg-white/10 text-amber-200' } : null,
+    !sittingOut && player.pendingSitOut ? { label: 'Out next', tone: 'bg-white/10 text-amber-200' } : null,
+    showReady && !sittingOut && !player.pendingSitOut
+      ? { label: 'Ready', tone: 'bg-white/10 text-white/85' }
+      : null,
+  ].filter((s) => s != null);
+
+  const holeCards =
+    faceDown || showCards ? (
+      isSelf && showCards ? (
+        <div className="relative z-[1] flex items-end px-1.5 drop-shadow-[0_6px_12px_rgba(14,6,24,0.4)]">
+          {showCards.map((code, i) => (
+            <div
+              key={`${dealKey}-${code}`}
+              className={`origin-bottom ${i === 0 ? '-mr-1.5 -rotate-[7deg]' : 'relative z-[1] rotate-[7deg]'}`}
+            >
+              <PlayingCard
+                code={code}
+                variant="hand"
+                size="xs"
+                dealDelay={i * 0.08}
+                highlight={!!winningCards?.has(code)}
+                dimmed={!!winningCards && !winningCards.has(code)}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div
+          className={`relative z-[1] flex drop-shadow-md ${
+            compact ? 'mb-0.5 gap-0.5' : faceDown ? '-space-x-6' : 'gap-0.5'
+          }`}
+        >
+          {faceDown ? (
+            <>
+              <PlayingCard key={`${dealKey}-${player.seat}-back-0`} faceDown size={cardSize} dealDelay={0} />
+              <PlayingCard key={`${dealKey}-${player.seat}-back-1`} faceDown size={cardSize} dealDelay={0.08} />
+            </>
+          ) : showCards ? (
+            <>
+              <PlayingCard
+                key={`${dealKey}-${player.seat}-${showCards[0]}`}
+                code={showCards[0]}
+                size={cardSize}
+                dealDelay={0}
+                highlight={!!winningCards?.has(showCards[0]!)}
+                dimmed={!!winningCards && !winningCards.has(showCards[0]!)}
+              />
+              <PlayingCard
+                key={`${dealKey}-${player.seat}-${showCards[1]}`}
+                code={showCards[1]}
+                size={cardSize}
+                dealDelay={0.08}
+                highlight={!!winningCards?.has(showCards[1]!)}
+                dimmed={!!winningCards && !winningCards.has(showCards[1]!)}
+              />
+            </>
+          ) : null}
+        </div>
+      )
+    ) : null;
 
   return (
     <>
@@ -316,7 +429,12 @@ export function SeatView({
       )}
 
       <div
-        style={{ left: `${x}%`, top: `${y}%` }}
+        ref={seatRef}
+        style={{
+          left: `${x}%`,
+          top: `${y}%`,
+          transform: `translate(calc(-50% + ${shift.dx}px), calc(-50% + ${shift.dy}px))`,
+        }}
         role="group"
         aria-label={seatAria}
         onClick={onFocus}
@@ -331,7 +449,7 @@ export function SeatView({
             : undefined
         }
         tabIndex={onFocus ? 0 : undefined}
-        className={`absolute -translate-x-1/2 -translate-y-1/2 ${
+        className={`absolute ${
           isToAct || isWinner || showAction || friendMenuOpen || focused ? 'z-20' : 'z-10'
         } ${onFocus ? 'cursor-pointer' : ''} ${
           focused ? 'rounded-lg ring-2 ring-amber-300/90 ring-offset-2 ring-offset-transparent' : ''
@@ -386,7 +504,7 @@ export function SeatView({
                         <PlayingCard
                           key={`${dealKey}-${player.seat}-back-0`}
                           faceDown
-                          size="sm"
+                          size="peek"
                           dealDelay={0}
                         />
                       </div>
@@ -394,7 +512,7 @@ export function SeatView({
                         <PlayingCard
                           key={`${dealKey}-${player.seat}-back-1`}
                           faceDown
-                          size="sm"
+                          size="peek"
                           dealDelay={0.08}
                         />
                       </div>
@@ -405,7 +523,7 @@ export function SeatView({
                         <PlayingCard
                           key={`${dealKey}-${player.seat}-${showCards![0]}`}
                           code={showCards![0]}
-                          size="sm"
+                          size="peek"
                           dealDelay={0}
                           highlight={!!winningCards?.has(showCards![0]!)}
                           dimmed={!!winningCards && !winningCards.has(showCards![0]!)}
@@ -415,7 +533,7 @@ export function SeatView({
                         <PlayingCard
                           key={`${dealKey}-${player.seat}-${showCards![1]}`}
                           code={showCards![1]}
-                          size="sm"
+                          size="peek"
                           dealDelay={0.08}
                           highlight={!!winningCards?.has(showCards![1]!)}
                           dimmed={!!winningCards && !winningCards.has(showCards![1]!)}
@@ -430,8 +548,8 @@ export function SeatView({
             <div className={`relative z-[1] w-full ${plateClass}`}>
               {showKick && onKick && <SeatKickButton onKick={onKick} compact />}
               {isToAct && (
-                <div className="pointer-events-none absolute -inset-1 z-0">
-                  <SeatTurnRing endsAt={turnEndsAt} totalMs={turnTotalMs ?? 20000} active size={44} />
+                <div className="pointer-events-none absolute -left-3 -top-3 z-20 h-4 w-4 rounded-full bg-chrome">
+                  <SeatTurnRing endsAt={turnEndsAt} totalMs={turnTotalMs ?? 20000} active size={16} showSeconds={false} />
                 </div>
               )}
               <div className="overflow-hidden rounded">
@@ -484,7 +602,7 @@ export function SeatView({
         ) : (
           <div
             className={`relative flex flex-col items-center ${
-              compact ? 'w-[3.6rem] px-0 pb-0 pt-0' : 'px-2.5 pb-2 pt-1.5'
+              compact ? 'w-[4.5rem] px-0 pb-0 pt-0' : 'p-1'
             }`}
           >
             {compact && isSelf && (faceDown || showCards) && (
@@ -519,78 +637,31 @@ export function SeatView({
               </div>
             )}
 
-            { (faceDown || showCards) && !(compact && isSelf) && (
-              isSelf && showCards ? (
-                <HoleCardFan
-                  cards={showCards}
-                  handId={dealKey}
-                  winningCards={winningCards}
-                />
-              ) : (
-                <div className="relative z-[1] mb-0.5 flex gap-0.5 drop-shadow-md">
-                  {faceDown ? (
-                    <>
-                      <PlayingCard key={`${dealKey}-${player.seat}-back-0`} faceDown size={cardSize} dealDelay={0} />
-                      <PlayingCard key={`${dealKey}-${player.seat}-back-1`} faceDown size={cardSize} dealDelay={0.08} />
-                    </>
-                  ) : showCards ? (
-                    <>
-                      <PlayingCard
-                        key={`${dealKey}-${player.seat}-${showCards[0]}`}
-                        code={showCards[0]}
-                        size={cardSize}
-                        dealDelay={0}
-                        highlight={!!winningCards?.has(showCards[0]!)}
-                        dimmed={!!winningCards && !winningCards.has(showCards[0]!)}
-                      />
-                      <PlayingCard
-                        key={`${dealKey}-${player.seat}-${showCards[1]}`}
-                        code={showCards[1]}
-                        size={cardSize}
-                        dealDelay={0.08}
-                        highlight={!!winningCards?.has(showCards[1]!)}
-                        dimmed={!!winningCards && !winningCards.has(showCards[1]!)}
-                      />
-                    </>
-                  ) : null}
-                </div>
-              )
-            )}
-
-            {handName && !compact && (
-              <div
-                className={`relative z-[1] mb-0.5 rounded px-1.5 py-0.5 text-[11px] font-bold tracking-wide ${
-                  isWinner ? 'table-stack-winner' : 'bg-black/70 text-white'
-                }`}
-              >
-                {handName}
-              </div>
-            )}
+            {compact && !isSelf && holeCards}
 
             {compact ? (
               <div className="relative z-[1] flex w-full flex-col items-center">
-                <div className="relative mb-0.5 shrink-0">
-                  {isToAct && (
-                    <div className="pointer-events-none absolute -inset-1">
-                      <SeatTurnRing
-                        endsAt={turnEndsAt}
-                        totalMs={turnTotalMs ?? 20000}
-                        active
-                        size={isSelf ? 36 : 32}
-                      />
-                    </div>
-                  )}
+                <div className="relative mb-2 mt-1.5 shrink-0 rounded-full">
+                  <SeatTurnRing
+                    endsAt={turnEndsAt}
+                    totalMs={turnTotalMs ?? 20000}
+                    active={isToAct}
+                    size={avatarSize}
+                    showSeconds={false}
+                  />
                   <FriendableSeatHit
                     enabled={canFriend}
                     label={player.name ?? displayName}
                     open={friendMenuOpen}
                     onToggle={toggleFriendMenu}
+                    className="block"
                   >
                     <PlayerAvatar
                       avatarId={player.avatarId}
                       avatarUrl={player.avatarUrl}
                       userId={player.userId}
                       size={avatarSize}
+                      ring={timerOn ? 'none' : isSelf || isToAct ? 'gold' : 'white'}
                       className="relative z-[1]"
                     />
                   </FriendableSeatHit>
@@ -624,37 +695,39 @@ export function SeatView({
                 </div>
               </div>
             ) : (
-              <div className="relative z-[1] flex flex-col items-center gap-1">
-                <div
-                  className={`relative shrink-0 rounded-full ${isToAct ? 'avatar-turn-glow' : ''} ${isSelf && !isToAct ? 'ring-2 ring-brass' : ''}`}
-                >
-                  {isToAct && (
-                    <div className="pointer-events-none absolute -inset-1.5">
-                      <SeatTurnRing
-                        endsAt={turnEndsAt}
-                        totalMs={turnTotalMs ?? 20000}
-                        active
-                        size={isSelf ? 64 : 56}
-                      />
-                    </div>
-                  )}
-                  <FriendableSeatHit
-                    enabled={canFriend}
-                    label={player.name ?? displayName}
-                    open={friendMenuOpen}
-                    onToggle={toggleFriendMenu}
+              <div className="relative z-[1] flex flex-col items-center gap-1.5">
+                <div className={`flex items-center gap-2.5 ${cardsOnLeft ? 'flex-row-reverse' : ''}`}>
+                  <div
+                    className={`relative m-1 shrink-0 rounded-full ${
+                      timerOn ? 'shadow-[0_0_22px_rgb(var(--brass)/0.45)]' : isToAct ? 'avatar-turn-glow' : ''
+                    }`}
                   >
-                    <PlayerAvatar
-                      avatarId={player.avatarId}
-                      avatarUrl={player.avatarUrl}
-                      userId={player.userId}
+                    <SeatTurnRing
+                      endsAt={turnEndsAt}
+                      totalMs={turnTotalMs ?? 20000}
+                      active={isToAct}
                       size={avatarSize}
-                      ring={isSelf || isToAct ? 'gold' : 'white'}
-                      className="relative z-[1]"
                     />
-                  </FriendableSeatHit>
+                    <FriendableSeatHit
+                      enabled={canFriend}
+                      label={player.name ?? displayName}
+                      open={friendMenuOpen}
+                      onToggle={toggleFriendMenu}
+                      className="block"
+                    >
+                      <PlayerAvatar
+                        avatarId={player.avatarId}
+                        avatarUrl={player.avatarUrl}
+                        userId={player.userId}
+                        size={avatarSize}
+                        ring={timerOn ? 'none' : isSelf || isToAct ? 'gold' : 'white'}
+                        className="relative z-[1]"
+                      />
+                    </FriendableSeatHit>
+                  </div>
+                  {holeCards}
                 </div>
-                <div className={`relative min-w-[6.5rem] ${plateClass}`}>
+                <div className={`relative min-w-[6rem] ${plateClass}`}>
                   {showKick && onKick && <SeatKickButton onKick={onKick} />}
                   <FriendableSeatHit
                     enabled={canFriend}
@@ -667,9 +740,33 @@ export function SeatView({
                       {displayName}
                     </span>
                   </FriendableSeatHit>
-                  <span className="block text-center text-[13px] font-bold tabular-nums leading-tight text-brass">
-                    {formatMoneyAmount(player.stack)}
-                  </span>
+                  <div className="flex max-w-[10.5rem] flex-wrap items-center justify-center gap-x-1 gap-y-0.5 whitespace-nowrap">
+                    <span className="text-[12px] font-bold tabular-nums leading-tight text-brass">
+                      {formatMoneyAmount(player.stack)}
+                    </span>
+                    {isWinner && winAmount != null && winAmount > 0 ? (
+                      <span className="text-[11px] font-extrabold tabular-nums leading-none text-emerald-300">
+                        +{formatMoneyAmount(winAmount)}
+                      </span>
+                    ) : null}
+                    {handName ? (
+                      <span
+                        className={`rounded px-1 py-0.5 text-[10px] font-bold leading-none ${
+                          isWinner ? 'table-stack-winner' : 'bg-white/15 text-white'
+                        }`}
+                      >
+                        {handName}
+                      </span>
+                    ) : null}
+                    {desktopStatuses.map((s) => (
+                      <span
+                        key={s.label}
+                        className={`rounded-full px-1 py-0.5 text-[9px] font-bold uppercase leading-none tracking-wide ${s.tone}`}
+                      >
+                        {s.label}
+                      </span>
+                    ))}
+                  </div>
                   {canFriend && player.userId ? (
                     <SeatFriendMenu
                       targetUserId={player.userId}
@@ -700,54 +797,58 @@ export function SeatView({
               </div>
             )}
 
-            {player.status === 'allin' && (
-              <div className="table-label-on-felt relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em]">
-                All-in
-              </div>
-            )}
-            {folded && (
-              <span className="relative z-[1] mt-0.5 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white">
-                Fold
-              </span>
-            )}
-            {sittingOut && (
-              <div className="relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-200">
-                Sitting out
-              </div>
-            )}
-            {!sittingOut && player.pendingSitOut && (
-              <div className="relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-200">
-                Out next
-              </div>
-            )}
-            {showReady && !sittingOut && !player.pendingSitOut && (
-              <div className="table-label-on-felt relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em]">
-                Ready
-              </div>
+            {compact && (
+              <>
+                {player.status === 'allin' && (
+                  <div className="table-label-on-felt relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em]">
+                    All-in
+                  </div>
+                )}
+                {folded && (
+                  <span className="relative z-[1] mt-0.5 rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white">
+                    Fold
+                  </span>
+                )}
+                {sittingOut && (
+                  <div className="relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-200">
+                    Sitting out
+                  </div>
+                )}
+                {!sittingOut && player.pendingSitOut && (
+                  <div className="relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-amber-200">
+                    Out next
+                  </div>
+                )}
+                {showReady && !sittingOut && !player.pendingSitOut && (
+                  <div className="table-label-on-felt relative z-[1] mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em]">
+                    Ready
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
 
-        {isWinner && winAmount != null && winAmount > 0 && (
+        {(compact || landscape) && isWinner && winAmount != null && winAmount > 0 && (
           <div className="table-label-on-felt mt-0.5 text-center text-[11px] font-extrabold drop-shadow">
             +{formatMoneyAmount(winAmount)}
           </div>
         )}
         {isBot && canManageBots && onRemoveBot && !compact && (
-          <Button variant="unstyled"
+          <Button variant="textOnChrome"
             type="button"
             onClick={onRemoveBot}
-            className="mt-0.5 min-h-6 text-[11px] text-white/80 hover:text-red-300"
+            className="mt-0.5 text-[11px] hover:text-red-300"
           >
             Remove
           </Button>
         )}
         {isBot && canManageBots && onRemoveBot && compact && !landscape && (
-          <Button variant="unstyled"
+          <Button variant="iconOnChrome"
             type="button"
             onClick={onRemoveBot}
             aria-label="Remove bot"
-            className="mt-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-[11px] text-white hover:text-red-300"
+            className="mt-0.5 h-6 w-6"
           >
             ×
           </Button>

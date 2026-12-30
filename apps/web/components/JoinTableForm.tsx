@@ -1,9 +1,9 @@
 'use client';
 import { Button } from '@/components/ui';
 
-import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
+import { InvitedTables } from '@/components/InvitedTables';
 import { ShellIcon } from '@/components/ShellIcon';
 import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import {
@@ -16,11 +16,12 @@ import {
   resolveSnakesInvite,
   type RecentTableSummary,
 } from '@/lib/api';
-import { readStoredSession } from '@/lib/session';
-import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { formatMoneyLabel } from '@/lib/currency';
 import { homeStats, plural } from '@/lib/homeData';
+import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
+import { readStoredSession } from '@/lib/session';
 import { useHomeLiveData } from '@/lib/useHomeData';
+import { useSession } from '@/lib/store';
 
 type ResolvedRoom = {
   kind: 'poker' | 'contest' | 'ludo' | 'snakes' | 'memory' | 'court-piece';
@@ -107,6 +108,10 @@ async function resolveRoomPreview(code: string): Promise<ResolvedRoom | null> {
   }
 }
 
+function clipboardAvailable(): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function';
+}
+
 export function JoinTableForm({
   ensureSession,
   disabled,
@@ -117,9 +122,11 @@ export function JoinTableForm({
   onError: (message: string | null) => void;
 }) {
   const router = useRouter();
+  const sessionToken = useSession((s) => s.sessionToken);
   const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
   const [recentTables, setRecentTables] = useState<RecentTableSummary[]>([]);
+  const [canPaste, setCanPaste] = useState(false);
   const [preview, setPreview] = useState<{ code: string; room: ResolvedRoom | null; loading: boolean }>({
     code: '',
     room: null,
@@ -129,10 +136,14 @@ export function JoinTableForm({
   const openSeats = useMemo(() => homeStats(tables, null).openSeats, [tables]);
 
   useEffect(() => {
+    setCanPaste(clipboardAvailable());
+  }, []);
+
+  useEffect(() => {
     const stored = readStoredSession();
     if (!stored?.sessionToken) return;
     let cancelled = false;
-    void listRecentTables({ sessionToken: stored.sessionToken })
+    void listRecentTables({ sessionToken: stored.sessionToken, silent: true })
       .then((res) => {
         if (!cancelled) setRecentTables(res.tables ?? []);
       })
@@ -198,7 +209,7 @@ export function JoinTableForm({
       }
       if (resolved.kind === 'contest' && resolved.contestId) {
         const { registerContest } = await import('@/lib/api');
-        await registerContest(resolved.contestId, { sessionToken: session.sessionToken });
+        await registerContest(resolved.contestId, { sessionToken: session.sessionToken, silent: true });
       }
       router.push(resolved.href);
     } catch (err) {
@@ -212,84 +223,83 @@ export function JoinTableForm({
   const lookingUp = preview.code === code && preview.loading;
   const notFound = preview.code === code && !preview.loading && !preview.room && code.length >= 6;
 
-  const hint =
-    code.length === 0
-      ? 'Room codes are 6 digits. A custom code can be 4–8 digits.'
-      : code.length < 6
-        ? `${6 - code.length} more ${plural(6 - code.length, 'digit', 'digits')} for a standard code`
-        : 'Ready to enter';
-
   return (
-    <div className="flex flex-col gap-6">
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+    <div className="grid w-full items-start gap-4 lg:grid-cols-2">
       <form
+        id="join-by-code"
         onSubmit={(e) => {
           e.preventDefault();
           if (ready) void enterInvite();
         }}
-        className="flex w-full flex-col items-center gap-5 rounded-[20px] border border-line bg-panel p-5 text-center shadow-elev-sm sm:p-9"
+        className="host-card overflow-hidden rounded-[24px]"
       >
-        <span className="flex h-14 w-14 items-center justify-center rounded-[16px] bg-brand-soft text-sidebar">
-          <ShellIcon name="lock" size={26} />
-        </span>
-        <div>
-          <h2 className="font-display text-2xl font-bold text-primary">Enter room code</h2>
-          <p className="mt-1 text-sm text-muted">6-digit room code from your host.</p>
-        </div>
-        <RoomCodeInput
-          value={code}
-          onChange={setInvite}
-          size="hero"
-          align="center"
-          disabled={disabled || busy}
-          aria-label="Room code"
-        />
-        <Button variant="unstyled"
-          type="button"
-          onClick={() => void paste()}
-          disabled={disabled || busy}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-sidebar disabled:opacity-50"
-        >
-          <ShellIcon name="copy" size={16} />
-          Paste from clipboard
-        </Button>
-        {matchedRoom ? (
-          <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-brand-soft/40 px-4 py-3 text-left">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <p className="truncate text-sm font-bold text-primary">{matchedRoom.name}</p>
-                <span className="shrink-0 rounded-full bg-panel px-2 py-0.5 text-[11px] font-semibold text-sidebar">
-                  {matchedRoom.badge}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-muted">{matchedRoom.meta}</p>
-            </div>
+        <div className="flex flex-col gap-4 p-4 sm:p-5">
+          <div>
+            <h2 className="font-display text-xl font-bold text-primary">Join by code</h2>
+            <p className="mt-1 text-sm text-muted">Your host sent you a code? Type it in.</p>
           </div>
-        ) : lookingUp ? (
-          <p className="text-xs text-muted">Looking up room…</p>
-        ) : notFound ? (
-          <p className="text-xs text-muted">No active room found for this code.</p>
-        ) : null}
-        <Button variant="unstyled"
-          disabled={disabled || busy || !ready}
-          type="submit"
-          className="inline-flex min-h-12 w-full items-center justify-center rounded-[14px] bg-sidebar px-4 text-sm font-semibold text-on-chrome transition hover:bg-sidebar/90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
-        >
-          {busy ? 'Entering…' : matchedRoom ? `Enter ${matchedRoom.name}` : 'Enter table'}
-        </Button>
-        <p className="text-xs text-muted">{hint}</p>
+          <div className="flex flex-col items-center gap-2">
+            <RoomCodeInput
+              value={code}
+              onChange={setInvite}
+              size="hero"
+              disabled={disabled || busy}
+              aria-label="Room code"
+            />
+            {canPaste ? (
+              <Button
+                variant="text"
+                type="button"
+                onClick={() => void paste()}
+                disabled={disabled || busy}
+                className="min-h-12 shrink-0 px-2"
+              >
+                Paste
+              </Button>
+            ) : null}
+          </div>
+          {matchedRoom ? (
+            <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-brand-soft/40 px-4 py-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-sm font-bold text-primary">{matchedRoom.name}</p>
+                  <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-sidebar">
+                    {matchedRoom.badge}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-muted">{matchedRoom.meta}</p>
+              </div>
+            </div>
+          ) : lookingUp ? (
+            <p className="text-xs text-muted">Looking up room…</p>
+          ) : notFound ? (
+            <p className="text-xs text-muted">No active room found for this code.</p>
+          ) : null}
+          <Button
+            variant="gold"
+            disabled={disabled || busy || !ready}
+            type="submit"
+            className="min-h-12 min-w-0 flex-1"
+          >
+            {busy ? 'Joining…' : 'Join table'}
+          </Button>
+        </div>
       </form>
 
-      <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
+        <InvitedTables
+          sessionToken={sessionToken}
+          ensureSession={ensureSession}
+          onError={onError}
+          disabled={disabled}
+          title="Invites for you"
+          tablesOnly={false}
+        />
+
         {recentTables.length > 0 ? (
-          <section className="surface-card flex flex-col gap-3 p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">
-                Recent tables
-              </h3>
-              <span className="text-xs text-muted">{recentTables.length}</span>
-            </div>
-            <ul className="flex flex-col gap-2.5">
+          <section className="host-card rounded-[24px] p-4 sm:p-5">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">Recent tables</h3>
+            <ul className="mt-3 flex flex-col gap-2.5">
               {recentTables.map((t) => {
                 const href = t.inviteCode
                   ? `/table/${t.tableId}?invite=${encodeURIComponent(t.inviteCode)}`
@@ -297,42 +307,33 @@ export function JoinTableForm({
                 return (
                   <li
                     key={t.tableId}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-line bg-panel px-3 py-2.5"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-line bg-[rgb(var(--lobby-card))] px-3 py-2.5"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-primary">{t.name}</p>
                       <p className="text-xs text-muted">
-                        {t.smallBlind != null && t.bigBlind != null
-                          ? `${t.smallBlind}/${t.bigBlind}`
-                          : 'Poker'}
+                        {t.smallBlind != null && t.bigBlind != null ? `${t.smallBlind}/${t.bigBlind}` : 'Poker'}
                         {t.isLive
                           ? ` · ${t.seatedCount}/${t.maxSeats} seated`
                           : ` · ${t.handsPlayed} ${plural(t.handsPlayed, 'hand', 'hands')}`}
                       </p>
                     </div>
-                    <Link
+                    <Button
                       href={t.isLive ? href : `/analysis?tableId=${encodeURIComponent(t.tableId)}`}
-                      className="shrink-0 rounded-[10px] border border-line bg-brand-soft/60 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-brand-soft"
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0"
                     >
                       {t.isLive ? 'Rejoin' : 'View'}
-                    </Link>
+                    </Button>
                   </li>
                 );
               })}
             </ul>
           </section>
-        ) : (
-          <section className="surface-card flex flex-col gap-1.5 p-4 sm:p-5">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.07em] text-muted">
-              Recent tables
-            </h3>
-            <p className="text-xs text-muted">
-              Tables you host or join will appear here for quick rejoin.
-            </p>
-          </section>
-        )}
+        ) : null}
 
-        <aside className="surface-card flex items-center gap-3.5 p-4 sm:p-5">
+        <aside className="host-card flex items-center gap-3.5 rounded-[24px] p-4 sm:p-5">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-sidebar">
             <ShellIcon name="public" size={20} />
           </span>
@@ -346,30 +347,11 @@ export function JoinTableForm({
                   : 'Browse open public tables right now.'}
             </p>
           </div>
-          <Link href="/public" className="shrink-0 text-sm font-semibold text-sidebar underline-offset-4 hover:underline">
+          <Button href="/public" variant="text" className="shrink-0">
             Browse
-          </Link>
+          </Button>
         </aside>
       </div>
-    </div>
-
-    <ol className="surface-card grid gap-4 p-5 sm:grid-cols-3 sm:gap-6">
-      {[
-        ['Get the code', 'Your host sees it on their table screen'],
-        ['Enter it here', '6 digits, auto-advances as you type'],
-        ['Take a seat', 'Buy in and you\u2019re dealt into the next hand'],
-      ].map(([title, body], i) => (
-        <li key={title} className="flex items-start gap-3">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sidebar font-display text-xs font-bold text-on-chrome">
-            {i + 1}
-          </span>
-          <span>
-            <span className="block text-sm font-bold text-primary">{title}</span>
-            <span className="block text-xs text-muted">{body}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
     </div>
   );
 }

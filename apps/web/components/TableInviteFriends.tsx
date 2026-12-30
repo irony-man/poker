@@ -6,6 +6,7 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Button } from '@/components/ui/Button';
 import { inviteTableFriends } from '@/lib/api';
 import { useSession } from '@/lib/store';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { Modal } from '@/components/ui/Modal';
 
 export const MAX_TABLE_SEATS = 9;
@@ -64,6 +65,8 @@ export function TableInviteFriends({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
+  useToastOnMessage(notice, 'success');
   const openSlots = Math.max(0, MAX_TABLE_SEATS - seatedCount);
 
   const invite = async () => {
@@ -123,16 +126,6 @@ export function TableInviteFriends({
         >
           {busy ? 'Inviting…' : selected.length > 0 ? `Invite ${selected.length}` : 'Invite'}
         </Button>
-        {notice ? (
-          <span role="status" className="text-xs font-semibold text-positive">
-            {notice}
-          </span>
-        ) : null}
-        {error ? (
-          <span role="alert" className="text-xs font-semibold text-danger">
-            {error}
-          </span>
-        ) : null}
       </div>
     </div>
   );

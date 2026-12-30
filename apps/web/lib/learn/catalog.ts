@@ -246,7 +246,7 @@ export const TIPS: { n: number; title: string; body: string; icon: ShellIconName
     n: 8,
     title: 'Play-money first',
     icon: 'offline',
-    body: 'Practise with play chips and bots before bigger tables. Chips and Whuffies have no cash value.',
+    body: 'Practice with play chips and bots before bigger tables. Chips and Whuffies have no cash value.',
   },
 ];
 

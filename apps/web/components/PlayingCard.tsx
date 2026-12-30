@@ -1,5 +1,6 @@
 'use client';
 
+import { sortHoleCards } from '@/lib/sortCards';
 import { motion } from 'framer-motion';
 import { CardFaceView } from '@/components/CardFaceView';
 import { parseCardPreviewCode } from '@/lib/cardCodeParse';
@@ -304,7 +305,7 @@ export function PlayingCard({
 }
 
 export function HoleCardFan({
-  cards,
+  cards: dealt,
   handId,
   winningCards,
   compact = false,
@@ -316,6 +317,7 @@ export function HoleCardFan({
   compact?: boolean;
   large?: boolean;
 }) {
+  const cards = sortHoleCards(dealt);
   const key = handId ?? 'hand';
   const cardSize: CardSize = large ? 'handLg' : compact ? 'handSm' : 'hand';
   return (

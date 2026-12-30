@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { authHref } from '@/lib/authRedirect';
-import { StatusChip } from '@/components/ui/StatusChip';
 import { cn } from '@/lib/cn';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 export function LobbyPageShell({
   title,
@@ -33,6 +33,7 @@ export function LobbyPageShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  useToastOnMessage(error);
 
   return (
     <div className={cn('lobby-page-intro', fillHeight && 'lobby-page-fill h-full min-h-0')}>
@@ -69,12 +70,7 @@ export function LobbyPageShell({
           </p>
         )}
       </header>
-      {error && (
-        <StatusChip tone="danger" role="alert" className="mb-4 shrink-0 text-xs">
-          {error}
-        </StatusChip>
-      )}
-      <div className={cn('min-h-0 w-full', fillHeight && 'flex min-h-0 flex-1 flex-col')}>
+      <div className={cn('min-h-0 w-full', fillHeight && 'flex min-h-0 w-full flex-1 flex-col')}>
         {children}
       </div>
     </div>

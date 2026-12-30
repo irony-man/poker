@@ -96,7 +96,7 @@ export function MemoryWinModal({
                   onClick={onReady}
                   size="sm"
                   className={cn(
-                    'btn-segment',
+                    'min-h-9 min-w-0 flex-1 px-3 py-2 text-xs',
                     isReady && 'ring-2 ring-sidebar/25 ring-offset-2 ring-offset-white',
                   )}
                 >
@@ -105,10 +105,11 @@ export function MemoryWinModal({
               ) : (
                 <p className="flex-1 text-center text-[10px] text-muted">Waiting…</p>
               )}
-              <Button variant="unstyled"
+              <Button
+                variant="soft"
                 type="button"
                 onClick={onDismiss}
-                className="rounded-md border border-sidebar/20 bg-white px-2.5 py-1.5 text-[11px] font-display font-semibold text-primary hover:bg-sidebar/5"
+                className="px-2.5 py-1.5 text-[11px]"
               >
                 Close
               </Button>

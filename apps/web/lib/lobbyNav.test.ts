@@ -33,8 +33,8 @@ describe('orderedLobbyNav', () => {
     expect(orderedLobbyNav(config).map((i) => i.href)).toEqual([
       '/chat',
       '/solo',
-      '/play',
-      '/play?mode=join',
+      '/host',
+      '/join',
       '/public',
       '/friends',
       '/messages',
@@ -86,7 +86,7 @@ describe('mobileBottomNav', () => {
   it('points Play at join when Host is hidden, and drops it when both are hidden', () => {
     const joinOnly = normalizeLobbyNavConfig([{ id: 'host', visible: false }]);
     const play = mobileBottomNav(joinOnly).find((i) => i.id === 'play');
-    expect(play?.href).toBe('/play?mode=join');
+    expect(play?.href).toBe('/join');
     expect(play?.label).toBe('Join');
 
     const neither = normalizeLobbyNavConfig([

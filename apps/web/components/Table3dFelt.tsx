@@ -6,7 +6,7 @@ import type { TablePerspective } from '@/lib/tablePerspectivePref';
 
 /**
  * Optional CSS-3D tilted poker oval under an upright content layer.
- * When perspective is `2d`, children render in a flat felt container as before.
+ * When perspective is `2d`, desktop children sit above the felt oval so seats are never clipped by the rim.
  */
 export function Table3dStage({
   perspective,
@@ -25,14 +25,21 @@ export function Table3dStage({
   const is3d = perspective === '3d';
 
   if (!is3d) {
+    if (!stacked && !narrow) {
+      return (
+        <div className={cn('absolute inset-0', className)}>
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 overflow-hidden felt-surface table-rim rounded-[999px] border-[8px] shadow-[0_24px_64px_rgb(0_0_0/0.55)]"
+          />
+          {children}
+        </div>
+      );
+    }
     return (
       <div
         className={cn(
-          stacked
-            ? 'absolute inset-0 overflow-hidden'
-            : narrow
-              ? 'absolute inset-0 overflow-hidden felt-surface'
-              : 'absolute inset-0 overflow-hidden felt-surface table-rim rounded-[999px] border-[8px] shadow-[0_24px_64px_rgb(0_0_0/0.55)]',
+          stacked ? 'absolute inset-0 overflow-hidden' : 'absolute inset-0 overflow-hidden felt-surface',
           className,
         )}
       >

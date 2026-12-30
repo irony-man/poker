@@ -14,6 +14,8 @@ RUN npm ci
 FROM node:22-alpine AS build
 WORKDIR /app
 ARG NEXT_PUBLIC_SITE_URL=https://pokr.site
+# production is indexable; staging sends noindex on every response.
+ARG SITE_ENV=production
 ARG NEXT_PUBLIC_ADMIN_URL=
 ARG NEXT_PUBLIC_TASK_TRACKER_URL=
 ARG NEXT_PUBLIC_API_URL=http://localhost:4000
@@ -32,6 +34,7 @@ ARG NEXT_PUBLIC_LEGAL_JURISDICTION=
 # In-compose Nest host for Next /api rewrites (baked at build — not the public site URL).
 ARG API_REWRITE_TARGET=http://server:4000
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL \
+    SITE_ENV=$SITE_ENV \
     NEXT_PUBLIC_ADMIN_URL=$NEXT_PUBLIC_ADMIN_URL \
     NEXT_PUBLIC_TASK_TRACKER_URL=$NEXT_PUBLIC_TASK_TRACKER_URL \
     NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
@@ -54,6 +57,7 @@ COPY packages/gadha-engine ./packages/gadha-engine
 COPY packages/teenpatti-engine ./packages/teenpatti-engine
 COPY packages/protocol ./packages/protocol
 COPY apps/web ./apps/web
+COPY config ./config
 # Minimal stubs so workspace graph resolves
 RUN mkdir -p packages/db/src apps/server/src \
   && echo 'export {};' > packages/db/src/index.ts \

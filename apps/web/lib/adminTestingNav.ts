@@ -10,8 +10,8 @@ export function canShowTestingPages(isSuperAdmin: boolean, isDev: boolean = isDe
 }
 
 const NAV_PRESENTATION: Record<LobbyNavId, { label: string; icon: ShellIconName; hint: string }> = {
-  host: { label: 'Host a table', icon: 'host', hint: '/play' },
-  join: { label: 'Join with code', icon: 'join', hint: '/play?mode=join' },
+  host: { label: 'Host a table', icon: 'host', hint: '/host' },
+  join: { label: 'Join with code', icon: 'join', hint: '/join' },
   public: { label: 'Public tables', icon: 'public', hint: '/public' },
   contests: { label: 'Contests', icon: 'contests', hint: '/contests' },
   friends: { label: 'Friends', icon: 'friends', hint: '/friends' },
@@ -23,7 +23,7 @@ const NAV_PRESENTATION: Record<LobbyNavId, { label: string; icon: ShellIconName;
   learn: { label: 'Learn', icon: 'help', hint: '/learn' },
 };
 
-/** A lobby page or game that Admin → Sidebar hides from players. */
+/** A lobby page or game that site chrome hides from players. */
 export type AdminTestingLink = {
   id: string;
   href: string;

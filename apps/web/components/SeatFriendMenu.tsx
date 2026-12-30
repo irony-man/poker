@@ -1,7 +1,6 @@
 'use client';
 import { Button } from '@/components/ui';
 
-import Link from 'next/link';
 import {
   useCallback,
   useEffect,
@@ -15,6 +14,7 @@ import { respondFriendRequest, sendFriendRequest } from '@/lib/api';
 import { publicProfileHref } from '@/lib/publicProfile';
 import { useModalFocus } from '@/lib/useModalFocus';
 import { useSession } from '@/lib/store';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 /** Session-scoped outbound request targets until social_sync catches up. */
 const outboundPending = new Set<string>();
@@ -90,6 +90,7 @@ export function SeatFriendMenu({
   const panelRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const outbound = useOutboundPending(targetUserId);
 
   const isFriend = useMemo(
@@ -154,7 +155,7 @@ export function SeatFriendMenu({
     setBusy(true);
     setError(null);
     try {
-      await sendFriendRequest(targetUserId, { sessionToken });
+      await sendFriendRequest(targetUserId, { sessionToken, silent: true });
       markOutbound(targetUserId);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not send request';
@@ -177,7 +178,7 @@ export function SeatFriendMenu({
       setBusy(true);
       setError(null);
       try {
-        await respondFriendRequest(incoming.id, accept, { sessionToken });
+        await respondFriendRequest(incoming.id, accept, { sessionToken, silent: true });
         if (!accept) onClose();
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed');
@@ -205,13 +206,14 @@ export function SeatFriendMenu({
     >
       <p className="truncate px-1 pb-1 text-[11px] font-bold text-on-chrome">{name}</p>
 
-      <Link
+      <Button
         href={publicProfileHref(name)}
         onClick={onClose}
-        className="mb-1 block rounded-md bg-on-chrome/10 px-1.5 py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-on-chrome/90 hover:bg-on-chrome/20"
+        variant="choiceOnChrome"
+        className="mb-1 w-full px-1.5 py-1 text-[11px]"
       >
         View profile
-      </Link>
+      </Button>
 
       {isFriend ? (
         <p className="rounded-md bg-on-chrome/15 px-1.5 py-1 text-center text-[11px] font-semibold uppercase tracking-wide text-on-chrome/85">
@@ -220,20 +222,10 @@ export function SeatFriendMenu({
       ) : incoming ? (
         <div className="flex flex-col gap-1">
           <p className="px-0.5 text-[11px] leading-snug text-on-chrome/85">Wants to be friends</p>
-          <Button variant="unstyled"
-            type="button"
-            disabled={busy}
-            onClick={() => void onRespond(true)}
-            className="min-h-6 rounded-md bg-gold/90 px-1.5 py-1 text-[11px] font-bold uppercase tracking-wide text-sidebar hover:bg-gold disabled:opacity-50"
-          >
+          <Button variant="gold" size="sm" type="button" disabled={busy} onClick={() => void onRespond(true)} className="min-h-6 w-full">
             Accept
           </Button>
-          <Button variant="unstyled"
-            type="button"
-            disabled={busy}
-            onClick={() => void onRespond(false)}
-            className="min-h-6 rounded-md bg-black/40 px-1.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-on-chrome hover:bg-black/55 disabled:opacity-50"
-          >
+          <Button variant="chrome" size="sm" type="button" disabled={busy} onClick={() => void onRespond(false)} className="min-h-6 w-full">
             Decline
           </Button>
         </div>
@@ -242,21 +234,11 @@ export function SeatFriendMenu({
           Request sent
         </p>
       ) : (
-        <Button variant="unstyled"
-          type="button"
-          disabled={busy || !sessionToken}
-          onClick={() => void onAdd()}
-          className="min-h-6 w-full rounded-md bg-gold/90 px-1.5 py-1 text-[11px] font-bold uppercase tracking-wide text-sidebar hover:bg-gold disabled:opacity-50"
-        >
+        <Button variant="gold" size="sm" type="button" disabled={busy || !sessionToken} onClick={() => void onAdd()} className="min-h-6 w-full">
           {busy ? '…' : 'Add friend'}
         </Button>
       )}
 
-      {error ? (
-        <p role="alert" className="mt-1 px-0.5 text-[11px] leading-snug text-red-200">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import { LudoRoomsService } from './ludo.service.js';
 @Module({
   imports: [
     RoomsModule,
-    ContestsModule,
+    forwardRef(() => ContestsModule),
     SiteConfigModule,
     forwardRef(() => FriendsModule),
     forwardRef(() => AuthModule),

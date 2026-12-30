@@ -1,5 +1,6 @@
 'use client';
 
+import { sortCards } from '@/lib/sortCards';
 import { useEffect, useRef, useState } from 'react';
 import { isBotUserId } from '@poker/engine';
 import { AppleEmoji, AppleEmojiText } from '@/components/AppleEmoji';
@@ -87,16 +88,16 @@ export function ChatPanel({
     <div className="chat-panel-shell relative flex h-full min-h-0 flex-col bg-chrome text-on-chrome [--on-chrome:255_255_255]">
       <header className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4">
         <div className="flex items-center gap-4 text-[15px] font-bold">
-          <Button variant="unstyled"
+          <Button
+            variant={tab === 'chat' ? 'underlineChromeSelected' : 'underlineChrome'}
             type="button"
-            className={tab === 'chat' ? 'border-b-2 border-brass pb-1 text-on-chrome' : 'pb-1 text-white/55'}
             onClick={() => setTab('chat')}
           >
             Chat
           </Button>
-          <Button variant="unstyled"
+          <Button
+            variant={tab === 'log' ? 'underlineChromeSelected' : 'underlineChrome'}
             type="button"
-            className={tab === 'log' ? 'border-b-2 border-brass pb-1 text-on-chrome' : 'pb-1 text-white/55'}
             onClick={() => setTab('log')}
           >
             Hand log
@@ -104,25 +105,21 @@ export function ChatPanel({
         </div>
         <div className="flex items-center gap-1.5">
           {tab === 'chat' ? (
-            <Button variant="unstyled"
+            <Button
+              variant={usersOnly ? 'choiceOnChromeSelected' : 'choiceOnChrome'}
               type="button"
               aria-pressed={usersOnly}
               onClick={() => setUsersOnly((v) => !v)}
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                usersOnly
-                  ? 'border-brass/60 bg-brass/20 text-brass'
-                  : 'border-white/15 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white'
-              }`}
+              className="px-2.5 py-1 text-[11px]"
             >
               Users only
             </Button>
           ) : null}
           {onClose ? (
-            <Button variant="unstyled"
+            <Button variant="iconOnChrome"
               type="button"
               onClick={onClose}
               aria-label={closeLabel}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] text-white/70 hover:bg-white/10 hover:text-white"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
                 <rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" strokeWidth="2" />
@@ -233,7 +230,7 @@ export function ChatPanel({
                                   <span className="text-[9px] font-semibold uppercase tracking-wider text-white/50">
                                     Hole
                                   </span>
-                                  {line.holeCards.map((c, idx) => {
+                                  {sortCards(line.holeCards).map((c, idx) => {
                                     const { rank, sym, isRed } = formatCard(c);
                                     return (
                                       <span
@@ -254,7 +251,7 @@ export function ChatPanel({
                                   <span className="text-[9px] font-semibold uppercase tracking-wider text-white/50">
                                     Best
                                   </span>
-                                  {line.cards.map((c, idx) => {
+                                  {sortCards(line.cards).map((c, idx) => {
                                     const { rank, sym, isRed } = formatCard(c);
                                     return (
                                       <span
@@ -297,7 +294,7 @@ export function ChatPanel({
                 </span>
                 <div
                   className={`max-w-[220px] rounded-xl px-3 py-2 ${
-                    mine ? 'bg-sidebar' : 'bg-white/10'
+                    mine ? 'bg-brass/15 ring-1 ring-inset ring-brass/30' : 'bg-white/10'
                   }`}
                 >
                   <p className={`text-xs font-bold ${mine ? 'text-white' : 'text-brass'}`}>{m.name}</p>
@@ -321,10 +318,11 @@ export function ChatPanel({
         <div className="absolute inset-x-3 bottom-[8.5rem] z-20 max-h-[50%] overflow-hidden rounded-2xl border border-white/10 bg-chrome shadow-[0_18px_40px_rgb(0_0_0/0.45)]">
           <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brass">Reactions</span>
-            <Button variant="unstyled"
+            <Button
+              variant="textOnChrome"
               type="button"
               onClick={() => setPickerOpen(false)}
-              className="text-[10px] font-semibold uppercase tracking-wider text-white/60 hover:text-white"
+              className="text-[10px] uppercase tracking-wider text-on-chrome/60"
             >
               Close
             </Button>
@@ -337,11 +335,11 @@ export function ChatPanel({
                 </div>
                 <div className="flex flex-wrap gap-0.5 px-2 pb-2 pt-0.5">
                   {uniqueEmojis(group.emojis).map((e) => (
-                    <Button variant="unstyled"
+                    <Button
+                      variant="iconOnChrome"
                       key={`${group.label}-${e}`}
                       type="button"
                       onClick={() => pick(e)}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-white/10"
                       aria-label={`React ${e}`}
                     >
                       <AppleEmoji emoji={e} size={22} decorative />
@@ -363,22 +361,22 @@ export function ChatPanel({
             <div className="flex items-center gap-2">
               {isOverridden ? (
                 <Button
-                  variant="unstyled"
+                  variant="textOnChrome"
                   type="button"
                   onClick={() => {
                     resetToAdminDefaults();
                     setPresetsEditorOpen(false);
                   }}
-                  className="text-[10px] font-semibold uppercase tracking-wider text-white/60 hover:text-white"
+                  className="text-[10px] uppercase tracking-wider text-on-chrome/60"
                 >
                   Reset
                 </Button>
               ) : null}
               <Button
-                variant="unstyled"
+                variant="textOnChrome"
                 type="button"
                 onClick={() => setPresetsEditorOpen(false)}
-                className="text-[10px] font-semibold uppercase tracking-wider text-white/60 hover:text-white"
+                className="text-[10px] uppercase tracking-wider text-on-chrome/60"
               >
                 Close
               </Button>
@@ -399,11 +397,11 @@ export function ChatPanel({
                   className="min-w-0 flex-1 rounded-lg border-white/20 bg-white/6 px-2.5 py-1.5 text-xs text-on-chrome placeholder:text-white/45"
                 />
                 <Button
-                  variant="unstyled"
+                  variant="iconOnChrome"
                   type="button"
                   disabled={presetDrafts.length <= 1}
                   onClick={() => setPresetDrafts((list) => list.filter((_, i) => i !== idx))}
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white/60 hover:bg-white/10 hover:text-white disabled:opacity-35"
+                  className="h-7 w-7"
                   aria-label="Remove preset"
                 >
                   ×
@@ -412,18 +410,18 @@ export function ChatPanel({
             ))}
             <div className="flex items-center gap-2 pt-1">
               <Button
-                variant="unstyled"
+                variant="choiceOnChrome"
                 type="button"
                 disabled={presetDrafts.length >= MAX_TABLE_CHAT_PRESETS}
                 onClick={() => setPresetDrafts((list) => [...list, ''])}
-                className="rounded-lg border border-white/15 bg-white/6 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/12 disabled:opacity-40"
+                className="px-2.5 py-1.5 text-[11px]"
               >
                 + Add
               </Button>
               <Button
                 type="button"
                 size="sm"
-                className="ml-auto min-h-8 px-3 py-1 text-xs"
+                className="ml-auto"
                 onClick={() => {
                   const cleaned = presetDrafts.map((s) => s.trim()).filter(Boolean);
                   if (cleaned.length > 0) saveUserPresets(cleaned);
@@ -441,24 +439,24 @@ export function ChatPanel({
         <div className="mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {presets.map((phrase, idx) => (
             <Button
-              variant="unstyled"
+              variant="choiceOnChrome"
               key={`${phrase}-${idx}`}
               type="button"
               onClick={() => onSend(phrase)}
-              className="shrink-0 rounded-full border border-white/15 bg-white/6 px-2.5 py-1 text-[11px] font-semibold text-white/85 transition hover:border-brass/50 hover:bg-white/12 hover:text-white"
+              className="shrink-0 px-2.5 py-1 text-[11px]"
             >
               {phrase}
             </Button>
           ))}
           <Button
-            variant="unstyled"
+            variant="choiceOnChrome"
             type="button"
             onClick={() => {
               setPickerOpen(false);
               setPresetDrafts([...presets]);
               setPresetsEditorOpen((open) => !open);
             }}
-            className="ml-auto shrink-0 rounded-full border border-white/15 bg-white/5 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white/60 hover:bg-white/12 hover:text-white"
+            className="ml-auto shrink-0 px-2 py-1 text-[10px]"
             aria-label="Customize quick chats"
             title="Customize quick chats"
           >
@@ -467,20 +465,22 @@ export function ChatPanel({
         </div>
         <div className="mb-2.5 flex items-center gap-1.5">
           {quick.map((e) => (
-            <Button variant="unstyled"
+            <Button
+              variant="iconOnChrome"
               key={e}
               type="button"
               onClick={() => pick(e)}
-              className="flex h-9 w-10 items-center justify-center rounded-[10px] bg-white/8 hover:bg-white/15"
+              className="w-10"
               aria-label={`React ${e}`}
             >
               <AppleEmoji emoji={e} size={20} decorative />
             </Button>
           ))}
-          <Button variant="unstyled"
+          <Button
+            variant="textOnChrome"
             type="button"
             onClick={() => setPickerOpen((open) => !open)}
-            className="ml-auto rounded-[10px] px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-white/60 hover:text-white"
+            className="ml-auto px-2 py-1 text-[10px] uppercase tracking-wider text-on-chrome/60"
             aria-expanded={pickerOpen}
             aria-label="All emojis"
           >
@@ -515,7 +515,7 @@ export function ChatPanel({
             type="submit"
             disabled={!draft.trim()}
             aria-label="Send"
-            className="h-11 w-11 shrink-0 px-0 disabled:cursor-not-allowed"
+            className="h-11 w-11 shrink-0 px-0"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
               <path d="m22 2-7 20-4-9-9-4Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

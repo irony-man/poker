@@ -1,29 +1,70 @@
 'use client';
 
-import { FormEvent, useEffect, useId, useState, type ReactNode } from 'react';
-import { GoogleG, GoogleSignInButton } from '@/components/GoogleSignInButton';
+import { FormEvent, useEffect, useId, useState } from 'react';
+import { GoogleSignInButton } from '@/components/GoogleSignInButton';
 import {
   INSTAGRAM_ENABLED,
-  InstagramGlyph,
   InstagramSignInButton,
 } from '@/components/InstagramSignInButton';
 import { Button } from '@/components/ui/Button';
-import { Notice } from '@/components/ui/Notice';
-import { StatusChip } from '@/components/ui/StatusChip';
 import { TextField } from '@/components/ui/TextField';
 import {
+  exportAccount,
+  fetchPrivacy,
+  fetchPublicSite,
   linkGoogle,
+  listBlocks,
+  listSessions,
   logoutAll,
+  resetChips,
   resendVerificationEmail,
   setRecoveryEmail,
   unlinkGoogle,
   unlinkInstagram,
+  type AuthSessionInfo,
   type MeProfile,
 } from '@/lib/api';
+import { formatMoneyLabel } from '@/lib/currency';
+import { cn } from '@/lib/cn';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
-type BusyKind = 'email' | 'resend' | 'google' | 'instagram' | 'logout-all';
+type BusyKind = 'email' | 'resend' | 'google' | 'instagram' | 'logout-all' | 'reset' | 'export';
 
-/** Profile card: password, recovery email, linked accounts, and the danger zone. */
+function sessionLabel(session: AuthSessionInfo): string {
+  const ua = session.userAgent ?? '';
+  if (/android/i.test(ua)) return 'Pokr app · Android';
+  if (/iphone|ipad|ios/i.test(ua)) return 'Pokr app · iOS';
+  if (/edg/i.test(ua)) return 'Microsoft Edge';
+  if (/chrome/i.test(ua) && !/edg/i.test(ua)) {
+    if (/mac/i.test(ua)) return 'Chrome on Mac';
+    if (/windows/i.test(ua)) return 'Chrome on Windows';
+    if (/linux/i.test(ua)) return 'Chrome on Linux';
+    return 'Chrome';
+  }
+  if (/firefox/i.test(ua)) return 'Firefox';
+  if (/safari/i.test(ua)) return 'Safari';
+  return ua ? ua.slice(0, 42) : 'This device';
+}
+
+function relativeSeen(ms: number, current: boolean): string {
+  if (current) return 'Active now';
+  const diff = Date.now() - ms;
+  const mins = Math.round(diff / 60_000);
+  if (mins < 60) return `${Math.max(1, mins)} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
+}
+
+function passwordAge(createdAt: number): string {
+  const days = Math.max(0, Math.round((Date.now() - createdAt) / 86_400_000));
+  if (days < 14) return 'Last changed recently';
+  if (days < 60) return `Account opened ${Math.round(days / 7)} weeks ago`;
+  return `Account opened ${Math.round(days / 30)} months ago`;
+}
+
+/** Profile card: password, recovery email, linked accounts, sessions, and the danger zone. */
 export function AccountRecoveryCard({
   profile,
   sessionToken,
@@ -41,11 +82,45 @@ export function AccountRecoveryCard({
   const [busy, setBusy] = useState<BusyKind | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
+  useToastOnMessage(notice, 'success');
+  const [sessions, setSessions] = useState<AuthSessionInfo[]>([]);
+  const [blocked, setBlocked] = useState(0);
+  const [grant, setGrant] = useState<number | null>(null);
+  const [visibility, setVisibility] = useState('Everyone');
   const igGradientId = useId().replace(/:/g, '');
+  void igGradientId;
 
   useEffect(() => {
     setEmail(profile.email ?? '');
   }, [profile.email]);
+
+  useEffect(() => {
+    void listSessions(sessionToken)
+      .then((res) => setSessions(res.sessions ?? []))
+      .catch(() => undefined);
+    void listBlocks(sessionToken)
+      .then((res) => setBlocked(res.players?.length ?? 0))
+      .catch(() => undefined);
+    void fetchPrivacy(sessionToken)
+      .then((privacy) => {
+        setVisibility(
+          privacy.profileVisibility === 'friends'
+            ? 'Friends'
+            : privacy.profileVisibility === 'only_me'
+              ? 'Only me'
+              : 'Everyone',
+        );
+      })
+      .catch(() => undefined);
+    void fetchPublicSite()
+      .then((site) => {
+        if (typeof site.startingChipGrant === 'number' && Number.isFinite(site.startingChipGrant)) {
+          setGrant(Math.floor(site.startingChipGrant));
+        }
+      })
+      .catch(() => undefined);
+  }, [sessionToken]);
 
   const emailChanged = email.trim().toLowerCase() !== (profile.email ?? '').toLowerCase();
 
@@ -76,66 +151,56 @@ export function AccountRecoveryCard({
   const canUnlinkGoogle = profile.hasPassword || profile.instagramLinked;
   const canUnlinkInstagram = profile.hasPassword || profile.googleLinked;
   const showInstagram = INSTAGRAM_ENABLED || profile.instagramLinked;
+  const grantLabel = grant != null ? formatMoneyLabel(grant) : null;
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
-      <section
-        className="rounded-2xl border border-line bg-panel p-5 sm:p-6"
-        aria-labelledby="account-security-heading"
-      >
-        <h3 id="account-security-heading" className="font-display text-lg font-bold text-primary">
-          Account &amp; security
-        </h3>
-        <p className="mt-1 text-sm text-muted">How you sign in, and how to get back in.</p>
-
-        <ul className="mt-2">
-          <AccountRow
-            icon={<LockIcon />}
-            title="Password"
-            detail={
-              profile.hasPassword
-                ? `Sign in with your username @${profile.username} and password.`
-                : `You sign in with ${showInstagram ? 'Google or Instagram' : 'Google'} only. Add a password to use your username too.`
-            }
-            action={
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <div className="flex flex-col gap-4">
+        <section className="rounded-[24px] border border-line bg-white p-5 shadow-elev-sm sm:p-6" aria-labelledby="account-security-heading">
+          <h2 id="account-security-heading" className="font-display text-lg font-bold text-primary">
+            Sign-in methods
+          </h2>
+          <ul className="mt-2">
+            <li className="flex items-center justify-between gap-3 border-b border-line py-3">
+              <div>
+                <p className="text-sm font-semibold text-primary">Password</p>
+                <p className="text-xs text-muted">
+                  {profile.hasPassword ? passwordAge(profile.createdAt) : 'No password yet'}
+                </p>
+              </div>
               <Button href="/change-password" variant="ghost" size="sm">
-                {profile.hasPassword ? 'Change password' : 'Set password'}
+                {profile.hasPassword ? 'Change' : 'Set'}
               </Button>
-            }
-          />
-
-          <AccountRow
-            icon={<MailIcon />}
-            title="Recovery email"
-            detail={
-              profile.email
-                ? profile.emailVerified
-                  ? `${profile.email} · verified`
-                  : `${profile.email} · waiting for confirmation`
-                : 'Used only for password resets and account recovery.'
-            }
-            action={
-              profile.email && !profile.emailVerified && !emailChanged ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy !== null}
-                  onClick={() =>
-                    void run(
-                      'resend',
-                      () => resendVerificationEmail(sessionToken),
-                      `Sent a new confirmation link to ${profile.email}.`,
-                    )
-                  }
-                >
-                  {busy === 'resend' ? 'Sending…' : 'Resend link'}
-                </Button>
-              ) : null
-            }
-          >
-            <form onSubmit={onSaveEmail} className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-start">
-              <div className="min-w-0 flex-1">
+            </li>
+            <li className="border-b border-line py-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-primary">Recovery email</p>
+                  <p className="text-xs text-muted">{profile.email || 'Used only for password resets'}</p>
+                </div>
+                {profile.email && profile.emailVerified ? (
+                  <span className="rounded-full bg-positive/15 px-2.5 py-1 text-xs font-semibold text-positive">
+                    Confirmed
+                  </span>
+                ) : profile.email && !profile.emailVerified && !emailChanged ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy !== null}
+                    onClick={() =>
+                      void run(
+                        'resend',
+                        () => resendVerificationEmail(sessionToken),
+                        `Sent a new confirmation link to ${profile.email}.`,
+                      )
+                    }
+                  >
+                    {busy === 'resend' ? 'Sending…' : 'Resend link'}
+                  </Button>
+                ) : null}
+              </div>
+              <form onSubmit={onSaveEmail} className="mt-3 flex flex-col gap-2 sm:flex-row">
                 <TextField
                   variant="form"
                   aria-label="Recovery email"
@@ -147,34 +212,37 @@ export function AccountRecoveryCard({
                   maxLength={254}
                   required
                 />
+                <Button type="submit" variant="ghost" size="sm" disabled={busy !== null || !email.trim() || !emailChanged}>
+                  {busy === 'email' ? 'Saving…' : profile.email ? 'Update' : 'Save'}
+                </Button>
+              </form>
+            </li>
+            <li className="flex flex-wrap items-center justify-between gap-3 border-b border-line py-3">
+              <div>
+                <p className="text-sm font-semibold text-primary">Google sign-in</p>
+                <p className="text-xs text-muted">
+                  {profile.googleLinked ? profile.googleEmail ?? 'Connected' : 'Sign in with one tap'}
+                </p>
               </div>
-              <Button
-                type="submit"
-                variant="ghost"
-                size="sm"
-                className="min-h-10 shrink-0"
-                disabled={busy !== null || !email.trim() || !emailChanged}
-              >
-                {busy === 'email' ? 'Saving…' : profile.email ? 'Update' : 'Save'}
-              </Button>
-            </form>
-          </AccountRow>
-
-          <AccountRow
-            icon={<GoogleG />}
-            title="Google sign-in"
-            status={
-              profile.googleLinked ? <StatusChip tone="positive">Connected</StatusChip> : null
-            }
-            detail={
-              profile.googleLinked
-                ? (profile.googleEmail ??
-                  'Connected. Your Google email shows here after your next Google sign-in.')
-                : 'Sign in with one tap. Your username and progress stay the same.'
-            }
-            action={
-              profile.googleLinked ? null : (
-                <div className="w-full sm:w-60">
+              {profile.googleLinked ? (
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-positive/15 px-2.5 py-1 text-xs font-semibold text-positive">
+                    Connected
+                  </span>
+                  {canUnlinkGoogle ? (
+                    <Button
+                      type="button"
+                      variant="dangerQuiet"
+                      size="sm"
+                      disabled={busy !== null}
+                      onClick={() => void run('google', () => unlinkGoogle(sessionToken), 'Google disconnected.')}
+                    >
+                      {busy === 'google' ? 'Disconnecting…' : 'Disconnect'}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="w-full sm:w-56">
                   <GoogleSignInButton
                     text="continue_with"
                     disabled={busy !== null}
@@ -184,44 +252,15 @@ export function AccountRecoveryCard({
                     }
                   />
                 </div>
-              )
-            }
-          >
-            {profile.googleLinked && !canUnlinkGoogle ? (
-              <p className="mt-2 text-xs text-muted">
-                Google is your only way to sign in. Set a password
-                {INSTAGRAM_ENABLED ? ' or connect Instagram' : ''} before disconnecting it.
-              </p>
-            ) : null}
-          </AccountRow>
-
-          {showInstagram ? (
-            <AccountRow
-              icon={<InstagramGlyph gradientId={igGradientId} />}
-              title="Instagram"
-              status={
-                profile.instagramLinked ? <StatusChip tone="positive">Connected</StatusChip> : null
-              }
-              detail={
-                profile.instagramLinked ? (
-                  profile.instagramUsername ? (
-                    <a
-                      href={`https://www.instagram.com/${encodeURIComponent(profile.instagramUsername)}/`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:underline"
-                    >
-                      @{profile.instagramUsername}
-                    </a>
-                  ) : (
-                    'Connected. Your Instagram handle shows here after your next Instagram sign-in.'
-                  )
-                ) : (
-                  'Sign in with your professional Instagram account.'
-                )
-              }
-              action={
-                profile.instagramLinked ? (
+              )}
+            </li>
+            {showInstagram ? (
+              <li className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div>
+                  <p className="text-sm font-semibold text-primary">Instagram</p>
+                  <p className="text-xs text-muted">Find friends from Instagram</p>
+                </div>
+                {profile.instagramLinked ? (
                   canUnlinkInstagram ? (
                     <Button
                       type="button"
@@ -229,177 +268,172 @@ export function AccountRecoveryCard({
                       size="sm"
                       disabled={busy !== null}
                       onClick={() =>
-                        void run(
-                          'instagram',
-                          () => unlinkInstagram(sessionToken),
-                          'Instagram disconnected.',
-                        )
+                        void run('instagram', () => unlinkInstagram(sessionToken), 'Instagram disconnected.')
                       }
                     >
                       {busy === 'instagram' ? 'Disconnecting…' : 'Disconnect'}
                     </Button>
-                  ) : null
+                  ) : (
+                    <span className="rounded-full bg-positive/15 px-2.5 py-1 text-xs font-semibold text-positive">
+                      Connected
+                    </span>
+                  )
                 ) : INSTAGRAM_ENABLED ? (
-                  <div className="w-full sm:w-60">
-                    <InstagramSignInButton
-                      intent="link"
-                      next="/profile"
-                      disabled={busy !== null}
-                      onError={setError}
-                      label="Connect Instagram"
-                    />
+                  <InstagramSignInButton
+                    intent="link"
+                    next="/profile?tab=account"
+                    disabled={busy !== null}
+                    onError={setError}
+                    label="Connect Instagram"
+                  />
+                ) : null}
+              </li>
+            ) : null}
+          </ul>
+        </section>
+
+        <section className="rounded-[24px] border border-line bg-white p-5 shadow-elev-sm sm:p-6">
+          <h2 className="font-display text-lg font-bold text-primary">Sessions</h2>
+          <ul className="mt-2">
+            {sessions.length === 0 ? (
+              <li className="py-3 text-sm text-muted">This device is signed in.</li>
+            ) : (
+              sessions.map((session) => (
+                <li key={session.id} className="flex items-center justify-between gap-3 border-b border-line py-3 last:border-b-0">
+                  <div>
+                    <p className="text-sm font-semibold text-primary">
+                      {session.current ? `This device · ${sessionLabel(session)}` : sessionLabel(session)}
+                    </p>
+                    <p className="text-xs text-muted">{session.ip || 'Signed-in device'}</p>
                   </div>
-                ) : null
-              }
-            >
-              {profile.instagramLinked && !canUnlinkInstagram ? (
-                <p className="mt-2 text-xs text-muted">
-                  Instagram is your only way to sign in. Set a password or connect Google before
-                  disconnecting it.
-                </p>
-              ) : null}
-            </AccountRow>
-          ) : null}
-        </ul>
-
-        {notice ? (
-          <Notice tone="positive" role="status" className="mt-4">
-            {notice}
-          </Notice>
-        ) : null}
-        {error ? (
-          <Notice tone="danger" role="alert" className="mt-4">
-            {error}
-          </Notice>
-        ) : null}
-      </section>
-
-      <aside className="rounded-2xl border border-danger/35 bg-panel p-5" aria-label="Danger zone">
-        <div className="flex items-center gap-2 text-danger">
-          <ShieldIcon />
-          <h3 className="font-display text-base font-bold">Danger zone</h3>
-        </div>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          These actions take effect immediately.
-        </p>
-        <ul className="mt-2">
-          {profile.googleLinked && canUnlinkGoogle ? (
-            <li className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-primary">Disconnect Google</p>
-                <p className="text-sm text-muted">
-                  {profile.hasPassword
-                    ? 'Keep signing in with your password.'
-                    : 'Keep signing in with Instagram.'}
-                </p>
+                  <span
+                    className={cn(
+                      'text-xs font-semibold',
+                      session.current ? 'rounded-full bg-positive/15 px-2.5 py-1 text-positive' : 'text-muted',
+                    )}
+                  >
+                    {relativeSeen(session.lastSeenAt, session.current)}
+                  </span>
+                </li>
+              ))
+            )}
+            <li className="flex items-center justify-between gap-3 pt-3">
+              <div>
+                <p className="text-sm font-semibold text-primary">Sign out everywhere</p>
+                <p className="text-xs text-muted">Ends sessions on all devices</p>
               </div>
               <Button
                 type="button"
-                variant="dangerQuiet"
+                variant="ghost"
                 size="sm"
-                disabled={busy !== null}
-                onClick={() =>
-                  void run('google', () => unlinkGoogle(sessionToken), 'Google disconnected.')
-                }
+                disabled={signingOut || busy !== null}
+                onClick={() => {
+                  setBusy('logout-all');
+                  setError(null);
+                  void logoutAll(sessionToken)
+                    .then(() => onSignOut())
+                    .catch((err) => {
+                      setError(err instanceof Error ? err.message : 'Could not sign out everywhere');
+                      setBusy(null);
+                    });
+                }}
               >
-                {busy === 'google' ? 'Disconnecting…' : 'Disconnect'}
+                {busy === 'logout-all' || signingOut ? 'Signing out…' : 'Sign out all'}
               </Button>
             </li>
-          ) : null}
-          <li className="flex items-center gap-3 border-t border-line py-3 first:border-t-0">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-primary">Sign out everywhere</p>
-              <p className="text-sm text-muted">Ends sessions on all devices.</p>
+          </ul>
+        </section>
+      </div>
+
+      <div className="flex flex-col gap-4">
+        <section className="rounded-[24px] border border-line bg-white p-5 shadow-elev-sm sm:p-6">
+          <h2 className="font-display text-lg font-bold text-primary">Privacy</h2>
+          <Button href="/profile/privacy" variant="settingRow" className="mt-3 border-b border-line py-3">
+            <span className="font-semibold text-primary">Profile visibility</span>
+            <span className="rounded-full bg-brand-soft px-2.5 py-1 text-xs font-semibold text-primary">{visibility}</span>
+          </Button>
+          <Button href="/profile/privacy" variant="settingRow" className="border-b border-line py-3">
+            <span className="font-semibold text-primary">Blocked players</span>
+            <span className="text-xs font-semibold text-brass-dim">
+              {blocked} blocked →
+            </span>
+          </Button>
+          <Button href="/profile?tab=notifications" variant="settingRow" className="py-3">
+            <span className="font-semibold text-primary">Notification preferences</span>
+            <span className="text-xs font-semibold text-brass-dim">Manage →</span>
+          </Button>
+        </section>
+
+        <section className="rounded-[24px] border border-line bg-white p-5 shadow-elev-sm sm:p-6" aria-label="Danger zone">
+          <h2 className="font-display text-lg font-bold text-danger">Danger zone</h2>
+          <p className="mt-1 text-sm text-muted">These actions take effect immediately.</p>
+          <div className="mt-3 flex items-center justify-between gap-3 border-b border-line py-3">
+            <div>
+              <p className="text-sm font-semibold text-primary">
+                {grantLabel ? `Reset chips to ${grantLabel}` : 'Reset chips'}
+              </p>
+              <p className="text-xs text-muted">Starts your bankroll over</p>
             </div>
             <Button
               type="button"
-              variant="dangerQuiet"
+              variant="ghost"
               size="sm"
-              disabled={signingOut || busy !== null}
+              disabled={busy !== null}
               onClick={() => {
-                setBusy('logout-all');
+                setBusy('reset');
                 setError(null);
-                void logoutAll(sessionToken)
-                  .then(() => {
-                    onSignOut();
+                void resetChips(sessionToken)
+                  .then((result) => {
+                    setNotice(`Chips reset to ${formatMoneyLabel(result.resetTo)}.`);
+                    onProfile({ ...profile, chipBalance: result.balance });
                   })
-                  .catch((err) => {
-                    setError(err instanceof Error ? err.message : 'Could not sign out everywhere');
-                    setBusy(null);
-                  });
+                  .catch((err) => setError(err instanceof Error ? err.message : 'Could not reset chips'))
+                  .finally(() => setBusy(null));
               }}
             >
-              {busy === 'logout-all' || signingOut ? 'Signing out…' : 'Sign out all'}
+              {busy === 'reset' ? 'Resetting…' : 'Reset'}
             </Button>
-          </li>
-        </ul>
-      </aside>
-    </div>
-  );
-}
-
-function AccountRow({
-  icon,
-  title,
-  status,
-  detail,
-  action,
-  children,
-}: {
-  icon: ReactNode;
-  title: string;
-  status?: ReactNode;
-  detail: ReactNode;
-  action?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <li className="flex gap-3.5 border-t border-line py-4 first:border-t-0">
-      <span
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-primary"
-        aria-hidden
-      >
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[15px] font-semibold text-primary">{title}</p>
-              {status}
-            </div>
-            <p className="mt-0.5 text-sm text-muted">{detail}</p>
           </div>
-          {action ? <div className="flex shrink-0 items-center">{action}</div> : null}
-        </div>
-        {children}
+          <div className="flex items-center justify-between gap-3 border-b border-line py-3">
+            <div>
+              <p className="text-sm font-semibold text-primary">Export my data</p>
+              <p className="text-xs text-muted">Download a zip of your account</p>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={busy !== null}
+              onClick={() => {
+                setBusy('export');
+                void exportAccount(sessionToken)
+                  .then((blob) => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'pokr-account.zip';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  })
+                  .catch((err) => setError(err instanceof Error ? err.message : 'Could not export account'))
+                  .finally(() => setBusy(null));
+              }}
+            >
+              {busy === 'export' ? 'Preparing…' : 'Export'}
+            </Button>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-3">
+            <div>
+              <p className="text-sm font-semibold text-primary">Delete account</p>
+              <p className="text-xs text-muted">Removes your profile, chips and history</p>
+            </div>
+            <Button href="/profile/delete" variant="danger" size="sm">
+              Delete…
+            </Button>
+          </div>
+        </section>
       </div>
-    </li>
-  );
-}
 
-function LockIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </svg>
-  );
-}
-
-function MailIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="m3 7 9 6 9-6" />
-    </svg>
-  );
-}
-
-function ShieldIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M12 3 5 6v6c0 4.2 2.8 7.2 7 8.5 4.2-1.3 7-4.3 7-8.5V6l-7-3Z" strokeLinejoin="round" />
-    </svg>
+    </div>
   );
 }

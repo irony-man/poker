@@ -5,8 +5,8 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { formatHandWhen } from '@/features/progress/playedHand';
-import { cn } from '@/lib/cn';
 import { shareOrCopy } from '@/lib/share';
 import { AnalyseButton } from './AnalyseButton';
 import {
@@ -113,6 +113,7 @@ export function TableOverview({
 }) {
   const [filter, setFilter] = useState<HandListFilter>('all');
   const [copied, setCopied] = useState(false);
+  useToastOnMessage(coachError);
   const opponents = collectOpponents(hands, userId);
   const names = opponents.map((p) => p.name);
   const title = names.length ? playersHeading(names, 4) : 'This table';
@@ -247,11 +248,6 @@ export function TableOverview({
           ) : null}
         </div>
         {!coachReady ? <p className="mt-3 text-sm text-muted">Checking the saved review…</p> : null}
-        {coachError ? (
-          <StatusChip tone="danger" role="alert" className="mt-3 text-xs normal-case tracking-normal">
-            {coachError}
-          </StatusChip>
-        ) : null}
         {coachReady && pending && coached ? (
           <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
             <p className="font-semibold text-primary">Coach is re-reviewing this table</p>
@@ -294,15 +290,13 @@ export function TableOverview({
                 ['allin', 'All-in'],
               ] as const
             ).map(([id, label]) => (
-              <Button variant="unstyled"
+              <Button
+                variant={filter === id ? 'filterSelected' : 'filter'}
                 key={id}
                 type="button"
                 aria-pressed={filter === id}
                 onClick={() => setFilter(id)}
-                className={cn(
-                  'inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold',
-                  filter === id ? 'bg-sidebar text-on-chrome' : 'bg-raised text-primary',
-                )}
+                className="h-9 shrink-0 px-3 text-xs"
               >
                 {label}
                 <span className={filter === id ? 'text-on-chrome/80' : 'text-muted'}>{counts[id]}</span>

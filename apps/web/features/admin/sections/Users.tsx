@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { WalletCurrency, WalletTrailPage } from '@poker/protocol';
-import { MoneyAmount } from '@/components/CurrencyIcon';
+import { ChipsImage, CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { WalletTrail } from '@/components/WalletTrail';
 import { Button } from '@/components/ui/Button';
@@ -84,7 +84,11 @@ function CurrencyAdjust({
 }) {
   return (
     <AdminInset className="py-3">
-      <p className={FORM_LABEL_CLASS}>{label}</p>
+      <p className={`${FORM_LABEL_CLASS} inline-flex items-center gap-1`}>
+        {showChips ? <ChipsImage className="!h-3.5" /> : null}
+        {showWhuffies ? <CurrencyIcon size={13} /> : null}
+        {label}
+      </p>
       <div className="mt-1.5">
         <MoneyAmount
           amount={balance}
@@ -116,11 +120,11 @@ function CurrencyAdjust({
           {addBusy ? 'Adding…' : addLabel}
         </Button>
       </form>
-      <Button variant="unstyled"
+      <Button variant="text"
         type="button"
         disabled={disabled}
         onClick={onReset}
-        className="mt-2.5 text-xs font-medium text-muted underline-offset-2 transition hover:text-primary hover:underline disabled:opacity-50"
+        className="mt-2.5"
       >
         {resetBusy ? 'Resetting…' : resetLabel}
       </Button>
@@ -207,8 +211,14 @@ export function UsersSection({
         {users.length > 0 ? (
           <AdminTableHeadRow className={`${ROW_GRID} hidden sm:grid`}>
             <span>User</span>
-            <span>Chips</span>
-            <span>Whuffies</span>
+            <span className="inline-flex items-center gap-1">
+              <ChipsImage className="!h-3.5" />
+              Chips
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <CurrencyIcon size={13} />
+              Whuffies
+            </span>
             <span>Joined</span>
             <span className="sr-only">Actions</span>
           </AdminTableHeadRow>
@@ -366,12 +376,12 @@ export function UsersSection({
                         ) : (
                           <span />
                         )}
-                        <Button variant="unstyled"
+                        <Button variant="textDanger"
                           type="button"
                           disabled={busy}
                           onClick={() => onDeleteUser(u)}
                           title={`Delete ${u.username}`}
-                          className="text-xs font-medium text-danger/70 underline-offset-2 transition hover:text-danger hover:underline disabled:opacity-50"
+                          className="text-xs"
                         >
                           {deleting ? 'Deleting…' : 'Delete account'}
                         </Button>

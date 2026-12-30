@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { CONTEST_COMPLETION_WHUFFIES, type ContestHandSummary, type ContestPlacement, type ContestView } from '@poker/protocol';
-import { MoneyAmount } from '@/components/CurrencyIcon';
+import { ChipsImage, CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button, buttonClass, RangeField, Table, Tabs, TextField } from '@/components/ui';
+import { Button, RangeField, Table, Tabs, TextField } from '@/components/ui';
+import { RatingDelta } from '@/features/profile/RatingPanel';
 import { parsePlayedHand } from '@/features/progress/playedHand';
 import { SharedHandRow } from '@/features/progress/SharedHandRow';
 import { clearStayOnContest } from '@/lib/contestStay';
@@ -387,7 +388,7 @@ function Overview({
             {biggest.name ? ` · ${biggest.name}` : ''}
             {biggest.handName ? ` · ${biggest.handName}` : ''}
           </p>
-          <Button variant="unstyled" type="button" className="mt-2 text-sm font-bold text-brass" onClick={() => onHand(biggest.handNumber)}>
+          <Button variant="textBrass" type="button" className="mt-2" onClick={() => onHand(biggest.handNumber)}>
             See hand
           </Button>
         </section>
@@ -471,7 +472,7 @@ function Podium({
   const steps = [places[1], places[0], places[2]].filter((place): place is ContestPlacement => place != null);
   return (
     <section className="rounded-2xl bg-chrome p-4 text-on-chrome [--on-chrome:255_255_255] sm:p-5">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-brass">Winner takes the pot</p>
+      <p className="text-[11px] font-bold uppercase tracking-wide text-brass">Payout ladder</p>
       <p className="mt-1 font-display text-2xl font-bold">
         {(winner.prizeChips ?? 0) > 0
           ? `${winner.name} wins ${formatMoneyLabel(winner.prizeChips)} chips`
@@ -577,24 +578,38 @@ function StandingsTable({
 }) {
   const finals = lastStacks(series);
   const busts = new Map(eliminations.map((row) => [row.userId, row]));
+  const rated = places.some((place) => place.ratingBefore != null && place.ratingAfter != null);
   return (
     <section className={PANEL}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-lg font-bold text-primary">Final standings</h2>
-        <p className="text-xs text-muted">Net chips · prize · Whuffies earned</p>
+        <p className="text-xs text-muted">
+          Net chips · prize · Whuffies earned{rated ? ' · rating change' : ''}
+        </p>
       </div>
       {places.length === 0 ? (
         <p className="mt-3 text-sm text-muted">No final places were recorded.</p>
       ) : (
         <div className="mt-3 overflow-x-auto overflow-y-hidden">
-          <Table framed={false} className="min-w-[36rem]">
+          <Table framed={false} className="min-w-[36rem]" minWidth={rated ? '40rem' : undefined}>
             <thead className="text-[11px] font-bold uppercase tracking-wide text-muted">
               <tr>
                 <th className="py-2 pr-3">#</th>
                 <th className="py-2 pr-3">Player</th>
-                <th className="py-2 pr-3">Net chips</th>
+                <th className="py-2 pr-3">
+                  <span className="inline-flex items-center gap-1">
+                    <ChipsImage className="!h-3.5" />
+                    Net chips
+                  </span>
+                </th>
                 <th className="py-2 pr-3">Prize</th>
-                <th className="py-2 pr-3">Whuffies</th>
+                <th className="py-2 pr-3">
+                  <span className="inline-flex items-center gap-1">
+                    <CurrencyIcon size={13} />
+                    Whuffies
+                  </span>
+                </th>
+                {rated ? <th className="py-2 pr-3">Rating</th> : null}
                 <th className="py-2">Knocked out</th>
               </tr>
             </thead>
@@ -636,6 +651,20 @@ function StandingsTable({
                         <span className="text-muted">—</span>
                       )}
                     </td>
+                    {rated ? (
+                      <td className="py-3 pr-3">
+                        {place.ratingBefore != null && place.ratingAfter != null ? (
+                          <span className="inline-flex flex-col whitespace-nowrap">
+                            <RatingDelta before={place.ratingBefore} after={place.ratingAfter} />
+                            <span className="text-xs tabular-nums text-muted">
+                              {place.ratingAfter.toLocaleString('en-US')}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+                    ) : null}
                     <td className="py-3 text-muted">
                       {bust ? `${bust.byName ? `by ${bust.byName} · ` : ''}hand #${bust.handNumber}` : '—'}
                     </td>
@@ -700,7 +729,7 @@ function EliminationList({
                 {bust.byName ? ` · knocked out by ${bust.byName}` : ''}
                 {category ? <span className="block text-xs text-muted">{category}</span> : null}
               </span>
-              <Button variant="unstyled" type="button" className="shrink-0 text-sm font-bold text-brass" onClick={() => onHand(bust.handNumber)}>
+              <Button variant="textBrass" type="button" className="shrink-0" onClick={() => onHand(bust.handNumber)}>
                 See hand
               </Button>
             </li>
@@ -715,26 +744,39 @@ function PrizeNote({ contest }: { contest: ContestView }) {
   return (
     <section className={PANEL}>
       <h2 className="font-display text-lg font-bold text-primary">Prizes</h2>
-      <p className="mt-1 text-sm text-muted">Winner takes the pot. There is no split.</p>
+      <p className="mt-1 text-sm text-muted">
+        Chips split 50% / 25% / 12.5% / remainder across 4th–10th. Whuffies 500 / 300 / 200 / 100 / 25.
+      </p>
       <Table framed={false} className="mt-3">
         <thead className="text-left text-[11px] font-bold uppercase tracking-wide text-muted">
           <tr>
             <th className="py-2">Place</th>
-            <th>Chips</th>
-            <th>Whuffies</th>
+            <th>
+              <span className="inline-flex items-center gap-1">
+                <ChipsImage className="!h-3.5" />
+                Chips
+              </span>
+            </th>
+            <th>
+              <span className="inline-flex items-center gap-1">
+                <CurrencyIcon size={13} />
+                Whuffies
+              </span>
+            </th>
           </tr>
         </thead>
         <tbody>
-          <tr className="border-t border-line">
-            <td className="py-2 font-bold text-primary">1st</td>
-            <td className="text-primary">{contest.prizePool > 0 ? formatMoneyLabel(contest.prizePool) : '—'}</td>
-            <td className="text-brass">+{CONTEST_COMPLETION_WHUFFIES}</td>
-          </tr>
-          <tr className="border-t border-line">
-            <td className="py-2 text-primary">Every other finisher</td>
-            <td className="text-muted">—</td>
-            <td className="text-brass">+{CONTEST_COMPLETION_WHUFFIES}</td>
-          </tr>
+          {(contest.payouts ?? []).map((row) => (
+            <tr key={`${row.placeFrom}-${row.placeTo}`} className="border-t border-line">
+              <td className="py-2 font-bold text-primary">
+                {row.placeFrom === row.placeTo
+                  ? `${row.placeFrom}`
+                  : `${row.placeFrom}–${row.placeTo}`}
+              </td>
+              <td className="text-primary">{row.chipsEach > 0 ? formatMoneyLabel(row.chipsEach) : '—'}</td>
+              <td className="text-brass">{row.whuffiesEach}</td>
+            </tr>
+          ))}
         </tbody>
       </Table>
     </section>
@@ -1009,7 +1051,7 @@ function ChipGraph({
                   </li>
                 ))}
             </ul>
-            <Button variant="unstyled" type="button" className="mt-3 text-sm font-bold text-brass" onClick={() => onHand(row.handNumber)}>
+            <Button variant="textBrass" type="button" className="mt-3" onClick={() => onHand(row.handNumber)}>
               See hand #{row.handNumber}
             </Button>
           </div>
@@ -1030,11 +1072,12 @@ function stackAt(series: HandStacks[], userId: string, index: number): number | 
 
 function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: string }) {
   return (
-    <Button variant="unstyled"
+    <Button
+      variant={active ? 'segmentSelected' : 'segment'}
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`h-8 rounded-lg px-2.5 text-xs font-bold ${active ? 'bg-sidebar text-on-chrome' : 'text-muted'}`}
+      className="px-2.5 text-xs"
     >
       {children}
     </Button>
@@ -1070,7 +1113,7 @@ function Settings({ contest, blinds }: { contest: ContestView; blinds: string })
     ['Starting stack', formatMoneyLabel(contest.startingStack)],
     ['Blinds', `${blinds} · fixed`],
     ['Action timer', `${Math.round(contest.turnTimeMs / 1000)}s`],
-    ['Prizes', `Winner takes the pot · +${CONTEST_COMPLETION_WHUFFIES} Whuffie each`],
+    ['Prizes', 'Chips 50/25/12.5/remainder · Whuffies 500/300/200/100/25'],
     ['Code', contest.inviteCode],
   ];
   return (
@@ -1096,7 +1139,7 @@ function Rules({ contest }: { contest: ContestView }) {
     contest.mode === 'rounds' && contest.entryFee === 0
       ? 'Top-ups are allowed on this free rounds contest.'
       : 'Equal stacks, no top-ups.',
-    `Every finisher earns ${CONTEST_COMPLETION_WHUFFIES} Whuffie. Cancelled contests pay nothing.`,
+    'Whuffies follow the payout ladder. Cancelled contests pay nothing.',
     'Play chips only. No rake is taken from the pot.',
   ];
   return (
@@ -1150,16 +1193,17 @@ function LiveBoard({ contest, userId }: { contest: ContestView; userId: string |
             </div>
           ) : null}
           {mine?.tableId ? (
-            <Link
+            <Button
               href={`/table/${mine.tableId}?contest=${contest.id}`}
-              className={`${buttonClass('primary')} mt-4`}
+              variant="primary"
+              className="mt-4"
               onClick={() => {
                 clearStayOnContest(contest.id);
                 enterMobileFullscreen();
               }}
             >
               Go to your table
-            </Link>
+            </Button>
           ) : null}
         </section>
         <section className={PANEL}>

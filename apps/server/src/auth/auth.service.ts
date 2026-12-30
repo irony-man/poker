@@ -17,6 +17,7 @@ import type {
   GoogleSignInResult,
   InstagramIdentity,
   PublicUser,
+  Session,
   User,
 } from './auth.types.js';
 
@@ -67,8 +68,9 @@ export class AuthService implements OnModuleInit {
     password: string,
     avatarId?: number,
     email?: string,
+    meta?: { userAgent?: string | null; ip?: string | null },
   ): Promise<AuthSessionPayload> {
-    const session = await this.store.signup(username, password, avatarId, email);
+    const session = await this.store.signup(username, password, avatarId, email, meta);
     this.sendWelcomeInBackground(session.userId);
     return session;
   }
@@ -99,8 +101,48 @@ export class AuthService implements OnModuleInit {
     });
   }
 
-  login(username: string, password: string): Promise<AuthSessionPayload> {
-    return this.store.login(username, password);
+  login(
+    username: string,
+    password: string,
+    meta?: { userAgent?: string | null; ip?: string | null },
+  ): Promise<AuthSessionPayload> {
+    return this.store.login(username, password, meta);
+  }
+
+  setProfile(
+    userId: string,
+    patch: {
+      displayName?: string;
+      city?: string | null;
+      bio?: string | null;
+      tableNickname?: string | null;
+    },
+  ): Promise<User | null> {
+    return this.store.setProfile(userId, patch);
+  }
+
+  setUsername(userId: string, username: string): Promise<User | null> {
+    return this.store.setUsername(userId, username);
+  }
+
+  setPrivacy(userId: string, privacy: Record<string, unknown>): Promise<User | null> {
+    return this.store.setPrivacy(userId, privacy);
+  }
+
+  setDailyBonusOn(userId: string, day: string): Promise<User | null> {
+    return this.store.setDailyBonusOn(userId, day);
+  }
+
+  listSessions(userId: string): Promise<Session[]> {
+    return this.store.listSessions(userId);
+  }
+
+  touchSession(token: string, meta?: { userAgent?: string | null; ip?: string | null }): Promise<void> {
+    return this.store.touchSession(token, meta);
+  }
+
+  poolOrNull() {
+    return this.store.poolOrNull();
   }
 
   async googleSignIn(
@@ -338,6 +380,10 @@ export class AuthService implements OnModuleInit {
     return this.store.setEquippedBadgeId(userId, equippedBadgeId);
   }
 
+  setFeaturedTrophyIds(userId: string, featuredTrophyIds: string[] | null): Promise<User | null> {
+    return this.store.setFeaturedTrophyIds(userId, featuredTrophyIds);
+  }
+
   setUiTheme(userId: string, uiTheme: string): Promise<User | null> {
     return this.store.setUiTheme(userId, uiTheme);
   }
@@ -348,6 +394,10 @@ export class AuthService implements OnModuleInit {
 
   setSfxMuted(userId: string, sfxMuted: boolean): Promise<User | null> {
     return this.store.setSfxMuted(userId, sfxMuted);
+  }
+
+  setShowWinModal(userId: string, showWinModal: boolean): Promise<User | null> {
+    return this.store.setShowWinModal(userId, showWinModal);
   }
 
   setStreamingMode(userId: string, streamingMode: boolean): Promise<User | null> {

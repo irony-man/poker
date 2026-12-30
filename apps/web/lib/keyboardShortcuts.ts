@@ -24,18 +24,26 @@ export const KEYBOARD_SHORTCUTS_EVENT = 'pokr-keyboard-shortcuts';
 
 export const KEYBOARD_SHORTCUT_LABELS: Record<KeyboardShortcutActionId, string> = {
   fold: 'Fold',
-  call: 'Call',
+  call: 'Check / Call',
   check: 'Check',
-  betRaise: 'Bet / raise',
+  betRaise: 'Raise',
   allIn: 'All-in',
-  voiceToggle: 'Join / leave voice',
+  potThird: 'Bet ⅓ pot',
+  potThreeQuarter: 'Bet ¾ pot',
+  potFull: 'Bet pot',
+  voiceToggle: 'Push to talk',
   micMute: 'Mute mic',
   chat: 'Open chat',
-  sfxMute: 'Mute table sounds',
+  emote: 'Send emote',
+  sfxMute: 'Toggle sounds',
   help: 'How to play',
   ready: 'Ready for next hand',
-  sitOut: 'Sit out next',
+  sitOut: 'Sit out',
   sitIn: 'Sit in',
+  showCards: 'Show cards',
+  handHistory: 'Hand history',
+  niceHand: 'Quick “nice hand”',
+  leave: 'Leave table',
 };
 
 export function formatShortcutKey(key: string): string {

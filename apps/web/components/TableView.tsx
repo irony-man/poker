@@ -8,7 +8,7 @@ import { DealerPotZone } from './DealerPotZone';
 import { HowToPlayHelp } from './HowToPlayHelp';
 import { StreamingModeButton } from './StreamingModeButton';
 import { TableSoundMuteButton } from './TableSoundMuteButton';
-import { LoadingScreen } from './LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { SeatView } from './SeatView';
 import { ShuffleDeckOverlay } from './ShuffleDeckOverlay';
 import { CopyRoomLink } from './CopyRoomLink';
@@ -20,22 +20,24 @@ import { VoiceCallBar } from './VoiceCallBar';
 import { MAX_TABLE_SEATS, TableInviteSheet } from './TableInviteFriends';
 import { ChatPanel } from './ChatPanel';
 import { TableLobby } from './TableLobby';
+import { WinHandModal } from './WinHandModal';
+import { useShowWinModal } from '@/lib/winModalPref';
 import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { buildTableJoinLink, buildTableJoinShareText } from '@/lib/tableLink';
 import { coerceMoney, formatMoneyAmount } from '@/lib/currency';
 import { usePokerSocket } from '@/lib/ws';
 import { useSession } from '@/lib/store';
 import { useVoiceCall } from '@/hooks/useVoiceCall';
-import { useHandPresentation } from '@/hooks/useHandPresentation';
+import { useHandPresentation, useHandSummaryChat } from '@/hooks/useHandPresentation';
 import { useRevealedWinPct } from '@/hooks/useRevealedWinPct';
 import { useTableSounds } from '@/hooks/useTableSounds';
 import { seatAnglesForHero, useIsLandscapePhone, useIsNarrow } from '@/lib/tableLayout';
-import { loadSavedTableColorId } from '@/lib/tableColors';
+import { useTableColorId } from '@/lib/useTableColorId';
 import { useTableLayout } from '@/lib/useTableLayout';
 import { useTablePerspective } from '@/lib/useTablePerspective';
 import { StackedTableLayout } from '@/components/table-v2/StackedTableLayout';
 import { Table3dStage } from '@/components/Table3dFelt';
-import { TablePerspectiveToggle } from '@/components/TablePerspectiveToggle';
+import { TableSettingsButton } from '@/components/TableSettings';
 import { useConfirm } from './ConfirmPopover';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
@@ -77,15 +79,11 @@ export function TableView({
   const stacked = tableLayout === 'v2' && narrow && !landscape;
   const botAddCount = 3;
   const [spectating, setSpectating] = useState(initialSpectate);
-  const [tableColorId, setTableColorId] = useState(0);
+  const tableColorId = useTableColorId();
   const [botGroups, setBotGroups] = useState<PublicBotGroup[]>([]);
   const [botGroupLabels, setBotGroupLabels] = useState<BotGroupLabels | null>(null);
   const [botGroupId, setBotGroupId] = useState<string | null>(null);
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>(DEFAULT_BOT_DIFFICULTY);
-
-  useEffect(() => {
-    setTableColorId(loadSavedTableColorId());
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,7 +116,8 @@ export function TableView({
     });
   }
   const [chatOpen, setChatOpen] = useState(false);
-  const postedSummaryHandIdRef = useRef<string | null>(null);
+  const [dismissedWinHandId, setDismissedWinHandId] = useState<string | null>(null);
+  const winModalEnabled = useShowWinModal();
   const [chatFocusRequestId, setChatFocusRequestId] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
   const [focusedSeat, setFocusedSeat] = useState<number | null>(null);
@@ -247,33 +246,11 @@ export function TableView({
     handNameBySeat,
     winningCards,
     highlightMode,
+    showWinModal,
     youWon,
-  } = useHandPresentation(table, userId, null, priv?.holeCards);
+  } = useHandPresentation(table, userId, dismissedWinHandId, priv?.holeCards);
 
-  useEffect(() => {
-    if (!table || table.street !== 'payout' || !table.handId || winLines.length === 0) return;
-    if (postedSummaryHandIdRef.current === table.handId) return;
-    postedSummaryHandIdRef.current = table.handId;
-    useSession.getState().pushChat({
-      userId: 'hand_result',
-      name: 'Dealer',
-      text: 'Hand complete',
-      at: Date.now(),
-      handSummary: {
-        handId: table.handId,
-        lines: winLines.map((l) => ({
-          seat: l.seat,
-          name: l.name,
-          amount: l.amount,
-          handName: l.handName,
-          cards: l.cards,
-          holeCards: l.holeCards,
-          isSelf: l.isSelf,
-          isWinner: l.isWinner,
-        })),
-      },
-    });
-  }, [table, winLines]);
+  useHandSummaryChat(table, winLines);
   const winPctBySeat = useRevealedWinPct(
     table?.players,
     table?.community,
@@ -420,6 +397,15 @@ export function TableView({
         if (!canSitIn || mySeat === undefined) return;
         send({ type: 'sit_in', tableId, seat: mySeat });
       },
+      emote: () => send({ type: 'emoji', tableId, emoji: '👏' }),
+      showCards: () => {
+        if (table?.handId) router.push(`/analysis/${encodeURIComponent(tableId)}?hand=${encodeURIComponent(table.handId)}`);
+      },
+      handHistory: () => router.push(`/analysis/${encodeURIComponent(tableId)}`),
+      niceHand: () => send({ type: 'chat', tableId, text: 'Nice hand' }),
+      leave: () => {
+        void leaveRoom();
+      },
     },
   });
 
@@ -550,8 +536,8 @@ export function TableView({
   if (!table && (connection === 'connecting' || connection === 'open')) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <LoadingScreen
-          compact
+        <PageSkeleton
+          variant="compact"
           label={connection === 'connecting' ? 'Connecting…' : 'Loading table…'}
         />
       </div>
@@ -668,7 +654,7 @@ export function TableView({
       });
     } else if (brokeNoWallet) {
       mobileOverflowItems.push({
-        id: 'need-wuffies',
+        id: 'need-chips',
         label: 'Need chips — Profile',
         onClick: () => {
           void leaveRoom('/profile');
@@ -751,6 +737,7 @@ export function TableView({
 
   return (
     <TableShell
+      feltChrome
       lobbyMode={inLobby}
       tableColorId={tableColorId}
       onSend={(text) => send({ type: 'chat', tableId, text })}
@@ -789,21 +776,24 @@ export function TableView({
           <FeltTopBar
             mode={
               contestOver
-                ? 'Completed'
+                ? `${table.name ?? 'Table'} · Completed`
                 : connection === 'open'
-                  ? 'Online'
+                  ? (table.name ?? 'Table')
                   : connection === 'connecting'
-                    ? 'Reconnecting'
-                    : 'Disconnected'
+                    ? `${table.name ?? 'Table'} · Reconnecting`
+                    : `${table.name ?? 'Table'} · Disconnected`
             }
             blinds={`Blinds ${table.config.smallBlind} / ${table.config.bigBlind}`}
             handLabel={roundHandLabel}
             badge={isSpectating ? 'Spectating' : null}
             onLeave={() => void leaveRoom()}
+            onChat={() => {
+              setChatOpen(true);
+              setChatFocusRequestId((n) => n + 1);
+            }}
             trailing={
               narrow ? (
                 <>
-                  <TablePerspectiveToggle compact />
                   {inviteCode ? (
                     <CopyRoomLink tableId={tableId} inviteCode={inviteCode} compact />
                   ) : null}
@@ -811,12 +801,12 @@ export function TableView({
                     applies={Boolean(table.isPrivate) && !table.tournament && !table.autoDeal}
                   />
                   <TableSoundMuteButton />
+                  <TableSettingsButton />
                   <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                   <TableOverflowMenu items={mobileOverflowItems} />
                 </>
               ) : (
                 <>
-                  <TablePerspectiveToggle />
                   {inviteCode ? <CopyRoomLink tableId={tableId} inviteCode={inviteCode} /> : null}
                   {canInviteFriends ? (
                     <Button type="button" variant="chrome" onClick={() => setInviteSheetOpen(true)}>
@@ -837,6 +827,7 @@ export function TableView({
                     applies={Boolean(table.isPrivate) && !table.tournament && !table.autoDeal}
                   />
                   <TableSoundMuteButton />
+                  <TableSettingsButton />
                   <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                 </>
               )
@@ -845,7 +836,9 @@ export function TableView({
         ) : null}
 
         {table?.tournament && (
-          <div className="mb-2 flex flex-wrap items-center gap-2 px-3 text-on-chrome [--on-chrome:255_255_255]">
+          <div
+            className={`${inLobby ? '' : 'felt-tournament-strip '}mb-2 flex flex-wrap items-center gap-2 px-3 text-on-chrome [--on-chrome:255_255_255]`}
+          >
             <StatusChip tone="neutral">
               {table.tournament.mode === 'rounds' ? 'Rounds' : 'Knockout'}
               {table.tournament.frozen ? ' · Completed' : ''}
@@ -876,7 +869,7 @@ export function TableView({
                 type="button"
                 variant="chromeActive"
                 onClick={goToContest}
-                className="rounded-full px-3 py-1 text-[10px] font-display font-bold uppercase tracking-wider"
+                className="px-3 py-1 text-[10px]"
               >
                 Contest results
               </Button>
@@ -886,12 +879,12 @@ export function TableView({
 
         {contestOver ? (
           <div className="relative z-40 mx-auto mb-2 w-full max-w-md shrink-0 px-2">
-            <div className="flex flex-col items-center gap-2 rounded-2xl border border-sidebar/15 bg-white/95 px-4 py-3 text-center shadow-[0_12px_32px_rgb(29_4_50/0.12)] sm:flex-row sm:justify-between sm:text-left">
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/15 bg-chrome/95 px-4 py-3 text-center shadow-[0_12px_32px_rgb(0_0_0/0.4)] sm:flex-row sm:justify-between sm:text-left">
               <div className="min-w-0">
-                <p className="font-display text-sm font-bold uppercase tracking-wider text-sidebar">
+                <p className="font-display text-sm font-bold uppercase tracking-wider text-white">
                   Contest complete
                 </p>
-                <p className="mt-0.5 text-xs text-muted">
+                <p className="mt-0.5 text-xs text-white/75">
                   See placements and prizes on the contest page.
                 </p>
               </div>
@@ -943,6 +936,7 @@ export function TableView({
                   applies={Boolean(table.isPrivate) && !table.tournament && !table.autoDeal}
                 />
                 <TableSoundMuteButton />
+                <TableSettingsButton />
               </>
             }
             helpControl={<HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />}
@@ -1116,6 +1110,39 @@ export function TableView({
             />
           ) : null}
 
+          {winModalEnabled && showWinModal && !inLobby && (
+            <WinHandModal
+              youWon={youWon}
+              canStartNext={canReady}
+              readyCount={readyCount}
+              readyTotal={eligiblePlayers.length}
+              isReady={myReady}
+              readyPlayers={autoDeal || contestOver ? undefined : readyRosterPlayers}
+              nextHandAt={nextHandAt}
+              canTopUp={canTopUp}
+              canSitOut={canSitOut}
+              canSitIn={canSitIn}
+              isTournament={isTournament}
+              needChips={needChips}
+              winners={winLines}
+              onNextHand={() => {
+                send({ type: 'set_ready', tableId, ready: !myReady });
+              }}
+              onTopUp={doTopUp}
+              onSitOut={() => {
+                if (mySeat === undefined) return;
+                send({ type: 'sit_out', tableId, seat: mySeat });
+              }}
+              onSitIn={() => {
+                if (mySeat === undefined) return;
+                send({ type: 'sit_in', tableId, seat: mySeat });
+              }}
+              onNeedChips={() => {
+                void leaveRoom('/profile');
+              }}
+              onDismiss={() => setDismissedWinHandId(table.handId)}
+            />
+          )}
     </TableShell>
   );
 }

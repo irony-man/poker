@@ -1,6 +1,9 @@
-import Link from 'next/link';
+'use client';
+
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { PlayingCard } from '@/components/PlayingCard';
-import { Table } from '@/components/ui';
+import { sortCards } from '@/lib/sortCards';
+import { Button, Table } from '@/components/ui';
 
 const RANKS = [
   {
@@ -53,19 +56,21 @@ const BASICS = [
 export function HowToPlay() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 pb-10">
-      <header>
-        <Link href="/teen-patti" className="text-sm font-semibold text-brass">
-          Teen Patti
-        </Link>
-        <h1 className="mt-2 font-display text-3xl font-bold text-primary">How to play Teen Patti</h1>
-        <p className="mt-1 text-sm text-muted">3 cards, 3–6 players, one pot. Play money only.</p>
-        <Link
-          href="/teen-patti/play?boot=50"
-          className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-brass px-5 text-sm font-bold text-sidebar"
-        >
-          Practise vs bots
-        </Link>
-      </header>
+      <LobbyFeatured
+        heading="How to play Teen Patti"
+        subtitle="3 cards, 3–6 players, one pot. Play money only."
+        artSrc="/home-host.webp"
+        artAlt="Teen Patti table"
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button href="/teen-patti" variant="ghost">
+            Teen Patti
+          </Button>
+          <Button href="/teen-patti/play?boot=50" variant="gold" className="min-h-11 px-5">
+            Practice vs bots
+          </Button>
+        </div>
+      </LobbyFeatured>
 
       <section>
         <h2 className="font-display text-xl font-bold text-primary">The basics</h2>
@@ -131,7 +136,7 @@ export function HowToPlay() {
                 {index + 1}
               </span>
               <span className="flex gap-1" aria-hidden>
-                {rank.cards.map((code) => (
+                {sortCards(rank.cards).map((code) => (
                   <PlayingCard key={code} code={code} size="xs" />
                 ))}
               </span>

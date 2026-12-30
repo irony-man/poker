@@ -95,7 +95,8 @@ export function ArtHero({
           alt={artAlt}
           width={900}
           height={720}
-          priority={priority}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : undefined}
           sizes="(max-width: 768px) 100vw, 55vw"
           className={cn(
             'h-full w-full select-none',
@@ -118,28 +119,5 @@ export function ArtHero({
         {children}
       </div>
     </section>
-  );
-}
-
-/** Eyebrow label used inside ArtHero and section heads. */
-export function ArtHeroEyebrow({
-  children,
-  onDark = false,
-  className,
-}: {
-  children: ReactNode;
-  onDark?: boolean;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        'text-[12px] font-bold uppercase tracking-[0.12em]',
-        onDark ? 'text-brass' : 'text-brass-dim',
-        className,
-      )}
-    >
-      {children}
-    </div>
   );
 }

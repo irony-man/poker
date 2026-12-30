@@ -33,7 +33,7 @@ export async function refreshSocialSnapshot(
   sessionToken: string,
   applySocial: (social: SocialSnapshot) => void,
 ): Promise<void> {
-  const data = await listFriends({ sessionToken });
+  const data = await listFriends({ sessionToken, silent: true });
   applySocial(socialSnapshotFromList(data));
 }
 
@@ -63,7 +63,7 @@ export async function respondIncomingFriendRequest(
   sessionToken: string,
   applySocial: (social: SocialSnapshot) => void,
 ): Promise<void> {
-  await respondFriendRequest(requestId, accept, { sessionToken });
+  await respondFriendRequest(requestId, accept, { sessionToken, silent: true });
   try {
     await refreshSocialSnapshot(sessionToken, applySocial);
   } catch {
@@ -77,13 +77,13 @@ export async function joinIncomingChallenge(
   applySocial: (social: SocialSnapshot) => void,
   router: RouterLike,
 ): Promise<void> {
-  await joinFriendChallenge(challenge.id, { sessionToken });
+  await joinFriendChallenge(challenge.id, { sessionToken, silent: true });
   void refreshSocialSnapshot(sessionToken, applySocial).catch(() => {});
 
   const isContest = challenge.kind === 'contest' || Boolean(challenge.contestId);
   if (isContest && challenge.contestId) {
     try {
-      await registerContest(challenge.contestId, { sessionToken });
+      await registerContest(challenge.contestId, { sessionToken, silent: true });
     } catch {
       /* already registered or full */
     }
@@ -98,7 +98,7 @@ export async function declineIncomingChallenge(
   sessionToken: string,
   applySocial: (social: SocialSnapshot) => void,
 ): Promise<void> {
-  await declineFriendChallenge(challengeId, { sessionToken });
+  await declineFriendChallenge(challengeId, { sessionToken, silent: true });
   try {
     await refreshSocialSnapshot(sessionToken, applySocial);
   } catch {

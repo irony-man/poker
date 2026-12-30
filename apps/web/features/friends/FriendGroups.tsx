@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { TextField } from "@/components/ui/TextField";
 import { groupMembersDirty } from "@/hooks/useFriendsSocial";
 import type { FriendGroup, FriendProfile } from "@/lib/api";
@@ -28,12 +29,12 @@ function CloseButton({
   onClick: () => void;
 }) {
   return (
-    <Button variant="unstyled"
+    <Button variant="iconGhost"
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-sidebar/[0.06] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar/40"
+      className="shrink-0"
     >
       <XIcon className="h-4 w-4" />
     </Button>
@@ -110,7 +111,8 @@ export function FriendGroups({
   editingGroupId,
   editMembers,
   confirmDeleteId,
-  onToggleCreate,
+  onOpenCreate,
+  onCloseCreate,
   onCreateGroup,
   onNewGroupName,
   onToggleMember,
@@ -135,7 +137,8 @@ export function FriendGroups({
   editingGroupId: string | null;
   editMembers: Set<string>;
   confirmDeleteId: string | null;
-  onToggleCreate: () => void;
+  onOpenCreate: () => void;
+  onCloseCreate: () => void;
   onCreateGroup: (e: React.FormEvent) => void;
   onNewGroupName: (value: string) => void;
   onToggleMember: (id: string) => void;
@@ -149,7 +152,8 @@ export function FriendGroups({
   onDeleteGroup: (groupId: string) => void;
 }) {
   const [groupQuery, setGroupQuery] = useState("");
-  const gq = showCreateGroup ? "" : normalizeQuery(groupQuery);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const gq = normalizeQuery(groupQuery);
   const visibleGroups = gq
     ? groups.filter(
         (g) =>
@@ -186,19 +190,22 @@ export function FriendGroups({
   const createForm = (
     <form
       onSubmit={onCreateGroup}
-      className="flex flex-col gap-4 rounded-2xl border border-line bg-raised p-4 sm:p-5"
+      className="flex flex-col gap-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="font-heading-sub">New group</h3>
-          <p className="mt-0.5 text-xs text-muted">
+          <h3 id="new-group-title" className="font-heading-sub">
+            New group
+          </h3>
+          <p id="new-group-desc" className="mt-0.5 text-xs text-muted">
             Save the crew you play with, then seat everyone in one tap.
           </p>
         </div>
-        <CloseButton label="Cancel new group" onClick={onToggleCreate} />
+        <CloseButton label="Cancel new group" onClick={onCloseCreate} />
       </div>
 
       <TextField
+        ref={nameRef}
         variant="hud"
         label="Group name"
         value={newGroupName}
@@ -207,7 +214,6 @@ export function FriendGroups({
         maxLength={MAX_NAME}
         required
         autoComplete="off"
-        autoFocus
       />
 
       <MemberPicker
@@ -231,7 +237,7 @@ export function FriendGroups({
           <Button
             variant="ghost"
             size="sm"
-            onClick={onToggleCreate}
+            onClick={onCloseCreate}
             className="flex-1 sm:flex-none"
           >
             Cancel
@@ -256,7 +262,21 @@ export function FriendGroups({
       aria-labelledby="social-tab-groups"
       className="mt-3 flex min-w-0 flex-col gap-3"
     >
-      {groups.length > 0 && !showCreateGroup ? (
+      <Modal
+        open={showCreateGroup}
+        onClose={onCloseCreate}
+        labelledBy="new-group-title"
+        describedBy="new-group-desc"
+        size="lg"
+        initialFocusRef={nameRef}
+        overlayClassName="lobby-paper bg-overlay/55 backdrop-blur-[3px]"
+        panelClassName="surface-modal"
+        contentClassName="p-4 sm:p-5"
+      >
+        {createForm}
+      </Modal>
+
+      {groups.length > 0 ? (
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-muted">
             {groups.length} group{groups.length === 1 ? "" : "s"}
@@ -268,7 +288,7 @@ export function FriendGroups({
             title={
               noFriends ? "Add a friend before creating a group" : undefined
             }
-            onClick={onToggleCreate}
+            onClick={onOpenCreate}
             className="inline-flex items-center gap-1.5"
           >
             <PlusIcon className="h-3.5 w-3.5" />
@@ -277,9 +297,7 @@ export function FriendGroups({
         </div>
       ) : null}
 
-      {showCreateGroup ? createForm : null}
-
-      {groups.length > 0 && !showCreateGroup ? (
+      {groups.length > 0 ? (
         <FriendSearchField
           value={groupQuery}
           onChange={setGroupQuery}
@@ -295,7 +313,7 @@ export function FriendGroups({
         />
       ) : null}
 
-      {groups.length === 0 && !showCreateGroup ? (
+      {groups.length === 0 ? (
         <div className="surface-empty-lg">
           <p className="text-sm font-medium text-primary">No groups yet</p>
           <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">
@@ -310,7 +328,7 @@ export function FriendGroups({
             <Button
               size="sm"
               disabled={disabled}
-              onClick={onToggleCreate}
+              onClick={onOpenCreate}
               className="mt-4 inline-flex items-center gap-1.5"
             >
               <PlusIcon className="h-3.5 w-3.5" />
@@ -461,18 +479,18 @@ export function FriendGroups({
                     confirmDeleteId === g.id ? (
                       <span className="flex items-center gap-2" role="alert">
                         <span className="text-muted">Delete this group?</span>
-                        <Button variant="unstyled"
+                        <Button
+                          variant="textDanger"
                           type="button"
                           disabled={disabled || deleting}
                           onClick={() => onDeleteGroup(g.id)}
-                          className="rounded-md bg-danger/10 px-2 py-1 font-semibold text-danger transition hover:bg-danger/15 disabled:opacity-50"
                         >
                           {deleting ? "Deleting…" : "Delete"}
                         </Button>
-                        <Button variant="unstyled"
+                        <Button
+                          variant="text"
                           type="button"
                           onClick={onCancelDelete}
-                          className="rounded-md px-2 py-1 font-semibold text-muted transition hover:bg-sidebar/[0.06] hover:text-primary"
                         >
                           Keep
                         </Button>
@@ -480,20 +498,20 @@ export function FriendGroups({
                     ) : (
                       <span className="flex items-center gap-1">
                         {canManage ? (
-                          <Button variant="unstyled"
+                          <Button
+                            variant="text"
                             type="button"
                             disabled={disabled}
                             onClick={() => onOpenManage(g)}
-                            className="rounded-md px-2 py-1 font-semibold text-sidebar transition hover:bg-sidebar/[0.06] disabled:opacity-50"
                           >
                             Manage members
                           </Button>
                         ) : null}
-                        <Button variant="unstyled"
+                        <Button
+                          variant="textDanger"
                           type="button"
                           disabled={disabled}
                           onClick={() => onConfirmDelete(g.id)}
-                          className="rounded-md px-2 py-1 font-medium text-muted transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
                         >
                           Delete
                         </Button>

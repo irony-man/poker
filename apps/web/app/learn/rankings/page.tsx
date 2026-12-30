@@ -1,14 +1,20 @@
 import type { Metadata } from 'next';
+import { JsonLd } from '@/components/JsonLd';
 import { RankingsView } from '@/components/learn/RankingsView';
-import { publicPageMetadata } from '@/lib/site';
+import { pageJsonLd, publicPageMetadata } from '@/lib/site';
 
-export const metadata: Metadata = publicPageMetadata({
-  title: 'Hand rankings',
-  description:
-    "No-Limit Hold'em hand rankings in evaluator order, from straight flush to high card. Play money only.",
-  path: '/learn/rankings',
-});
+const title = "Poker Hand Rankings Chart (Texas Hold'em)";
+const description =
+  "No-Limit Hold'em hand rankings in evaluator order, from straight flush to high card. Play money only.";
+const path = '/learn/rankings';
+
+export const metadata: Metadata = publicPageMetadata({ title, description, path });
 
 export default function RankingsPage() {
-  return <RankingsView />;
+  return (
+    <>
+      <JsonLd data={pageJsonLd({ path, name: title, description })} />
+      <RankingsView />
+    </>
+  );
 }

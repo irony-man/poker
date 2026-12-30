@@ -6,6 +6,7 @@ import { MoneyAmount } from './CurrencyIcon';
 import { NextHandCountdown } from './NextHandCountdown';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PlayingCard } from './PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { Modal } from '@/components/ui/Modal';
 import { useIsNarrow } from '@/lib/tableLayout';
 import { cn } from '@/lib/cn';
@@ -227,9 +228,9 @@ const RESULT_CARD = '!h-auto min-w-0 !w-full !scale-100 aspect-[2/3]';
 
 /** One player's result: hole cards, best five at showdown, and net chips. */
 function HandResultRow({ line }: { line: WinLine }) {
-  const best = line.cards ?? [];
+  const best = sortCards(line.cards ?? []);
   const bestSet = new Set(best);
-  const hole = line.holeCards?.length === 2 ? line.holeCards : null;
+  const hole = line.holeCards?.length === 2 ? sortCards(line.holeCards) : null;
   const handType = line.handName && line.handName !== 'Uncontested' ? line.handName : null;
   const status = handType ?? (line.isWinner ? 'Won without showdown' : null);
 
@@ -393,7 +394,7 @@ export function WinHandModal({
         type="button"
         onClick={onNextHand}
         size="sm"
-        className={cn('btn-segment', isReady && 'ring-2 ring-sidebar/25 ring-offset-2 ring-offset-white')}
+        className={cn('min-h-9 min-w-0 flex-1 px-3 py-2 text-xs', isReady && 'ring-2 ring-sidebar/25 ring-offset-2 ring-offset-white')}
       >
         {isReady ? 'Not ready' : (nextHandLabel ?? 'Play Next Hand')}
       </Button>
@@ -404,7 +405,7 @@ export function WinHandModal({
         type="button"
         onClick={onSitIn}
         size="sm"
-        className="btn-segment"
+        className="min-h-9 min-w-0 flex-1 px-3 py-2 text-xs"
       >
         Sit in
       </Button>
@@ -415,7 +416,7 @@ export function WinHandModal({
         type="button"
         onClick={onTopUp}
         size="sm"
-        className="btn-segment"
+        className="min-h-9 min-w-0 flex-1 px-3 py-2 text-xs"
       >
         Top up
       </Button>
@@ -426,7 +427,7 @@ export function WinHandModal({
         type="button"
         onClick={onNeedChips}
         size="sm"
-        className="btn-segment"
+        className="min-h-9 min-w-0 flex-1 px-3 py-2 text-xs"
       >
         Need chips
       </Button>
@@ -447,7 +448,7 @@ export function WinHandModal({
       size="lg"
       bare
       initialFocusRef={closeRef}
-      overlayClassName="bg-overlay/55 backdrop-blur-[3px]"
+      overlayClassName="lobby-paper bg-overlay/55 backdrop-blur-[3px]"
       panelClassName="bg-transparent shadow-none"
     >
       <div className="flex min-h-0 flex-1 flex-col items-stretch gap-3 overflow-y-auto overscroll-contain sm:gap-4">
@@ -494,38 +495,32 @@ export function WinHandModal({
             <div className="flex flex-wrap items-center gap-1.5">
               {/* Secondary actions — top-up is primary when it's the only path forward */}
               {canTopUp && onTopUp && canStartNext && (
-                <Button variant="unstyled"
-                  type="button"
-                  onClick={onTopUp}
-                  className="rounded-md border border-brass-dim/40 bg-brass/15 px-2.5 py-1.5 text-[11px] font-display font-semibold text-brass-dim hover:bg-brass/25"
-                >
+                <Button variant="soft" size="sm" type="button" onClick={onTopUp}>
                   Top up
                 </Button>
               )}
               {canSitOut && onSitOut && !isTournament && (
-                <Button variant="unstyled"
-                  type="button"
-                  onClick={onSitOut}
-                  className="rounded-md border border-amber-600/35 bg-amber-50 px-2.5 py-1.5 text-[11px] font-display font-semibold text-amber-800 hover:bg-amber-100"
-                >
+                <Button variant="ghost" size="sm" type="button" onClick={onSitOut}>
                   Sit out
                 </Button>
               )}
               {offlineGameComplete && onViewAnalysis ? (
-                <Button variant="unstyled"
+                <Button
+                  variant="soft"
                   type="button"
                   onClick={onViewAnalysis}
-                  className="rounded-md border border-sidebar/20 bg-white px-2.5 py-1.5 text-[11px] font-display font-semibold text-sidebar hover:bg-page/60"
+                  className="px-2.5 py-1.5 text-[11px]"
                 >
                   View hand analysis
                 </Button>
               ) : null}
               {primary}
-              <Button variant="unstyled"
+              <Button
+                variant="soft"
                 ref={closeRef}
                 type="button"
                 onClick={onDismiss}
-                className="rounded-md border border-sidebar/20 bg-white px-2.5 py-1.5 text-[11px] font-display font-semibold text-sidebar hover:bg-page/60"
+                className="px-2.5 py-1.5 text-[11px]"
               >
                 Close
               </Button>

@@ -89,6 +89,7 @@ export async function fetchBotChatProviders(sessionToken: string): Promise<{
 }> {
   const res = await apiFetch(`${apiBase()}/api/bot-chat/providers`, {
     headers: sessionHeaders(sessionToken),
+    silent: true,
   });
   if (!res.ok) {
     return { providers: [], default: null, starters: [...BOT_CHAT_STARTER_PROMPTS] };
@@ -137,6 +138,7 @@ export async function streamBotChat(opts: {
       stream: false,
     }),
     signal: opts.signal,
+    silent: true,
   });
 
   const contentType = res.headers.get('content-type') ?? '';

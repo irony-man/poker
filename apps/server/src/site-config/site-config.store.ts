@@ -30,6 +30,8 @@ import {
   normalizeBotChatStarters,
   normalizeTableChatPresets,
   normalizeTableSounds,
+  cloneTrophies,
+  normalizeTrophies,
   normalizeUiLooks,
   resolveBotNamePool,
   resolveBotSeatingConfig,
@@ -52,6 +54,7 @@ import {
   type SiteAnnouncement,
   type SiteConfigPayload,
   type TableSoundsConfig,
+  type TrophyDefinition,
   type UiLooksConfig,
 } from './site-config.types.js';
 
@@ -182,6 +185,7 @@ export class SiteConfigStore {
       mobileTabBar: cloneMobileTabBarConfig(this.cache.mobileTabBar),
       gameCatalog: cloneGameCatalog(this.cache.gameCatalog),
       uiLooks: cloneUiLooks(this.cache.uiLooks),
+      trophies: cloneTrophies(this.cache.trophies ?? []),
     };
   }
 
@@ -308,6 +312,10 @@ export class SiteConfigStore {
 
   getUiLooks(): UiLooksConfig {
     return cloneUiLooks(this.cache.uiLooks);
+  }
+
+  getTrophies(): TrophyDefinition[] {
+    return cloneTrophies(this.cache.trophies ?? []);
   }
 
   /** Display-name pool for seating; uses default group when id is missing. */
@@ -503,5 +511,15 @@ export class SiteConfigStore {
     };
     await this.serialized(() => this.persist());
     return this.getGameCatalog();
+  }
+
+  async setTrophies(next: TrophyDefinition[]): Promise<TrophyDefinition[]> {
+    await this.ensureLoaded();
+    this.cache = {
+      ...this.cache,
+      trophies: normalizeTrophies(next),
+    };
+    await this.serialized(() => this.persist());
+    return this.getTrophies();
   }
 }

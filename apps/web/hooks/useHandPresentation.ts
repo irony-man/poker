@@ -1,10 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { WinLine } from '@/components/WinHandModal';
 import { chipsFromOthers } from '@/lib/chipsFromOthers';
 import { coerceMoney } from '@/lib/currency';
-import type { PublicTable } from '@/lib/store';
+import { useSession, type PublicTable } from '@/lib/store';
 
 export type WinBySeat = Map<number, { amount: number; handName?: string }>;
 
@@ -111,4 +111,34 @@ export function useHandPresentation(
     showWinModal,
     youWon,
   };
+}
+
+/** Post each finished hand's result summary into the table chat once. */
+export function useHandSummaryChat(table: PublicTable | null | undefined, winLines: WinLine[]) {
+  const postedHandIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!table || table.street !== 'payout' || !table.handId || winLines.length === 0) return;
+    if (postedHandIdRef.current === table.handId) return;
+    postedHandIdRef.current = table.handId;
+    const winners = winLines.filter((l) => l.isWinner).map((l) => (l.isSelf ? 'You' : l.name));
+    useSession.getState().pushChat({
+      userId: 'hand_result',
+      name: 'Dealer',
+      text: winners.length > 0 ? `Hand complete · ${winners.join(', ')} won` : 'Hand complete',
+      at: Date.now(),
+      handSummary: {
+        handId: table.handId,
+        lines: winLines.map((l) => ({
+          seat: l.seat,
+          name: l.name,
+          amount: l.amount,
+          handName: l.handName,
+          cards: l.cards,
+          holeCards: l.holeCards,
+          isSelf: l.isSelf,
+          isWinner: l.isWinner,
+        })),
+      },
+    });
+  }, [table, winLines]);
 }

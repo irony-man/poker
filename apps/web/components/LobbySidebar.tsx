@@ -1,10 +1,11 @@
 'use client';
-import { Button } from '@/components/ui';
+import dynamic from 'next/dynamic';
+import { Button } from '@/components/ui/Button';
 
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { isGameVisible, type LobbyNavId } from '@poker/protocol';
 import { adminHomeHref, taskTrackerHref } from '@/lib/adminHost';
 import { imageAssetUrl } from '@/lib/assets';
@@ -27,32 +28,38 @@ import {
 } from '@/lib/lobbyNav';
 import { GamepadIcon } from '@/components/games/GamepadIcon';
 import { adminTestingLinks, canShowTestingPages, isAdminTestingLinkActive } from '@/lib/adminTestingNav';
-import { useGameCatalog, useLobbyNav, useLobbyShellReady } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
+import { useHydratedSearchParams } from '@/lib/useHydratedSearchParams';
+import { sidebarLabel } from '@/lib/siteChrome';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
-import { NotificationBell } from '@/components/NotificationBell';
 import { useDms } from '@/lib/dmsStore';
+
+const NotificationBell = dynamic(
+  () => import('@/components/NotificationBell').then((m) => m.NotificationBell),
+  { ssr: false },
+);
 
 /** Sidebar copy + icon per lobby item (labels are sentence case in the redesign). */
 export const SIDEBAR_NAV_META: Record<LobbyNavId, { label: string; icon: ShellIconName }> = {
   host: { label: 'Host a table', icon: 'host' },
   join: { label: 'Join with code', icon: 'join' },
   public: { label: 'Public tables', icon: 'public' },
-  solo: { label: 'Offline arena', icon: 'offline' },
+  solo: { label: 'Solo vs bots', icon: 'offline' },
   contests: { label: 'Contests', icon: 'contests' },
   friends: { label: 'Friends', icon: 'friends' },
   messages: { label: 'Messages', icon: 'chat' },
   chat: { label: 'Chat', icon: 'chat' },
   games: { label: 'Games', icon: 'cards' },
   analysis: { label: 'Analysis', icon: 'analysis' },
-  learn: { label: 'Learn', icon: 'help' },
+  learn: { label: 'Learn poker', icon: 'help' },
 };
 
 function navItemClass(active: boolean, extra?: string) {
   return cn('nav-sidebar-item', active && 'nav-sidebar-item-active', extra);
 }
 
-/** Placeholder rows while search params suspend or Admin → Sidebar config loads. */
+/** Placeholder rows while search params suspend. */
 const SIDEBAR_SKELETON_GROUPS: { id: string; labels: string[] }[] = [
   { id: 'play', labels: ['w-2/3', 'w-3/5', 'w-1/2', 'w-3/5', 'w-2/5'] },
   { id: 'compete', labels: ['w-1/2'] },
@@ -60,7 +67,7 @@ const SIDEBAR_SKELETON_GROUPS: { id: string; labels: string[] }[] = [
   { id: 'improve', labels: ['w-1/2', 'w-2/5'] },
 ];
 
-/** Desktop lobby sidebar chrome while search params / shell hydrate. */
+/** Desktop lobby sidebar chrome while search params hydrate. */
 export function LobbySidebarSkeleton() {
   return (
     <aside className="lobby-sidebar sidebar-rail" aria-busy="true" aria-label="Loading sidebar">
@@ -72,7 +79,7 @@ export function LobbySidebarSkeleton() {
             width={160}
             height={48}
             className="h-8 w-auto object-contain object-left"
-            priority
+            loading="eager"
           />
         </Link>
         <span className="sidebar-skel h-8 w-8 rounded-lg" />
@@ -129,7 +136,7 @@ export function LobbySidebar({
 }) {
   const pathname = usePathname();
   const trackerHref = taskTrackerHref();
-  const searchParams = useSearchParams();
+  const searchParams = useHydratedSearchParams();
   const search = searchParams.toString();
   const userId = useSession((s) => s.userId);
   const username = useSession((s) => s.username);
@@ -142,7 +149,6 @@ export function LobbySidebar({
   const unreadMessages = useDms((s) =>
     s.conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
   );
-  const shellReady = useLobbyShellReady();
   const lobbyNav = useLobbyNav();
   const gameCatalog = useGameCatalog();
   const courtPieceVisible = isGameVisible(gameCatalog, 'court-piece');
@@ -179,10 +185,6 @@ export function LobbySidebar({
     };
   }, []);
 
-  if (!shellReady) {
-    return <LobbySidebarSkeleton />;
-  }
-
   const handle = (username ?? displayName ?? '').trim();
 
   const profileActive = pathname === '/profile' || pathname.startsWith('/profile/');
@@ -190,14 +192,7 @@ export function LobbySidebar({
   const homeActive = isLobbyNavActive(pathname, '/');
   const courtPieceActive = isCourtPieceNavActive(pathname);
   const teenPattiActive = pathname === '/teen-patti' || pathname.startsWith('/teen-patti/');
-  const navGroups = groupedLobbyNav(lobbyNav).map((g) =>
-    g.id === 'improve'
-      ? {
-          ...g,
-          items: [...g.items].sort((a, b) => (a.id === 'learn' ? -1 : b.id === 'learn' ? 1 : 0)),
-        }
-      : g,
-  );
+  const navGroups = groupedLobbyNav(lobbyNav);
   const testingLinks = canShowTestingPages(isSuperAdmin) ? adminTestingLinks(lobbyNav, gameCatalog) : [];
 
   return (
@@ -210,7 +205,7 @@ export function LobbySidebar({
             width={160}
             height={48}
             className="h-8 w-auto object-contain object-left"
-            priority
+            loading="eager"
           />
         </Link>
         {signedIn ? <NotificationBell panelAlign="left" /> : null}
@@ -234,7 +229,7 @@ export function LobbySidebar({
                     className={navItemClass(homeActive)}
                   >
                     <ShellIcon name="home" />
-                    <span className="flex-1">Home</span>
+                    <span className="flex-1">{sidebarLabel('home')}</span>
                   </Link>
                 </li>
               ) : null}
@@ -254,15 +249,15 @@ export function LobbySidebar({
                           className={navItemClass(active, 'flex-1')}
                         >
                           <ShellIcon name={meta.icon} />
-                          <span className="flex-1">{meta.label}</span>
+                          <span className="flex-1">{t.label}</span>
                         </Link>
-                        <Button variant="unstyled"
+                        <Button variant="iconOnChrome"
                           type="button"
                           onClick={() => setOfflineOpen((open) => !open)}
                           aria-expanded={offlineOpen}
                           aria-controls="sidebar-offline-groups"
                           aria-label={offlineOpen ? 'Collapse offline modes' : 'Expand offline modes'}
-                          className="nav-sidebar-item px-2"
+                          className="px-2"
                         >
                           <ShellIcon
                             name="chevron-down"
@@ -304,7 +299,7 @@ export function LobbySidebar({
                       className={navItemClass(active)}
                     >
                       {t.id === 'games' ? <GamepadIcon /> : <ShellIcon name={meta.icon} />}
-                      <span className="flex-1">{meta.label}</span>
+                      <span className="flex-1">{t.label}</span>
                       {isFriends && incomingCount > 0 ? (
                         <span
                           className="badge-notify"
@@ -477,10 +472,10 @@ export function LobbySidebar({
                 className="justify-start gap-1"
                 linkClassName="transition hover:text-on-chrome hover:underline"
               />
-              <Button variant="unstyled"
+              <Button variant="textOnChrome"
                 type="button"
                 onClick={onLogout}
-                className="inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 transition hover:text-on-chrome"
+                className="gap-1.5 px-1 py-0.5 text-xs"
               >
                 <ShellIcon name="logout" size={14} />
                 Sign out
@@ -489,9 +484,9 @@ export function LobbySidebar({
           </>
         ) : (
           <>
-            <Link href={authHref('sign-up', pathname)} className="btn-accent w-full">
+            <Button href={authHref('sign-up', pathname)} variant="gold" className="w-full">
               Join free
-            </Link>
+            </Button>
             <p className="px-1 pt-1 text-center text-[13px] text-on-chrome/65">
               Already playing?{' '}
               <Link

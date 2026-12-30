@@ -28,6 +28,7 @@ import {
 import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { CpCard } from './CpCard';
 import s from './courtpiece.module.css';
 
@@ -76,12 +77,12 @@ function Avatars({ players, team }: { players: Player[]; team: CpTeam }) {
 function AnalysisSwitch() {
   return (
     <nav className={cn(s.seg, s.gameSwitch)} aria-label="Analysis">
-      <Link href="/analysis" className={s.segItem}>
+      <Button href="/analysis" variant="segment">
         Hold&apos;em tables
-      </Link>
-      <span className={s.segItem} aria-current="page">
+      </Button>
+      <Button variant="segmentSelected" type="button" aria-pressed="true">
         Court Piece
-      </span>
+      </Button>
     </nav>
   );
 }
@@ -93,9 +94,9 @@ function SignedOut({ next }: { next: string }) {
       <p className={s.cardSub} style={{ margin: '6px 0 14px' }}>
         Every finished match is saved so you can replay any deal trick by trick.
       </p>
-      <a className={s.btnPrimary} href={authHref('sign-in', next)}>
+      <Button href={authHref('sign-in', next)} variant="primary">
         Sign in
-      </a>
+      </Button>
     </section>
   );
 }
@@ -106,6 +107,7 @@ export function CourtPieceMatches() {
   const { authReady, signedIn, sessionToken } = useLobbySession();
   const [matches, setMatches] = useState<CourtpieceMatchListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [filter, setFilter] = useState<Filter>('all');
 
   useEffect(() => {
@@ -202,16 +204,14 @@ export function CourtPieceMatches() {
               </h2>
               <div className={cn(s.seg, s.segSm)} role="radiogroup" aria-label="Filter matches">
                 {(['all', 'won', 'courts'] as const).map((f) => (
-                  <Button variant="unstyled" key={f} type="button" role="radio" aria-checked={filter === f} className={s.segItem} onClick={() => setFilter(f)}>
+                  <Button variant={filter === f ? 'segmentSelected' : 'segment'} key={f} type="button" role="radio" aria-checked={filter === f} className="flex-1" onClick={() => setFilter(f)}>
                     {f === 'all' ? 'All' : f === 'won' ? 'Won' : 'With courts'}
                   </Button>
                 ))}
               </div>
             </div>
             {error ? (
-              <p className={s.errorText} role="alert">
-                {error}
-              </p>
+              <p className={s.cardSub}>Could not load matches.</p>
             ) : matches === null ? (
               <ul className={s.pubList} aria-busy="true">
                 {[0, 1, 2].map((i) => (
@@ -270,9 +270,9 @@ export function CourtPieceMatches() {
                       </span>
                       <span className={won ? s.resultWon : s.resultLost}>{result}</span>
                       <span className={s.anaCourts}>{myCourts > 0 ? `★ ${myCourts} court${myCourts === 1 ? '' : 's'}` : '—'}</span>
-                      <Link href={`/analysis/court-piece/${encodeURIComponent(m.id)}`} className={cn(s.btnSecondary, s.btnSm)}>
+                      <Button href={`/analysis/court-piece/${encodeURIComponent(m.id)}`} variant="ghost" size="sm">
                         ▷ Replay
-                      </Link>
+                      </Button>
                     </li>
                   );
                 })}
@@ -415,9 +415,9 @@ export function CourtPieceReplay({ matchId }: { matchId: string }) {
         <section className={s.card}>
           <h2 className={s.cardTitle}>We couldn&apos;t open this match</h2>
           <p className={s.cardSub}>{error}</p>
-          <Link href="/analysis/court-piece" className={s.textLink}>
+          <Button href="/analysis/court-piece" variant="text">
             ← All Court Piece matches
-          </Link>
+          </Button>
         </section>
       </div>
     );
@@ -460,14 +460,14 @@ export function CourtPieceReplay({ matchId }: { matchId: string }) {
             {deal.court ? ' · ★ Court' : ''}
           </p>
         </div>
-        <Button variant="unstyled" type="button" className={s.btnSecondary} onClick={() => void share()}>
+        <Button variant="ghost" type="button" onClick={() => void share()}>
           {copied ? 'Link copied' : canNativeShare() ? 'Share' : 'Copy link'}
         </Button>
       </header>
 
       <div className={cn(s.seg, s.segScroll)} role="tablist" aria-label="Deals" style={{ marginBottom: 18 }}>
         {match.deals.map((d, i) => (
-          <Button variant="unstyled" key={d.handNumber} type="button" role="tab" aria-selected={i === dealIdx} aria-pressed={i === dealIdx} className={s.segItem} onClick={() => setDealIdx(i)}>
+          <Button variant={i === dealIdx ? 'segmentSelected' : 'segment'} key={d.handNumber} type="button" role="tab" aria-selected={i === dealIdx} aria-pressed={i === dealIdx} onClick={() => setDealIdx(i)}>
             Deal {d.handNumber}
             {d.court ? ' ★' : ''}
           </Button>
@@ -510,19 +510,19 @@ export function CourtPieceReplay({ matchId }: { matchId: string }) {
               : null}
           </div>
           <div className={s.rpControls}>
-            <Button variant="unstyled" type="button" className={s.iconBtnLight} aria-label="First trick" onClick={() => setTrickIdx(0)}>
+            <Button variant="iconGhost" type="button" aria-label="First trick" onClick={() => setTrickIdx(0)}>
               ⏮
             </Button>
-            <Button variant="unstyled" type="button" className={s.iconBtnLight} aria-label="Previous trick" onClick={() => setTrickIdx((i) => Math.max(0, i - 1))}>
+            <Button variant="iconGhost" type="button" aria-label="Previous trick" onClick={() => setTrickIdx((i) => Math.max(0, i - 1))}>
               ‹
             </Button>
-            <Button variant="unstyled" type="button" className={s.btnPrimary} onClick={() => setPlaying((p) => !p)} disabled={tricks.length < 2}>
+            <Button variant="ink" type="button" onClick={() => setPlaying((p) => !p)} disabled={tricks.length < 2}>
               {playing ? '❚❚ Pause' : '▷ Play'}
             </Button>
-            <Button variant="unstyled" type="button" className={s.iconBtnLight} aria-label="Next trick" onClick={() => setTrickIdx((i) => Math.min(tricks.length - 1, i + 1))}>
+            <Button variant="iconGhost" type="button" aria-label="Next trick" onClick={() => setTrickIdx((i) => Math.min(tricks.length - 1, i + 1))}>
               ›
             </Button>
-            <Button variant="unstyled" type="button" className={s.iconBtnLight} aria-label="Last trick" onClick={() => setTrickIdx(Math.max(0, tricks.length - 1))}>
+            <Button variant="iconGhost" type="button" aria-label="Last trick" onClick={() => setTrickIdx(Math.max(0, tricks.length - 1))}>
               ⏭
             </Button>
           </div>
@@ -567,9 +567,9 @@ export function CourtPieceReplay({ matchId }: { matchId: string }) {
             const team = (t.winner % 2) as CpTeam;
             return (
               <span key={i} className={s.rpStep}>
-                <Button variant="unstyled"
+                <Button
+                  variant={i === trickIdx ? 'choiceSelected' : 'choice'}
                   type="button"
-                  className={cn(team === 0 ? s.rpBoxGold : s.rpBoxTeal, i === trickIdx && s.rpBoxOn)}
                   onClick={() => setTrickIdx(i)}
                   aria-label={`Trick ${i + 1}, won by Team ${TEAM_NAME[team]}`}
                 >

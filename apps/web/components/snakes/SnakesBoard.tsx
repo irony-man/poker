@@ -101,11 +101,11 @@ export function SnakesBoard({
           {rolling ? '…' : die != null ? die : '—'}
         </div>
         {canRoll ? (
-          <Button variant="unstyled"
+          <Button variant="gold"
             type="button"
             onClick={onRoll}
             disabled={rolling}
-            className="min-h-11 rounded-lg bg-brass px-5 font-display text-sm font-bold uppercase tracking-wider text-ink hover:brightness-110 disabled:opacity-60"
+            className="min-h-11 px-5"
           >
             {rolling ? 'Rolling…' : 'Roll'}
           </Button>

@@ -50,6 +50,7 @@ export async function createSnakes(input: CreateSnakesBody, sessionToken: string
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(input),
+    silent: true,
   });
   if (!res.ok) {
     throw new Error(await parseError(res, 'Failed to create Snakes board'));
@@ -67,7 +68,7 @@ export async function createSnakes(input: CreateSnakesBody, sessionToken: string
 }
 
 export async function resolveSnakesInvite(code: string) {
-  const res = await apiFetch(`${apiBase()}/api/snakes/invite/${encodeURIComponent(code)}`);
+  const res = await apiFetch(`${apiBase()}/api/snakes/invite/${encodeURIComponent(code)}`, { silent: true });
   if (!res.ok) throw new Error('Invite not found');
   const raw = asRecord(await res.json()) ?? {};
   const snakesId = pickSnakesId(raw);

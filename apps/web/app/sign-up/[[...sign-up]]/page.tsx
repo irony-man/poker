@@ -7,16 +7,19 @@ import { FormEvent, Suspense, useEffect, useState } from 'react';
 import { LEGAL_DOC_PATHS, type AuthSession } from '@poker/protocol';
 import { AuthSplitShell } from '@/components/AuthSplitShell';
 import { GoogleAuthPanel } from '@/components/GoogleAuthPanel';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { AvatarPicker } from '@/components/PlayerAvatar';
-import { StatusChip, TextField } from '@/components/ui';
-import { signup } from '@/lib/api';
+import { TextField } from '@/components/ui';
+import { fetchPublicSite, signup } from '@/lib/api';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { authHref, safeReturnPath } from '@/lib/authRedirect';
 import { loadSavedAvatarId, saveAvatarId } from '@/lib/avatars';
+import { formatMoneyLabel } from '@/lib/currency';
 import { writeStoredSession } from '@/lib/session';
 import { LEGAL_MIN_AGE } from '@/lib/site';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { usePageHeading } from '@/lib/usePageHeading';
 
 function SignUpForm() {
   const router = useRouter();
@@ -27,13 +30,28 @@ function SignUpForm() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState('');
-  const [avatarId, setAvatarId] = useState(() =>
-    typeof window !== 'undefined' ? loadSavedAvatarId() : 0,
-  );
+  const [avatarId, setAvatarId] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [choosingUsername, setChoosingUsername] = useState(false);
+  const [startingChipGrant, setStartingChipGrant] = useState<number | null>(null);
   const returnTo = safeReturnPath(search.get('next'));
+  const pageHeading = usePageHeading('signUp');
+  useToastOnMessage(error);
+
+  useEffect(() => {
+    void fetchPublicSite()
+      .then((site) => {
+        if (typeof site.startingChipGrant === 'number' && Number.isFinite(site.startingChipGrant)) {
+          setStartingChipGrant(Math.floor(site.startingChipGrant));
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    setAvatarId(loadSavedAvatarId());
+  }, []);
 
   useEffect(() => {
     if (authReady && signedIn) router.replace('/');
@@ -61,15 +79,16 @@ function SignUpForm() {
   }
 
   if (!authReady || signedIn) {
-    return <LoadingScreen compact label="Loading…" />;
+    return <PageSkeleton variant="compact" label="Loading…" />;
   }
 
   return (
     <AuthSplitShell
       mode="sign-up"
-      title="Create your account"
-      subtitle="Pick a seat, track your hands, and play free No-Limit Hold'em with friends."
-      heroTitle="Take your seat."
+      title={pageHeading.heading}
+      subtitle={pageHeading.subtitle}
+      heroTitle="Pull up a seat. It's free."
+      heroSubtitle="Play-money poker with friends. No downloads, no real money · 18+."
     >
       <div className="flex flex-col gap-5">
         <GoogleAuthPanel
@@ -82,6 +101,17 @@ function SignUpForm() {
         />
 
         <form onSubmit={onSubmit} className={choosingUsername ? 'hidden' : 'flex flex-col gap-4'}>
+          <div>
+            <p className="mb-2 text-xs font-semibold text-[#1E0536]">Pick your character</p>
+            <AvatarPicker
+              value={avatarId}
+              onChange={(id) => {
+                setAvatarId(id);
+                saveAvatarId(id);
+              }}
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="sign-up-username" className="mb-1.5 block text-xs font-semibold text-[#2A0440]">
               Username
@@ -121,6 +151,42 @@ function SignUpForm() {
           </div>
 
           <div>
+            <label htmlFor="sign-up-email" className="mb-1.5 block text-xs font-semibold text-[#2A0440]">
+              Email <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#D9CDD5] bg-white px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/25">
+              <svg
+                className="h-4 w-4 shrink-0 text-muted"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect width="20" height="16" x="2" y="4" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+              <TextField
+                variant="unstyled"
+                id="sign-up-email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                maxLength={254}
+                autoComplete="email"
+                placeholder="you@example.com"
+                className="h-11 w-full bg-transparent text-sm text-[#2A0440] placeholder:text-muted/60 focus:outline-none"
+              />
+            </div>
+            <p className="mt-1 text-[11px] text-muted">
+              For password recovery if you ever forget it
+            </p>
+          </div>
+          </div>
+
+          <div>
             <label htmlFor="sign-up-password" className="mb-1.5 block text-xs font-semibold text-[#2A0440]">
               Password
             </label>
@@ -150,10 +216,10 @@ function SignUpForm() {
                 placeholder="At least 6 characters"
                 className="h-11 w-full bg-transparent text-sm text-[#2A0440] placeholder:text-muted/60 focus:outline-none"
               />
-              <Button variant="unstyled"
+              <Button variant="iconGhost"
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:text-[#2A0440]"
+                className="h-8 w-8"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? (
@@ -189,71 +255,24 @@ function SignUpForm() {
             </div>
           </div>
 
-          <div>
-            <label htmlFor="sign-up-email" className="mb-1.5 block text-xs font-semibold text-[#2A0440]">
-              Email <span className="font-normal text-muted">(optional)</span>
-            </label>
-            <div className="flex items-center gap-2.5 rounded-xl border border-[#D9CDD5] bg-white px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/25">
-              <svg
-                className="h-4 w-4 shrink-0 text-muted"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <rect width="20" height="16" x="2" y="4" rx="2" />
-                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-              </svg>
-              <TextField
-                variant="unstyled"
-                id="sign-up-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                maxLength={254}
-                autoComplete="email"
-                placeholder="you@example.com"
-                className="h-11 w-full bg-transparent text-sm text-[#2A0440] placeholder:text-muted/60 focus:outline-none"
-              />
-            </div>
-            <p className="mt-1 text-[11px] text-muted">
-              For password recovery if you ever forget it
-            </p>
-          </div>
-
-          <AvatarPicker
-            value={avatarId}
-            onChange={(id) => {
-              setAvatarId(id);
-              saveAvatarId(id);
-            }}
-          />
-
-          {error && (
-            <StatusChip tone="danger" role="alert" className="text-xs">
-              {error}
-            </StatusChip>
-          )}
-
-          <Button variant="unstyled"
+          <Button
+            variant="gold"
             disabled={busy}
             type="submit"
-            className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#28043F] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#3B0757] disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-1 min-h-12 w-full px-5 font-bold"
           >
-            {busy ? 'Creating…' : 'Create free account'}
+            {busy
+              ? 'Creating…'
+              : startingChipGrant != null
+                ? `Create free account · get ${formatMoneyLabel(startingChipGrant)} chips`
+                : 'Create free account'}
           </Button>
 
           <p className="mt-1 text-center text-xs text-muted">
-            Already have an account?{' '}
-            <Link
-              href={authHref('sign-in', returnTo)}
-              className="font-semibold text-[#6D28D9] underline decoration-[#6D28D9]/50 underline-offset-2 transition hover:text-[#4C1D95]"
-            >
+            Already playing?{' '}
+            <Button href={authHref('sign-in', returnTo)} variant="text" className="underline underline-offset-2">
               Sign in
-            </Link>
+            </Button>
           </p>
 
           <p className="text-center text-[11px] leading-relaxed text-muted">
@@ -269,10 +288,7 @@ function SignUpForm() {
           </p>
 
           <div className="mt-1 flex justify-center">
-            <Link
-              href="/offline"
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#6D28D9] transition hover:text-[#4C1D95]"
-            >
+            <Button href="/offline" variant="text" className="gap-2 text-xs">
               <svg
                 className="h-3.5 w-3.5"
                 viewBox="0 0 24 24"
@@ -290,7 +306,7 @@ function SignUpForm() {
                 <line x1="16" x2="16" y1="16" y2="16" />
               </svg>
               <span>Continue as guest → Offline arena</span>
-            </Link>
+            </Button>
           </div>
         </form>
       </div>
@@ -300,7 +316,7 @@ function SignUpForm() {
 
 export default function SignUpPage() {
   return (
-    <Suspense fallback={<LoadingScreen compact label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="compact" label="Loading…" />}>
       <SignUpForm />
     </Suspense>
   );

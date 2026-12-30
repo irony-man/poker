@@ -33,6 +33,14 @@ export {
   TABLE_SHELL_CLASS,
   type TableProps,
 } from './Table';
+export {
+  Typography,
+  typographyClass,
+  type TypographyColor,
+  type TypographyProps,
+  type TypographyTag,
+  type TypographyVariant,
+} from './Typography';
 export { Tabs, type TabOption } from './Tabs';
 export {
   CheckboxField,

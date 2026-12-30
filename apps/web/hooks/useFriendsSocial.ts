@@ -50,7 +50,7 @@ export function useFriendsSocial({
 
   const auth = useCallback(() => {
     if (!sessionToken) throw new Error('Not signed in');
-    return { sessionToken };
+    return { sessionToken, silent: true };
   }, [sessionToken]);
 
   const friendIds = useMemo(() => new Set(friends.map((f) => f.userId)), [friends]);
@@ -100,7 +100,7 @@ export function useFriendsSocial({
     }
     const t = setTimeout(async () => {
       try {
-        const data = await searchUsers(q, { sessionToken });
+        const data = await searchUsers(q, { sessionToken, silent: true });
         setSearchResults(data.users);
         setSearchLookedUp(true);
       } catch {

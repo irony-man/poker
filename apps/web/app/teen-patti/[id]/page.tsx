@@ -3,10 +3,10 @@
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { TeenPattiRoom } from '@/components/teenpatti/TeenPattiRoom';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { Button } from '@/components/ui/Button';
-import { StatusChip } from '@/components/ui/StatusChip';
 import { authHref } from '@/lib/authRedirect';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { ensurePlaySession, wipePlaySession } from '@/lib/ensurePlaySession';
 import { readStoredSession } from '@/lib/session';
 import { useSession } from '@/lib/store';
@@ -22,6 +22,7 @@ function TeenPattiRoomInner() {
   const [needsAuth, setNeedsAuth] = useState<boolean | null>(null);
   const [booting, setBooting] = useState(false);
   const bootedFor = useRef<string | null>(null);
+  useToastOnMessage(error);
 
   useEffect(() => {
     clearTeenpatti();
@@ -72,22 +73,17 @@ function TeenPattiRoomInner() {
   }, [teenpattiId, needsAuth]);
 
   if (needsAuth === null) {
-    return <LoadingScreen label="Loading…" compact />;
+    return <PageSkeleton variant="compact" label="Loading…" />;
   }
 
   if (needsAuth) {
     const returnTo = `/teen-patti/${teenpattiId}${invite ? `?invite=${invite}` : ''}`;
     return (
-      <div className="hud-panel mx-auto max-w-md space-y-4 p-6">
+      <div className="hud-panel glass-light-chrome mx-auto max-w-md space-y-4 p-6">
         <h2 className="font-display text-xl uppercase tracking-wider text-on-chrome">
           Sign in to join
         </h2>
         <p className="text-sm text-on-chrome/70">You need an account to enter this Teen Patti table.</p>
-        {error ? (
-          <StatusChip tone="danger" role="alert" className="text-xs">
-            {error}
-          </StatusChip>
-        ) : null}
         <div className="flex flex-col gap-2">
           <Button href={authHref('sign-in', returnTo)} className="min-h-11 text-center">
             Sign in
@@ -101,7 +97,12 @@ function TeenPattiRoomInner() {
   }
 
   if (!ready) {
-    return <LoadingScreen compact label={booting ? 'Connecting…' : 'Loading table…'} />;
+    return (
+      <PageSkeleton
+        variant="compact"
+        label={booting ? 'Connecting…' : 'Loading table…'}
+      />
+    );
   }
 
   return <TeenPattiRoom teenpattiId={teenpattiId} inviteCode={invite} />;
@@ -109,7 +110,7 @@ function TeenPattiRoomInner() {
 
 export default function TeenPattiRoomPage() {
   return (
-    <Suspense fallback={<LoadingScreen compact label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="compact" label="Loading…" />}>
       <TeenPattiRoomInner />
     </Suspense>
   );

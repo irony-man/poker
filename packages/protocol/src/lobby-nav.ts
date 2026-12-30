@@ -15,6 +15,8 @@ export type LobbyNavId =
 export interface LobbyNavItemConfig {
   id: LobbyNavId;
   visible: boolean;
+  /** Sidebar label from site chrome JSON. */
+  label?: string;
 }
 
 export type LobbyNavConfig = LobbyNavItemConfig[];
@@ -66,9 +68,11 @@ export function normalizeLobbyNavConfig(raw: unknown): LobbyNavConfig {
     if (!isLobbyNavId(o.id) || seen.has(o.id)) continue;
     seen.add(o.id);
     const fallback = DEFAULT_LOBBY_NAV.find((d) => d.id === o.id)!;
+    const label = typeof o.label === 'string' ? o.label.trim().slice(0, 40) : '';
     out.push({
       id: o.id,
       visible: typeof o.visible === 'boolean' ? o.visible : fallback.visible,
+      ...(label ? { label } : {}),
     });
   }
   for (const d of DEFAULT_LOBBY_NAV) {
@@ -77,7 +81,7 @@ export function normalizeLobbyNavConfig(raw: unknown): LobbyNavConfig {
   return out;
 }
 
-/* —— Mobile bottom bar (Admin → Sidebar → Mobile bottom bar) —— */
+/* —— Mobile bottom bar (config/site-chrome.json) —— */
 
 /**
  * Lobby shortcuts that can sit in the mobile tab bar, between the fixed Home
@@ -112,10 +116,13 @@ export const MOBILE_TAB_IDS: readonly MobileTabId[] = [
 /** Home + Profile/Sign in are fixed, so at most 3 shortcuts keep the bar at 5 slots. */
 export const MAX_MOBILE_TABS = 3;
 
-/** Ordered shortcuts shown in the mobile tab bar (Admin → Sidebar). */
+/** Ordered shortcuts shown in the mobile tab bar (config/site-chrome.json). */
 export type MobileTabBarConfig = MobileTabId[];
 
-export const DEFAULT_MOBILE_TAB_BAR: MobileTabBarConfig = ['games', 'contests', 'friends'];
+export const DEFAULT_MOBILE_TAB_BAR: MobileTabBarConfig = ['public', 'contests', 'messages'];
+
+/** Previous product default; saved copies of this bar move to the redesign default. */
+export const LEGACY_DEFAULT_MOBILE_TAB_BAR: MobileTabBarConfig = ['games', 'contests', 'friends'];
 
 export function isMobileTabId(value: unknown): value is MobileTabId {
   return typeof value === 'string' && (MOBILE_TAB_IDS as readonly string[]).includes(value);
@@ -138,6 +145,12 @@ export function normalizeMobileTabBarConfig(raw: unknown): MobileTabBarConfig {
     if (!isMobileTabId(entry) || out.includes(entry)) continue;
     out.push(entry);
     if (out.length >= MAX_MOBILE_TABS) break;
+  }
+  if (
+    out.length === LEGACY_DEFAULT_MOBILE_TAB_BAR.length &&
+    out.every((id, i) => id === LEGACY_DEFAULT_MOBILE_TAB_BAR[i])
+  ) {
+    return cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR);
   }
   return out;
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { FriendsPanel } from '@/components/FriendsPanel';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { useLobbySession } from '@/lib/useLobbySession';
@@ -14,7 +14,7 @@ export default function FriendsPage() {
   const pageCopy = usePageCopy('friends');
 
   if (!authReady) {
-    return <LoadingScreen label="Loading…" />;
+    return <PageSkeleton variant="list" label="Loading…" />;
   }
 
   return (

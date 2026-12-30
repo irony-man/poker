@@ -19,7 +19,7 @@ export function parseSharedHandLink(text: string): {
   const href = match[1];
   const qs = href.includes('?') ? href.slice(href.indexOf('?') + 1) : '';
   const hand = new URLSearchParams(qs).get('hand');
-  const label = hand ? `Shared Hand · #${hand.slice(-4)}` : 'Shared Hand';
+  const label = hand ? `Hand #${hand.slice(-4)}` : 'Shared hand';
   return { href, tableId: match[2], label };
 }
 
@@ -35,61 +35,39 @@ export function SharedHandCard({
 }) {
   return (
     <div
-      className={`w-full max-w-[22rem] rounded-2xl border border-line bg-panel p-3.5 shadow-soft ${
+      className={`flex w-full max-w-[22rem] items-center gap-3 overflow-hidden rounded-[18px] border-2 border-line bg-white p-3 shadow-soft ${
         mine ? 'rounded-br-md' : 'rounded-bl-md'
       }`}
     >
-      <div className="flex items-start gap-2.5">
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border-2 border-line bg-[rgb(var(--lobby-card))]">
         <Image
           src={imageAssetUrl('chips-stack.webp')}
           alt=""
-          width={32}
-          height={32}
-          className="mt-0.5 h-8 w-8 object-contain"
+          width={40}
+          height={40}
+          className="h-10 w-10 object-contain"
         />
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-[15px] font-semibold leading-snug text-primary">
-            {label}
-          </p>
-          <p className="mt-0.5 text-xs text-muted">Tap to open the street-by-street replay</p>
-        </div>
+      </span>
+      <div className="min-w-0 flex-1">
+        <span className="inline-flex rounded-md border border-line bg-brass/25 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brass-dim">
+          Shared hand
+        </span>
+        <p className="mt-1 truncate font-display text-[15px] font-bold leading-snug text-primary">
+          {label}
+        </p>
+        <p className="text-xs text-muted">Street-by-street replay</p>
         <Link
           href={href}
-          className="shrink-0 text-[13px] font-semibold text-[#7a4fb0] underline-offset-2 hover:underline"
+          className="mt-0.5 inline-flex text-[13px] font-semibold text-sidebar underline-offset-2 hover:underline"
         >
-          View →
+          Replay hand →
         </Link>
-      </div>
-      <div className="mt-3 flex items-center gap-1.5 rounded-[10px] bg-[#1b2758] px-3 py-2.5">
-        {['A♠', 'K♥'].map((c) => (
-          <span
-            key={c}
-            className={`inline-flex h-10 w-7 flex-col rounded-[5px] bg-white px-1 pt-0.5 text-[11px] font-bold leading-tight ${
-              c.includes('♥') || c.includes('♦') ? 'text-[#c8202e]' : 'text-[#1e0536]'
-            }`}
-          >
-            {c.slice(0, -1)}
-            <span className="text-[10px]">{c.slice(-1)}</span>
-          </span>
-        ))}
-        <span className="mx-1 h-7 w-px bg-white/25" aria-hidden />
-        {['A♥', '7♣', 'K♠'].map((c) => (
-          <span
-            key={c}
-            className={`inline-flex h-10 w-7 flex-col rounded-[5px] bg-white px-1 pt-0.5 text-[11px] font-bold leading-tight ${
-              c.includes('♥') || c.includes('♦') ? 'text-[#c8202e]' : 'text-[#1e0536]'
-            }`}
-          >
-            {c.slice(0, -1)}
-            <span className="text-[10px]">{c.slice(-1)}</span>
-          </span>
-        ))}
       </div>
     </div>
   );
 }
 
-/** Purple gradient table-invite card with chips art. */
+/** Purple table-invite card with gold Join. */
 export function TableInviteCard({
   title,
   meta,
@@ -111,48 +89,47 @@ export function TableInviteCard({
   }>;
 }) {
   return (
-    <div className="w-full max-w-[26rem] overflow-hidden rounded-2xl rounded-bl-md bg-gradient-to-br from-[#3a1166] to-[#1e0536] p-4 text-on-chrome shadow-elev-sm">
-      <div className="flex items-start gap-3">
+    <div className="w-full max-w-[22rem] overflow-hidden rounded-[22px] border-2 border-line shadow-soft">
+      <div className="flex h-24 items-end justify-center bg-[rgb(var(--lobby-card))] px-4 pt-3">
+        <Image
+          src={imageAssetUrl('chips-stack.webp')}
+          alt=""
+          width={120}
+          height={72}
+          className="h-16 w-28 object-contain"
+        />
+      </div>
+      <div className="flex items-center gap-3 border-t-2 border-line bg-chrome px-4 py-3.5 text-on-chrome">
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold uppercase tracking-wider text-brass">
             Table invite{ageLabel ? ` · ${ageLabel}` : ''}
           </p>
-          <p className="mt-1 font-display text-lg font-semibold leading-snug text-white">
-            {title}
-          </p>
+          <p className="mt-0.5 font-display text-lg font-bold leading-snug text-white">{title}</p>
           <p className="mt-0.5 text-[13px] text-on-chrome/70">{meta}</p>
+          {avatars && avatars.length > 0 ? (
+            <span className="mt-2 flex -space-x-2">
+              {avatars.slice(0, 3).map((a) => (
+                <PlayerAvatar
+                  key={a.userId}
+                  userId={a.userId}
+                  avatarId={a.avatarId ?? 0}
+                  avatarUrl={a.avatarUrl}
+                  size={24}
+                  title={a.name ?? 'Player'}
+                  className="ring-2 ring-chrome"
+                />
+              ))}
+            </span>
+          ) : null}
         </div>
-        <Image
-          src={imageAssetUrl('chips-stack.webp')}
-          alt=""
-          width={96}
-          height={72}
-          className="h-[4.5rem] w-24 shrink-0 object-contain"
-        />
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {avatars && avatars.length > 0 ? (
-          <span className="flex -space-x-2">
-            {avatars.slice(0, 3).map((a) => (
-              <PlayerAvatar
-                key={a.userId}
-                userId={a.userId}
-                avatarId={a.avatarId ?? 0}
-                avatarUrl={a.avatarUrl}
-                size={28}
-                title={a.name ?? 'Player'}
-                className="ring-2 ring-[#2a0f47]"
-              />
-            ))}
-          </span>
-        ) : null}
         <Button
           type="button"
+          variant="gold"
           disabled={joining}
           onClick={onJoin}
-          className="ml-auto h-11 min-w-[7.5rem] rounded-xl bg-brass px-4 text-sm font-bold text-accent-ink shadow-[0_3px_0_#b8902f] hover:brightness-105 disabled:opacity-60"
+          className="h-11 shrink-0 px-4"
         >
-          {joining ? 'Joining…' : 'Join table'}
+          {joining ? '…' : 'Join'}
         </Button>
       </div>
     </div>

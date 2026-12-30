@@ -60,7 +60,7 @@ export function ProfileSignInGate({
             </h2>
             {summary ? <p className="mt-2 text-sm text-muted">{summary}</p> : null}
           </div>
-          <Button variant="unstyled" type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={onClose}>
+          <Button variant="close" type="button" aria-label="Close" onClick={onClose}>
             <ShellIcon name="close" size={18} />
           </Button>
         </div>

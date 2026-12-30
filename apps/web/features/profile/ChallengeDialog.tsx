@@ -1,10 +1,12 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { STAKE_PRESETS, validateStakes, type StakePreset } from '@poker/protocol';
+import { STAKE_PRESETS, validateStakes } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button, Modal, TextField } from '@/components/ui';
+import { StakeCards } from '@/features/play/StakeCards';
 import { challengeFriend } from '@/lib/api';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 const TURN_MS = [15_000, 20_000, 30_000] as const;
 
@@ -33,6 +35,7 @@ export function ChallengeDialog({
   const [turnTimeMs, setTurnTimeMs] = useState<number>(20_000);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
 
   if (!open) return null;
 
@@ -51,6 +54,7 @@ export function ChallengeDialog({
     try {
       const result = await challengeFriend(friendUserId, {
         sessionToken,
+        silent: true,
         smallBlind: stake.smallBlind,
         bigBlind: stake.bigBlind,
         buyIn,
@@ -82,36 +86,30 @@ export function ChallengeDialog({
             </h2>
             <p className="mt-1 text-sm text-muted">Heads-up No-Limit Hold&apos;em. Play chips only.</p>
           </div>
-          <Button variant="unstyled" type="button" className="btn-ghost h-10 w-10 px-0" onClick={onClose} aria-label="Close">
+          <Button variant="close" type="button" onClick={onClose} aria-label="Close">
             <ShellIcon name="close" size={18} />
           </Button>
         </div>
 
         <fieldset className="mt-5">
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Blinds</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {STAKE_PRESETS.map((item) => (
-              <StakeChip
-                key={item.id}
-                stake={item}
-                selected={stake.id === item.id}
-                onSelect={() => setStakeId(item.id)}
-              />
-            ))}
+          <div className="mt-2">
+            <StakeCards selected={stakeId} onSelect={setStakeId} />
           </div>
         </fieldset>
 
         <fieldset className="mt-4">
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Buy-in (each)</legend>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button variant="unstyled"
+            <Button
+              variant={!custom ? 'filterSelected' : 'filter'}
               type="button"
-              className={chipClass(!custom)}
+              className="h-11 px-4"
               onClick={() => setCustom(false)}
             >
               {stake.buyIn.toLocaleString('en-US')}
             </Button>
-            <Button variant="unstyled" type="button" className={chipClass(custom)} onClick={() => setCustom(true)}>
+            <Button variant={custom ? 'filterSelected' : 'filter'} type="button" className="h-11 px-4" onClick={() => setCustom(true)}>
               Custom
             </Button>
             {custom ? (
@@ -131,10 +129,11 @@ export function ChallengeDialog({
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Action timer</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {TURN_MS.map((ms) => (
-              <Button variant="unstyled"
+              <Button
+                variant={turnTimeMs === ms ? 'filterSelected' : 'filter'}
                 key={ms}
                 type="button"
-                className={chipClass(turnTimeMs === ms)}
+                className="h-11 px-4"
                 onClick={() => setTurnTimeMs(ms)}
               >
                 {ms / 1000}s
@@ -145,11 +144,6 @@ export function ChallengeDialog({
 
         {!canSend ? (
           <p className="mt-4 text-sm text-muted">Add {username} as a friend before sending a challenge.</p>
-        ) : null}
-        {error ? (
-          <p className="mt-4 text-sm font-semibold text-danger" role="alert">
-            {error}
-          </p>
         ) : null}
 
         <div className="mt-6 flex gap-2">
@@ -162,27 +156,5 @@ export function ChallengeDialog({
           </Button>
         </div>
     </Modal>
-  );
-}
-
-function chipClass(on: boolean): string {
-  return on
-    ? 'inline-flex h-11 items-center rounded-full border border-primary bg-chrome px-4 text-sm font-semibold text-on-chrome'
-    : 'inline-flex h-11 items-center rounded-full border border-line-strong bg-panel px-4 text-sm font-semibold text-primary';
-}
-
-function StakeChip({
-  stake,
-  selected,
-  onSelect,
-}: {
-  stake: StakePreset;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <Button variant="unstyled" type="button" className={chipClass(selected)} onClick={onSelect}>
-      {stake.smallBlind} / {stake.bigBlind}
-    </Button>
   );
 }

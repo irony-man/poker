@@ -146,6 +146,8 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://pokr.site}
+        # Pinned so a staging SITE_ENV in .env can never noindex production.
+        SITE_ENV: production
         # Blank keeps admin at /admin on the main site.
         NEXT_PUBLIC_ADMIN_URL: ${NEXT_PUBLIC_ADMIN_URL:-}
         # Blank hides the GETitDONE sidebar link.
@@ -172,6 +174,7 @@ services:
       - .env
     environment:
       PORT: "3000"
+      SITE_ENV: production
       API_REWRITE_TARGET: ${API_REWRITE_TARGET:-http://server:4000}
     depends_on:
       server:

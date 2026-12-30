@@ -5,7 +5,7 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { fetchCoachQuota, type AnalysisTableRow, type CoachQuota, type CoachStartResponse } from '@/lib/api';
 import { AnalyseButton } from './AnalyseButton';
 import { playersHeading, ANALYSIS_PANEL } from './analysisHand';
@@ -31,6 +31,7 @@ export function AnalyseConfirm({
   const [quota, setQuota] = useState<CoachQuota | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
 
   useEffect(() => {
     if (!open) return;
@@ -87,7 +88,7 @@ export function AnalyseConfirm({
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-primary">
             <ShellIcon name="sparkles" size={20} />
           </span>
-          <Button variant="unstyled" type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={onClose}>
+          <Button variant="close" type="button" aria-label="Close" onClick={onClose}>
             <ShellIcon name="close" size={18} />
           </Button>
         </div>
@@ -132,11 +133,6 @@ export function AnalyseConfirm({
         ) : (
           <p className="mt-4 text-sm text-muted">Checking how many analyses you have left today.</p>
         )}
-        {error ? (
-          <StatusChip tone="danger" role="alert" className="mt-3 text-xs normal-case tracking-normal">
-            {error}
-          </StatusChip>
-        ) : null}
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
             Cancel

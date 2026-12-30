@@ -103,6 +103,8 @@ describe('walletEntryMatchesSource', () => {
     expect(walletEntryMatchesSource('contest_payout', 'games')).toBe(true);
     expect(walletEntryMatchesSource('admin_credit', 'games')).toBe(false);
     expect(walletEntryMatchesSource('admin_credit', 'other')).toBe(true);
+    expect(walletEntryMatchesSource('gift_sent', 'games')).toBe(false);
+    expect(walletEntryMatchesSource('gift_received', 'other')).toBe(true);
     expect(walletEntryMatchesSource('offline_win', 'other')).toBe(false);
     expect(walletEntryMatchesSource('anything', 'all')).toBe(true);
   });
@@ -165,6 +167,8 @@ describe('walletReasonLabel', () => {
     expect(walletReasonLabel('opening_balance', 'chips')).toBe('Starting balance');
     expect(walletReasonLabel('contest_entry', 'chips')).toBe('Contest entry');
     expect(walletReasonLabel('contest_payout', 'chips')).toBe('Contest winnings');
+    expect(walletReasonLabel('gift_sent', 'whuffies')).toBe('Gift sent');
+    expect(walletReasonLabel('gift_received', 'whuffies')).toBe('Gift received');
   });
 
   it('title-cases unknown reasons', () => {
@@ -180,6 +184,9 @@ describe('walletEntryHref', () => {
     expect(walletEntryHref({ reason: 'contest_payout', refId: 'abc' })).toBe('/contest/abc');
     expect(walletEntryHref({ reason: 'offline_win', refId: 'solo-1' })).toBeNull();
     expect(walletEntryHref({ reason: 'contest_prize', refId: '' })).toBeNull();
+    expect(walletEntryHref({ reason: 'gift_sent', refId: 'bob' })).toBe('/u/bob');
+    expect(walletEntryHref({ reason: 'gift_received', refId: 'alice' })).toBe('/u/alice');
+    expect(walletEntryHref({ reason: 'gift_sent', refId: '' })).toBeNull();
   });
 });
 

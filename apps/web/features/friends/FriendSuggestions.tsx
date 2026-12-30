@@ -41,17 +41,17 @@ export function FriendSuggestions({
 
   return (
     <section aria-labelledby="friend-suggestions-heading" className="flex flex-col gap-2">
-      <h2 id="friend-suggestions-heading" className="hud-label">
+      <h2 id="friend-suggestions-heading" className="sr-only">
         People you may know
       </h2>
-      <ul className="divide-y divide-line rounded-xl border border-line">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {visible.map((s) => {
           const handle = s.username ?? s.name;
           const rowBusy = busy === s.userId || busy === `dismiss-${s.userId}`;
           return (
             <li
               key={s.userId}
-              className="flex items-center gap-3 px-3 py-2.5"
+              className="flex items-center gap-3 rounded-[20px] border border-line bg-lobby-card px-3.5 py-3 shadow-soft"
             >
               <Link
                 href={publicProfileHref(handle)}
@@ -96,13 +96,12 @@ export function FriendSuggestions({
                   <AddFriendIcon className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Add friend</span>
                 </Button>
-                <Button variant="unstyled"
+                <Button variant="iconGhost"
                   type="button"
                   disabled={disabled || rowBusy}
                   onClick={() => onDismiss(s)}
                   aria-label={`Hide ${handle}`}
                   title={`Hide ${handle}`}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted transition hover:bg-sidebar/[0.06] hover:text-primary focus-visible:bg-sidebar/[0.06] focus-visible:outline-none disabled:opacity-40"
                 >
                   <XIcon className="h-4 w-4" />
                 </Button>
@@ -112,9 +111,9 @@ export function FriendSuggestions({
         })}
       </ul>
       {suggestions.length > COLLAPSED_COUNT ? (
-        <Button variant="unstyled"
+        <Button variant="text"
           type="button"
-          className="self-start text-xs font-semibold text-sidebar underline-offset-2 hover:underline"
+          className="self-start"
           onClick={() => setExpanded((v) => !v)}
         >
           {expanded ? 'Show less' : `Show more (${hiddenCount})`}

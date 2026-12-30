@@ -40,18 +40,18 @@ describe('groupedLobbyNav', () => {
 });
 
 describe('mobileTabBar / mobileOverflowNav', () => {
-  it('puts Home, Games, Contests, Friends in the tab bar and the rest (incl. Play) in More', () => {
+  it('puts Home, Tables, Contests, Messages in the tab bar and the rest (incl. Play) in More', () => {
     expect(mobileTabBar(DEFAULT_LOBBY_NAV).map((i) => i.id)).toEqual([
       'home',
-      'games',
+      'public',
       'contests',
-      'friends',
+      'messages',
     ]);
     expect(mobileOverflowNav(DEFAULT_LOBBY_NAV).map((i) => i.id)).toEqual([
       'play',
-      'public',
-      'messages',
+      'friends',
       'offline',
+      'games',
       'analysis',
       'learn',
     ]);

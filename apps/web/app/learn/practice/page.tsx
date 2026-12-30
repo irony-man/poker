@@ -1,18 +1,19 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
+import { JsonLd } from '@/components/JsonLd';
 import { PracticeView } from '@/components/learn/PracticeView';
-import { publicPageMetadata } from '@/lib/site';
+import { pageJsonLd, publicPageMetadata } from '@/lib/site';
 
-export const metadata: Metadata = publicPageMetadata({
-  title: 'Guided practice',
-  description: "One coached No-Limit Hold'em hand. Practice chips are not added to your balance.",
-  path: '/learn/practice',
-});
+const title = 'Guided practice';
+const description = "One coached No-Limit Hold'em hand. Practice chips are not added to your balance.";
+const path = '/learn/practice';
+
+export const metadata: Metadata = publicPageMetadata({ title, description, path });
 
 export default function PracticePage() {
   return (
-    <Suspense fallback={null}>
+    <>
+      <JsonLd data={pageJsonLd({ path, name: title, description })} />
       <PracticeView />
-    </Suspense>
+    </>
   );
 }

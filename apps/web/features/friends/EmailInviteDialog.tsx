@@ -6,6 +6,7 @@ import { sendFriendEmailInvites, type EmailInviteOutcome } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { useSession } from '@/lib/store';
 import { toast } from '@/lib/toast';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { InviteDialog } from './InviteDialog';
 import { MailIcon, XIcon } from './icons';
 
@@ -87,12 +88,12 @@ function EmailChip({
       title={invalid ? 'Not a valid email' : email}
     >
       <span className="min-w-0 truncate">{email}</span>
-      <Button variant="unstyled"
+      <Button variant="iconGhost"
         type="button"
         onClick={onRemove}
         disabled={disabled}
         aria-label={`Remove ${email}`}
-        className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md opacity-70 transition hover:bg-sidebar/15 hover:opacity-100"
+        className="h-5 w-5"
       >
         <XIcon className="h-3.5 w-3.5" />
       </Button>
@@ -106,6 +107,7 @@ export function EmailInviteDialog({ open, onClose }: { open: boolean; onClose: (
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Only finished chips are validated. A complete draft also counts, so
@@ -256,11 +258,6 @@ export function EmailInviteDialog({ open, onClose }: { open: boolean; onClose: (
         {tooMany ? (
           <p role="alert" className="text-xs font-semibold text-danger">
             You can invite up to {MAX_EMAILS} addresses at a time.
-          </p>
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-xs font-semibold text-danger">
-            {error}
           </p>
         ) : null}
         <Button

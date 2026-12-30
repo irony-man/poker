@@ -200,11 +200,7 @@ function TableToolsPanel({
             variant="soft"
             onClick={tools.onSitOut}
             title={tools.sitOutTitle}
-            className={
-              tools.canCancelSitOut
-                ? 'min-h-10 px-3 text-[11px]'
-                : 'min-h-10 border-amber-600/30 px-3 text-[11px] text-amber-900 hover:bg-amber-500/10'
-            }
+            className="min-h-10 px-3 text-[11px]"
           >
             {tools.sitOutLabel ?? 'Sit out'}
           </Button>
@@ -346,7 +342,13 @@ export function ActionControls({
   const amount = clampBet(betAmount);
   const sliderMax = Math.max(min, max);
   const halfPot = snap(Math.min(max, Math.max(min, Math.floor(pot / 2) + (table?.currentBet ?? 0))));
+  const thirdPot = snap(Math.min(max, Math.max(min, Math.floor(pot / 3) + (table?.currentBet ?? 0))));
+  const threeQuarterPot = snap(
+    Math.min(max, Math.max(min, Math.floor((pot * 3) / 4) + (table?.currentBet ?? 0))),
+  );
   const potBet = snap(Math.min(max, Math.max(min, pot + (table?.currentBet ?? 0))));
+  const ink = 'text-on-chrome';
+  const mutedInk = 'text-white/75';
 
   const needsConfirm = useCallback(
     (action: string, amt?: number) => {
@@ -396,6 +398,7 @@ export function ActionControls({
       if (e.key !== 'Enter') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isTypingTarget(e.target)) return;
+      if (document.querySelector('[data-table-settings]')) return;
       e.preventDefault();
       e.stopPropagation();
       confirmPending();
@@ -417,6 +420,27 @@ export function ActionControls({
       check: active && types.includes('check') ? () => commit('check') : noop,
       betRaise: active && canBet ? () => submitBet(amount) : noop,
       allIn: active && types.includes('allin') ? () => commit('allin', undefined, 'All-in') : noop,
+      potThird:
+        active && canBet
+          ? () => {
+              setBet(thirdPot);
+              submitBet(thirdPot);
+            }
+          : undefined,
+      potThreeQuarter:
+        active && canBet
+          ? () => {
+              setBet(threeQuarterPot);
+              submitBet(threeQuarterPot);
+            }
+          : undefined,
+      potFull:
+        active && canBet
+          ? () => {
+              setBet(potBet);
+              submitBet(potBet);
+            }
+          : undefined,
     };
   }, [
     amount,
@@ -427,7 +451,11 @@ export function ActionControls({
     isTurn,
     legal,
     playHotkeysRef,
+    potBet,
+    setBet,
     submitBet,
+    thirdPot,
+    threeQuarterPot,
   ]);
 
   const shortcutHint =
@@ -458,10 +486,10 @@ export function ActionControls({
         role="status"
         aria-live="polite"
       >
-        <p className={`font-display text-xs font-bold uppercase tracking-[0.16em] ${bare ? 'text-on-chrome' : 'text-sidebar'}`}>
+        <p className={`font-display text-xs font-bold uppercase tracking-[0.16em] ${bare ? ink : 'text-sidebar'}`}>
           Contest complete
         </p>
-        <p className={`max-w-[16rem] text-[11px] leading-snug sm:text-xs ${bare ? 'text-on-chrome/75' : 'text-muted'}`}>
+        <p className={`max-w-[16rem] text-[11px] leading-snug sm:text-xs ${bare ? mutedInk : 'text-muted'}`}>
           Results and placements are on the contest page.
         </p>
         {onViewContest ? (
@@ -512,7 +540,7 @@ export function ActionControls({
           aria-hidden
           decoding="async"
         />
-        <p className={`text-xs font-medium leading-snug tracking-wide sm:text-sm ${bare ? 'text-on-chrome/85' : 'max-w-[16rem] text-muted'}`}>
+        <p className={`text-xs font-medium leading-snug tracking-wide sm:text-sm ${bare ? mutedInk : 'max-w-[16rem] text-muted'}`}>
           {copy}
         </p>
       </div>
@@ -530,8 +558,8 @@ export function ActionControls({
         tabIndex={-1}
       >
         <div className="flex h-full min-h-0 flex-1 flex-col justify-center space-y-3 p-3 sm:p-4">
-          <p id="action-confirm-title" className={`text-center text-sm font-medium ${bare ? 'text-on-chrome' : 'text-primary'}`}>
-            Confirm <span className="font-bold text-sidebar">{confirm.label}</span>?
+          <p id="action-confirm-title" className={`text-center text-sm font-medium ${bare ? ink : 'text-primary'}`}>
+            Confirm <span className="font-bold text-brass">{confirm.label}</span>?
           </p>
           <div className="grid grid-cols-2 gap-2">
             <Button
@@ -547,7 +575,7 @@ export function ActionControls({
               Confirm
             </Button>
           </div>
-          <p className={`text-center text-[10px] ${bare ? 'text-on-chrome/60' : 'text-muted'}`}>Enter confirm · Esc cancel</p>
+          <p className={`text-center text-[10px] ${bare ? mutedInk : 'text-muted'}`}>Enter confirm · Esc cancel</p>
         </div>
       </div>
     );
@@ -567,10 +595,10 @@ export function ActionControls({
   const shortClock = [secsLeft ? `${secsLeft}s` : null, callLine].filter(Boolean).join(' · ');
 
   const sizes = [
-    ['Min', min],
-    ['½ Pot', halfPot],
+    ['⅓ pot', thirdPot],
+    ['¾ pot', threeQuarterPot],
     ['Pot', potBet],
-    ['Max', max],
+    ['All-in', max],
   ] as const;
 
   const kbd = (id: 'fold' | 'call' | 'check' | 'betRaise' | 'allIn', onGold = false) =>
@@ -586,31 +614,22 @@ export function ActionControls({
       </span>
     );
 
-  const presetButtons = (fill: boolean, paper = false) => (
+  const presetButtons = (fill: boolean) => (
     <div
-      className={
-        paper
-          ? 'flex gap-1 rounded-[11px] bg-primary/[0.05] p-1 ring-1 ring-inset ring-primary/10'
-          : 'flex gap-1 rounded-[11px] bg-white/[0.07] p-1 ring-1 ring-inset ring-white/10'
-      }
+      className="flex gap-1 rounded-[11px] bg-white/[0.07] p-1 ring-1 ring-inset ring-white/10"
       role="group"
       aria-label="Bet sizing"
     >
       {sizes.map(([label, val]) => {
         const on = amount === val;
         return (
-          <Button variant="unstyled"
+          <Button
+            variant={on ? 'choiceOnChromeSelected' : 'choiceOnChrome'}
             key={label}
             type="button"
             aria-pressed={on}
             onClick={() => setBet(val)}
-            className={`${fill ? 'flex-1' : ''} inline-flex h-11 min-h-11 min-w-[4.5rem] items-center justify-center whitespace-nowrap rounded-[10px] px-3 text-sm font-bold transition ${
-              on
-                ? `border border-brass/50 bg-brass text-[rgb(var(--accent-ink))] shadow-[0_1px_6px_rgb(0_0_0/0.28)]`
-                : paper
-                  ? 'border border-line bg-raised text-primary hover:bg-primary/10'
-                  : 'border border-white/20 bg-white/[0.06] text-white/80 hover:bg-white/10 hover:text-white'
-            }`}
+            className={`${fill ? 'flex-1' : ''} min-h-11 min-w-[4.5rem] whitespace-nowrap rounded-[10px] px-2`}
           >
             {label}
           </Button>
@@ -619,7 +638,7 @@ export function ActionControls({
     </div>
   );
 
-  const slider = (paper = false) => (
+  const slider = () => (
     <RangeField
       min={min}
       max={sliderMax}
@@ -627,7 +646,7 @@ export function ActionControls({
       value={amount}
       disabled={sliderMax <= min}
       onChange={(e) => setBet(Number(e.target.value))}
-      className={paper ? 'bet-slider bet-slider-paper w-full' : `bet-slider w-full ${styles.slider}`}
+      className={`bet-slider w-full ${styles.slider}`}
       aria-label={`${betLabel} amount`}
     />
   );
@@ -659,7 +678,7 @@ export function ActionControls({
   const raiseBtn = canBet ? (
     <Button
       type="button"
-      className="min-h-12 flex-[1.4] whitespace-nowrap px-4 shadow-[0_4px_14px_rgb(var(--brass)/0.3)]"
+      className="min-h-12 flex-[1.4] whitespace-nowrap px-4"
       onClick={() => (narrow && !landscape ? setRaiseSheet(true) : submitBet(amount))}
     >
       {betLabel} {formatMoneyAmount(amount)}
@@ -705,9 +724,8 @@ export function ActionControls({
                 {callAmount > 0 ? ` · ${formatMoneyAmount(callAmount)} to call` : ''}
               </p>
             </div>
-            <Button variant="unstyled"
+            <Button variant="iconOnChrome"
               type="button"
-              className="btn-ghost h-10 w-10 px-0"
               aria-label="Close"
               onClick={() => setRaiseSheet(false)}
             >
@@ -718,12 +736,12 @@ export function ActionControls({
           <p className="text-center font-display text-4xl font-bold tabular-nums text-on-chrome">
             {formatMoneyAmount(amount)}
           </p>
-          <div className="my-3">{slider(true)}</div>
+          <div className="my-3">{slider()}</div>
           <div className="mb-3 flex justify-between text-xs text-white/65">
             <span>Min {formatMoneyAmount(min)}</span>
             <span>Max {formatMoneyAmount(max)}</span>
           </div>
-          <div className="mb-4">{presetButtons(true, false)}</div>
+          <div className="mb-4">{presetButtons(true)}</div>
           <div className="flex gap-2">
             <Button type="button" variant="ghost" className="min-h-11 flex-1" onClick={() => setRaiseSheet(false)}>
               Cancel
@@ -812,8 +830,8 @@ export function ActionControls({
    * with the compact range slider tucked neatly underneath when sizing.
    */
   return (
-    <div className="flex flex-col gap-2 px-4 py-3 text-on-chrome" role="group" aria-label="Table actions">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 lg:flex-nowrap">
+    <div className={`flex flex-col gap-2 px-4 py-3 ${ink}`} role="group" aria-label="Table actions">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex shrink-0 items-center gap-2">
           <span
             className={`h-2.5 w-2.5 shrink-0 rounded-full shadow-[0_0_0_4px_rgb(255_255_255/0.08)] ${
@@ -839,12 +857,12 @@ export function ActionControls({
             </div>
           ) : null}
           {clockLine ? (
-            <span className="whitespace-nowrap text-xs font-medium text-white/65">{clockLine}</span>
+            <span className={`whitespace-nowrap text-xs font-medium ${mutedInk}`}>{clockLine}</span>
           ) : null}
         </div>
 
         {canBet ? (
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex flex-[1_0_auto] items-center gap-2">
             <div className="min-w-0 flex-1">{presetButtons(true)}</div>
             <span className="shrink-0 rounded-full border border-brass/40 bg-brass/15 px-3 py-1 font-display text-sm font-bold tabular-nums text-brass-light">
               {formatMoneyAmount(amount)}
@@ -852,7 +870,7 @@ export function ActionControls({
           </div>
         ) : null}
 
-        <div className={`flex shrink-0 items-center gap-2 ${canBet ? '' : 'ml-auto'}`}>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {foldBtn}
           {midBtn}
           {raiseBtn}
@@ -862,11 +880,11 @@ export function ActionControls({
 
       {canBet ? (
         <div className="flex items-center gap-2.5">
-          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
+          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/60">
             {formatMoneyAmount(min)}
           </span>
           <div className="min-w-0 flex-1">{slider()}</div>
-          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
+          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/60">
             {formatMoneyAmount(max)}
           </span>
         </div>

@@ -58,6 +58,7 @@ export async function createMemory(input: CreateMemoryBody, sessionToken: string
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(input),
+    silent: true,
   });
   if (!res.ok) {
     throw new Error(await parseError(res, 'Failed to create Memory board'));
@@ -76,7 +77,7 @@ export async function createMemory(input: CreateMemoryBody, sessionToken: string
 }
 
 export async function resolveMemoryInvite(code: string) {
-  const res = await apiFetch(`${apiBase()}/api/memory/invite/${encodeURIComponent(code)}`);
+  const res = await apiFetch(`${apiBase()}/api/memory/invite/${encodeURIComponent(code)}`, { silent: true });
   if (!res.ok) throw new Error('Invite not found');
   const raw = asRecord(await res.json()) ?? {};
   const memoryId = pickMemoryId(raw);

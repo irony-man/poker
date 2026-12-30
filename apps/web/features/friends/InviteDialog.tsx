@@ -39,11 +39,11 @@ export function InviteDialog({
       panelClassName="surface-modal"
       contentClassName="relative px-5 pb-5 pt-6"
     >
-      <Button variant="unstyled"
+      <Button variant="close"
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="absolute right-3 top-3 rounded-lg p-1.5 text-muted transition hover:bg-sidebar/10 hover:text-primary"
+        className="absolute right-3 top-3"
       >
         <XIcon className="h-5 w-5" />
       </Button>

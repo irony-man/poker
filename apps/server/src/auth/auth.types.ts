@@ -4,8 +4,13 @@ export interface User {
   id: string;
   /** Stored with original casing; unique case-insensitively. */
   username: string;
-  /** Display name — always equals username. */
+  /** Display name shown at the table. Falls back to username. */
   name: string;
+  city?: string | null;
+  bio?: string | null;
+  tableNickname?: string | null;
+  privacy?: Record<string, unknown>;
+  dailyBonusOn?: string | null;
   avatarId: number;
   avatarUrl: string | null;
   /** Viewer table felt theme preset (0–8). */
@@ -18,6 +23,8 @@ export interface User {
   tableLayout: 'v1' | 'v2';
   /** Mute table SFX (deal / action / win). */
   sfxMuted: boolean;
+  /** Show the hand-result modal after each poker hand (default true). */
+  showWinModal?: boolean;
   /** Livelier private-table deals. Only meaningful for allowlisted accounts. */
   streamingMode: boolean;
   /** Remappable table keyboard shortcuts (full map after clamp). */
@@ -46,6 +53,8 @@ export interface User {
   handsPlayed: number;
   /** Equipped milestone badge id, or null if none. */
   equippedBadgeId?: string | null;
+  /** Chosen profile-shelf trophy ids (max 5). Null means the default recent shelf. */
+  featuredTrophyIds?: string[] | null;
   /** Grants access to /admin and the admin API. */
   isAdmin: boolean;
   /** Account role: 'player', 'admin', or 'superadmin'. */
@@ -75,6 +84,10 @@ export interface Session {
   token: string;
   userId: string;
   expiresAt: number;
+  createdAt?: number;
+  lastSeenAt?: number;
+  userAgent?: string | null;
+  ip?: string | null;
 }
 
 export interface AuthSessionPayload {

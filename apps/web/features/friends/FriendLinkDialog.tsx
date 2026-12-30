@@ -7,6 +7,7 @@ import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { useIsNarrow } from '@/lib/tableLayout';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { InviteDialog } from './InviteDialog';
 import {
   CheckIcon,
@@ -51,6 +52,7 @@ export function FriendLinkDialog({ open, onClose }: { open: boolean; onClose: ()
   const narrow = useIsNarrow();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [nativeShare, setNativeShare] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | null>(null);
@@ -138,11 +140,6 @@ export function FriendLinkDialog({ open, onClose }: { open: boolean; onClose: ()
             )}
           </Button>
         </div>
-        {error ? (
-          <p role="alert" className="text-xs font-semibold text-danger">
-            {error}
-          </p>
-        ) : null}
         {useDeviceShare ? (
           <div className="mt-5">
             <ShareButton

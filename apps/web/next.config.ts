@@ -1,9 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { NextConfig } from 'next';
+import { PHASE_PRODUCTION_BUILD } from 'next/constants';
+import { parseSiteEnv, parseSiteUrl } from './lib/siteEnv';
+
+/** Never inherited from the repo-root `.env` by production builds, so staging values cannot leak in. */
+const BUILD_ONLY_KEYS = new Set(['NEXT_PUBLIC_SITE_URL', 'SITE_ENV']);
 
 /** Next only auto-loads `apps/web/.env*`. Pull the repo-root `.env` so local `/api` rewrites match the Nest port. Later assignments in that file win. */
-function applyRootEnv(): void {
+function applyRootEnv(skip: ReadonlySet<string> = new Set()): void {
   const file = resolve(__dirname, '../../.env');
   if (!existsSync(file)) return;
   const last = new Map<string, string>();
@@ -24,11 +29,12 @@ function applyRootEnv(): void {
     last.set(key, val);
   }
   for (const [key, val] of last) {
+    if (skip.has(key)) continue;
     if (process.env[key] === undefined) process.env[key] = val;
   }
 }
 
-applyRootEnv();
+applyRootEnv(process.env.NODE_ENV === 'production' ? BUILD_ONLY_KEYS : undefined);
 
 const securityHeaders = [
   // Browsers only honor HSTS over HTTPS (ignored on local http://).
@@ -67,7 +73,18 @@ const adminHost = (() => {
   }
 })();
 
+const siteEnv = parseSiteEnv(process.env.SITE_ENV, {
+  nodeEnv: process.env.NODE_ENV,
+  vercelEnv: process.env.VERCEL_ENV,
+});
+
+/** Canonical origin from `NEXT_PUBLIC_SITE_URL`; absent only when `next start` runs without it. */
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() ? parseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL) : '';
+const siteHost = siteUrl ? new URL(siteUrl).hostname : '';
+
 const nextConfig: NextConfig = {
+  // Inline SITE_ENV so server, middleware and client bundles agree with the build.
+  env: { SITE_ENV: siteEnv },
   transpilePackages: ['@poker/protocol', '@poker/engine', '@poker/gadha-engine', '@poker/teenpatti-engine', '@letele/playing-cards'],
   poweredByHeader: false,
   // Table analysis coach LLM can take >30s on large tables; default rewrite proxy is 30s.
@@ -89,7 +106,10 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/:path*',
-        headers: securityHeaders,
+        headers:
+          siteEnv === 'staging'
+            ? [...securityHeaders, { key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
+            : securityHeaders,
       },
       {
         // Service worker must never be cached so push updates ship immediately.
@@ -109,16 +129,25 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      // Canonical host: apex (pokr.site), not www.
+      // Canonical host: the apex from NEXT_PUBLIC_SITE_URL, not www.
+      ...(siteHost && !siteHost.startsWith('www.')
+        ? [
+            {
+              source: '/:path*',
+              has: [{ type: 'host' as const, value: `www.${siteHost.replace(/\./g, '\\.')}` }],
+              destination: `${siteUrl}/:path*`,
+              permanent: true,
+            },
+          ]
+        : []),
+      // Host + join are separate pages; keep old /play bookmarks working.
       {
-        source: '/:path*',
-        has: [{ type: 'host', value: 'www.pokr.site' }],
-        destination: 'https://pokr.site/:path*',
+        source: '/play',
+        has: [{ type: 'query', key: 'mode', value: 'join' }],
+        destination: '/join',
         permanent: true,
       },
-      // Host + join merged into /play.
-      { source: '/host', destination: '/play', permanent: true },
-      { source: '/join', destination: '/play?mode=join', permanent: true },
+      { source: '/play', destination: '/host', permanent: true },
     ];
   },
   // Browser calls same-origin `/api/*`; Next proxies to the Nest server (no CORS).
@@ -149,4 +178,7 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_PRODUCTION_BUILD) parseSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
+  return nextConfig;
+}

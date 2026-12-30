@@ -1,5 +1,6 @@
 'use client';
-import { Button } from '@/components/ui';
+import dynamic from 'next/dynamic';
+import { Button } from '@/components/ui/Button';
 
 import Link from 'next/link';
 import {
@@ -13,11 +14,15 @@ import {
 } from 'react';
 import { listFriends, type FriendProfile } from '@/lib/api';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { SocialNotificationHost } from '@/components/SocialNotificationHost';
 import { publicProfileHref } from '@/lib/publicProfile';
 import { socialSnapshotFromList } from '@/lib/socialInvites';
 import { useSession } from '@/lib/store';
 import { useIsNarrow } from '@/lib/tableLayout';
+
+const SocialNotificationHost = dynamic(
+  () => import('@/components/SocialNotificationHost').then((m) => m.SocialNotificationHost),
+  { ssr: false },
+);
 
 type OnlineFriendsContextValue = {
   online: FriendProfile[];
@@ -94,7 +99,7 @@ export function OnlineFriendsProvider({
       return;
     }
     try {
-      const data = await listFriends({ sessionToken });
+      const data = await listFriends({ sessionToken, silent: true });
       applySocial(socialSnapshotFromList(data));
     } catch {
       /* push path is source of truth; REST is bootstrap / mutation fallback */
@@ -186,13 +191,9 @@ export function OnlineFriendsSidebar({
       ) : online.length === 0 ? (
         <p className="px-0.5 text-[11px] leading-snug text-on-chrome/80">
           No friends online.{' '}
-          <Link
-            href="/profile?tab=friends"
-            onClick={onNavigate}
-            className="font-medium text-on-chrome/90 underline-offset-2 hover:text-on-chrome hover:underline"
-          >
+          <Button href="/profile?tab=friends" variant="textOnChrome" onClick={onNavigate}>
             Find friends
-          </Link>
+          </Button>
         </p>
       ) : (
         <ul className="max-h-40 space-y-1 overflow-y-auto overscroll-contain pr-0.5">
@@ -319,14 +320,15 @@ export function OnlineFriendsOverlay({
             Online friends
           </p>
           {pendingCount > 0 ? (
-            <Link
+            <Button
               href="/friends"
-              className="mb-1.5 flex items-center justify-between gap-2 rounded-lg bg-gold/15 px-1.5 py-1 text-[11px] font-medium text-on-chrome transition hover:bg-gold/25"
+              variant="choiceOnChrome"
+              className="mb-1.5 w-full justify-between text-[11px]"
               onClick={() => setOpen(false)}
             >
               <span>Pending invites</span>
               <PendingCountBadge count={pendingCount} />
-            </Link>
+            </Button>
           ) : null}
           <ul className="max-h-40 space-y-1 overflow-y-auto">
             {online.map((f) => (
@@ -353,10 +355,10 @@ export function OnlineFriendsOverlay({
         </div>
       ) : null}
 
-      <Button variant="unstyled"
+      <Button variant="choiceOnChrome"
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative ml-auto flex items-center gap-1.5 rounded-full border border-subtle/25 bg-sidebar/90 px-2.5 py-1.5 text-[10px] font-display font-bold uppercase tracking-[0.14em] text-on-chrome shadow-raised backdrop-blur-sm transition hover:border-subtle/40"
+        className="relative ml-auto gap-1.5 px-2.5 py-1.5 text-[10px]"
         aria-expanded={open}
         aria-label={`${onlineLabel}${pendingLabel}`}
       >

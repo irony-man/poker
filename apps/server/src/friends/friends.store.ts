@@ -1235,10 +1235,16 @@ export class FriendsStore {
 
   /** Exact case-insensitive username match (not partial). */
   searchUsers(auth: AuthStore, query: string, excludeUserId: string): User[] {
-    const q = query.trim();
+    const q = query.trim().toLowerCase();
     if (!q) return [];
-    const user = auth.getUserByUsername(q);
-    if (!user || user.id === excludeUserId) return [];
-    return [user];
+    return auth
+      .listUsers()
+      .filter((user) => {
+        if (user.id === excludeUserId) return false;
+        const username = user.username.toLowerCase();
+        const name = user.name.toLowerCase();
+        return username === q || name === q || username.startsWith(q) || name.startsWith(q);
+      })
+      .slice(0, 12);
   }
 }

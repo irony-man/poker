@@ -1,15 +1,13 @@
 'use client';
 
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { PlayingCard } from '@/components/PlayingCard';
 import { ShellIcon } from '@/components/ShellIcon';
 import { LearnFrame } from '@/components/learn/LearnFrame';
 import { useLearn } from '@/components/learn/LearnProgress';
-import { buttonClass } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { authHref } from '@/lib/authRedirect';
-import { cn } from '@/lib/cn';
 import { useLobbySession } from '@/lib/useLobbySession';
 
 const SKILLS = ['Raised a strong hand', 'Bet for value', "Didn't over-fold"];
@@ -38,9 +36,9 @@ export function PracticeDone() {
         <section className="rounded-xl border border-line bg-panel p-6 shadow-elev-sm">
           <h2 className="font-heading text-2xl font-bold">Play the coached hand first</h2>
           <p className="mt-2 text-sm text-muted">There is no result to show until you tap through the three streets.</p>
-          <Link href="/learn/practice?step=1" className={cn(buttonClass('primary'), 'mt-4')}>
+          <Button href="/learn/practice?step=1" variant="primary" className="mt-4">
             Start practice
-          </Link>
+          </Button>
         </section>
       ) : (
         <section className="mx-auto max-w-xl rounded-xl border border-line bg-panel px-4 py-8 text-center shadow-elev-sm sm:px-8">
@@ -74,23 +72,23 @@ export function PracticeDone() {
                 <ShellIcon name="lock" size={14} className="mr-1 inline" />
                 An account does not store this lesson yet. You can still create one to play at tables.
               </p>
-              <Link href={authHref('sign-up', '/learn/practice/done')} className={buttonClass('primary', 'sm')}>
+              <Button href={authHref('sign-up', '/learn/practice/done')} variant="primary" size="sm">
                 Create free account
-              </Link>
+              </Button>
             </div>
           ) : null}
           <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
-            <Link href="/learn" className={buttonClass('ghost')}>
+            <Button href="/learn" variant="ghost">
               Back to Learn
-            </Link>
-            <Link href="/solo" className={buttonClass('ghost')}>
+            </Button>
+            <Button href="/solo" variant="ghost">
               <ShellIcon name="offline" size={16} />
               Offline arena
-            </Link>
-            <Link href="/public?stake=micro" className={buttonClass('ink')}>
+            </Button>
+            <Button href="/public?stake=micro" variant="ink">
               <ShellIcon name="public" size={16} />
               Find a Micro stakes table
-            </Link>
+            </Button>
           </div>
         </section>
       )}

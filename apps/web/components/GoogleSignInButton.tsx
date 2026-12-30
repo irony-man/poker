@@ -91,7 +91,7 @@ export function GoogleSignInButton({
         aria-busy={available === null}
       >
         <span
-          className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center rounded-full border border-sidebar/15 bg-white shadow-sm"
+          className="google-signin-face pointer-events-none absolute inset-0 z-0 flex items-center justify-center rounded-full border border-sidebar/15 bg-white shadow-sm"
           aria-hidden
         >
           <GoogleG />

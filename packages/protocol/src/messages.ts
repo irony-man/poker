@@ -781,6 +781,7 @@ export const SiteImagePurposeSchema = z.enum([
   'signIn',
   'signUp',
   'avatarPreset',
+  'trophy',
 ]);
 
 export const SiteImageUploadUrlBodySchema = z.object({
@@ -804,14 +805,22 @@ export const KEYBOARD_SHORTCUT_ACTION_IDS = [
   'check',
   'betRaise',
   'allIn',
+  'potThird',
+  'potThreeQuarter',
+  'potFull',
   'voiceToggle',
   'micMute',
   'chat',
+  'emote',
   'sfxMute',
   'help',
   'ready',
   'sitOut',
   'sitIn',
+  'showCards',
+  'handHistory',
+  'niceHand',
+  'leave',
 ] as const;
 export type KeyboardShortcutActionId = (typeof KEYBOARD_SHORTCUT_ACTION_IDS)[number];
 
@@ -823,14 +832,22 @@ export const DEFAULT_KEYBOARD_SHORTCUTS: KeyboardShortcuts = {
   check: 'K',
   betRaise: 'R',
   allIn: 'A',
+  potThird: '1',
+  potThreeQuarter: '2',
+  potFull: '3',
   voiceToggle: 'V',
-  micMute: 'M',
+  micMute: 'P',
   chat: '/',
-  sfxMute: 'S',
-  help: 'H',
+  emote: 'E',
+  sfxMute: 'M',
+  help: 'Q',
   ready: 'Y',
-  sitOut: 'O',
+  sitOut: 'S',
   sitIn: 'I',
+  showCards: 'W',
+  handHistory: 'H',
+  niceHand: 'N',
+  leave: 'L',
 };
 
 const RESERVED_SHORTCUT_KEYS = new Set(['ENTER', 'ESCAPE', 'TAB', ' ', 'SPACE']);
@@ -925,12 +942,30 @@ export const UpdateMeBodySchema = z
     tableLayout: TableLayoutSchema.optional(),
     /** Mute table SFX (deal / action / win). */
     sfxMuted: z.boolean().optional(),
+    /** Show the hand-result modal after each poker hand. */
+    showWinModal: z.boolean().optional(),
     /** Livelier deals on private tables. Honored only for allowlisted accounts. */
     streamingMode: z.boolean().optional(),
     /** Remappable table keyboard shortcuts (merged with defaults). */
     keyboardShortcuts: z.record(z.string(), z.string()).optional(),
     /** Equipped milestone badge id (null to unequip). */
     equippedBadgeId: z.string().min(1).max(64).nullable().optional(),
+    /** Featured trophy ids for the profile shelf (max 5). Null restores the default shelf. */
+    featuredTrophyIds: z
+      .array(z.string().min(1).max(64))
+      .max(5)
+      .nullable()
+      .optional(),
+    displayName: z.string().trim().min(1).max(32).optional(),
+    username: z
+      .string()
+      .min(1)
+      .max(32)
+      .regex(/^[a-zA-Z0-9._]+$/)
+      .optional(),
+    city: z.string().trim().max(48).nullable().optional(),
+    bio: z.string().trim().max(160).nullable().optional(),
+    tableNickname: z.string().trim().max(16).nullable().optional(),
   })
   .refine(
     (body) =>
@@ -941,12 +976,19 @@ export const UpdateMeBodySchema = z
       body.uiTheme !== undefined ||
       body.tableLayout !== undefined ||
       body.sfxMuted !== undefined ||
+      body.showWinModal !== undefined ||
       body.streamingMode !== undefined ||
       body.keyboardShortcuts !== undefined ||
-      body.equippedBadgeId !== undefined,
+      body.equippedBadgeId !== undefined ||
+      body.featuredTrophyIds !== undefined ||
+      body.displayName !== undefined ||
+      body.username !== undefined ||
+      body.city !== undefined ||
+      body.bio !== undefined ||
+      body.tableNickname !== undefined,
     {
       message:
-        'At least one of avatarId, avatarUrl, tableColorId, cardThemeId, uiTheme, tableLayout, sfxMuted, streamingMode, keyboardShortcuts, or equippedBadgeId is required',
+        'At least one profile field is required',
     },
   );
 

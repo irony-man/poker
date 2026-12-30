@@ -26,6 +26,7 @@ export async function createContest(
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(input),
+    silent: true,
   });
   if (!res.ok) {
     throw new Error(await parseError(res, 'Failed to create contest'));
@@ -70,13 +71,13 @@ export async function listSocialContests(options: AuthOptions) {
 }
 
 export async function resolveContestInvite(code: string) {
-  const res = await apiFetch(`${apiBase()}/api/contests/invite/${code}`);
+  const res = await apiFetch(`${apiBase()}/api/contests/invite/${code}`, { silent: true });
   if (!res.ok) throw new Error('Contest not found');
   return res.json() as Promise<{ contest: ContestView }>;
 }
 
 export async function getContest(contestId: string) {
-  const res = await apiFetch(`${apiBase()}/api/contests/${contestId}`);
+  const res = await apiFetch(`${apiBase()}/api/contests/${contestId}`, { silent: true });
   if (!res.ok) throw new Error('Contest not found');
   return res.json() as Promise<{ contest: ContestView }>;
 }

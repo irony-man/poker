@@ -126,7 +126,7 @@ export function RecapEmpty({
             : `${hands} so far — need ${RECAP_MIN_HANDS} to unlock Recap.`}
         </p>
         {isOwner ? (
-          <Button href="/play" className="mt-8" variant="gold">
+          <Button href="/host" className="mt-8" variant="gold">
             Host a table
           </Button>
         ) : (
@@ -143,6 +143,7 @@ export function RecapStory({
   data,
   isOwner,
   onCloseHref = '/analysis',
+  onClose,
   banter = null,
   banterLoading = false,
   regenerating = false,
@@ -151,6 +152,8 @@ export function RecapStory({
   data: RecapYearPayload;
   isOwner: boolean;
   onCloseHref?: string;
+  /** When set, close returns to the year dashboard instead of leaving Recap. */
+  onClose?: () => void;
   /** LLM / template roast of the year. */
   banter?: string | null;
   banterLoading?: boolean;
@@ -168,9 +171,13 @@ export function RecapStory({
   const controlsBusy = busy !== null || regenerating || banterLoading;
 
   const closeRecap = useCallback(() => {
+    if (onClose) {
+      onClose();
+      return;
+    }
     exitMobileFullscreen();
     router.push(onCloseHref);
-  }, [onCloseHref, router]);
+  }, [onClose, onCloseHref, router]);
   const shareUrl = recapShareUrl(data.username, data.year);
   const shareText = banter?.trim()
     ? `${data.name}'s ${data.year} on POKR — ${banter.trim()}`
@@ -304,12 +311,12 @@ export function RecapStory({
             </Button>
           ))}
         </div>
-        <Button variant="unstyled"
+        <Button variant="iconOnChrome"
           type="button"
           aria-label="Close Recap"
           title="Close"
           onClick={closeRecap}
-          className="ml-3 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#E6D9D7]/80 hover:bg-white/10 hover:text-[#E6D9D7]"
+          className="ml-3 shrink-0"
         >
           <ShellIcon name="close" size={18} />
         </Button>
@@ -411,13 +418,12 @@ export function RecapStory({
       <footer className="relative z-10 flex items-center justify-between gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-6">
         <Button
           type="button"
-          variant="ghost"
+          variant="iconOnChrome"
           size="icon"
           disabled={index === 0 || controlsBusy}
           aria-label="Previous slide"
           title="Back"
           onClick={() => go(-1)}
-          className="!border-white/20 !bg-transparent !text-[#E6D9D7] hover:!border-white/40 hover:!bg-white/15 hover:!text-[#E6D9D7]"
         >
           <ShellIcon name="chevron-left" size={20} />
         </Button>
@@ -425,13 +431,12 @@ export function RecapStory({
           {isOwner && onRegenerate ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="iconOnChrome"
               size="icon"
               disabled={controlsBusy}
               aria-label={regenerating ? 'Regenerating summary' : 'Regenerate summary'}
               title="Regenerate summary"
               onClick={() => void onRegenerate()}
-              className="!border-white/20 !bg-transparent !text-[#E6D9D7] hover:!border-white/40 hover:!bg-white/15 hover:!text-[#E6D9D7]"
             >
               <ShellIcon
                 name="refresh"
@@ -442,13 +447,12 @@ export function RecapStory({
           ) : null}
           <Button
             type="button"
-            variant="ghost"
+            variant="iconOnChrome"
             size="icon"
             disabled={controlsBusy}
             aria-label={busy === 'save' ? 'Saving image' : 'Save slide as image'}
             title="Save image"
             onClick={() => void saveImage()}
-            className="!border-white/20 !bg-transparent !text-[#E6D9D7] hover:!border-white/40 hover:!bg-white/15 hover:!text-[#E6D9D7]"
           >
             <ShellIcon name="download" size={18} />
           </Button>

@@ -2181,3 +2181,67 @@
   .anaWith { grid-column: 1; }
   .rpGrid { grid-template-columns: 1fr; }
 }
+
+/* ---------- Glass (v3) frost for paper controls ---------- */
+:global(html[data-ui-theme='v3']) .dialog {
+  background: rgb(52 24 84 / 0.94);
+}
+:global(html[data-ui-theme='v3']) :is(.variantCard, .codeInput, .infoTile, .variantBox, .gateNext, .slotSearch, .codeBox, .iconBtnLight) {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.2);
+  color: rgb(255 255 255);
+}
+:global(html[data-ui-theme='v3']) :is(.infoTile, .variantBox, .variantCard .variantBlurb),
+:global(html[data-ui-theme='v3']) .codeInput::placeholder {
+  color: rgb(222 212 238);
+}
+:global(html[data-ui-theme='v3']) :is(.infoTile b, .variantBox b) {
+  color: rgb(255 255 255);
+}
+:global(html[data-ui-theme='v3']) .variantCard[aria-checked='true'] {
+  border-color: rgb(var(--brass));
+  background: rgb(var(--brass) / 0.12);
+}
+:global(html[data-ui-theme='v3']) :is(.codeBox, .codeInput):focus {
+  border-color: rgb(var(--brass));
+}
+:global(html[data-ui-theme='v3']) .segItem:is([aria-checked='true'], [aria-pressed='true'], [aria-current='page']) {
+  background: rgb(var(--brass));
+  color: rgb(var(--accent-ink));
+}
+:global(html[data-ui-theme='v3']) :is(.miniAvatarGold, .miniAvatarTeal, .statsLockPill) {
+  background: rgb(76 46 108);
+  color: rgb(255 255 255);
+}
+:global(html[data-ui-theme='v3']) :is(.miniAvatarOpen, .slotItemIcon) {
+  color: var(--cp-teal-300);
+}
+:global(html[data-ui-theme='v3']) :is(.statGold, .rpBoxGold) {
+  color: rgb(var(--brass-light));
+}
+:global(html[data-ui-theme='v3']) .miniSeatBtn:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+:global(html[data-ui-theme='v3']) .pubSkeleton {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.06));
+}
+:global(html[data-ui-theme='v3']) .resultWon {
+  background: rgb(47 163 107 / 0.22);
+  color: rgb(134 239 172);
+}
+:global(html[data-ui-theme='v3']) .resultLost {
+  background: rgb(216 196 255 / 0.16);
+  color: rgb(216 196 255);
+}
+:global(html[data-ui-theme='v3']) .noteGood {
+  background: rgb(47 163 107 / 0.18);
+}
+:global(html[data-ui-theme='v3']) .noteGood b {
+  color: rgb(134 239 172);
+}
+:global(html[data-ui-theme='v3']) .noteBad {
+  background: rgb(217 58 58 / 0.2);
+}
+:global(html[data-ui-theme='v3']) .noteBad b {
+  color: rgb(255 171 164);
+}

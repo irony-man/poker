@@ -39,6 +39,8 @@ export class SiteController {
       tableChatPresets: this.site.getTableChatPresets(),
       lobbyNav: this.site.getLobbyNav(),
       mobileTabBar: this.site.getMobileTabBar(),
+      siteChrome: this.site.getSiteChrome(),
+      startingChipGrant: this.site.getEconomy().startingChipGrant,
       gameCatalog: this.site.getGameCatalog(),
       uiLooks: this.site.getUiLooks(),
     };
@@ -51,6 +53,7 @@ export class SiteController {
       items: this.site.getLobbyNav(),
       games: this.site.getGameCatalog(),
       mobileTabBar: this.site.getMobileTabBar(),
+      siteChrome: this.site.getSiteChrome(),
     };
   }
 

@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { OfflineTableView } from '@/components/OfflineTableView';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { fetchPublicBotGroups } from '@/lib/api';
 import type { TableConfig } from '@poker/engine';
 
@@ -62,7 +62,7 @@ function OfflineInner() {
   );
 
   if (!namesReady) {
-    return <LoadingScreen compact label="Loading offline table…" />;
+    return <PageSkeleton variant="compact" label="Loading offline table…" />;
   }
 
   return (
@@ -80,7 +80,7 @@ function OfflineInner() {
 
 export default function OfflinePage() {
   return (
-    <Suspense fallback={<LoadingScreen compact label="Loading offline table…" />}>
+    <Suspense fallback={<PageSkeleton variant="compact" label="Loading offline table…" />}>
       <OfflineInner />
     </Suspense>
   );

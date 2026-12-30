@@ -78,6 +78,7 @@ export class ContestsController {
         inviteCode: d.inviteCode,
         autoStart: d.autoStart,
         handLimit: d.handLimit,
+        startsAt: d.startsAt ?? null,
       });
 
       let inviteCount = 0;
@@ -154,6 +155,12 @@ export class ContestsController {
       challengeIds: challenges.map((c) => c.id),
       contest: updatedContest,
     };
+  }
+
+  @Get('last-week')
+  lastWeek() {
+    const since = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return { contests: this.contests.listCompletedSince(since) };
   }
 
   @Get()

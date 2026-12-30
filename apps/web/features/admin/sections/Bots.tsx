@@ -210,9 +210,9 @@ export function BotsSection({
                   <code className="rounded bg-sidebar/5 px-1.5 py-0.5 font-mono text-[11px] text-primary">
                     {label.id}
                   </code>
-                  <Button variant="unstyled"
+                  <Button variant="text"
                     type="button"
-                    className="link-sidebar ml-2"
+                    className="ml-2"
                     disabled={busy}
                     onClick={() => {
                       const next = window.prompt(
@@ -436,9 +436,9 @@ function BotGroupEditor({
             <code className="rounded bg-sidebar/5 px-1.5 py-0.5 font-mono text-[11px] text-primary">
               {group.id}
             </code>
-            <Button variant="unstyled"
+            <Button variant="text"
               type="button"
-              className="link-sidebar ml-2"
+              className="ml-2"
               onClick={() => {
                 const next = window.prompt('Stable id (letters, numbers, - _)', group.id);
                 if (next != null) onRenameId(group.id, next);
@@ -544,10 +544,10 @@ function BotGroupEditor({
               {names.length}/40 · shown at the table when bots sit
             </p>
           </div>
-          <Button variant="unstyled"
+          <Button variant="text"
             type="button"
             onClick={() => onToggleBulk(group)}
-            className="link-sidebar text-xs"
+            className="text-xs"
           >
             {showBulkEdit ? 'Chip editor' : 'Bulk edit'}
           </Button>
@@ -609,10 +609,10 @@ function BotGroupEditor({
                       ...PERSONALITY_OPTIONS,
                     ]}
                   />
-                  <Button variant="unstyled"
+                  <Button variant="iconGhost"
                     type="button"
                     onClick={() => onRemoveName(group.id, n)}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-danger/10 hover:text-danger"
+                    className="h-7 w-7"
                     aria-label={`Remove ${n}`}
                     title="Remove"
                   >

@@ -16,6 +16,7 @@ export interface FriendProfile {
   avatarUrl?: string | null;
   /** True when they recently used the app (for invite UX). */
   online?: boolean;
+  playing?: { tableId: string; name: string; isPrivate: boolean } | null;
 }
 
 export interface PendingRequest {

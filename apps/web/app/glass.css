@@ -1,0 +1,407 @@
+/*
+ * Glass (v3) page-wide color remaps.
+ * Classic and Arcade are untouched: every rule here is scoped to data-ui-theme='v3'.
+ * Loaded after globals.css so these win at equal specificity.
+ */
+
+/* —— Scopes that live outside the lobby shell —— */
+html[data-ui-theme='v3'] .auth-form-pane,
+html[data-ui-theme='v3'] [aria-modal='true'].bg-\[\#FBF7F4\] {
+  --bg-panel: 58 30 90;
+  --bg-raised: 76 46 108;
+  --lobby-card: 76 46 108;
+  --text-primary: 255 255 255;
+  --text-muted: 226 218 242;
+  --text-subtle: 214 204 232;
+  --sidebar: 216 196 255;
+  --on-chrome: 30 5 54;
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .auth-form-pane {
+  background-color: transparent;
+}
+
+/* —— White paper surfaces become dark frost —— */
+html[data-ui-theme='v3']
+  :is(.lobby-main, .lobby-paper, .auth-form-pane, .notify-card, .glass-sheet, [aria-modal='true'])
+  .bg-white:where(:not(.absolute.top-0\.5.rounded-full, .text-card-red, .text-card-ink, .google-signin-face, .form-field, .absolute.z-10, .absolute.z-20)) {
+  --bg-page: 92 62 128;
+  background-color: rgb(255 255 255 / 0.08);
+}
+
+html[data-ui-theme='v3']
+  :is(.lobby-main, .lobby-paper, .auth-form-pane, .notify-card, .glass-sheet, [aria-modal='true'])
+  .bg-white
+  .bg-white:where(:not(.absolute.top-0\.5.rounded-full, .text-card-red, .text-card-ink, .google-signin-face, .form-field, .absolute.z-10, .absolute.z-20)) {
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+html[data-ui-theme='v3'] :is(.lobby-main, .lobby-paper) :is(.bg-white\/50, .bg-white\/70) {
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+/* Floating menus, tooltips, and dialogs need an opaque ground. */
+html[data-ui-theme='v3'] .bg-white.absolute:is(.z-10, .z-20),
+html[data-ui-theme='v3'] .lobby-paper.bg-white,
+html[data-ui-theme='v3'] [aria-modal='true'].bg-white,
+html[data-ui-theme='v3'] [aria-modal='true'].bg-\[\#FBF7F4\] {
+  background-color: rgb(52 24 84);
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] [aria-modal='true']:is(.surface-card, .surface-card-lg, .surface-modal) {
+  background-color: rgb(52 24 84 / 0.94);
+}
+
+html[data-ui-theme='v3'] .bg-white.\[--text-primary\:30_5_54\] {
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+}
+
+/* Messages fills the pane; keep the dusk wash visible. */
+html[data-ui-theme='v3'] .lobby-main .messages-workspace.bg-white {
+  background-color: transparent;
+}
+
+html[data-ui-theme='v3'] .lobby-main .messages-workspace .messages-pane.bg-white {
+  background-color: transparent;
+}
+
+/* —— Hardcoded light fills —— */
+html[data-ui-theme='v3'] :is(.bg-\[\#F6EBE9\], .bg-\[\#EFE4E2\], .bg-\[\#F7EFE8\], .bg-\[\#F3ECF0\]),
+html[data-ui-theme='v3'] .bg-\[\#FBF7F4\]:not([aria-modal='true']) {
+  background-color: rgb(255 255 255 / 0.07);
+}
+
+html[data-ui-theme='v3'] .bg-\[\#EFE6F6\] {
+  background-color: rgb(216 196 255 / 0.16);
+}
+
+html[data-ui-theme='v3'] .bg-\[\#EFE6F6\].absolute {
+  background-color: rgb(76 46 108);
+}
+
+/* Hand replay oval reads as a felt table on the dark hero. */
+html[data-ui-theme='v3'] .bg-\[\#1E0536\] .bg-\[\#F6EBE9\] {
+  background-color: rgb(58 30 90);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+
+html[data-ui-theme='v3'] .bg-\[\#1E0536\] .bg-\[\#F6EBE9\] .bg-white {
+  background-color: rgb(76 46 108);
+}
+
+/* —— Hardcoded dark ink —— */
+html[data-ui-theme='v3'] :is(.text-\[\#1E0536\], .text-\[\#2A0440\], .text-\[rgb\(22_12_40\)\]) {
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .text-\[\#1E0536\]\/70 {
+  color: rgb(255 255 255 / 0.75);
+}
+
+html[data-ui-theme='v3']
+  :is(.text-\[\#5E4E6E\], .text-\[rgb\(58_40_82\)\], .text-\[rgb\(58_40_82\)\]\/75, .text-\[rgb\(58_40_82\)\]\/80, .text-\[rgb\(78_61_90\)\]) {
+  color: rgb(222 212 238);
+}
+
+html[data-ui-theme='v3'] .hover\:text-\[\#1E0536\]:hover {
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .text-\[\#6D28D9\] {
+  color: rgb(216 196 255);
+}
+
+html[data-ui-theme='v3'] .text-\[\#B8902F\] {
+  color: rgb(var(--brass));
+}
+
+html[data-ui-theme='v3'] .text-\[\#1E0536\]:is(.bg-\[\#E8C15A\]\/20, .bg-\[\#E8C15A\]\/25),
+html[data-ui-theme='v3'] .bg-\[\#E8C15A\]\/15 > .text-\[\#1E0536\] {
+  color: rgb(var(--brass-light));
+}
+
+/* Solid gold keeps dark ink. */
+html[data-ui-theme='v3'] :is(.bg-brass, .bg-brass\/90, .bg-gold, .bg-\[\#E8C15A\], .bg-brass-light, .ct-guest-banner) {
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --text-subtle: 78 61 90;
+  --sidebar: 30 5 54;
+  --on-chrome: 30 5 54;
+}
+
+html[data-ui-theme='v3'] :is(.bg-brass, .bg-brass\/90, .bg-gold, .bg-\[\#E8C15A\]):is(.text-\[\#1E0536\], .text-primary, .text-sidebar) {
+  color: rgb(var(--accent-ink));
+}
+
+html[data-ui-theme='v3'] .ct-guest-banner .btn-ink {
+  background-color: rgb(var(--bg-chrome));
+  border-color: rgb(var(--bg-chrome));
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .ct-guest-banner .btn-ink:hover:not(:disabled) {
+  background-color: rgb(var(--brand-hover));
+}
+
+/* —— Hardcoded borders and rings —— */
+html[data-ui-theme='v3']
+  :is(.border-\[\#D9CDD5\], .border-\[\#E4D9E1\], .border-\[\#C8BAC4\], .border-\[\#1E0536\]\/15, .border-\[\#1E0536\]\/25) {
+  border-color: rgb(255 255 255 / 0.2);
+}
+
+html[data-ui-theme='v3'] .focus-within\:border-\[\#8B5CF6\]:focus-within {
+  border-color: rgb(var(--brass));
+}
+
+html[data-ui-theme='v3'] .focus-within\:ring-\[\#8B5CF6\]\/25:focus-within {
+  --tw-ring-color: rgb(var(--brass) / 0.25);
+}
+
+html[data-ui-theme='v3'] :is(.accent-\[\#2A0440\], .accent-\[\#5b21b6\]) {
+  accent-color: rgb(var(--brass));
+}
+
+html[data-ui-theme='v3'] :is(.lobby-main, .lobby-paper, .lobby-sidebar, .lobby-appbar, .notify-card) .ring-white {
+  --tw-ring-color: rgb(58 30 90);
+}
+
+html[data-ui-theme='v3'] :is(.lobby-main, .lobby-paper, .lobby-sidebar, .lobby-appbar, .notify-card) .border-white.rounded-full {
+  border-color: rgb(58 30 90);
+}
+
+html[data-ui-theme='v3'] .avatar-ring-white {
+  box-shadow:
+    0 0 0 3px rgb(255 255 255 / 0.28),
+    0 6px 18px rgb(0 0 0 / 0.3);
+}
+
+/* —— Dark chrome surfaces keep light glyphs —— */
+html[data-ui-theme='v3']
+  :is(
+    .bg-\[\#1E0536\],
+    .from-\[\#1E0536\],
+    .from-\[\#170329\],
+    .from-\[\#2B0B4A\],
+    .from-\[\#34105A\],
+    .ct-hero,
+    .art-hero-dark,
+    .status-standalone-bar,
+    .skip-link,
+    .home-welcome-chip-ink,
+    .glass-light-chrome,
+    .play-chrome-leave
+  ) {
+  --on-chrome: 255 255 255;
+}
+
+html[data-ui-theme='v3'] :is(.btn-choice-on-chrome, .btn-ghost-on-chrome, .btn-icon-on-chrome, .btn-text-on-chrome, .btn-underline-chrome) {
+  --on-chrome: 255 255 255;
+}
+
+html[data-ui-theme='v3'] .ct-featured .text-on-chrome {
+  --on-chrome: 255 255 255;
+}
+
+html[data-ui-theme='v3'] .ct-featured .text-on-chrome\/80,
+html[data-ui-theme='v3'] .ct-featured .text-on-chrome\/75 {
+  --on-chrome: 255 255 255;
+}
+
+html[data-ui-theme='v3'] .bg-danger.text-on-chrome {
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .lobby-main .admin-mobile-bar.bg-sidebar {
+  --on-chrome: 255 255 255;
+  background-color: rgb(var(--bg-chrome));
+}
+
+html[data-ui-theme='v3'] .art-hero-blush {
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  --text-subtle: 222 212 238;
+  --on-chrome: 30 5 54;
+  background: rgb(255 255 255 / 0.08);
+}
+
+/* —— Controls —— */
+html[data-ui-theme='v3'] .btn-filter:not(.btn-filter-selected) {
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  border-color: rgb(255 255 255 / 0.24);
+  background-color: rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] .btn-filter:hover:not(:disabled):not(.btn-filter-selected) {
+  border-color: rgb(255 255 255 / 0.45);
+  background-color: rgb(255 255 255 / 0.14);
+}
+
+html[data-ui-theme='v3'] :is(.btn-filter-selected, .btn-choice-selected, .btn-choice-on-chrome-selected, .btn-pill-selected) {
+  --text-primary: 30 5 54;
+  --text-muted: 78 61 90;
+  --text-subtle: 78 61 90;
+  --sidebar: 30 5 54;
+  --on-chrome: 30 5 54;
+}
+
+html[data-ui-theme='v3'] .btn-pill-selected,
+html[data-ui-theme='v3'] .btn-pill-selected:hover {
+  border-color: rgb(var(--brass));
+  background-color: rgb(var(--brass));
+  color: rgb(var(--accent-ink));
+  box-shadow: none;
+}
+
+html[data-ui-theme='v3'] .btn-segmented-selected {
+  --on-chrome: 30 5 54;
+}
+
+html[data-ui-theme='v3'] .btn-choice-card:not(.home-card),
+html[data-ui-theme='v3'] .btn-stake-card {
+  background-color: rgb(255 255 255 / 0.06);
+}
+
+html[data-ui-theme='v3'] .btn-choice-card-selected:not(.home-card),
+html[data-ui-theme='v3'] .btn-stake-card-selected {
+  background-color: rgb(var(--brass) / 0.12);
+}
+
+html[data-ui-theme='v3'] :is(.btn-ghost, .btn-soft, .btn-secondary, .btn-pill:not(.btn-pill-selected)):hover:not(:disabled) {
+  background-color: rgb(255 255 255 / 0.16);
+}
+
+html[data-ui-theme='v3'] :is(.btn-text-danger, .btn-menu-danger, .notice-danger > svg) {
+  color: rgb(255 171 164);
+}
+
+html[data-ui-theme='v3'] .btn-choice-card-wrong {
+  border-color: rgb(255 140 130);
+}
+
+html[data-ui-theme='v3'] .hud-tag-chip {
+  background-color: rgb(255 255 255 / 0.1);
+}
+
+html[data-ui-theme='v3'] .admin-table-head {
+  background-color: rgb(255 255 255 / 0.05);
+}
+
+/* —— Fields —— */
+html[data-ui-theme='v3'] :is(.form-field, .btn-field, .ct-filter-search) {
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  --sidebar: 216 196 255;
+  border-color: rgb(255 255 255 / 0.24);
+  background-color: rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255);
+  caret-color: rgb(255 255 255);
+  color-scheme: dark;
+  box-shadow: none;
+}
+
+html[data-ui-theme='v3'] .btn-field:hover:not(:disabled) {
+  border-color: rgb(255 255 255 / 0.4);
+}
+
+html[data-ui-theme='v3'] :is(.form-field, .btn-field, .ct-filter-search):is(:focus, :focus-visible, :focus-within),
+html[data-ui-theme='v3'] .btn-field[aria-expanded='true'] {
+  border-color: rgb(var(--brass));
+  box-shadow: 0 0 0 2px rgb(var(--brass) / 0.22);
+}
+
+html[data-ui-theme='v3'] :is(.btn-field, .ct-filter-search).border-\[rgb\(30_5_54\)\] {
+  border-color: rgb(var(--brass));
+}
+
+html[data-ui-theme='v3'] :is(.form-field, .ct-filter-search)::placeholder,
+html[data-ui-theme='v3'] .placeholder\:text-\[rgb\(58_40_82\)\]\/75::placeholder {
+  color: rgb(255 255 255 / 0.6);
+}
+
+html[data-ui-theme='v3'] .select-menu {
+  --sidebar: 216 196 255;
+  --text-primary: 255 255 255;
+  --text-muted: 222 212 238;
+  border-color: rgb(255 255 255 / 0.18);
+  background-color: rgb(52 24 84);
+  color: rgb(255 255 255);
+  color-scheme: dark;
+  box-shadow: 0 14px 40px rgb(0 0 0 / 0.4);
+}
+
+html[data-ui-theme='v3'] .select-menu [role='option'].bg-sidebar\/\[0\.08\] {
+  background-color: rgb(255 255 255 / 0.12);
+}
+
+html[data-ui-theme='v3'] select option {
+  background-color: rgb(43 11 74);
+  color: rgb(255 255 255);
+}
+
+html[data-ui-theme='v3'] :is(.lobby-main, .lobby-paper, .auth-form-pane, [aria-modal='true']) :is(input, textarea, select) {
+  color-scheme: dark;
+}
+
+html[data-ui-theme='v3'] .auth-form-pane input:-webkit-autofill {
+  -webkit-text-fill-color: rgb(255 255 255);
+  box-shadow: 0 0 0 100px rgb(58 30 90) inset;
+  caret-color: rgb(255 255 255);
+}
+
+/* —— Status ink on dusk —— */
+html[data-ui-theme='v3'] :is(.lobby-main, .lobby-paper, .auth-form-pane, .notify-card, .glass-sheet, [aria-modal='true']) .text-danger {
+  color: rgb(255 150 142);
+}
+
+html[data-ui-theme='v3'] :is(.lobby-main, .lobby-paper, .auth-form-pane, .notify-card, .glass-sheet, [aria-modal='true']) .text-positive {
+  color: rgb(110 220 160);
+}
+
+/* —— Home —— */
+html[data-ui-theme='v3'] .home-welcome-chip-bonus {
+  background-color: rgb(var(--brass) / 0.18);
+  color: rgb(var(--brass-light));
+}
+
+html[data-ui-theme='v3'] .home-card-accent .home-card-cta,
+html[data-ui-theme='v3'] .home-icon-tile-brass {
+  color: rgb(var(--brass-light));
+}
+
+html[data-ui-theme='v3'] .home-icon-tile-brass {
+  background-color: rgb(var(--brass) / 0.18);
+}
+
+html[data-ui-theme='v3'] .home-delta-down {
+  background-color: rgb(217 58 58 / 0.22);
+  color: rgb(255 171 164);
+}
+
+/* —— Bot chat —— */
+html[data-ui-theme='v3'] .bot-chat-panel .bot-chat-bubble-assistant {
+  background-color: rgb(var(--bg-raised));
+}
+
+/* —— Mobile More sheet —— */
+html[data-ui-theme='v3'] .lobby-sheet :is(.sheet-card, .btn-sheet) {
+  background-color: rgb(255 255 255 / 0.08);
+}
+
+html[data-ui-theme='v3'] .lobby-sheet .btn-sheet:hover {
+  background-color: rgb(255 255 255 / 0.14);
+}
+
+html[data-ui-theme='v3'] .lobby-sheet .btn-sheet-danger {
+  border-color: rgb(255 140 130 / 0.45);
+  color: rgb(255 171 164);
+}
+
+html[data-ui-theme='v3'] .lobby-sheet .sheet-icon-tile {
+  background-color: rgb(255 255 255 / 0.12);
+  color: rgb(216 196 255);
+}

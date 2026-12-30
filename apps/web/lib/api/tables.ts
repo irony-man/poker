@@ -6,6 +6,7 @@ export async function createTable(input: CreateTableBody, sessionToken: string) 
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(input),
+    silent: true,
   });
   if (!res.ok) {
     throw new Error(await parseError(res, 'Failed to create table'));
@@ -44,6 +45,8 @@ export interface PublicTableSummary {
   stakeId: string;
   seatedCount: number;
   maxSeats: number;
+  pot?: number;
+  players?: { userId: string; name: string; avatarId: number; avatarUrl: string | null }[];
   config: {
     maxSeats: number;
     smallBlind: number;
@@ -80,7 +83,7 @@ export async function listPublicTables(opts: { silent?: boolean } = {}) {
 }
 
 export async function resolveInvite(code: string) {
-  const res = await apiFetch(`${apiBase()}/api/tables/invite/${code}`);
+  const res = await apiFetch(`${apiBase()}/api/tables/invite/${code}`, { silent: true });
   if (!res.ok) throw new Error('Invite not found');
   return res.json() as Promise<{
     tableId: string;

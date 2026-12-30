@@ -2,13 +2,16 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { usePageHeading } from '@/lib/usePageHeading';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { STAKE_PRESETS, type ContestMode, type ContestView } from '@poker/protocol';
-import { ChipsImage } from '@/components/CurrencyIcon';
+import { ArtImage } from '@/components/ArtImage';
+import { ChipsImage, CurrencyIcon } from '@/components/CurrencyIcon';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button, Modal, Select, StatusChip, Tabs, TextField, type SelectOption } from '@/components/ui';
+import { Button, Modal, Select, Tabs, TextField, Typography, type SelectOption } from '@/components/ui';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
 import {
   createContest,
@@ -25,9 +28,10 @@ import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
 import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
-import { shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
-import { LobbyPageHead } from '@/components/LobbyPageArt';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
+import { Skeleton } from '@/components/skeleton';
+import { StakeCards } from '@/features/play/StakeCards';
 
 type TabId = 'upcoming' | 'live' | 'past' | 'mine';
 type FormatFilter = 'all' | ContestMode | 'rebuy' | 'sng' | 'turbo';
@@ -112,8 +116,22 @@ function formatDetail(contest: ContestView): string {
   return `${shape} · ${contest.fieldSize}-max · ${contest.smallBlind}/${contest.bigBlind}`;
 }
 
-function whenLabel(ts: number): string {
+const noopSubscribe = () => () => {};
+
+/** False during SSR and hydration, so locale- and clock-dependent labels only render on the client. */
+function useHydrated(): boolean {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+function whenLabel(ts: number, local = true): string {
   const date = new Date(ts);
+  if (!local) {
+    return `${date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })} UTC`;
+  }
   const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   if (date.toDateString() === new Date().toDateString()) return `Today · ${time}`;
   const day = date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -138,9 +156,9 @@ function playersLeft(contest: ContestView): number {
   return left > 0 ? left : contest.entrants.length;
 }
 
-function timing(contest: ContestView): { title: string; detail: string } {
+function timing(contest: ContestView, local: boolean): { title: string; detail: string } {
   if (contest.status === 'registering') {
-    return { title: 'Host starts it', detail: `Opened ${whenLabel(contest.createdAt)}` };
+    return { title: 'Host starts it', detail: `Opened ${whenLabel(contest.createdAt, local)}` };
   }
   if (contest.status === 'running') {
     const level = contest.blinds ? `${contest.blinds.smallBlind}/${contest.blinds.bigBlind}` : `${contest.smallBlind}/${contest.bigBlind}`;
@@ -150,7 +168,7 @@ function timing(contest: ContestView): { title: string; detail: string } {
         : `hand ${contest.handsPlayed}`;
     return { title: `${playersLeft(contest)} left`, detail: `Live · ${level} · ${hands}` };
   }
-  const when = whenLabel(contest.completedAt ?? contest.createdAt);
+  const when = whenLabel(contest.completedAt ?? contest.createdAt, local);
   if (contest.status === 'cancelled') return { title: 'Cancelled', detail: when };
   const winner = contest.placements.find((row) => row.place === 1);
   return { title: winner ? `Won by ${winner.name}` : 'Finished', detail: when };
@@ -160,39 +178,53 @@ export function ContestHub({
   signedIn,
   sessionToken,
   displayName,
+  initialContests,
+  guide,
 }: {
   signedIn: boolean;
   sessionToken: string | null;
   displayName: string;
+  /** Server-rendered public contests; refreshed on the client after hydration. */
+  initialContests?: ContestView[];
+  guide?: ReactNode;
 }) {
   const router = useRouter();
+  const pageHeading = usePageHeading('contests');
   const setChipBalance = useSession((s) => s.setChipBalance);
   const chipBalance = useSession((s) => s.chipBalance);
   const userId = useSession((s) => s.userId);
-  const [tab, setTab] = useState<TabId>('upcoming');
+  const avatarId = useSession((s) => s.avatarId);
+  const avatarUrl = useSession((s) => s.avatarUrl);
+  const [tab, setTab] = useState<TabId>(() =>
+    initialContests &&
+    !initialContests.some((c) => c.status === 'registering') &&
+    initialContests.some((c) => c.status === 'running')
+      ? 'live'
+      : 'upcoming',
+  );
   const [format, setFormat] = useState<FormatFilter>('all');
   const [access, setAccess] = useState<AccessFilter>('all');
   const [buyIn, setBuyIn] = useState<BuyInFilter>('any');
   const [dateRange, setDateRange] = useState<DateFilter>('any');
   const [query, setQuery] = useState('');
-  const [browse, setBrowse] = useState<ContestView[]>([]);
+  const [browse, setBrowse] = useState<ContestView[]>(initialContests ?? []);
   const [mine, setMine] = useState<ContestView[]>([]);
   const [friends, setFriends] = useState<FriendProfile[]>([]);
   const [challenges, setChallenges] = useState<PendingChallenge[] | null>(null);
   const [declined, setDeclined] = useState<Set<string>>(() => new Set());
   const [declining, setDeclining] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(initialContests == null);
   const [error, setError] = useState<string | null>(null);
   const [hostOpen, setHostOpen] = useState(false);
+  useToastOnMessage(error);
   const [preset, setPreset] = useState<HostPreset | null>(null);
   const [registering, setRegistering] = useState<ContestView | null>(null);
   const [gate, setGate] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    const browseReq = listContestBrowse({ silent: true }).catch(() => ({ contests: [] as ContestView[] }));
+    if (initialContests == null) setLoading(true);
+    const browseReq = listContestBrowse({ silent: true }).catch(() => ({ contests: initialContests ?? [] }));
     const mineReq =
       signedIn && sessionToken
         ? listMyContests({ sessionToken, silent: true }).catch(() => ({ contests: [] as ContestView[] }))
@@ -232,7 +264,7 @@ export function ContestHub({
     return () => {
       cancelled = true;
     };
-  }, [signedIn, sessionToken]);
+  }, [signedIn, sessionToken, initialContests]);
 
   const merged = useMemo(() => {
     const byId = new Map<string, ContestView>();
@@ -361,7 +393,7 @@ export function ContestHub({
     if (!challenge || !sessionToken) return;
     setDeclining(contest.id);
     try {
-      await declineFriendChallenge(challenge.id, { sessionToken });
+      await declineFriendChallenge(challenge.id, { sessionToken, silent: true });
       setDeclined((prev) => new Set(prev).add(contest.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not decline the invite');
@@ -396,7 +428,17 @@ export function ContestHub({
   };
 
   return (
-    <div className="flex w-full flex-col gap-5">
+    <div className="ct-page">
+      {featured ? (
+        <header className="mb-4">
+          <Typography as="h1" variant="page" color="primary">
+            {pageHeading.heading}
+          </Typography>
+          <Typography variant="lead" color="muted" className="mt-1.5 max-w-2xl">
+            {pageHeading.subtitle}
+          </Typography>
+        </header>
+      ) : null}
       {!signedIn ? (
         <div className="ct-guest-banner">
           <div className="flex items-start gap-3">
@@ -407,118 +449,99 @@ export function ContestHub({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <Link
-              href={authHref('sign-up', '/contests')}
-              className="inline-flex h-9 items-center rounded-[10px] bg-[rgb(30_5_54)] px-3 text-xs font-semibold text-white transition hover:bg-[rgb(61_23_102)]"
-            >
+            <Button href={authHref('sign-up', '/contests')} variant="ink" size="sm" className="h-9 px-3">
               Join free
-            </Link>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="text-sm font-semibold underline underline-offset-4"
+              variant="text"
               onClick={() => setGate('Sign in to play contests')}
             >
               Sign in
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
 
-      <LobbyPageHead
-        hero={{ tone: 'dark', height: 360 }}
-        className="lobby-art-bleed"
-        eyebrow="Knockouts & rounds"
-        title="Contests"
-        subtitle="Poker tournaments with chip buy-ins. Every finisher earns a Whuffie."
-        artSrc="/chips-stack.webp"
-        artAlt="Chip stacks"
-        aside={
-          signedIn ? (
-            <div className="flex flex-wrap gap-2">
-              <Link href="/contests/manage" className="ct-btn-outline h-10">
-                <ShellIcon name="sliders" size={15} />
-                Manage contests
-              </Link>
-              <button type="button" className="btn-ink h-10" onClick={() => openHost()}>
-                <ShellIcon name="plus" size={15} />
-                Create contest
-              </button>
-            </div>
-          ) : null
-        }
-      />
-
       {featured ? (
         <FeaturedContest
           contest={featured}
-          hostLabel={
-            userId && featured.hostUserId === userId ? `${displayName} (you)` : hostName(featured, userId, friends)
-          }
           signedIn={signedIn}
           registered={isEntrant(featured, userId)}
-          copied={copied}
+          friends={friends}
+          viewerUserId={userId}
+          viewerAvatarId={avatarId}
+          viewerAvatarUrl={avatarUrl}
           onRegister={() => openRegister(featured)}
           onGate={() => setGate('Sign in to register')}
-          onShare={() => {
-            const link = `${window.location.origin}/contest/${featured.id}`;
-            void shareOrCopy({
-              url: link,
-              title: featured.name,
-              text: `Join ${featured.name} on POKR`,
-            }).then((result) => {
-              if (result !== 'copied') return;
-              setCopied(true);
-              window.setTimeout(() => setCopied(false), 1600);
-            });
-          }}
         />
       ) : loading ? (
-        <div className="h-[140px] animate-pulse rounded-[22px] bg-chrome/80" aria-hidden />
+        <LobbyFeatured
+          heading={pageHeading.heading}
+          subtitle={pageHeading.subtitle}
+          artSrc="/chips-stack.webp"
+          artAlt="Stack of play-money poker chips for contest prizes"
+        />
       ) : (
-        <section className="ct-hero">
-          <div>
-            <span className="ct-hero-pill ct-hero-pill-featured">
-              <ShellIcon name="sparkles" size={11} />
-              Featured
-            </span>
-            <h2 className="mt-3 font-display text-2xl font-bold">No contest is open right now</h2>
-            <p className="mt-1 max-w-xl text-sm text-white/75">
-              Knockout and Rounds contests show up here when a host opens one. Each player pays the buy-in and the winner takes the pot.
-            </p>
-          </div>
-          <button type="button" className="btn-primary h-11 shrink-0 px-5" onClick={() => openHost()}>
+        <LobbyFeatured
+          heading={pageHeading.heading}
+          subtitle={pageHeading.subtitle}
+          artSrc="/chips-stack.webp"
+          artAlt="Stack of play-money poker chips for contest prizes"
+        >
+          <div className="flex flex-wrap gap-2.5">
             {signedIn ? (
               <>
-                <ShellIcon name="plus" size={15} />
-                Create a contest
+                <Button type="button" variant="gold" className="h-11 px-5" onClick={() => openHost()}>
+                  <ShellIcon name="plus" size={15} />
+                  Create contest
+                </Button>
+                <Button href="/contests/manage" variant="outline" className="h-11">
+                  <ShellIcon name="sliders" size={15} />
+                  Manage contests
+                </Button>
               </>
             ) : (
-              <>
+              <Button type="button" variant="gold" className="h-11 px-5" onClick={() => setGate('Sign in to host')}>
                 <ShellIcon name="lock" size={15} />
                 Sign in to host
-              </>
+              </Button>
             )}
-          </button>
-        </section>
+          </div>
+        </LobbyFeatured>
       )}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(15rem,17.5rem)]">
+      <div className="ct-body">
+      <div className={cn('grid items-start gap-5', signedIn && 'xl:grid-cols-[minmax(0,1fr)_minmax(15rem,17.5rem)]')}>
         <div className="flex min-w-0 flex-col gap-4">
-          <Tabs
-            label="Contest lists"
-            variant="underline"
-            idPrefix="contest-hub-tab"
-            selected={tab}
-            onSelect={setTab}
-            options={tabs.map((item) => ({
-              id: item.id,
-              label: item.label,
-              badge:
-                item.id !== 'past' && counts[item.id] > 0 ? (
-                  <span className="ml-2 text-xs font-semibold text-caption">{counts[item.id]}</span>
-                ) : null,
-            }))}
-          />
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <Tabs
+              label="Contest lists"
+              variant="underline"
+              idPrefix="contest-hub-tab"
+              selected={tab}
+              onSelect={setTab}
+              options={tabs.map((item) => ({
+                id: item.id,
+                label: item.label,
+                badge:
+                  item.id !== 'past' && counts[item.id] > 0 ? (
+                    <span className="ml-2 text-xs font-semibold text-caption">{counts[item.id]}</span>
+                  ) : null,
+              }))}
+            />
+            {signedIn ? (
+              <div className="flex flex-wrap gap-2">
+                <Button href="/contests/manage" variant="outline" size="sm" className="h-9 px-3 text-xs">
+                  Manage
+                </Button>
+                <Button type="button" variant="gold" size="sm" className="h-9 px-3 text-xs" onClick={() => openHost()}>
+                  <ShellIcon name="plus" size={14} />
+                  Create
+                </Button>
+              </div>
+            ) : null}
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <FilterSelect label="Access" value={access} onChange={setAccess} options={ACCESS_OPTIONS} active={access !== 'all'} />
@@ -542,12 +565,11 @@ export function ContestHub({
             </label>
           </div>
 
-          {error ? <StatusChip tone="danger">{error}</StatusChip> : null}
 
           {loading ? (
             <div className="grid gap-4 lg:grid-cols-2" aria-hidden>
               {[0, 1].map((key) => (
-                <div key={key} className="h-48 animate-pulse rounded-2xl bg-white/50" />
+                <Skeleton key={key} className="h-48 w-full bg-white/50" rounded="2xl" />
               ))}
             </div>
           ) : visible.length === 0 ? (
@@ -590,18 +612,20 @@ export function ContestHub({
                         }
                       >
                         {challengeByContest.has(contest.id) ? (
-                          <button
+                          <Button
                             type="button"
-                            className="ct-btn-outline h-9 px-3 text-xs"
+                            variant="outline"
+                            size="sm"
+                            className="h-9 px-3 text-xs"
                             disabled={declining === contest.id}
                             onClick={() => void decline(contest)}
                           >
                             {declining === contest.id ? 'Declining…' : 'Decline'}
-                          </button>
+                          </Button>
                         ) : null}
-                        <button type="button" className="btn-ink h-9 px-3 py-0 text-xs" onClick={() => openRegister(contest)}>
+                        <Button type="button" variant="gold" size="sm" className="h-9 px-3 py-0 text-xs" onClick={() => openRegister(contest)}>
                           Accept invite
-                        </button>
+                        </Button>
                       </ContestRow>
                     );
                   })}
@@ -626,13 +650,13 @@ export function ContestHub({
                         }
                       >
                         {full ? (
-                          <Link href={`/contest/${contest.id}`} className="ct-btn-outline h-9 px-3 text-xs">
+                          <Button href={`/contest/${contest.id}`} variant="outline" size="sm" className="h-9 px-3 text-xs">
                             View
-                          </Link>
+                          </Button>
                         ) : (
-                          <button type="button" className="btn-ink h-9 px-3 py-0 text-xs" onClick={() => openRegister(contest)}>
-                            {contest.entryFee > 0 ? `Join · ${formatMoneyLabel(contest.entryFee)} chips` : 'Join · Free'}
-                          </button>
+                          <Button type="button" variant="gold" size="sm" className="h-9 px-3 py-0 text-xs" onClick={() => openRegister(contest)}>
+                            Join
+                          </Button>
                         )}
                       </ContestRow>
                     );
@@ -659,8 +683,8 @@ export function ContestHub({
           )}
         </div>
 
-        <aside className="grid gap-4 sm:grid-cols-2 xl:flex xl:flex-col">
-          {signedIn ? (
+        {signedIn ? (
+          <aside className="grid gap-4 sm:grid-cols-2 xl:flex xl:flex-col">
             <section className="surface-card !p-5">
               <h2 className="font-display text-base font-bold text-primary">Your record</h2>
               <dl className="mt-3 grid grid-cols-3 gap-2">
@@ -673,13 +697,19 @@ export function ContestHub({
                   <dd className="font-display text-2xl font-bold text-primary">{record.best == null ? '—' : `#${record.best}`}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted">Whuffies</dt>
-                  <dd className="font-display text-2xl font-bold text-primary">+{record.whuffies}</dd>
+                  <dt className="inline-flex items-center gap-1 text-xs text-muted">
+                    <CurrencyIcon size={12} />
+                    Whuffies
+                  </dt>
+                  <dd className="inline-flex items-center gap-1.5 font-display text-2xl font-bold text-primary">
+                    <CurrencyIcon size={18} />
+                    +{record.whuffies}
+                  </dd>
                 </div>
               </dl>
               <div className="mt-3 border-t border-sidebar/10 pt-3">
                 {record.latest ? (
-                  <Link href={`/contest/${record.latest.id}`} className="flex items-start gap-2">
+                  <Button href={`/contest/${record.latest.id}`} variant="row" className="items-start gap-2 px-0">
                     <ShellIcon name="trophy" size={15} className="mt-0.5 shrink-0 text-brass-dim" />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-primary">{record.latest.name}</span>
@@ -692,39 +722,16 @@ export function ContestHub({
                         {record.latestPlace ? ` · Finished #${record.latestPlace}` : ''}
                       </span>
                     </span>
-                  </Link>
+                  </Button>
                 ) : (
                   <p className="text-xs text-muted">No finished contests yet.</p>
                 )}
               </div>
             </section>
-          ) : null}
-          <section className="ct-run">
-            <h2 className="font-display text-base font-bold">Run your own</h2>
-            <p className="mt-1.5 text-[13px] leading-5 text-white/80">
-              Create Knockout or Rounds contests, invite friends and manage players.
-            </p>
-            <button type="button" className="btn-primary mt-4 h-11 w-full" onClick={() => openHost()}>
-              {signedIn ? (
-                <>
-                  <ShellIcon name="plus" size={15} />
-                  Create a contest
-                </>
-              ) : (
-                <>
-                  <ShellIcon name="lock" size={15} />
-                  Sign in to host
-                </>
-              )}
-            </button>
-            {signedIn ? (
-              <Link href="/contests/manage" className="ct-hero-ghost mt-2 h-11 w-full">
-                <ShellIcon name="sliders" size={15} />
-                Manage my contests
-              </Link>
-            ) : null}
-          </section>
-        </aside>
+          </aside>
+        ) : null}
+      </div>
+      {guide}
       </div>
 
       {hostOpen && sessionToken ? (
@@ -791,7 +798,7 @@ function ChipAmount({ amount, large = false }: { amount: number; large?: boolean
   if (amount <= 0) return <span>Free</span>;
   return (
     <span className="inline-flex items-center gap-1 tabular-nums">
-      <ChipsImage className={large ? '!h-[18px] !w-[18px]' : '!h-3.5 !w-3.5'} />
+      <ChipsImage className={large ? '!h-[18px]' : '!h-3.5'} />
       {formatMoneyLabel(amount)}
     </span>
   );
@@ -860,9 +867,9 @@ function ContestRow({
       />
       <div className="min-w-0 flex-1 basis-40">
         <p className="flex min-w-0 items-center gap-2">
-          <Link href={`/contest/${contest.id}`} className="truncate text-sm font-bold text-primary hover:underline">
+          <Button href={`/contest/${contest.id}`} variant="text" className="truncate font-bold">
             {contest.name}
-          </Link>
+          </Button>
           <AccessPill isPrivate={contest.isPrivate} />
         </p>
         <p className="mt-0.5 text-xs text-muted">{sub}</p>
@@ -901,14 +908,14 @@ function EmptyState({
       <p className="max-w-sm text-sm text-muted">{body}</p>
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         {onClear ? (
-          <button type="button" className="ct-btn-outline h-10" onClick={onClear}>
+          <Button type="button" variant="outline" className="h-10" onClick={onClear}>
             Clear filters
-          </button>
+          </Button>
         ) : null}
-        <button type="button" className="btn-ink h-10" onClick={onCreate}>
+        <Button type="button" variant="gold" className="h-10 px-4" onClick={onCreate}>
           <ShellIcon name="plus" size={15} />
           Create one
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -933,49 +940,48 @@ function ContestCard({
   const filled = running
     ? Math.round((playersLeft(contest) / Math.max(1, contest.entrants.length)) * 100)
     : Math.round((contest.entrants.length / Math.max(1, contest.fieldSize)) * 100);
-  const when = timing(contest);
+  const when = timing(contest, useHydrated());
   const href = `/contest/${contest.id}`;
 
   let action: ReactNode;
   if (contest.status === 'registering') {
     if (!signedIn) {
       action = (
-        <button type="button" className="btn-ink h-10" onClick={onGate}>
-          <ShellIcon name="lock" size={14} />
-          Register
-        </button>
+        <Button type="button" variant="gold" className="h-10 px-4" onClick={onGate}>
+          Join
+        </Button>
       );
     } else if (registered) {
       action = (
-        <Link href={href} className="ct-btn-outline h-10">
+        <Button href={href} variant="outline" className="h-10">
           <ShellIcon name="check" size={14} />
           Registered
-        </Link>
+        </Button>
       );
     } else if (full) {
       action = (
-        <Link href={href} className="ct-btn-outline h-10">
+        <Button href={href} variant="outline" className="h-10">
           Full · view
-        </Link>
+        </Button>
       );
     } else {
       action = (
-        <button type="button" className="btn-ink h-10" onClick={() => onRegister(contest)}>
-          Register
-        </button>
+        <Button type="button" variant="gold" className="h-10 px-4" onClick={() => onRegister(contest)}>
+          Join
+        </Button>
       );
     }
   } else if (running && registered) {
     action = (
-      <Link href={href} className="btn-primary h-10">
+      <Button href={href} variant="gold" className="h-10 px-4">
         Play
-      </Link>
+      </Button>
     );
   } else {
     action = (
-      <Link href={href} className="ct-btn-outline h-10">
+      <Button href={href} variant="outline" className="h-10">
         {running ? 'Watch' : contest.status === 'completed' ? 'Results' : 'View'}
-      </Link>
+      </Button>
     );
   }
 
@@ -987,9 +993,9 @@ function ContestCard({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
-            <Link href={href} className="truncate font-display text-[15px] font-bold text-primary hover:underline">
+            <Button href={href} variant="text" className="truncate font-display text-[15px] font-bold">
               {contest.name}
-            </Link>
+            </Button>
             {running ? (
               <span className="ct-pill ct-pill-live">Live</span>
             ) : (
@@ -1034,107 +1040,175 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
+function countdownParts(startsAt: number | null | undefined): { days: number; hours: number; mins: number } | null {
+  if (!startsAt || startsAt <= Date.now()) return null;
+  const rem = startsAt - Date.now();
+  const days = Math.floor(rem / DAY_MS);
+  const hours = Math.floor((rem % DAY_MS) / 3_600_000);
+  const mins = Math.floor((rem % 3_600_000) / 60_000);
+  return { days, hours, mins };
+}
+
+function entrantAvatar(
+  entrant: ContestView['entrants'][number],
+  friends: FriendProfile[],
+  viewerUserId: string | null,
+  viewerAvatarId: number | null,
+  viewerAvatarUrl: string | null,
+): { avatarId?: number | null; avatarUrl?: string | null } {
+  if (entrant.avatarId != null || entrant.avatarUrl) {
+    return { avatarId: entrant.avatarId, avatarUrl: entrant.avatarUrl };
+  }
+  if (viewerUserId && entrant.userId === viewerUserId) {
+    return { avatarId: viewerAvatarId, avatarUrl: viewerAvatarUrl };
+  }
+  const friend = friends.find((item) => item.userId === entrant.userId);
+  if (friend) return { avatarId: friend.avatarId, avatarUrl: friend.avatarUrl };
+  return {};
+}
+
 function FeaturedContest({
   contest,
-  hostLabel,
   signedIn,
   registered,
-  copied,
+  friends,
+  viewerUserId,
+  viewerAvatarId,
+  viewerAvatarUrl,
   onRegister,
-  onShare,
   onGate,
 }: {
   contest: ContestView;
-  hostLabel: string;
   signedIn: boolean;
   registered: boolean;
-  copied: boolean;
+  friends: FriendProfile[];
+  viewerUserId: string | null;
+  viewerAvatarId: number | null;
+  viewerAvatarUrl: string | null;
   onRegister: () => void;
-  onShare: () => void;
   onGate: () => void;
 }) {
   const href = `/contest/${contest.id}`;
   const running = contest.status === 'running';
   const full = contest.entrants.length >= contest.fieldSize;
-  const ctaClass = 'btn-primary h-11 px-5';
+  const hydrated = useHydrated();
+  const countdown = hydrated ? countdownParts(contest.startsAt) : null;
 
   let cta: ReactNode;
   if (!signedIn) {
     cta = (
-      <button type="button" className={ctaClass} onClick={onGate}>
-        <ShellIcon name="lock" size={15} />
-        Sign in to register
-      </button>
+      <Button type="button" variant="gold" className="h-11 px-5" onClick={onGate}>
+        Register free
+      </Button>
     );
   } else if (registered) {
     cta = (
-      <Link href={href} className={ctaClass}>
+      <Button href={href} variant="gold" className="h-11 px-5">
         <ShellIcon name="check" size={15} />
         {running ? 'Playing · open' : 'Registered · view'}
-      </Link>
+      </Button>
     );
   } else if (running || full) {
     cta = (
-      <Link href={href} className={ctaClass}>
+      <Button href={href} variant="gold" className="h-11 px-5">
         <ShellIcon name="eye" size={15} />
         {running ? 'Watch live' : 'Full · view'}
-      </Link>
+      </Button>
     );
   } else {
     cta = (
-      <button type="button" className={ctaClass} onClick={onRegister}>
-        Register · <ChipAmount amount={contest.entryFee} />
-      </button>
+      <Button type="button" variant="gold" className="h-11 px-5" onClick={onRegister}>
+        {contest.entryFee > 0 ? (
+          <>
+            Register · <ChipAmount amount={contest.entryFee} />
+          </>
+        ) : (
+          'Register free'
+        )}
+      </Button>
     );
   }
 
+  const spotsLeft = Math.max(0, contest.fieldSize - contest.entrants.length);
+  const startLabel = contest.startsAt
+    ? `Registration open · starts ${new Date(contest.startsAt).toLocaleString('en-IN', {
+        weekday: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone: 'Asia/Kolkata',
+      })} IST`
+    : running
+      ? 'Live now'
+      : 'Registration open · host starts';
+
   return (
-    <section className="ct-hero">
-      <div className="min-w-0">
-        <div className="flex flex-wrap gap-1.5">
-          <span className="ct-hero-pill ct-hero-pill-featured">
-            <ShellIcon name="sparkles" size={11} />
-            {running ? 'Featured · live' : 'Featured'}
-          </span>
-          <span className="ct-hero-pill">Host {hostLabel}</span>
-          <span className="ct-hero-pill ct-hero-pill-access">
-            <ShellIcon name={contest.isPrivate ? 'lock' : 'friends'} size={11} />
-            {contest.isPrivate ? 'Private · invite only' : 'Public · visible to your friends'}
-          </span>
+    <section className="ct-featured">
+      <div className="ct-featured-inner">
+        <div className="ct-featured-copy">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <span className="ct-featured-pill">{startLabel}</span>
+            {countdown ? (
+              <div className="ct-countdown" aria-label="Time until start">
+                <span>
+                  <b>{String(countdown.days).padStart(2, '0')}</b>
+                  days
+                </span>
+                <span>
+                  <b>{String(countdown.hours).padStart(2, '0')}</b>
+                  hrs
+                </span>
+                <span>
+                  <b>{String(countdown.mins).padStart(2, '0')}</b>
+                  min
+                </span>
+              </div>
+            ) : null}
+          </div>
+          <h2 className="ct-featured-title">
+            <Link href={href}>{contest.name}</Link>
+          </h2>
+          <p className="ct-featured-prize">
+            <span className="text-brass-dim">{formatMoneyLabel(contest.prizePool || contest.entryFee * contest.fieldSize)}</span>{' '}
+            chip prize pool
+          </p>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            {cta}
+            <Button href={`${href}?tab=rules`} variant="outline" className="h-11">
+              Rules & payouts
+            </Button>
+          </div>
+          <div className="mt-6 flex items-center gap-3">
+            <div className="flex -space-x-2">
+              {contest.entrants.slice(0, 6).map((entrant) => {
+                const avatar = entrantAvatar(entrant, friends, viewerUserId, viewerAvatarId, viewerAvatarUrl);
+                return (
+                  <span key={entrant.userId} className="rounded-full ring-2 ring-white">
+                    <PlayerAvatar
+                      userId={entrant.userId}
+                      avatarId={avatar.avatarId}
+                      avatarUrl={avatar.avatarUrl}
+                      size="sm"
+                      title={entrant.name}
+                    />
+                  </span>
+                );
+              })}
+            </div>
+            <p className="text-sm text-muted">
+              {contest.entrants.length} registered · {spotsLeft} spots left
+            </p>
+          </div>
         </div>
-        <h2 className="mt-3 truncate font-display text-[26px] font-bold leading-tight">
-          <Link href={href} className="hover:underline">
-            {contest.name}
-          </Link>
-        </h2>
-        <p className="mt-1 text-sm text-white/75">{formatDetail(contest)}</p>
-        <dl className="mt-4 flex flex-wrap gap-x-7 gap-y-3">
-          <HeroStat label="Buy-in" value={<ChipAmount amount={contest.entryFee} large />} />
-          <HeroStat label="Prize pool" value={<ChipAmount amount={contest.prizePool} large />} />
-          <HeroStat
-            label={running ? 'Players left' : 'Players'}
-            value={running ? `${playersLeft(contest)} / ${contest.entrants.length}` : `${contest.entrants.length} / ${contest.fieldSize}`}
+        <div className="ct-featured-art">
+          <ArtImage
+            src="/chips-stack.webp"
+            alt="Stack of play-money poker chips for contest prizes"
+            sizes="(min-width: 768px) 560px, 1px"
+            hero
           />
-          <HeroStat label={running ? 'Hands played' : 'Starts'} value={running ? String(contest.handsPlayed) : 'Host starts'} />
-        </dl>
-      </div>
-      <div className="flex shrink-0 flex-row flex-wrap gap-2 md:flex-col md:items-stretch">
-        {cta}
-        <button type="button" className="ct-hero-ghost" onClick={onShare}>
-          <ShellIcon name={copied ? 'check' : 'share'} size={15} />
-          {copied ? 'Link copied' : 'Share link'}
-        </button>
+        </div>
       </div>
     </section>
-  );
-}
-
-function HeroStat({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div>
-      <dt className="ct-hero-label">{label}</dt>
-      <dd className="mt-0.5 font-display text-lg font-bold">{value}</dd>
-    </div>
   );
 }
 
@@ -1153,6 +1227,7 @@ function RegisterDialog({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const after = balance == null ? null : balance - contest.entryFee;
   const short = after != null && after < 0;
 
@@ -1169,9 +1244,9 @@ function RegisterDialog({
             </h2>
             <p className="text-xs text-muted">{formatDetail(contest)}</p>
           </div>
-          <button type="button" className="-mr-1 -mt-1 rounded-lg p-1.5 text-muted transition hover:bg-sidebar/5" aria-label="Close" onClick={onClose}>
+          <Button type="button" variant="close" aria-label="Close" onClick={onClose} className="-mr-1 -mt-1">
             <ShellIcon name="close" size={18} />
-          </button>
+          </Button>
         </div>
 
         <dl className="ct-summary mt-4 flex flex-col gap-2.5 text-sm">
@@ -1192,24 +1267,20 @@ function RegisterDialog({
         <p className="mt-3 text-xs leading-5 text-muted">
           Chips are held until the contest starts. Unregister before it starts to get them back. Play money only.
         </p>
-        {error ? (
-          <StatusChip tone="danger" className="mt-3">
-            {error}
-          </StatusChip>
-        ) : null}
 
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" className="ct-btn-outline h-11" onClick={onClose}>
+          <Button type="button" variant="outline" className="h-11" onClick={onClose}>
             Not now
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
-            className="btn-ink h-11"
+            variant="ink"
+            className="h-11"
             disabled={busy || short}
             onClick={() => {
               setBusy(true);
               setError(null);
-              registerContest(contest.id, { sessionToken })
+              registerContest(contest.id, { sessionToken, silent: true })
                 .then((result) => onRegistered(result.contest, result.chipBalance))
                 .catch((err: unknown) => {
                   setError(err instanceof Error ? err.message : 'Could not register');
@@ -1218,7 +1289,7 @@ function RegisterDialog({
             }}
           >
             {busy ? 'Registering…' : <>Register · <ChipAmount amount={contest.entryFee} /></>}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>
@@ -1256,6 +1327,7 @@ export function HostDialog({
   const [inviteFriendIds, setInviteFriendIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const stake = STAKE_PRESETS.find((item) => item.id === stakeId) ?? STAKE_PRESETS[0]!;
 
   return (
@@ -1309,7 +1381,7 @@ export function HostDialog({
             <p className="text-xs font-bold uppercase tracking-wide text-caption">Create contest</p>
             <h2 id="host-contest-title" className="font-display text-xl font-bold text-primary">Basics and format</h2>
           </div>
-          <Button variant="unstyled" type="button" className="btn-ghost h-10 w-10 px-0" aria-label="Close" onClick={onClose}>
+          <Button variant="close" type="button" aria-label="Close" onClick={onClose}>
             <ShellIcon name="close" size={18} />
           </Button>
         </div>
@@ -1322,7 +1394,7 @@ export function HostDialog({
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Format</legend>
           <div className="mt-2 flex gap-2">
             {(['chips', 'rounds'] as const).map((id) => (
-              <Button variant="unstyled" key={id} type="button" className={`h-10 rounded-full px-4 text-sm font-bold ${mode === id ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setMode(id)}>
+              <Button variant={mode === id ? 'filterSelected' : 'filter'} key={id} type="button" className="px-4" onClick={() => setMode(id)}>
                 {id === 'chips' ? 'Knockout' : 'Rounds'}
               </Button>
             ))}
@@ -1344,12 +1416,8 @@ export function HostDialog({
         </label>
         <fieldset className="mt-4">
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Buy-in</legend>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {STAKE_PRESETS.map((item) => (
-              <Button variant="unstyled" key={item.id} type="button" className={`h-10 rounded-full px-3 text-sm font-bold ${stakeId === item.id ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setStakeId(item.id)}>
-                {item.smallBlind}/{item.bigBlind} · {formatMoneyLabel(item.buyIn)}
-              </Button>
-            ))}
+          <div className="mt-2">
+            <StakeCards selected={stakeId} onSelect={setStakeId} />
           </div>
         </fieldset>
         {mode === 'rounds' ? (
@@ -1371,10 +1439,10 @@ export function HostDialog({
         <fieldset className="mt-4">
           <legend className="text-xs font-bold uppercase tracking-wide text-caption">Who can join?</legend>
           <div className="mt-2 flex gap-2">
-            <Button variant="unstyled" type="button" className={`h-10 rounded-full px-4 text-sm font-bold ${access === 'public' ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setAccess('public')}>
+            <Button variant={access === 'public' ? 'filterSelected' : 'filter'} type="button" className="px-4" onClick={() => setAccess('public')}>
               Public
             </Button>
-            <Button variant="unstyled" type="button" className={`h-10 rounded-full px-4 text-sm font-bold ${access === 'private' ? 'bg-sidebar text-on-chrome' : 'border border-line-strong'}`} onClick={() => setAccess('private')}>
+            <Button variant={access === 'private' ? 'filterSelected' : 'filter'} type="button" className="px-4" onClick={() => setAccess('private')}>
               Private
             </Button>
           </div>
@@ -1390,7 +1458,6 @@ export function HostDialog({
             help="Optional. They get a contest invite."
           />
         </div>
-        {error ? <StatusChip tone="danger" className="mt-3">{error}</StatusChip> : null}
         <div className="mt-4 flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create contest'}</Button>

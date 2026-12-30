@@ -21,6 +21,7 @@ export type NotificationType =
   | 'table_invite'
   | 'your_turn'
   | 'wallet_credit'
+  | 'whuffie_gift'
   | 'analysis_ready'
   | 'analysis_failed'
   | 'announcement'
@@ -42,6 +43,7 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
   table_invite: 'social',
   your_turn: 'game',
   wallet_credit: 'game',
+  whuffie_gift: 'social',
   analysis_ready: 'game',
   analysis_failed: 'game',
   announcement: 'system',

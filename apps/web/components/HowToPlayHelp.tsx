@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/Button';
 import { useModalFocus } from '@/lib/useModalFocus';
 import { PlayingCard } from './PlayingCard';
+import { compareCards } from '@/lib/sortCards';
 
 const TIPS: { title: string; body: string }[] = [
   {
@@ -162,7 +163,9 @@ function RankingExample({
 }) {
   return (
     <div className="flex w-full items-stretch gap-1.5 sm:gap-2" aria-hidden>
-      {cards.map(({ code, dimmed }) => (
+      {[...cards]
+        .sort((a, b) => Number(!!a.dimmed) - Number(!!b.dimmed) || compareCards(a.code, b.code))
+        .map(({ code, dimmed }) => (
         <div
           key={`${code}-${dimmed ? 'd' : 'h'}`}
           className="flex min-w-0 flex-1 justify-center [&>div]:!h-[4.5rem] [&>div]:!w-full [&>div]:!max-w-none sm:[&>div]:!h-[5.25rem]"
@@ -266,10 +269,10 @@ export function HowToPlayHelp({
             <h3 className="font-display text-sm font-bold uppercase tracking-wider text-sidebar">
               How to play
             </h3>
-            <Button variant="unstyled"
+            <Button variant="text"
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded px-1.5 py-0.5 text-xs text-muted hover:text-sidebar"
+              className="text-xs"
               aria-label="Close help"
             >
               Close
@@ -283,16 +286,13 @@ export function HowToPlayHelp({
                 ['basics', 'Basics'],
               ] as const
             ).map(([id, label]) => (
-              <Button variant="unstyled"
+              <Button
+                variant={tab === id ? 'segmentSelected' : 'segment'}
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
                 aria-pressed={tab === id}
-                className={`rounded px-2.5 py-1 text-[11px] font-display font-semibold uppercase tracking-wider transition ${
-                  tab === id
-                    ? 'bg-sidebar text-on-chrome'
-                    : 'text-muted hover:bg-sidebar/8 hover:text-sidebar'
-                }`}
+                className="h-auto px-2.5 py-1 text-[11px] font-display uppercase tracking-wider"
               >
                 {label}
               </Button>

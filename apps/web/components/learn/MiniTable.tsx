@@ -1,4 +1,5 @@
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { cn } from '@/lib/cn';
 
 function Seat({
@@ -16,7 +17,7 @@ function Seat({
     <div className={cn('absolute flex flex-col items-center gap-1', className)}>
       {cards && cards.length > 0 ? (
         <div className="flex gap-0.5">
-          {cards.map((code) => (
+          {sortCards(cards).map((code) => (
             <PlayingCard key={code} code={faceDown ? undefined : code} faceDown={faceDown} size="xs" />
           ))}
         </div>

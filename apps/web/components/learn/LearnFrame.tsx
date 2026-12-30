@@ -3,9 +3,9 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { ShellIcon } from '@/components/ShellIcon';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
-import { LoadingScreen } from '@/components/LoadingScreen';
-import { buttonClass } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { useLobbySession } from '@/lib/useLobbySession';
 
 export function LearnFrame({
@@ -25,15 +25,10 @@ export function LearnFrame({
   back?: { href: string; label: string };
   next?: { href: string; label: string; onClick?: () => void };
 }) {
-  const { authReady, signedIn } = useLobbySession();
-
-  if (!authReady) return <LoadingScreen label="Loading…" />;
+  const { signedIn } = useLobbySession();
 
   return (
     <LobbyPageShell
-      title={title}
-      subtitle={subtitle}
-      headerAction={headerAction}
       signedIn={signedIn}
       requireAuth={false}
       breadcrumb={
@@ -48,22 +43,29 @@ export function LearnFrame({
         ) : null
       }
     >
+      {title ? (
+        <div className="mb-5">
+          <LobbyFeatured heading={title} subtitle={subtitle} compact>
+            {headerAction}
+          </LobbyFeatured>
+        </div>
+      ) : null}
       {children}
       {back || next ? (
         <div className="sticky bottom-[-5rem] z-10 -mx-4 mb-[-5rem] mt-6 flex items-center justify-between gap-3 border-t border-line bg-page px-4 py-3 sm:bottom-[-6rem] sm:mb-[-6rem] md:static md:bottom-auto md:mx-0 md:mb-0 md:border-0 md:bg-transparent md:px-0">
           {back ? (
-            <Link href={back.href} className={buttonClass('ghost')}>
+            <Button href={back.href} variant="ghost">
               <ShellIcon name="chevron-right" className="rotate-180" size={16} />
               {back.label}
-            </Link>
+            </Button>
           ) : (
             <span />
           )}
           {next ? (
-            <Link href={next.href} onClick={next.onClick} className={buttonClass('ink')}>
+            <Button href={next.href} onClick={next.onClick} variant="ink">
               {next.label}
               <ShellIcon name="chevron-right" size={16} />
-            </Link>
+            </Button>
           ) : null}
         </div>
       ) : null}

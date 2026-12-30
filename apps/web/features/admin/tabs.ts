@@ -4,8 +4,6 @@ export type AdminTab =
   | 'users'
   | 'content'
   | 'home'
-  | 'pages'
-  | 'sidebar'
   | 'looks'
   | 'chat'
   | 'legal'
@@ -14,14 +12,13 @@ export type AdminTab =
   | 'sounds'
   | 'cards'
   | 'games'
-  | 'hands';
+  | 'hands'
+  | 'trophies';
 
 export const ADMIN_TABS: AdminTab[] = [
   'users',
   'content',
   'home',
-  'pages',
-  'sidebar',
   'looks',
   'chat',
   'legal',
@@ -31,14 +28,13 @@ export const ADMIN_TABS: AdminTab[] = [
   'cards',
   'games',
   'hands',
+  'trophies',
 ];
 
 export const TABS: { id: AdminTab; label: string }[] = [
   { id: 'users', label: 'Users' },
   { id: 'content', label: 'Banner' },
   { id: 'home', label: 'Home page' },
-  { id: 'pages', label: 'Pages' },
-  { id: 'sidebar', label: 'Sidebar' },
   { id: 'looks', label: 'App looks' },
   { id: 'chat', label: 'Bot chat' },
   { id: 'legal', label: 'Legal' },
@@ -48,6 +44,7 @@ export const TABS: { id: AdminTab; label: string }[] = [
   { id: 'cards', label: 'Cards' },
   { id: 'games', label: 'Live games' },
   { id: 'hands', label: 'Hands' },
+  { id: 'trophies', label: 'Trophies' },
 ];
 
 export const ADMIN_NAV: { label: string; items: { id: AdminTab; label: string }[] }[] = [
@@ -56,6 +53,7 @@ export const ADMIN_NAV: { label: string; items: { id: AdminTab; label: string }[
     items: [
       { id: 'users', label: 'Users' },
       { id: 'hands', label: 'Hands' },
+      { id: 'trophies', label: 'Trophies' },
     ],
   },
   {
@@ -63,9 +61,7 @@ export const ADMIN_NAV: { label: string; items: { id: AdminTab; label: string }[
     items: [
       { id: 'content', label: 'Banner' },
       { id: 'home', label: 'Home page' },
-      { id: 'pages', label: 'Pages' },
-      { id: 'sidebar', label: 'Sidebar' },
-  { id: 'looks', label: 'App looks' },
+      { id: 'looks', label: 'App looks' },
       { id: 'chat', label: 'Bot chat' },
       { id: 'legal', label: 'Legal' },
       { id: 'sounds', label: 'Sounds' },

@@ -305,13 +305,11 @@ export function CardPlaygroundSection({
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">Layout suit</p>
               <div className="flex flex-wrap gap-1.5">
                 {SUIT_KEYS.map((key) => (
-                  <Button variant="unstyled"
+                  <Button
+                    variant={editSuit === key ? 'segmentSelected' : 'segment'}
                     key={key}
                     type="button"
                     onClick={() => setEditSuit(key)}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
-                      editSuit === key ? 'bg-sidebar text-white' : 'bg-sidebar/8 text-sidebar'
-                    }`}
                     title={SUIT_LABELS[key]}
                   >
                     {SUIT_TAB[key]} {SUIT_LABELS[key]}
@@ -365,15 +363,12 @@ export function CardPlaygroundSection({
             <ul className="space-y-1">
               {activeLayers.map((layer) => (
                 <li key={layer.id} className="flex items-center gap-1">
-                  <Button variant="unstyled"
+                  <Button
+                    variant={selectedLayerId === layer.id ? 'segmentSelected' : 'menu'}
                     type="button"
                     onClick={() => setSelectedLayerId(layer.id)}
                     aria-pressed={selectedLayerId === layer.id}
-                    className={`min-w-0 flex-1 rounded-lg px-3 py-2 text-left text-sm transition ${
-                      selectedLayerId === layer.id
-                        ? 'bg-sidebar font-semibold text-on-chrome shadow-[0_4px_12px_rgb(29_4_50/0.16)]'
-                        : 'hover:bg-sidebar/[0.06]'
-                    }`}
+                    className="min-w-0 flex-1"
                   >
                     <span className="block truncate">{layer.name}</span>
                     <span
@@ -386,8 +381,8 @@ export function CardPlaygroundSection({
                   </Button>
                   <Button
                     type="button"
-                    variant="ghost"
-                    className="min-h-9 shrink-0 px-2 text-xs text-muted hover:text-danger"
+                    variant="textDanger"
+                    className="min-h-9 shrink-0 px-2 text-xs"
                     disabled={activeLayers.length <= 1}
                     onClick={() => deleteLayer(layer.id)}
                     aria-label={`Delete ${layer.name}`}
@@ -535,13 +530,11 @@ export function CardPlaygroundSection({
           <AdminInset className="flex flex-col items-center gap-4 p-6">
             <div className="flex flex-wrap justify-center gap-2">
               {PREVIEW_CODES.map((code) => (
-                <Button variant="unstyled"
+                <Button
+                  variant={sampleCode === code ? 'filterSelected' : 'filter'}
                   key={code}
                   type="button"
                   onClick={() => setSampleCode(code)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    sampleCode === code ? 'bg-sidebar text-white' : 'bg-sidebar/8 text-sidebar'
-                  }`}
                 >
                   {code}
                 </Button>

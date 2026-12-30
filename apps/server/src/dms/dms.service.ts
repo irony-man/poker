@@ -11,6 +11,7 @@ import { DM_TEXT_MAX, type DmConversation, type DmMessage, type DmPeer } from '@
 import { nanoid } from 'nanoid';
 import { DataSource, type Repository } from 'typeorm';
 import { AuthService } from '../auth/auth.service.js';
+import { PrivacyService } from '../account/privacy.service.js';
 import { FriendsService } from '../friends/friends.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PresenceService } from '../presence/presence.service.js';
@@ -43,6 +44,7 @@ export class DmsService {
     private readonly presence: PresenceService,
     private readonly realtime: RealtimeService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly privacy?: PrivacyService,
   ) {
     this.conversations = dataSource.getRepository(DmConversationEntity);
     this.messages = dataSource.getRepository(DmMessageEntity);
@@ -60,7 +62,9 @@ export class DmsService {
     const out: DmConversation[] = [];
     for (const row of rows) {
       const view = this.toConversationView(row, userId);
-      if (view) out.push(view);
+      if (!view) continue;
+      view.unreadCount = await this.countUnread(row, userId);
+      out.push(view);
     }
     return out;
   }
@@ -123,6 +127,9 @@ export class DmsService {
     }
 
     await this.requireFriends(userId, peerUserId);
+    if (this.privacy?.isBlockedEitherWay(userId, peerUserId)) {
+      throw new ForbiddenException({ error: 'You cannot message this player' });
+    }
     const conversation = await this.getOrCreateConversation(userId, peerUserId);
     const now = new Date();
     const message = this.messages.create({
@@ -251,6 +258,16 @@ export class DmsService {
       lastMessageSenderId: row.lastMessageSenderId,
       unreadCount: this.unreadCount(row, viewerId),
     };
+  }
+
+  private async countUnread(row: DmConversationEntity, viewerId: string): Promise<number> {
+    const lastRead = row.userLowId === viewerId ? row.userLowLastReadAt : row.userHighLastReadAt;
+    const qb = this.messages
+      .createQueryBuilder('m')
+      .where('m.conversation_id = :id', { id: row.id })
+      .andWhere('m.sender_id <> :viewerId', { viewerId });
+    if (lastRead) qb.andWhere('m.created_at > :lastRead', { lastRead });
+    return qb.getCount();
   }
 
   private unreadCount(row: DmConversationEntity, viewerId: string): number {

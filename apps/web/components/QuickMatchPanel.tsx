@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { STAKE_PRESETS } from '@poker/protocol';
+import { DEFAULT_STAKE_ID, STAKE_PRESETS, stakeById } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import type { PublicTableSummary } from '@/lib/api';
@@ -9,6 +9,7 @@ import { subscribeSocketMessages } from '@/lib/socketMessages';
 import { useSession } from '@/lib/store';
 import { sessionSocketSend } from '@/lib/ws';
 import { authHref } from '@/lib/authRedirect';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import Link from 'next/link';
 
 type SearchStatus = { botFillAt: number; humansWaiting: number };
@@ -140,8 +141,11 @@ export function FindSeatBar({
   signedIn,
   onStart,
   match,
+  fallbackStakeId,
 }: {
   tables: readonly PublicTableSummary[] | null;
+  /** Preset to queue when no live table has an open seat. */
+  fallbackStakeId?: string;
   loaded: boolean;
   balance: number | null;
   signedIn: boolean;
@@ -149,15 +153,25 @@ export function FindSeatBar({
   match: ReturnType<typeof useQuickMatch>;
 }) {
   const { connection, searchingStake, secondsLeft, error, sitDown, cancel } = match;
-  const pick = useMemo(() => pickBusiestSeat(tables, balance), [tables, balance]);
+  const pick = useMemo(() => {
+    const live = pickBusiestSeat(tables, balance);
+    if (live || !tables) return live;
+    const filtered = fallbackStakeId ? stakeById(fallbackStakeId) : undefined;
+    const candidates = filtered ? [filtered] : [stakeById(DEFAULT_STAKE_ID), ...STAKE_PRESETS];
+    const preset = candidates.find((s) => s && (balance == null || s.buyIn <= balance));
+    return preset
+      ? { stakeId: preset.id, line: `${preset.label} stakes · ${preset.smallBlind}/${preset.bigBlind}` }
+      : null;
+  }, [tables, balance, fallbackStakeId]);
   const fetchError = connection === 'closed' ? "Can't reach the server" : null;
+  useToastOnMessage(error || fetchError);
 
   let line = 'Checking the tables loaded here…';
   if (loaded && tables) {
     const open = tables.some((t) => t.seatedCount < t.maxSeats);
-    if (!open) line = 'No open seat on the tables loaded here.';
-    else if (!pick && balance != null) line = 'No open seat fits your chip balance.';
-    else if (pick) line = `Busiest open table you can afford: ${pick.line}.`;
+    if (!pick) line = 'No open seat fits your chip balance.';
+    else if (!open || !pickBusiestSeat(tables, balance)) line = `Preset table: ${pick.line}.`;
+    else line = `Busiest open table you can afford: ${pick.line}.`;
   }
   if (searchingStake) {
     line = secondsLeft != null ? `Finding a seat… ${secondsLeft}s` : 'Finding a seat…';
@@ -174,9 +188,9 @@ export function FindSeatBar({
       {searchingStake ? (
         <Button
           type="button"
-          variant="ghost"
+          variant="ghostOnChrome"
           onClick={cancel}
-          className="min-h-11 shrink-0 !border-on-chrome/40 !bg-transparent !text-on-chrome"
+          className="min-h-11 shrink-0"
         >
           Cancel
         </Button>
@@ -195,11 +209,6 @@ export function FindSeatBar({
         </Button>
       )}
     </div>
-      {error || fetchError ? (
-        <p className="text-xs text-danger" role="alert">
-          {error || fetchError}
-        </p>
-      ) : null}
     </div>
   );
 }

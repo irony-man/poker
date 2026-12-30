@@ -16,8 +16,8 @@
   }
 }
 
-.bar :global(.play-chrome-control),
-.bar :global(.play-chrome-control-icon) {
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .bar :global(.play-chrome-control),
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .bar :global(.play-chrome-control-icon) {
   height: 38px;
   min-width: 38px;
   border-radius: 10px;
@@ -26,15 +26,33 @@
   border-color: rgb(255 255 255 / 0.18);
 }
 
-.bar :global(.play-chrome-control-icon) {
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .bar :global(.play-chrome-control-icon) {
   width: 38px;
 }
 
-.bar :global(.play-chrome-control:hover),
-.bar :global(.play-chrome-control-icon:hover) {
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .bar :global(.play-chrome-control:hover),
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .bar :global(.play-chrome-control-icon:hover) {
   background: rgb(255 255 255 / 0.16);
   border-color: rgb(255 255 255 / 0.32);
   color: #fff;
+}
+
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .bar :global(.play-chrome-control-active) {
+  background: rgb(var(--brass));
+  border-color: rgb(var(--brass));
+  color: rgb(var(--accent-ink));
+}
+
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .bar :global(.play-chrome-control-active:hover) {
+  background: rgb(var(--brass-light));
+  border-color: rgb(var(--brass-light));
+  color: rgb(var(--accent-ink));
+}
+
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .bar :global(.play-chrome-control.text-danger),
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .bar :global(.play-chrome-control.text-danger:hover) {
+  border-color: rgb(255 140 130 / 0.45);
+  color: #ffaba4;
 }
 
 .dock {
@@ -42,14 +60,16 @@
   color: rgb(255 255 255);
 }
 
-.dock :global(.btn-ghost) {
+.dock :global(.btn-ghost),
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .dock :global(.btn-soft) {
   background: rgb(255 255 255 / 0.12);
   border-color: rgb(255 255 255 / 0.18);
   color: #fff;
   box-shadow: none;
 }
 
-.dock :global(.btn-ghost:hover) {
+.dock :global(.btn-ghost:hover),
+:global(html:not([data-ui-theme='v3'])) :global(.felt-chrome) .dock :global(.btn-soft:hover) {
   background: rgb(255 255 255 / 0.2);
   border-color: rgb(255 255 255 / 0.32);
   color: #fff;
@@ -64,6 +84,11 @@
 .dock :global(.btn-ghost.fold:hover) {
   background: rgb(var(--danger) / 0.12);
   color: #ffb4b6;
+}
+
+.dock :global(.btn-danger-quiet) {
+  border-color: rgb(255 140 130 / 0.45);
+  color: #ffaba4;
 }
 
 input.slider {

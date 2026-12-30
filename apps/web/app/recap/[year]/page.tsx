@@ -2,8 +2,9 @@
 
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { ProfileSignInGate } from '@/features/profile/ProfileSignInGate';
+import { RecapDashboard } from '@/features/recap/RecapDashboard';
 import { RecapEmpty, RecapStory } from '@/features/recap/RecapStory';
 import { RECAP_MIN_HANDS } from '@/features/recap/recapFormat';
 import { fetchMyRecap, fetchMyRecapBanter, type RecapYearPayload } from '@/lib/api';
@@ -19,10 +20,11 @@ function RecapYearPageInner() {
   const router = useRouter();
   const { authReady, signedIn, sessionToken } = useLobbySession();
   const year = parseRecapYear(typeof params.year === 'string' ? params.year : '');
-  const closeHref = useMemo(
-    () => safeReturnPath(searchParams.get('from'), '/'),
+  const fromHref = useMemo(
+    () => safeReturnPath(searchParams.get('from'), '/profile'),
     [searchParams],
   );
+  const backHref = fromHref === '/' ? '/profile' : fromHref;
   const [data, setData] = useState<RecapYearPayload | null>(null);
   const [banter, setBanter] = useState<string | null>(null);
   const [banterLoading, setBanterLoading] = useState(false);
@@ -30,6 +32,7 @@ function RecapYearPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [gateOpen, setGateOpen] = useState(true);
+  const [storyOpen, setStoryOpen] = useState(false);
 
   useEffect(() => {
     markFeatureSeen('recap');
@@ -91,7 +94,7 @@ function RecapYearPageInner() {
     try {
       const [payload, roast] = await Promise.all([
         fetchMyRecap(sessionToken, year, { refresh: true }),
-        fetchMyRecapBanter(sessionToken, year, { force: true }),
+        fetchMyRecapBanter(sessionToken, year, { force: true, silent: true }),
       ]);
       setData(payload);
       if (roast.text) setBanter(roast.text);
@@ -103,7 +106,7 @@ function RecapYearPageInner() {
     }
   }, [regenerating, sessionToken, year]);
 
-  if (!authReady || year == null) return <LoadingScreen label="Loading…" />;
+  if (!authReady || year == null) return <PageSkeleton variant="default" label="Loading…" />;
 
   if (!signedIn || !sessionToken) {
     return (
@@ -119,7 +122,7 @@ function RecapYearPageInner() {
     );
   }
 
-  if (loading) return <LoadingScreen label="Building your year…" />;
+  if (loading) return <PageSkeleton variant="default" label="Building your year…" />;
 
   if (error || !data) {
     return (
@@ -133,22 +136,35 @@ function RecapYearPageInner() {
     return <RecapEmpty year={data.year} hands={data.hands} isOwner />;
   }
 
+  if (storyOpen) {
+    return (
+      <RecapStory
+        data={data}
+        isOwner
+        onCloseHref={backHref}
+        onClose={() => setStoryOpen(false)}
+        banter={banter}
+        banterLoading={banterLoading}
+        regenerating={regenerating}
+        onRegenerate={regenerate}
+      />
+    );
+  }
+
   return (
-    <RecapStory
+    <RecapDashboard
       data={data}
       isOwner
-      onCloseHref={closeHref}
+      backHref={backHref}
       banter={banter}
-      banterLoading={banterLoading}
-      regenerating={regenerating}
-      onRegenerate={regenerate}
+      onOpenStory={() => setStoryOpen(true)}
     />
   );
 }
 
 export default function RecapYearPage() {
   return (
-    <Suspense fallback={<LoadingScreen label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="default" label="Loading…" />}>
       <RecapYearPageInner />
     </Suspense>
   );

@@ -13,5 +13,6 @@ export default defineConfig({
   test: {
     include: ['lib/**/*.test.ts', 'features/**/*.test.ts'],
     environment: 'node',
+    env: { NEXT_PUBLIC_SITE_URL: 'https://pokr.site', SITE_ENV: 'production' },
   },
 });

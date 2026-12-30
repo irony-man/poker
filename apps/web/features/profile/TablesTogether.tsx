@@ -2,13 +2,18 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArtImage } from '@/components/ArtImage';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
+import { PageSkeleton } from '@/components/skeleton';
 import { ShellIcon } from '@/components/ShellIcon';
-import { AnchoredMenu, Button, StatusChip, TextField } from '@/components/ui';
+import { AnchoredMenu, Button, TextField } from '@/components/ui';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { AnalyseButton, analyseOpenerHref } from '@/features/analysis/AnalyseButton';
 import { analysisVsHref } from '@/features/analysis/analysisHand';
 import {
   fetchMyTables,
+  fetchPublicUserTables,
   fetchTablesTogether,
   type TableKind,
   type TableSession,
@@ -97,14 +102,14 @@ function Net({ amount }: { amount: number }) {
         amount > 0 ? 'text-positive' : amount < 0 ? 'text-danger' : 'text-muted',
       )}
     >
-      <img src="/chips-stack.webp" alt="" className="h-3.5 w-auto" />
+      <ArtImage src="/chips-stack.webp" alt="" sizes="24px" className="h-3.5 w-auto" />
       {chipText(amount)}
     </span>
   );
 }
 
-function bestOwner(owner: string | null, opponentName: string | null): string {
-  if (owner === 'you') return 'you';
+function bestOwner(owner: string | null, opponentName: string | null, subjectLabel: string): string {
+  if (owner === 'you') return subjectLabel === 'You' ? 'you' : subjectLabel;
   return owner || opponentName || 'opponent';
 }
 
@@ -115,11 +120,11 @@ export function TablesTogether({
   sessionToken,
   onChallenge,
 }: {
-  mode: 'together' | 'own';
+  mode: 'together' | 'own' | 'player';
   username?: string;
   /** Stable id for Analysis `?vs=` filtering (preferred over username). */
   userId?: string;
-  sessionToken: string;
+  sessionToken: string | null;
   onChallenge?: () => void;
 }) {
   const [range, setRange] = useState<RangeId>('all');
@@ -139,18 +144,24 @@ export function TablesTogether({
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  useToastOnMessage(error);
 
   const queryBase = useMemo<TablesTogetherQuery>(() => {
     const window = rangeWindow(range, from, to);
-    return { ...window, winner, type, sort, limit: 4 };
-  }, [range, from, to, winner, type, sort]);
+    return { ...window, winner, type, sort, limit: mode === 'player' ? 20 : 4 };
+  }, [range, from, to, winner, type, sort, mode]);
 
   const load = useCallback(
     async (cursor?: { before: number; beforeId: string }) => {
       const query = cursor ? { ...queryBase, ...cursor } : queryBase;
-      if (mode === 'own') return fetchMyTables(sessionToken, query);
+      if (mode === 'own') {
+        if (!sessionToken) throw new Error('Sign in to see your tables');
+        return fetchMyTables(sessionToken, query, { silent: true });
+      }
       if (!username) throw new Error('Missing player');
-      return fetchTablesTogether(username, sessionToken, query);
+      if (mode === 'player') return fetchPublicUserTables(username, sessionToken, query, { silent: true });
+      if (!sessionToken) throw new Error('Sign in to see tables together');
+      return fetchTablesTogether(username, sessionToken, query, { silent: true });
     },
     [mode, queryBase, sessionToken, username],
   );
@@ -180,7 +191,7 @@ export function TablesTogether({
     };
   }, [load]);
 
-  const loadMore = async () => {
+  const loadMore = useCallback(async () => {
     if (!payload?.nextBefore || !payload.nextBeforeId || loadingMore) return;
     setLoadingMore(true);
     setError(null);
@@ -196,9 +207,17 @@ export function TablesTogether({
     } finally {
       setLoadingMore(false);
     }
-  };
+  }, [load, loadingMore, payload]);
+
+  useEffect(() => {
+    if (mode !== 'player' || loading || loadingMore || error) return;
+    if (!payload?.nextBefore || !payload.nextBeforeId) return;
+    void loadMore();
+  }, [mode, loading, loadingMore, error, payload, loadMore]);
 
   const opponentLabel = tables.find((table) => table.opponentName)?.opponentName ?? username ?? 'them';
+  const subjectLabel = mode === 'player' ? (username ?? 'Player') : 'You';
+  const ownTables = mode === 'own' || mode === 'player';
   const summary = payload?.summary;
   const handsPct =
     summary && summary.sharedHands > 0
@@ -231,18 +250,20 @@ export function TablesTogether({
             </div>
             <div className="min-w-0">
               <div className="mb-1 flex justify-between text-xs">
-                <span>You {handsPct}%</span>
-                <span className="text-on-chrome/80">{username ?? opponentLabel} {100 - handsPct}%</span>
+                <span>You {summary.sharedHands > 0 ? `${handsPct}%` : '—'}</span>
+                <span className="text-on-chrome/80">
+                  {username ?? opponentLabel} {summary.sharedHands > 0 ? `${100 - handsPct}%` : '—'}
+                </span>
               </div>
               <div className="flex h-2.5 overflow-hidden rounded-full bg-on-chrome/30">
-                <i className="block h-full bg-positive" style={{ width: `${handsPct}%` }} />
+                <i className="block h-full bg-positive" style={{ width: `${summary.sharedHands > 0 ? handsPct : 0}%` }} />
               </div>
             </div>
           </div>
         </div>
       ) : null}
 
-      {mode === 'own' && payload ? (
+      {ownTables && payload ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Kpi label="Tables played" value={payload.stats.tables.toLocaleString('en-US')} note={`Last 90 days · ${payload.stats.tablesLast90Days}`} />
           <Kpi
@@ -265,23 +286,25 @@ export function TablesTogether({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-xl font-bold text-primary">
-          {mode === 'own' ? 'Your recent tables' : 'Tables together'}
+          {mode === 'own' ? 'Your recent tables' : mode === 'player' ? `${username ?? 'Player'}'s tables` : 'Tables together'}
         </h3>
-        <Link
-          href={mode === 'own' ? '/analysis' : analysisVsHref({ userId, username })}
-          className="inline-flex items-center gap-1.5 text-sm font-bold text-primary"
-        >
-          <ShellIcon name="analysis" size={14} />
-          Open in Analysis
-        </Link>
+        {mode === 'player' ? null : (
+          <Link
+            href={mode === 'own' ? '/analysis' : analysisVsHref({ userId, username })}
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-primary"
+          >
+            <ShellIcon name="analysis" size={14} />
+            Open in Analysis
+          </Link>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
-          <Button variant="unstyled"
+          <Button
+            variant="filter"
             ref={dateTriggerRef}
             type="button"
-            className={filterChipClass(false)}
             onClick={() => { setDateOpen((v) => !v); setTypeOpen(false); }}
           >
             <ShellIcon name="calendar" size={16} />
@@ -296,10 +319,11 @@ export function TablesTogether({
             className="min-w-44 rounded-2xl border border-line-strong bg-panel p-2 shadow-elev-md"
           >
             {RANGES.map((item) => (
-              <Button variant="unstyled"
+              <Button
+                variant={item.id === range ? 'segmentSelected' : 'menu'}
                 key={item.id}
                 type="button"
-                className={cn('flex h-10 w-full items-center rounded-lg px-3 text-sm font-semibold', item.id === range ? 'bg-raised' : '')}
+                className="w-full"
                 onClick={() => { setRange(item.id); setDateOpen(false); }}
               >
                 {item.label}
@@ -310,28 +334,28 @@ export function TablesTogether({
         <div className="hidden h-10 items-center rounded-xl bg-raised p-1 sm:flex" role="group" aria-label="Who won">
           {([
             ['any', 'Anyone'],
-            ['you', 'You won'],
-            ['them', mode === 'own' ? 'Others won' : `${username ?? 'They'} won`],
+            ['you', mode === 'player' ? `${username ?? 'They'} won` : 'You won'],
+            ['them', mode === 'player' || mode === 'own' ? 'Others won' : `${username ?? 'They'} won`],
           ] as const).map(([id, label]) => (
-            <Button variant="unstyled"
+            <Button
+              variant={winner === id ? 'segmentSelected' : 'segment'}
               key={id}
               type="button"
-              className={cn('h-8 rounded-lg px-3 text-sm font-bold', winner === id ? 'bg-sidebar text-on-chrome' : 'text-muted')}
               onClick={() => setWinner(id)}
             >
               {label}
             </Button>
           ))}
         </div>
-        <Button variant="unstyled" type="button" className="inline-flex h-10 items-center rounded-full border border-line-strong px-3 text-sm font-semibold sm:hidden" onClick={() => setMoreFilters((v) => !v)}>
+        <Button variant="filter" type="button" className="sm:hidden" onClick={() => setMoreFilters((v) => !v)}>
           More filters
         </Button>
         <div className={cn('contents', moreFilters ? '' : 'max-sm:hidden')}>
           <div className="relative">
-            <Button variant="unstyled"
+            <Button
+              variant="filter"
               ref={typeTriggerRef}
               type="button"
-              className={filterChipClass(false)}
               onClick={() => { setTypeOpen((v) => !v); setDateOpen(false); }}
             >
               <ShellIcon name="filter" size={16} />
@@ -346,10 +370,11 @@ export function TablesTogether({
               className="min-w-44 rounded-2xl border border-line-strong bg-panel p-2 shadow-elev-md"
             >
               {TYPES.map((item) => (
-                <Button variant="unstyled"
+                <Button
+                  variant={item.id === type ? 'segmentSelected' : 'menu'}
                   key={item.id}
                   type="button"
-                  className={cn('flex h-10 w-full items-center rounded-lg px-3 text-sm font-semibold', item.id === type ? 'bg-raised' : '')}
+                  className="w-full"
                   onClick={() => { setType(item.id ?? 'all'); setTypeOpen(false); }}
                 >
                   {item.label}
@@ -357,9 +382,9 @@ export function TablesTogether({
               ))}
             </AnchoredMenu>
           </div>
-          <Button variant="unstyled"
+          <Button
+            variant="filter"
             type="button"
-            className={filterChipClass(false)}
             onClick={() => setSort((value) => (value === 'newest' ? 'oldest' : 'newest'))}
           >
             {sort === 'newest' ? 'Newest first' : 'Oldest first'}
@@ -367,13 +392,14 @@ export function TablesTogether({
           <div className="flex h-10 items-center rounded-xl bg-raised p-1 sm:hidden" role="group" aria-label="Who won">
             {([
               ['any', 'Anyone'],
-              ['you', 'You'],
-              ['them', 'Them'],
+              ['you', mode === 'player' ? (username ?? 'Them') : 'You'],
+              ['them', mode === 'player' ? 'Others' : 'Them'],
             ] as const).map(([id, label]) => (
-              <Button variant="unstyled"
+              <Button
+                variant={winner === id ? 'segmentSelected' : 'segment'}
                 key={id}
                 type="button"
-                className={cn('h-8 rounded-lg px-2 text-xs font-bold', winner === id ? 'bg-sidebar text-on-chrome' : 'text-muted')}
+                className="px-2 text-xs"
                 onClick={() => setWinner(id)}
               >
                 {label}
@@ -384,7 +410,7 @@ export function TablesTogether({
         {payload ? (
           <span className="ml-auto text-xs text-muted">
             {payload.matchCount} {payload.matchCount === 1 ? 'table' : 'tables'} · {payload.matchHands}{' '}
-            {mode === 'own' ? 'hands' : 'shared hands'}
+            {ownTables ? 'hands' : 'shared hands'}
             {filtered ? ' · filtered' : ''}
           </span>
         ) : null}
@@ -406,28 +432,34 @@ export function TablesTogether({
       {payload?.truncated ? (
         <p className="text-xs text-muted">Showing the newest 2,000 hands. Older tables are not in this list.</p>
       ) : null}
-      {error ? <StatusChip tone="danger" role="alert" className="text-xs">{error}</StatusChip> : null}
 
-      {loading ? <TableSkeleton /> : tables.length === 0 ? (
+      {loading ? <TableSkeleton /> : error && tables.length === 0 ? (
+        <div className="surface-empty">
+          <p className="text-sm font-semibold text-primary">Could not load tables</p>
+          <p className="mt-1 text-sm text-muted">Try again in a moment.</p>
+        </div>
+      ) : tables.length === 0 ? (
         <div className="surface-empty">
           <p className="text-sm font-semibold text-primary">
-            {filtered ? 'No tables match these filters' : mode === 'own' ? 'No tables yet' : 'No tables together yet'}
+            {filtered ? 'No tables match these filters' : ownTables ? 'No tables yet' : 'No tables together yet'}
           </p>
           <p className="mt-1 text-sm text-muted">
             {filtered
               ? 'Clear a filter to see the rest of the list.'
               : mode === 'own'
                 ? 'Tables you play show up here after the first hand, with Analyze on each one.'
-                : `You and ${username ?? 'this player'} have not been dealt into the same table. Shared tables show up here after the first hand.`}
+                : mode === 'player'
+                  ? `Tables ${username ?? 'this player'} plays show up here after the first hand.`
+                  : `You and ${username ?? 'this player'} have not been dealt into the same table. Shared tables show up here after the first hand.`}
           </p>
           {filtered ? (
-            <Button variant="unstyled" type="button" className="btn-ghost mt-3" onClick={() => { setRange('all'); setWinner('any'); setType('all'); }}>
+            <Button variant="ghost" type="button" className="mt-3" onClick={() => { setRange('all'); setWinner('any'); setType('all'); }}>
               Clear filters
             </Button>
           ) : mode === 'together' && onChallenge ? (
             <div className="mt-3 flex flex-wrap gap-2">
               <Button type="button" onClick={onChallenge}>Challenge to heads-up</Button>
-              <Button variant="ghost" href="/play">Invite to a table</Button>
+              <Button variant="ghost" href="/host">Invite to a table</Button>
             </div>
           ) : null}
         </div>
@@ -440,6 +472,8 @@ export function TablesTogether({
               open={openId === table.tableId}
               onToggle={() => setOpenId((id) => (id === table.tableId ? null : table.tableId))}
               sharedLabel={mode === 'together'}
+              subjectLabel={subjectLabel}
+              showAnalyse={mode !== 'player'}
             />
           ))}
           <div className="flex items-center justify-between gap-3">
@@ -479,21 +513,8 @@ function Kpi({ label, value, note }: { label: string; value: string; note: strin
   );
 }
 
-function filterChipClass(_on: boolean): string {
-  return 'inline-flex h-10 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-3 text-sm font-semibold text-primary';
-}
-
 function TableSkeleton() {
-  return (
-    <div className="flex flex-col gap-3" aria-hidden>
-      {[0, 1, 2].map((key) => (
-        <div key={key} className="animate-pulse rounded-2xl border border-line bg-raised p-4">
-          <div className="h-4 w-40 rounded bg-panel" />
-          <div className="mt-3 h-3 w-64 rounded bg-panel" />
-        </div>
-      ))}
-    </div>
-  );
+  return <PageSkeleton variant="rows" label="Loading tables…" />;
 }
 
 function TableCard({
@@ -501,14 +522,18 @@ function TableCard({
   open,
   onToggle,
   sharedLabel,
+  subjectLabel,
+  showAnalyse,
 }: {
   table: TableSession;
   open: boolean;
   onToggle: () => void;
   sharedLabel: boolean;
+  subjectLabel: string;
+  showAnalyse: boolean;
 }) {
   const kind = KIND_LABEL[table.kind];
-  const wonLabel = table.winner === 'you' ? 'You won' : table.winner === 'them' ? `${table.opponentName ?? 'They'} won` : 'Tie';
+  const wonLabel = table.winner === 'you' ? `${subjectLabel} won` : table.winner === 'them' ? `${table.opponentName ?? 'They'} won` : 'Tie';
   return (
     <article
       role="button"
@@ -546,7 +571,7 @@ function TableCard({
 
         <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <div className="flex flex-wrap items-end gap-x-4 gap-y-2 sm:col-start-1 sm:row-start-1">
-            <NetBlock label="You" amount={table.viewerNet} />
+            <NetBlock label={subjectLabel} amount={table.viewerNet} />
             {table.opponentName ? <NetBlock label={table.opponentName} amount={table.opponentNet ?? 0} /> : null}
             <span
               className={cn(
@@ -562,28 +587,30 @@ function TableCard({
           <div className="flex flex-col gap-1.5 text-[13px] text-muted sm:col-span-2 sm:row-start-2 sm:flex-row sm:flex-wrap sm:gap-x-5 sm:gap-y-1">
             <span className="inline-flex items-center gap-1.5">
               <ShellIcon name="trophy" size={14} />
-              Hands won · you {table.viewerHandsWon}
+              Hands won · {subjectLabel === 'You' ? 'you' : subjectLabel} {table.viewerHandsWon}
               {table.opponentName ? ` · ${table.opponentName} ${table.opponentHandsWon}` : ''}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <img src="/chips-stack.webp" alt="" className="h-3.5 w-auto" />
+              <ArtImage src="/chips-stack.webp" alt="" sizes="24px" className="h-3.5 w-auto" />
               Biggest pot {table.biggestPot.toLocaleString('en-US')}
             </span>
             {table.bestHandName ? (
               <span className="inline-flex items-center gap-1.5">
                 <ShellIcon name="sparkles" size={14} />
-                Best hand · {table.bestHandName} ({bestOwner(table.bestHandOwner, table.opponentName)})
+                Best hand · {table.bestHandName} ({bestOwner(table.bestHandOwner, table.opponentName, subjectLabel)})
               </span>
             ) : null}
           </div>
 
-          <span
-            className="w-full sm:col-start-2 sm:row-start-1 sm:w-auto sm:shrink-0"
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <AnalyseButton href={analyseOpenerHref(table.tableId)} className="w-full justify-center sm:w-auto" />
-          </span>
+          {showAnalyse ? (
+            <span
+              className="w-full sm:col-start-2 sm:row-start-1 sm:w-auto sm:shrink-0"
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <AnalyseButton href={analyseOpenerHref(table.tableId)} className="w-full justify-center sm:w-auto" />
+            </span>
+          ) : null}
         </div>
       </div>
       {open ? (
@@ -593,7 +620,7 @@ function TableCard({
           onKeyDown={(event) => event.stopPropagation()}
         >
           {table.hands.map((hand) => (
-            <HandRow key={hand.id} hand={hand} />
+            <HandRow key={hand.id} hand={hand} subjectLabel={subjectLabel} />
           ))}
         </ul>
       ) : null}
@@ -610,11 +637,11 @@ function NetBlock({ label, amount }: { label: string; amount: number }) {
   );
 }
 
-function HandRow({ hand }: { hand: TogetherHand }) {
+function HandRow({ hand, subjectLabel }: { hand: TogetherHand; subjectLabel: string }) {
   const headline = hand.foldedName
     ? `${hand.foldedName} folded`
     : hand.winner === 'you'
-      ? 'You won'
+      ? `${subjectLabel} won`
       : hand.winner === 'split'
         ? 'Split pot'
         : `${hand.winnerName ?? 'They'} won`;
@@ -628,21 +655,21 @@ function HandRow({ hand }: { hand: TogetherHand }) {
         <p className="text-sm font-bold text-primary">{headline}</p>
         {hand.handName ? <p className="text-xs text-muted">{hand.handName}</p> : null}
       </div>
-      <CardRun label="You" cards={hand.viewerCards} />
+      <CardRun label={subjectLabel} cards={hand.viewerCards} />
       {hand.otherName ? <CardRun label={hand.otherName} cards={hand.otherCards} /> : null}
-      {hand.board.length > 0 ? <CardRun label="Board" cards={hand.board} /> : null}
+      {hand.board.length > 0 ? <CardRun label="Board" cards={hand.board} keepOrder /> : null}
       <Net amount={hand.viewerNet} />
     </li>
   );
 }
 
-function CardRun({ label, cards }: { label: string; cards: string[] | null }) {
+function CardRun({ label, cards, keepOrder = false }: { label: string; cards: string[] | null; keepOrder?: boolean }) {
   return (
     <div>
       <p className="text-[11px] font-extrabold uppercase tracking-wide text-caption">{label}</p>
       {cards && cards.length > 0 ? (
         <div className="mt-1 flex gap-1">
-          {cards.map((code, index) => (
+          {(keepOrder ? cards : sortCards(cards)).map((code, index) => (
             <PlayingCard key={`${label}-${index}-${code}`} code={code} size="handSm" />
           ))}
         </div>

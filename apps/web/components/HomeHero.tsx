@@ -1,9 +1,8 @@
 'use client';
 
-import Link from 'next/link';
-import { ArtHero, ArtHeroEyebrow } from '@/components/ArtHero';
+import { ArtHero } from '@/components/ArtHero';
 import { ShellIcon } from '@/components/ShellIcon';
-import { buttonClass } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { formatMoneyLabel } from '@/lib/currency';
 import { plural, type HomeStats } from '@/lib/homeData';
 
@@ -53,15 +52,9 @@ export function HomeHero({
       className="lobby-art-bleed"
       artWidthClass="w-[72%] max-w-[760px] md:w-[58%]"
     >
-      <ArtHeroEyebrow onDark>
-        <span className="inline-flex items-center gap-1.5">
-          <ShellIcon name="sparkles" size={14} />
-          Free · Play money only · 18+
-        </span>
-      </ArtHeroEyebrow>
       <h1
         id="home-hero-title"
-        className="mt-3 font-heading text-[30px] font-bold leading-[1.05] tracking-tight text-on-chrome md:text-[46px]"
+        className="font-heading text-[30px] font-bold leading-[1.05] tracking-tight text-on-chrome md:text-[46px]"
       >
         Pull up a seat.
         <br />
@@ -73,22 +66,22 @@ export function HomeHero({
       </p>
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         {hostVisible ? (
-          <Link href="/play" className={buttonClass('gold', 'md', 'min-h-11 px-5')}>
+          <Button href="/host" variant="gold" className="min-h-11 px-5">
             <ShellIcon name="host" size={18} />
             Host a table
-          </Link>
+          </Button>
         ) : null}
         {joinVisible ? (
-          <Link href="/play?mode=join" className={buttonClass('ghost', 'md', 'min-h-11 px-5')}>
+          <Button href="/join" variant="ghost" className="min-h-11 px-5">
             <ShellIcon name="join" size={18} />
             Join with code
-          </Link>
+          </Button>
         ) : null}
         {offlineVisible ? (
-          <Link href="/solo" className={buttonClass('ghost', 'md', 'min-h-11 px-5')}>
+          <Button href="/solo" variant="ghost" className="min-h-11 px-5">
             <ShellIcon name="offline" size={18} />
             Offline arena
-          </Link>
+          </Button>
         ) : null}
       </div>
       {hasStats ? (

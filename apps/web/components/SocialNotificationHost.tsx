@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
@@ -13,6 +12,7 @@ import {
   respondIncomingFriendRequest,
 } from '@/lib/socialInvites';
 import { useSession } from '@/lib/store';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 export function SocialNotificationHost() {
   const router = useRouter();
@@ -20,6 +20,7 @@ export function SocialNotificationHost() {
   const { sessionToken, visibleItems, extraCount, newIds } = useSocialNotifications();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
 
   if (!sessionToken || visibleItems.length === 0) return null;
 
@@ -108,17 +109,14 @@ export function SocialNotificationHost() {
           );
         })}
         {extraCount > 0 ? (
-          <Link
+          <Button
             href="/friends?tab=pending"
-            className="notify-card self-end shrink-0 rounded-full border border-sidebar/18 px-3 py-1 text-xs font-semibold text-primary shadow-[0_6px_18px_rgb(29_4_50/0.18)] transition hover:brightness-105"
+            variant="pill"
+            size="sm"
+            className="self-end shrink-0"
           >
             +{extraCount} more
-          </Link>
-        ) : null}
-        {error ? (
-          <p className="shrink-0 rounded-lg bg-danger/10 px-3 py-1.5 text-xs font-medium text-danger">
-            {error}
-          </p>
+          </Button>
         ) : null}
       </div>
     </div>

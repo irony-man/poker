@@ -1,13 +1,16 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { analyzeHand, type AnalysisStreet, type HandAnalysis, type StreetAction } from '@poker/engine';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button, RangeField, Table } from '@/components/ui';
 import { formatMoneyAmount } from '@/lib/currency';
 import { cn } from '@/lib/cn';
+import { shareOrCopy } from '@/lib/share';
 import { formatHandWhen } from '@/features/progress/playedHand';
 import { AnalyseButton } from './AnalyseButton';
 import {
@@ -21,6 +24,7 @@ import {
 } from './analysisHand';
 import { biggestSwing, EquityTimeline, formatPct } from './EquityTimeline';
 import { SignedChips } from './SignedChips';
+import { coachScoreFromAnalysis } from '@/lib/coachScore';
 
 type StepStreet = AnalysisStreet | 'showdown';
 
@@ -32,6 +36,14 @@ type ReplayStep = {
   banner: string;
   highlightKey: string | null;
   action: StreetAction | null;
+};
+
+export type SessionHandChip = {
+  handId: string;
+  number: number;
+  net: number | null;
+  note: string;
+  title: string;
 };
 
 const STREET_TABS: AnalysisStreet[] = ['preflop', 'flop', 'turn', 'river'];
@@ -91,6 +103,11 @@ function place(isViewer: boolean, index: number, count: number): { left: string;
   return { left: `${50 + 34 * Math.cos(rad)}%`, top: `${46 + 30 * Math.sin(rad)}%` };
 }
 
+function streetEquity(analysis: HandAnalysis, street: AnalysisStreet): number | null {
+  const snap = analysis.streets.find((s) => s.street === street);
+  return snap?.players.find((p) => p.isViewer)?.winPct ?? null;
+}
+
 export function HandDetail({
   hand,
   handNumber,
@@ -99,7 +116,10 @@ export function HandDetail({
   review,
   coached,
   pending = false,
+  sessionHands = [],
+  tableTitle,
   onAnalyse,
+  onOpenHand,
   onPrev,
   onNext,
 }: {
@@ -110,7 +130,10 @@ export function HandDetail({
   review?: string | null;
   coached: boolean;
   pending?: boolean;
+  sessionHands?: SessionHandChip[];
+  tableTitle?: string | null;
   onAnalyse: () => void;
+  onOpenHand?: (handId: string) => void;
   onPrev: (() => void) | null;
   onNext: (() => void) | null;
 }) {
@@ -119,6 +142,7 @@ export function HandDetail({
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [expandLog, setExpandLog] = useState(false);
+  const [copied, setCopied] = useState(false);
   const { played } = hand;
 
   useEffect(() => {
@@ -161,6 +185,9 @@ export function HandDetail({
   const handName = played.handName && played.handName !== 'Uncontested' ? played.handName : null;
   const step = steps[index] ?? null;
   const multiway = (analysis?.streets[0]?.players.length ?? opponents.length + 1) >= 3;
+  const seats = analysis?.streets[0]?.players.length ?? opponents.length + 1;
+  const riverEq = analysis ? streetEquity(analysis, analysis.streets.at(-1)?.street ?? 'river') : null;
+  const coachScore = analysis ? coachScoreFromAnalysis(analysis) : null;
 
   const blinds = analysis?.streets[0]?.actions ?? [];
   const sb = blinds.find((a) => a.kind === 'small_blind')?.amount;
@@ -184,304 +211,409 @@ export function HandDetail({
     }
   };
 
-  return (
-    <div>
-      <header className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="font-display text-3xl font-bold text-primary">
-            Hand #{handNumber} · {outcome}
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            {when || 'Unknown time'}
-            {opponents.length ? ` · ${playersHeading(opponents.map((p) => p.name), 4)}` : ''}
-            {` · ${multiway ? `${(analysis?.streets[0]?.players.length ?? opponents.length + 1)}-handed` : 'Heads-up'}`}
-            {sb != null && bb != null ? ` · ${formatMoneyAmount(sb)}/${formatMoneyAmount(bb)}` : ''}
-          </p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <Button type="button" variant="ghost" size="sm" disabled={!onPrev} onClick={onPrev ?? undefined}>
-            <ShellIcon name="chevron-right" size={14} className="-scale-x-100" />
-            {handNumber > 1 ? `Hand #${handNumber - 1}` : 'Previous'}
-          </Button>
-          <Button type="button" variant="ghost" size="sm" disabled={!onNext} onClick={onNext ?? undefined}>
-            {handNumber < handCount ? `Hand #${handNumber + 1}` : 'Next'}
-            <ShellIcon name="chevron-right" size={14} />
-          </Button>
-        </div>
-      </header>
+  const share = async () => {
+    const result = await shareOrCopy({
+      url: window.location.href,
+      title: `Hand #${handNumber}`,
+      text: `Hand #${handNumber} on POKR`,
+    });
+    if (result === 'copied') {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    }
+  };
 
-      {!analysis || !step ? (
-        <div className={`${ANALYSIS_PANEL} p-6 text-sm text-muted`}>Working out the win chance…</div>
-      ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(17rem,0.8fr)]">
-          <div className="space-y-4">
-            <section className={`${ANALYSIS_PANEL} p-3 sm:p-4`}>
-              <div className="mb-2 flex items-center justify-between gap-3 px-1">
-                <h2 className="text-sm font-bold text-primary">Replayer</h2>
-                <p className="text-xs text-muted">
-                  Action {Math.min(index + 1, steps.length)} of {steps.length}
+  return (
+    <div className="pb-8">
+      <section className="lobby-art-bleed mb-5 bg-[#1E0536] px-4 pb-6 pt-5 text-white md:px-10 md:pb-8">
+        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#E8C15A]">
+          Hand analysis{tableTitle ? ` · ${tableTitle}` : ''}
+        </p>
+        <div className="mt-2 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <h1 className="font-heading text-[32px] font-bold leading-none tracking-tight md:text-[42px]">
+              Hand #{handNumber}
+            </h1>
+            <p className="mt-2 text-sm text-white/75">
+              {when || 'Unknown time'}
+              {opponents.length ? ` · ${playersHeading(opponents.map((p) => p.name), 4)}` : ''}
+              {` · ${multiway ? `${seats}-handed` : 'Heads-up'}`}
+              {sb != null && bb != null ? ` · Blinds ${formatMoneyAmount(sb)}/${formatMoneyAmount(bb)}` : ''}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-5">
+              <div>
+                {money ? <SignedChips amount={money.net} className="text-2xl text-white" /> : <p className="font-display text-2xl font-bold">—</p>}
+                <p className="text-[11px] text-white/65">net chips</p>
+              </div>
+              <div>
+                <p className="font-display text-2xl font-bold tabular-nums">{formatPct(riverEq)}</p>
+                <p className="text-[11px] text-white/65">river equity</p>
+              </div>
+              <div>
+                <p className="font-display text-2xl font-bold tabular-nums">
+                  {coachScore == null ? '—' : coachScore}
+                </p>
+                <p className="text-[11px] text-white/65">coach score</p>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {!coached ? (
+                <AnalyseButton size="md" label="Ask the coach" onClick={onAnalyse} />
+              ) : (
+                <Button
+                  href="/chat"
+                  variant="gold"
+                  className="min-h-11 px-4"
+                >
+                  Ask the coach
+                </Button>
+              )}
+              <Button type="button" variant="chrome" onClick={() => void share()}>
+                {copied ? 'Link copied' : 'Share hand'}
+              </Button>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-1 rounded-full bg-white/10 p-1">
+            {STREET_TABS.map((street) => {
+              const present = analysis?.streets.some((s) => s.street === street);
+              const on = step?.street === street;
+              return (
+                <Button
+                  variant={on ? 'choiceOnChromeSelected' : 'choiceOnChrome'}
+                  key={street}
+                  type="button"
+                  disabled={!present}
+                  onClick={() => jumpStreet(street)}
+                  className="h-8 px-3 text-xs"
+                >
+                  {STREET_LABEL[street]}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+
+        {!analysis || !step ? (
+          <p className="mt-6 text-sm text-white/70">Working out the win chance…</p>
+        ) : (
+          <>
+            <div className="relative mx-auto mt-6 aspect-[16/9] w-full max-w-3xl overflow-hidden rounded-[999px] bg-[#F6EBE9] text-[#1E0536]">
+              <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2">
+                <div className="flex gap-1">
+                  {step.board.map((code) => (
+                    <PlayingCard key={code} code={code} size="board" dealDelay={0} />
+                  ))}
+                  {Array.from({ length: Math.max(0, 5 - step.board.length) }).map((_, i) => (
+                    <span key={i} className="h-[3.375rem] w-9 rounded-md border border-dashed border-[#1E0536]/25" />
+                  ))}
+                </div>
+                <p className="rounded-full bg-[#1E0536] px-3 py-1 text-xs font-bold text-white">
+                  Pot {formatMoneyAmount(step.pot)}
                 </p>
               </div>
-              <div className="relative mx-auto aspect-[16/10] w-full max-w-3xl overflow-hidden rounded-[999px] border border-line bg-chrome text-on-chrome [--on-chrome:255_255_255]">
-                <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2">
-                  <div className="flex gap-1">
-                    {Array.from({ length: 5 }).map((_, i) =>
-                      step.board[i] ? (
-                        <PlayingCard key={`${step.board[i]}-${i}`} code={step.board[i]} size="board" dealDelay={0} />
-                      ) : (
-                        <span key={i} className="h-[3.375rem] w-9 rounded-md border border-dashed border-on-chrome/40" />
-                      ),
-                    )}
-                  </div>
-                  <p className="rounded-full bg-sidebar px-3 py-1 text-xs font-bold text-on-chrome">
-                    Pot {formatMoneyAmount(step.pot)}
-                  </p>
-                </div>
-                {(analysis.streets[0]?.players ?? []).map((player) => {
-                  const others = (analysis.streets[0]?.players ?? []).filter((p) => !p.isViewer);
-                  const otherIndex = others.findIndex((p) => p.seat === player.seat);
-                  const pos = place(player.isViewer, otherIndex, others.length);
-                  const foldStreet = folded.get(player.seat);
-                  const stack = stacks.get(player.seat);
-                  return (
+              {(analysis.streets[0]?.players ?? []).map((player) => {
+                const others = (analysis.streets[0]?.players ?? []).filter((p) => !p.isViewer);
+                const otherIndex = others.findIndex((p) => p.seat === player.seat);
+                const pos = place(player.isViewer, otherIndex, others.length);
+                const foldStreet = folded.get(player.seat);
+                const stack = stacks.get(player.seat);
+                return (
+                  <div
+                    key={player.seat}
+                    className="absolute w-28 -translate-x-1/2 -translate-y-1/2 text-center"
+                    style={pos}
+                  >
                     <div
-                      key={player.seat}
-                      className="absolute w-28 -translate-x-1/2 -translate-y-1/2 text-center"
-                      style={pos}
-                    >
-                      <div
-                        className={cn(
-                          'rounded-xl bg-sidebar px-2 py-1 text-on-chrome',
-                          player.isViewer && 'ring-2 ring-brass',
-                          foldStreet && 'opacity-70',
-                        )}
-                      >
-                        <p className="truncate text-xs font-bold">{player.isViewer ? 'You' : player.name}</p>
-                        <p className="text-[10px] tabular-nums text-on-chrome/80">
-                          {stack != null ? formatMoneyAmount(stack) : '—'}
-                        </p>
-                      </div>
-                      <div className="mt-1 flex justify-center gap-0.5">
-                        {foldStreet ? (
-                          <p className="text-[10px] font-semibold text-on-chrome/80">
-                            Folded {foldStreet === 'showdown' ? '' : STREET_LABEL[foldStreet].toLowerCase()}
-                          </p>
-                        ) : (
-                          <>
-                            <PlayingCard code={player.holeCards?.[0]} faceDown={!player.holeCards} size="peek" dealDelay={0} />
-                            <PlayingCard code={player.holeCards?.[1]} faceDown={!player.holeCards} size="peek" dealDelay={0} />
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              <p className="mt-3 rounded-xl bg-brand-soft px-3 py-2 text-sm font-semibold text-primary">{step.banner}</p>
-              <div className="mt-3 flex flex-wrap gap-1">
-                {STREET_TABS.map((street) => {
-                  const present = analysis.streets.some((s) => s.street === street);
-                  const on = step.street === street;
-                  return (
-                    <Button variant="unstyled"
-                      key={street}
-                      type="button"
-                      disabled={!present}
-                      onClick={() => jumpStreet(street)}
                       className={cn(
-                        'h-9 rounded-full px-3 text-xs font-semibold disabled:opacity-40',
-                        on ? 'bg-sidebar text-on-chrome' : 'bg-raised text-primary',
+                        'rounded-xl bg-white px-2 py-1 shadow-elev-sm',
+                        player.isViewer && 'ring-2 ring-[#E8C15A]',
+                        foldStreet && 'opacity-70',
                       )}
                     >
-                      {STREET_LABEL[street]}
-                    </Button>
-                  );
-                })}
-                {steps.some((item) => item.street === 'showdown') ? (
-                  <Button variant="unstyled"
-                    type="button"
-                    onClick={() => jumpStreet('showdown')}
-                    className={cn(
-                      'h-9 rounded-full px-3 text-xs font-semibold',
-                      step.street === 'showdown' ? 'bg-sidebar text-on-chrome' : 'bg-raised text-primary',
-                    )}
-                  >
-                    Showdown
-                  </Button>
-                ) : null}
-              </div>
-              <div className="mt-3 flex items-center gap-2">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setIndex(0)} aria-label="First action">
-                  First
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIndex((n) => Math.max(0, n - 1))}
-                  aria-label="Previous action"
-                >
-                  <ShellIcon name="chevron-right" size={14} className="-scale-x-100" />
-                </Button>
-                <Button type="button" size="sm" onClick={() => setPlaying((value) => !value)} aria-label={playing ? 'Pause' : 'Play'}>
-                  {playing ? 'Pause' : 'Play'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIndex((n) => Math.min(steps.length - 1, n + 1))}
-                  aria-label="Next action"
-                >
-                  <ShellIcon name="chevron-right" size={14} />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIndex(steps.length - 1)}
-                  aria-label="Last action"
-                >
-                  Last
-                </Button>
-                <Button variant="unstyled"
-                  type="button"
-                  className="ml-auto h-9 rounded-full bg-raised px-3 text-xs font-semibold text-primary"
-                  onClick={() => setSpeed((value) => (value === 1 ? 2 : 1))}
-                >
-                  {speed}×
-                </Button>
-              </div>
-              <RangeField
-                min={0}
-                max={Math.max(0, steps.length - 1)}
-                value={index}
-                onChange={(event) => {
-                  setPlaying(false);
-                  setIndex(Number(event.target.value));
-                }}
-                aria-label="Action"
-                className="mt-3 w-full accent-sidebar"
-              />
-            </section>
-            <section className={`${ANALYSIS_PANEL} p-3 sm:p-4`}>
-              <EquityTimeline
-                analysis={analysis}
-                activeStreet={step.street === 'showdown' ? 'river' : step.street}
-                onStreet={jumpStreet}
-              />
-            </section>
-            {multiway ? (
-              <ActionLog
-                analysis={analysis}
-                activeKey={step.highlightKey}
-                activeStreet={step.street}
-                expand={expandLog}
-                onExpand={() => setExpandLog((value) => !value)}
-                onJump={(key) => {
-                  const next = steps.findIndex((item) => item.highlightKey === key);
-                  if (next >= 0) {
-                    setPlaying(false);
-                    setIndex(next);
-                  }
-                }}
-              />
-            ) : null}
-          </div>
-          <div className="space-y-4">
-            <section
-              className={cn(
-                ANALYSIS_PANEL,
-                'p-4',
-                won ? 'border-positive/40' : money && money.net < 0 ? 'border-danger/40' : '',
-              )}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span
-                  className={cn(
-                    'rounded-full px-2 py-0.5 text-xs font-bold',
-                    won ? 'bg-positive/15 text-positive' : 'bg-danger/15 text-danger',
-                  )}
-                >
-                  {outcome}
-                </span>
-                {money ? <p className="text-xs text-muted">Pot {formatMoneyAmount(money.pot)}</p> : null}
-              </div>
-              {money ? (
-                <p className="mt-2">
-                  <SignedChips amount={money.net} showChips className="text-3xl" />
-                  <span className="ml-2 text-sm text-muted">chips net</span>
-                </p>
-              ) : (
-                <p className="mt-2 text-sm text-muted">Chip total was not saved for this hand.</p>
-              )}
-              {handName ? <p className="mt-2 text-sm font-semibold text-primary">{handName}</p> : null}
-              {!won && played.winnerName ? (
-                <p className="mt-1 text-sm text-muted">
-                  {played.winnerName} won{handName ? ` with ${handName}` : ''}.
-                </p>
-              ) : null}
-              {money && money.committed > 0 ? (
-                <p className="mt-3 rounded-xl bg-raised px-3 py-2 text-sm text-primary">
-                  {money.awarded > 0
-                    ? `You put in ${formatMoneyAmount(money.committed)} and were paid ${formatMoneyAmount(money.awarded)}.`
-                    : `You put in ${formatMoneyAmount(money.committed)}.`}
-                  {money.returned > 0
-                    ? ` ${formatMoneyAmount(money.returned)} of your bet was returned uncalled.`
-                    : ''}
-                </p>
-              ) : null}
-            </section>
-
-            {review ? (
-              <section className={`${ANALYSIS_PANEL} p-4`}>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-chrome text-on-chrome [--on-chrome:255_255_255]">
-                    <ShellIcon name="sparkles" size={15} />
-                  </span>
-                  <h2 className="font-display text-base font-bold text-primary">Coach note</h2>
-                </div>
-                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-primary">{review}</p>
-              </section>
-            ) : pending ? (
-              <section className="rounded-2xl border border-dashed border-line bg-raised p-4">
-                <p className="font-semibold text-primary">Coach is reviewing this table</p>
-                <p className="mt-1 text-sm text-muted">
-                  This page updates when the notes are ready. You&apos;ll also get a notification if you leave.
-                </p>
-              </section>
-            ) : !coached ? (
-              <section className="rounded-2xl border border-dashed border-line bg-raised p-4">
-                <p className="font-semibold text-primary">Coach hasn&apos;t reviewed this table</p>
-                <p className="mt-1 text-sm text-muted">Win chance and the action log are free. The coach writes a note for the table.</p>
-                <AnalyseButton className="mt-3 w-full" size="md" label="Run coach" onClick={onAnalyse} />
-              </section>
+                      <p className="truncate text-xs font-bold">{player.isViewer ? 'You' : player.name}</p>
+                      <p className="text-[10px] tabular-nums text-muted">
+                        {stack != null ? formatMoneyAmount(stack) : '—'}
+                      </p>
+                    </div>
+                    <div className="mt-1 flex justify-center gap-0.5">
+                      {foldStreet ? (
+                        <p className="text-[10px] font-semibold text-[#1E0536]/70">
+                          Folded {foldStreet === 'showdown' ? '' : STREET_LABEL[foldStreet].toLowerCase()}
+                        </p>
+                      ) : (
+                        <>
+                          {(player.holeCards ? sortCards(player.holeCards) : [undefined, undefined]).map((code, i) => (
+                            <PlayingCard key={i} code={code} faceDown={!player.holeCards} size="peek" dealDelay={0} />
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {handName ? (
+              <p className="mt-3 text-center text-sm font-semibold text-[#E8C15A]">You · {handName}</p>
             ) : (
-              <section className={`${ANALYSIS_PANEL} p-4`}>
-                <h2 className="font-display text-base font-bold text-primary">Coach note</h2>
-                <p className="mt-2 text-sm text-muted">No note was saved for this hand.</p>
-              </section>
+              <p className="mt-3 text-center text-sm font-semibold text-white/80">{step.banner}</p>
             )}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Button type="button" variant="chrome" size="sm" onClick={() => setIndex(0)} aria-label="First action">
+                First
+              </Button>
+              <Button
+                type="button"
+                variant="chrome"
+                size="sm"
+                onClick={() => setIndex((n) => Math.max(0, n - 1))}
+                aria-label="Previous action"
+              >
+                <ShellIcon name="chevron-right" size={14} className="-scale-x-100" />
+              </Button>
+              <Button
+                type="button"
+                variant="gold"
+                size="sm"
+                onClick={() => setPlaying((value) => !value)}
+                aria-label={playing ? 'Pause' : 'Play'}
+              >
+                {playing ? 'Pause' : 'Play'}
+              </Button>
+              <Button
+                type="button"
+                variant="chrome"
+                size="sm"
+                onClick={() => setIndex((n) => Math.min(steps.length - 1, n + 1))}
+                aria-label="Next action"
+              >
+                <ShellIcon name="chevron-right" size={14} />
+              </Button>
+              <Button
+                type="button"
+                variant="chrome"
+                size="sm"
+                onClick={() => setIndex(steps.length - 1)}
+                aria-label="Last action"
+              >
+                Last
+              </Button>
+              <Button
+                variant="choiceOnChrome"
+                type="button"
+                className="ml-auto h-9 px-3 text-xs"
+                onClick={() => setSpeed((value) => (value === 1 ? 2 : 1))}
+              >
+                {speed}×
+              </Button>
+              <p className="text-xs text-white/70">
+                {step.street === 'showdown' ? 'Showdown' : STREET_LABEL[step.street]} · {Math.min(index + 1, steps.length)}/{steps.length}
+              </p>
+            </div>
+            <RangeField
+              min={0}
+              max={Math.max(0, steps.length - 1)}
+              value={index}
+              onChange={(event) => {
+                setPlaying(false);
+                setIndex(Number(event.target.value));
+              }}
+              aria-label="Action"
+              className="mt-3 w-full accent-[#E8C15A]"
+            />
+            <div className="mt-3 flex shrink-0 gap-2">
+              <Button type="button" variant="chrome" size="sm" disabled={!onPrev} onClick={onPrev ?? undefined}>
+                <ShellIcon name="chevron-right" size={14} className="-scale-x-100" />
+                {handNumber > 1 ? `Hand #${handNumber - 1}` : 'Previous'}
+              </Button>
+              <Button type="button" variant="chrome" size="sm" disabled={!onNext} onClick={onNext ?? undefined}>
+                {handNumber < handCount ? `Hand #${handNumber + 1}` : 'Next'}
+                <ShellIcon name="chevron-right" size={14} />
+              </Button>
+            </div>
+          </>
+        )}
+      </section>
 
-            {multiway ? <ByPlayer analysis={analysis} /> : (
-              <ActionLog
-                analysis={analysis}
-                activeKey={step.highlightKey}
-                activeStreet={step.street}
-                expand={expandLog}
-                onExpand={() => setExpandLog((value) => !value)}
-                onJump={(key) => {
-                  const next = steps.findIndex((item) => item.highlightKey === key);
-                  if (next >= 0) {
-                    setPlaying(false);
-                    setIndex(next);
-                  }
-                }}
-              />
-            )}
-          </div>
+      {analysis && step ? (
+        <div className="mb-4 grid grid-cols-4 gap-2 lg:hidden">
+          {STREET_TABS.map((street) => {
+            const present = analysis.streets.some((s) => s.street === street);
+            const on = step.street === street || (step.street === 'showdown' && street === 'river');
+            const eq = streetEquity(analysis, street);
+            return (
+              <Button
+                key={street}
+                type="button"
+                variant={on ? 'choiceCardSelected' : 'choiceCard'}
+                disabled={!present}
+                onClick={() => jumpStreet(street)}
+                className="px-1 py-2 text-center"
+              >
+                <p className="text-[11px] font-bold">{STREET_LABEL[street]}</p>
+                <p className="font-display text-sm font-bold tabular-nums">{formatPct(eq)}</p>
+              </Button>
+            );
+          })}
         </div>
-      )}
+      ) : null}
+
+      {analysis && step ? (
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          <section className={`${ANALYSIS_PANEL} bg-white p-4`}>
+            <h2 className="font-display text-base font-bold text-[#1E0536]">Street by street</h2>
+            <ul className="mt-3 divide-y divide-line">
+              {analysis.streets.map((street) => {
+                const eq = street.players.find((p) => p.isViewer)?.winPct ?? null;
+                return (
+                  <li key={street.street} className="py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-caption">{STREET_LABEL[street.street]}</p>
+                        <div className="mt-1 flex gap-0.5">
+                          {street.board.length
+                            ? street.board.map((code) => <PlayingCard key={code} code={code} size="peek" dealDelay={0} />)
+                            : null}
+                        </div>
+                        <ol className="mt-2 space-y-0.5">
+                          {street.actions.map((action, actionIndex) => {
+                            const key = `${street.street}-${action.seat}-${actionIndex}`;
+                            return (
+                              <li key={key}>
+                                <Button
+                                  type="button"
+                                  variant={key === step.highlightKey ? 'rowSelected' : 'row'}
+                                  onClick={() => {
+                                    const next = steps.findIndex((item) => item.highlightKey === key);
+                                    if (next >= 0) {
+                                      setPlaying(false);
+                                      setIndex(next);
+                                    }
+                                  }}
+                                  className="w-full px-1 py-0.5 text-xs"
+                                >
+                                  <span className="font-semibold text-[#1E0536]">{action.isViewer ? 'You' : action.name}</span>{' '}
+                                  <span className="text-muted">{actionVerb(action)}</span>
+                                </Button>
+                              </li>
+                            );
+                          })}
+                        </ol>
+                      </div>
+                      <p className="shrink-0 font-display text-lg font-bold tabular-nums text-[#1E0536]">{formatPct(eq)}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section className={`${ANALYSIS_PANEL} bg-white p-4`}>
+            <h2 className="font-display text-base font-bold text-[#1E0536]">Equity</h2>
+            <EquityTimeline
+              analysis={analysis}
+              activeStreet={step.street === 'showdown' ? 'river' : step.street}
+              onStreet={jumpStreet}
+            />
+            {review ? (
+              <div className="mt-3 rounded-2xl bg-[#F6EBE9] p-3">
+                <p className="text-xs font-bold text-[#1E0536]">Coach note</p>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-[#1E0536]">{review}</p>
+              </div>
+            ) : pending ? (
+              <p className="mt-3 text-sm text-muted">Coach is reviewing this table. Notes appear here when they are ready.</p>
+            ) : !coached ? (
+              <div className="mt-3">
+                <p className="text-sm text-muted">Win chance is free. The coach writes a note for the table.</p>
+                <AnalyseButton className="mt-3 w-full" size="md" label="Ask the coach" onClick={onAnalyse} />
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted">No note was saved for this hand.</p>
+            )}
+          </section>
+
+          <section className={`${ANALYSIS_PANEL} bg-white p-4`}>
+            <h2 className="font-display text-base font-bold text-[#1E0536]">This session</h2>
+            <ul className="mt-3 space-y-1">
+              {sessionHands.map((row) => {
+                const current = row.handId === hand.row.handId;
+                return (
+                  <li key={row.handId}>
+                    <Button
+                      type="button"
+                      variant={current ? 'rowSelected' : 'row'}
+                      onClick={() => onOpenHand?.(row.handId)}
+                      className="w-full justify-between px-2 py-2"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-[#1E0536]">#{row.number}</span>
+                        <span className="block truncate text-xs text-muted">{row.note}</span>
+                      </span>
+                      {row.net != null ? <SignedChips amount={row.net} className="shrink-0 text-sm" /> : null}
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-3 text-center text-xs font-semibold text-muted">All {handCount} hands</p>
+          </section>
+        </div>
+      ) : null}
+
+      {analysis && step ? (
+        <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+          <section
+            className={cn(
+              ANALYSIS_PANEL,
+              'bg-white p-4',
+              won ? 'border-positive/40' : money && money.net < 0 ? 'border-danger/40' : '',
+            )}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span
+                className={cn(
+                  'rounded-full px-2 py-0.5 text-xs font-bold',
+                  won ? 'bg-positive/15 text-positive' : 'bg-danger/15 text-danger',
+                )}
+              >
+                {outcome}
+              </span>
+              {money ? <p className="text-xs text-muted">Pot {formatMoneyAmount(money.pot)}</p> : null}
+            </div>
+            {money ? (
+              <p className="mt-2">
+                <SignedChips amount={money.net} showChips className="text-3xl" />
+                <span className="ml-2 text-sm text-muted">chips net</span>
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-muted">Chip total was not saved for this hand.</p>
+            )}
+            {handName ? <p className="mt-2 text-sm font-semibold text-primary">{handName}</p> : null}
+            {!won && played.winnerName ? (
+              <p className="mt-1 text-sm text-muted">
+                {played.winnerName} won{handName ? ` with ${handName}` : ''}.
+              </p>
+            ) : null}
+          </section>
+          {multiway ? (
+            <ByPlayer analysis={analysis} />
+          ) : (
+            <ActionLog
+              analysis={analysis}
+              activeKey={step.highlightKey}
+              activeStreet={step.street}
+              expand={expandLog}
+              onExpand={() => setExpandLog((value) => !value)}
+              onJump={(key) => {
+                const next = steps.findIndex((item) => item.highlightKey === key);
+                if (next >= 0) {
+                  setPlaying(false);
+                  setIndex(next);
+                }
+              }}
+            />
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -492,7 +624,7 @@ function ByPlayer({ analysis }: { analysis: HandAnalysis }) {
     return a.seat - b.seat;
   });
   return (
-    <section className={`${ANALYSIS_PANEL} overflow-x-auto overflow-y-hidden p-4`}>
+    <section className={`${ANALYSIS_PANEL} overflow-x-auto overflow-y-hidden bg-white p-4`}>
       <h2 className="font-display text-base font-bold text-primary">By player</h2>
       <Table framed={false} className="mt-3 min-w-[18rem] text-xs">
         <thead>
@@ -559,10 +691,10 @@ function ActionLog({
   onJump: (key: string) => void;
 }) {
   return (
-    <section className={`${ANALYSIS_PANEL} p-3 sm:p-4`}>
+    <section className={`${ANALYSIS_PANEL} bg-white p-3 sm:p-4`}>
       <div className="mb-2 flex items-center justify-between gap-3">
         <h2 className="text-sm font-bold text-primary">Action log</h2>
-        <Button variant="unstyled" type="button" className="text-xs font-semibold text-brass lg:hidden" onClick={onExpand}>
+        <Button variant="textBrass" type="button" className="text-xs lg:hidden" onClick={onExpand}>
           {expand ? 'Collapse' : 'Expand all'}
         </Button>
       </div>
@@ -593,13 +725,11 @@ function ActionLog({
                     const key = `${street.street}-${action.seat}-${actionIndex}`;
                     return (
                       <li key={key}>
-                        <Button variant="unstyled"
+                        <Button
+                          variant={key === activeKey ? 'rowSelected' : 'row'}
                           type="button"
                           onClick={() => onJump(key)}
-                          className={cn(
-                            'grid w-full grid-cols-[minmax(0,1fr)_4.5rem_4rem] items-baseline gap-2 rounded-lg px-2 py-1 text-left text-xs',
-                            key === activeKey ? 'bg-brand-soft' : 'hover:bg-raised',
-                          )}
+                          className="grid w-full grid-cols-[minmax(0,1fr)_4.5rem_4rem] items-baseline gap-2 px-2 py-1 text-xs"
                         >
                           <span className="min-w-0">
                             <span className={action.isViewer ? 'font-bold text-primary' : 'font-semibold text-primary'}>

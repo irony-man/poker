@@ -419,6 +419,7 @@ describe('AdminController userTrail', () => {
       none,
       none,
       none,
+      none,
     );
   }
 

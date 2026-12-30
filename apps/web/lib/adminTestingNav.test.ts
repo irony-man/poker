@@ -59,12 +59,10 @@ describe('readAdminPreviewToken', () => {
 });
 
 describe('isDevEnvironment & canShowTestingPages', () => {
-  it('detects local dev and dev.* hosts, and rejects production', () => {
-    expect(isDevEnvironment('development', 'pokr.site')).toBe(true);
-    expect(isDevEnvironment('production', 'dev.pokr.site')).toBe(true);
-    expect(isDevEnvironment('production', 'localhost:3000')).toBe(true);
-    expect(isDevEnvironment('production', '127.0.0.1:3000')).toBe(true);
-    expect(isDevEnvironment('production', 'pokr.site')).toBe(false);
+  it('detects local dev and staging, and rejects production', () => {
+    expect(isDevEnvironment('development', 'production')).toBe(true);
+    expect(isDevEnvironment('production', 'staging')).toBe(true);
+    expect(isDevEnvironment('production', 'production')).toBe(false);
   });
 
   it('only allows testing pages for superadmins on dev', () => {

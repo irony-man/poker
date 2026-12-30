@@ -1,30 +1,19 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_GAME_CATALOG, DEFAULT_LOBBY_NAV, DEFAULT_MOBILE_TAB_BAR } from '@poker/protocol';
-import { AdminController } from '../admin/admin.controller.js';
+import {
+  DEFAULT_LOBBY_NAV,
+  DEFAULT_MOBILE_TAB_BAR,
+  normalizeSiteChrome,
+  siteChromeLobbyNav,
+  siteChromeMobileTabBar,
+} from '@poker/protocol';
 import { BotChatController } from '../bot/bot-chat.controller.js';
 import { SiteConfigStore } from './site-config.store.js';
+import { loadSiteChrome } from './site-chrome.js';
 import { normalizeSiteConfig } from './site-config.types.js';
-
-function adminController(site: SiteConfigStore): AdminController {
-  const none = {} as never;
-  return new AdminController(
-    site as never,
-    none,
-    none,
-    none,
-    none,
-    none,
-    none,
-    none,
-    none,
-    none,
-    none,
-  );
-}
 
 describe('lobby nav site config', () => {
   let dir: string;
@@ -50,106 +39,65 @@ describe('lobby nav site config', () => {
     expect(site.isLobbyNavVisible('chat')).toBe(false);
     expect(site.getMobileTabBar()).toEqual(DEFAULT_MOBILE_TAB_BAR);
   });
+});
 
-  it('admin PATCH persists the mobile bottom bar', async () => {
-    const controller = adminController(site);
-    const res = await controller.patchLobbyNav({
-      items: [{ id: 'chat', visible: true }],
-      mobileTabBar: ['play', 'chat'],
-    });
-    expect(res.mobileTabBar).toEqual(['play', 'chat']);
+describe('site chrome JSON', () => {
+  const previous = process.env.SITE_CHROME_PATH;
+  let dir: string;
 
-    const raw = JSON.parse(await readFile(path.join(dir, 'site-config.json'), 'utf8'));
-    expect(raw.mobileTabBar).toEqual(['play', 'chat']);
-
-    const reloaded = new SiteConfigStore(dir);
-    await reloaded.init();
-    expect(reloaded.getMobileTabBar()).toEqual(['play', 'chat']);
-    expect(adminController(reloaded).getLobbyNav().mobileTabBar).toEqual(['play', 'chat']);
+  beforeEach(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), 'site-chrome-'));
   });
 
-  it('admin PATCH rejects bad mobile bottom bars', async () => {
-    const controller = adminController(site);
-    await expect(
-      controller.patchLobbyNav({
-        items: [{ id: 'chat', visible: true }],
-        mobileTabBar: ['casino'],
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(
-      controller.patchLobbyNav({
-        items: [{ id: 'chat', visible: true }],
-        mobileTabBar: ['play', 'play'],
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(
-      controller.patchLobbyNav({
-        items: [{ id: 'chat', visible: true }],
-        mobileTabBar: ['play', 'chat', 'learn', 'friends'],
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+  afterEach(async () => {
+    if (previous === undefined) delete process.env.SITE_CHROME_PATH;
+    else process.env.SITE_CHROME_PATH = previous;
+    await rm(dir, { recursive: true, force: true });
   });
 
-  it('admin PATCH persists order and visibility', async () => {
-    const controller = adminController(site);
-    const res = await controller.patchLobbyNav({
-      items: [
-        { id: 'chat', visible: true },
-        { id: 'contests', visible: false },
+  it('loads headings, sidebar access, and mobile bar order from the JSON file', async () => {
+    const file = path.join(dir, 'site-chrome.json');
+    await writeFile(
+      file,
+      JSON.stringify({
+        pages: { host: { heading: 'Open a room', subtitle: 'Share the code.' } },
+        sidebar: [
+          { id: 'chat', label: 'Banter', access: 'players' },
+          { id: 'contests', label: 'Cups', access: 'hidden' },
+        ],
+        mobileBottomBar: [
+          { id: 'home', label: 'Home', shortLabel: 'Home', access: 'players' },
+          { id: 'play', label: 'Play', shortLabel: 'Play', access: 'players' },
+          { id: 'chat', label: 'Banter', shortLabel: 'Chat', access: 'players' },
+          { id: 'profile', label: 'You', shortLabel: 'You', access: 'players' },
+        ],
+        games: [{ id: 'ludo', access: 'hidden' }],
+      }),
+    );
+    process.env.SITE_CHROME_PATH = file;
+    const chrome = loadSiteChrome();
+    expect(chrome.pages.host.heading).toBe('Open a room');
+    expect(chrome.sidebar[0]).toEqual({ id: 'chat', label: 'Banter', access: 'players' });
+    const nav = siteChromeLobbyNav(chrome);
+    expect(nav[0]).toEqual({ id: 'chat', visible: true, label: 'Banter' });
+    expect(nav.find((item) => item.id === 'contests')?.visible).toBe(false);
+    expect(siteChromeMobileTabBar(chrome)).toEqual(['play', 'chat', 'public']);
+    expect(chrome.games.find((game) => game.id === 'ludo')?.access).toBe('hidden');
+    expect(chrome.games.find((game) => game.id === 'teen-patti')?.access).toBe('players');
+  });
+
+  it('caps visible mobile shortcuts at 3 and keeps home and profile', () => {
+    const chrome = normalizeSiteChrome({
+      mobileBottomBar: [
+        { id: 'learn', access: 'players' },
+        { id: 'play', access: 'players' },
+        { id: 'chat', access: 'players' },
+        { id: 'friends', access: 'players' },
       ],
     });
-    expect(res.items.slice(0, 2)).toEqual([
-      { id: 'chat', visible: true },
-      { id: 'contests', visible: false },
-    ]);
-    expect(res.items).toHaveLength(DEFAULT_LOBBY_NAV.length);
-
-    const raw = JSON.parse(await readFile(path.join(dir, 'site-config.json'), 'utf8'));
-    expect(raw.lobbyNav[0]).toEqual({ id: 'chat', visible: true });
-
-    const reloaded = new SiteConfigStore(dir);
-    await reloaded.init();
-    expect(reloaded.isLobbyNavVisible('chat')).toBe(true);
-    expect(reloaded.isLobbyNavVisible('contests')).toBe(false);
-    expect(reloaded.getGameCatalog()).toEqual(DEFAULT_GAME_CATALOG);
-    expect(adminController(reloaded).getLobbyNav().items[1]).toEqual({
-      id: 'contests',
-      visible: false,
-    });
-  });
-
-  it('admin PATCH hides a game and the Games sidebar item', async () => {
-    const controller = adminController(site);
-    const res = await controller.patchLobbyNav({
-      items: [{ id: 'games', visible: false }],
-      games: [{ id: 'ludo', visible: false }, { id: 'court-piece', visible: false }],
-    });
-    expect(res.items.find((item) => item.id === 'games')).toEqual({ id: 'games', visible: false });
-    expect(res.games.find((game) => game.id === 'ludo')?.visible).toBe(false);
-    expect(res.games.find((game) => game.id === 'court-piece')?.visible).toBe(false);
-    expect(res.games.find((game) => game.id === 'teen-patti')?.visible).toBe(true);
-    expect(res.games).toHaveLength(DEFAULT_GAME_CATALOG.length);
-
-    const reloaded = new SiteConfigStore(dir);
-    await reloaded.init();
-    expect(reloaded.isLobbyNavVisible('games')).toBe(false);
-    expect(reloaded.isGameVisible('ludo')).toBe(false);
-    expect(reloaded.isGameVisible('teen-patti')).toBe(true);
-  });
-
-  it('admin PATCH rejects unknown ids and duplicates', async () => {
-    const controller = adminController(site);
-    await expect(
-      controller.patchLobbyNav({ items: [{ id: 'casino', visible: true }] }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(
-      controller.patchLobbyNav({
-        items: [
-          { id: 'chat', visible: true },
-          { id: 'chat', visible: false },
-        ],
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(siteChromeMobileTabBar(chrome)).toEqual(['learn', 'play', 'chat']);
+    expect(chrome.mobileBottomBar[0]?.id).toBe('home');
+    expect(chrome.mobileBottomBar.at(-1)?.id).toBe('profile');
   });
 });
 

@@ -54,7 +54,7 @@ export function GadhaRules({
             </h2>
             <p className="mt-1 text-sm text-muted">Bhabhi / Thulla. Free play, no chips staked.</p>
           </div>
-          <Button variant="unstyled" type="button" className="btn-ghost px-3 py-1.5 text-sm" onClick={onClose}>
+          <Button variant="ghost" type="button" className="px-3 py-1.5 text-sm" onClick={onClose}>
             Close
           </Button>
         </div>

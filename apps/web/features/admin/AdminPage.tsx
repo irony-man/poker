@@ -7,36 +7,23 @@ import {
   MAX_TABLE_CHAT_PRESET_CHARS,
 } from '@/lib/tableChatPresets';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { useConfirm } from '@/components/ConfirmPopover';
-import Link from 'next/link';
 import { adminBasePath } from '@/lib/adminHost';
 import { authHref } from '@/lib/authRedirect';
 import { BOT_PERSONALITY_IDS, type BotPersonalityId } from '@poker/engine';
 import {
-  cloneGameCatalog,
   cloneLegalDocs,
-  cloneLobbyNavConfig,
-  cloneMobileTabBarConfig,
   cloneUiLooks,
-  DEFAULT_GAME_CATALOG,
   DEFAULT_LEGAL_DOCS,
-  DEFAULT_LOBBY_NAV,
-  DEFAULT_MOBILE_TAB_BAR,
   DEFAULT_UI_LOOKS,
-  MAX_MOBILE_TABS,
-  normalizeGameCatalog,
-  normalizeLobbyNavConfig,
-  normalizeMobileTabBarConfig,
   normalizeUiLooks,
-  type GameCatalogConfig,
-  type GameCatalogId,
+  cloneTrophies,
+  defaultTrophies,
+  type TrophyDefinition,
   type LegalDoc,
   type LegalDocKey,
   type LegalDocs,
-  type LobbyNavConfig,
-  type MobileTabBarConfig,
-  type MobileTabId,
   type UiLooksConfig,
 } from '@poker/protocol';
 import {
@@ -47,15 +34,14 @@ import {
   fetchAdminGames,
   fetchAdminHomeFeatures,
   fetchAdminOverview,
-  fetchAdminPages,
   fetchAdminRoomSettings,
   fetchAdminSounds,
   fetchAdminAvatarPresets,
   fetchAdminCardThemes,
+  fetchAdminTrophies,
   fetchAdminBotChatStarters,
   fetchAdminTableChatPresets,
   fetchAdminLegal,
-  fetchAdminLobbyNav,
   fetchAdminUiLooks,
   fetchAdminUsers,
   fetchMe,
@@ -63,16 +49,15 @@ import {
   patchAdminBotChatStarters,
   patchAdminTableChatPresets,
   patchAdminLegal,
-  patchAdminLobbyNav,
   patchAdminUiLooks,
   patchAdminBotGroups,
   patchAdminEconomy,
   patchAdminHomeFeatures,
-  patchAdminPages,
   patchAdminRoomSettings,
   patchAdminSounds,
   patchAdminAvatarPresets,
   patchAdminCardThemes,
+  patchAdminTrophies,
   requestAdminSoundUploadUrl,
   requestAdminImageUploadUrl,
   resetAdminUserChips,
@@ -89,7 +74,6 @@ import {
   type CopyTheme,
   type HomeFeaturesByTheme,
   type HomeLandingFeature,
-  type PagesByTheme,
   type SiteAnnouncement,
   type SiteEconomy,
   type SiteImagePurpose,
@@ -103,11 +87,11 @@ import {
 } from '@/lib/api';
 import { formatMoneyLabel } from '@/lib/currency';
 import { DEFAULT_HOME_FEATURES } from '@/components/HomeLanding';
-import { clonePagesCopy, PAGE_COPY_KEYS, type PageCopyKey, type PagesCopy } from '@/lib/pageCopy';
 import { DEFAULT_AVATAR_PRESET_URLS } from '@/lib/avatars';
 import { optimizeImageFile } from '@/lib/optimizeUploadImage';
 import { readStoredSession } from '@/lib/session';
 import { useSession } from '@/lib/store';
+import { toast } from '@/lib/toast';
 import { useLobbySession } from '@/lib/useLobbySession';
 import {
   applyBotGroupsImport,
@@ -129,13 +113,20 @@ import {
   MAX_BOT_GROUPS,
   type BotGroupsImportMode,
 } from './botRoster';
+import {
+  applyTrophiesImport,
+  parseTrophiesJson,
+  serializeTrophiesJson,
+  type TrophiesImportMode,
+} from './trophyJson';
 import { parseAdminTab, MAX_HOME_BLOCKS, type AdminTab } from './tabs';
 import { AdminShell } from './AdminShell';
 import { Section } from './ui';
+import { Button } from '@/components/ui/Button';
 import { UsersSection } from './sections/Users';
 import { ContentSection } from './sections/Content';
 import { BLANK_HOME_BLOCK, HomeSection } from './sections/Home';
-import { PagesSection } from './sections/Pages';
+import { AvatarPresetsSection } from './sections/AvatarPresets';
 import { BotsSection } from './sections/Bots';
 import { EconomySection } from './sections/Economy';
 import { SoundsSection } from './sections/Sounds';
@@ -143,9 +134,9 @@ import { GamesSection } from './sections/Games';
 import { HandsSection } from './sections/Hands';
 import { ChatStartersSection } from './sections/ChatStarters';
 import { LegalSection } from './sections/Legal';
-import { SidebarSection } from './sections/Sidebar';
 import { AppLooksSection } from './sections/AppLooks';
 import { CardPlaygroundSection, cloneThemesForAdmin } from './sections/CardPlayground';
+import { blankTrophy, TrophiesSection } from './sections/Trophies';
 import { BOT_CHAT_STARTER_PROMPTS } from '@/lib/api/botChat';
 import { defaultCardFaceThemes, type CardFaceTheme } from '@/lib/cardFaceTheme';
 import { configureCardThemes } from '@/lib/cardThemesRegistry';
@@ -157,10 +148,6 @@ function cloneHomeBag(list: HomeLandingFeature[]): HomeLandingFeature[] {
 function defaultHomeBags(): HomeFeaturesByTheme {
   const seed = DEFAULT_HOME_FEATURES.map((f) => ({ ...f }));
   return { v1: seed, v2: seed.map((f) => ({ ...f })) };
-}
-
-function defaultPagesBags(): PagesByTheme {
-  return { v1: clonePagesCopy(), v2: clonePagesCopy() };
 }
 
 function otherCopyTheme(theme: CopyTheme): CopyTheme {
@@ -184,21 +171,6 @@ function bagsFromHomeResponse(home: {
   return { v1, v2 };
 }
 
-function bagsFromPagesResponse(pages: {
-  pages?: PagesCopy;
-  pagesByTheme?: PagesByTheme;
-}): PagesByTheme {
-  const v1 = pages.pagesByTheme?.v1
-    ? clonePagesCopy(pages.pagesByTheme.v1)
-    : pages.pages
-      ? clonePagesCopy(pages.pages)
-      : clonePagesCopy();
-  const v2 = pages.pagesByTheme?.v2
-    ? clonePagesCopy(pages.pagesByTheme.v2)
-    : clonePagesCopy(v1);
-  return { v1, v2 };
-}
-
 function AdminPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -212,7 +184,6 @@ function AdminPageInner() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [okMsg, setOkMsg] = useState<string | null>(null);
   const [tab, setTab] = useState<AdminTab>(() => parseAdminTab(searchParams.get('tab')));
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -227,15 +198,6 @@ function AdminPageInner() {
     ...DEFAULT_TABLE_CHAT_PRESETS,
   ]);
   const [legalDocs, setLegalDocs] = useState<LegalDocs>(() => cloneLegalDocs(DEFAULT_LEGAL_DOCS));
-  const [lobbyNav, setLobbyNav] = useState<LobbyNavConfig>(() =>
-    cloneLobbyNavConfig(DEFAULT_LOBBY_NAV),
-  );
-  const [mobileTabs, setMobileTabs] = useState<MobileTabBarConfig>(() =>
-    cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR),
-  );
-  const [gameCatalog, setGameCatalog] = useState<GameCatalogConfig>(() =>
-    cloneGameCatalog(DEFAULT_GAME_CATALOG),
-  );
   const [uiLooks, setUiLooks] = useState<UiLooksConfig>(() => cloneUiLooks(DEFAULT_UI_LOOKS));
   const [economy, setEconomy] = useState<SiteEconomy>({
     startingChipGrant: 25000,
@@ -263,19 +225,21 @@ function AdminPageInner() {
   const soundFileInputRef = useRef<HTMLInputElement>(null);
   const imageFileInputRef = useRef<HTMLInputElement>(null);
   const imageUploadTargetRef = useRef<
-    { type: 'home'; index: number } | { type: 'page' } | { type: 'avatarPreset'; index: number } | null
+    | { type: 'home'; index: number }
+    | { type: 'avatarPreset'; index: number }
+    | { type: 'trophy'; index: number }
+    | null
   >(null);
   const [imageUploadDisabled, setImageUploadDisabled] = useState(false);
   const [uploadingImage, setUploadingImage] = useState<string | null>(null);
   const [homeCopyTheme, setHomeCopyTheme] = useState<CopyTheme>('v1');
-  const [pagesCopyTheme, setPagesCopyTheme] = useState<CopyTheme>('v1');
   const [homeFeaturesByTheme, setHomeFeaturesByTheme] =
     useState<HomeFeaturesByTheme>(defaultHomeBags);
-  const [pagesByTheme, setPagesByTheme] = useState<PagesByTheme>(defaultPagesBags);
   const [avatarPresets, setAvatarPresets] = useState<AvatarPresetsConfig>(() => ({
     urls: [...DEFAULT_AVATAR_PRESET_URLS],
   }));
   const [cardThemes, setCardThemes] = useState<CardFaceTheme[]>(() => defaultCardFaceThemes());
+  const [trophies, setTrophies] = useState<TrophyDefinition[]>(() => defaultTrophies());
   const [uploadingAvatarPresetIndex, setUploadingAvatarPresetIndex] = useState<number | null>(
     null,
   );
@@ -295,8 +259,10 @@ function AdminPageInner() {
   const [showJsonImport, setShowJsonImport] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
   const [importMode, setImportMode] = useState<BotGroupsImportMode>('merge');
+  const [showTrophyJsonImport, setShowTrophyJsonImport] = useState(false);
+  const [trophyImportJsonText, setTrophyImportJsonText] = useState('');
+  const [trophyImportMode, setTrophyImportMode] = useState<TrophiesImportMode>('merge');
   const [openBlocks, setOpenBlocks] = useState<Record<number, boolean>>({ 0: true });
-  const [openPage, setOpenPage] = useState<string | null>('host');
   const [userQuery, setUserQuery] = useState('');
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [creditAmounts, setCreditAmounts] = useState<Record<string, string>>({});
@@ -327,9 +293,8 @@ function AdminPageInner() {
   );
 
   const flash = useCallback((msg: string) => {
-    setOkMsg(msg);
+    toast.success(msg);
     setError(null);
-    window.setTimeout(() => setOkMsg(null), 2800);
   }, []);
 
   const load = useCallback(async () => {
@@ -348,30 +313,26 @@ function AdminPageInner() {
         return;
       }
       setIsAdmin(true);
-      const [overview, eco, games, userList, home, pages, rooms, bots, soundCfg, avatarCfg, cardCfg, chatStarters, chatPresets, legal, nav, looks] =
+      const [overview, eco, games, userList, home, rooms, bots, soundCfg, avatarCfg, cardCfg, trophyCfg, chatStarters, chatPresets, legal, looks] =
         await Promise.all([
         fetchAdminOverview(token),
         fetchAdminEconomy(token),
         fetchAdminGames(token),
         fetchAdminUsers(token),
         fetchAdminHomeFeatures(token),
-        fetchAdminPages(token),
         fetchAdminRoomSettings(token),
         fetchAdminBotGroups(token),
         fetchAdminSounds(token),
         fetchAdminAvatarPresets(token),
         fetchAdminCardThemes(token),
+        fetchAdminTrophies(token),
         fetchAdminBotChatStarters(token),
         fetchAdminTableChatPresets(token),
         fetchAdminLegal(token),
-        fetchAdminLobbyNav(token),
         fetchAdminUiLooks(token),
       ]);
       setAnnouncement(overview.announcement);
       setLegalDocs(cloneLegalDocs(legal));
-      setLobbyNav(normalizeLobbyNavConfig(nav.items));
-      setMobileTabs(normalizeMobileTabBarConfig(nav.mobileTabBar));
-      setGameCatalog(normalizeGameCatalog(nav.games));
       setUiLooks(normalizeUiLooks(looks));
       setBotChatStarters(
         chatStarters.starters?.length ? chatStarters.starters : [...BOT_CHAT_STARTER_PROMPTS],
@@ -389,7 +350,6 @@ function AdminPageInner() {
         urls: { ...DEFAULT_TABLE_SOUND_URLS, ...soundCfg.urls },
       });
       setHomeFeaturesByTheme(bagsFromHomeResponse(home));
-      setPagesByTheme(bagsFromPagesResponse(pages));
       setAvatarPresets({
         urls: [...DEFAULT_AVATAR_PRESET_URLS].map(
           (fallback, i) => avatarCfg.urls[i]?.trim() || fallback,
@@ -397,6 +357,7 @@ function AdminPageInner() {
       });
       setCardThemes(cloneThemesForAdmin(cardCfg.themes?.length ? cardCfg.themes : defaultCardFaceThemes()));
       configureCardThemes(cardCfg.themes);
+      setTrophies(cloneTrophies(trophyCfg.trophies ?? defaultTrophies()));
       const groups = (bots.groups?.length ? bots.groups : defaultBotGroups()).map(
         normalizeAdminBotGroup,
       );
@@ -513,47 +474,6 @@ function AdminPageInner() {
     });
   }
 
-  function moveLobbyNavItem(index: number, delta: -1 | 1) {
-    setLobbyNav((items) => {
-      const target = index + delta;
-      if (target < 0 || target >= items.length) return items;
-      const next = [...items];
-      [next[index], next[target]] = [next[target]!, next[index]!];
-      return next;
-    });
-  }
-
-  function toggleMobileTab(id: MobileTabId, inBar: boolean) {
-    setMobileTabs((tabs) => {
-      if (!inBar) return tabs.filter((t) => t !== id);
-      if (tabs.includes(id) || tabs.length >= MAX_MOBILE_TABS) return tabs;
-      return [...tabs, id];
-    });
-  }
-
-  function moveMobileTab(id: MobileTabId, delta: -1 | 1) {
-    setMobileTabs((tabs) => {
-      const index = tabs.indexOf(id);
-      const target = index + delta;
-      if (index < 0 || target < 0 || target >= tabs.length) return tabs;
-      const next = [...tabs];
-      [next[index], next[target]] = [next[target]!, next[index]!];
-      return next;
-    });
-  }
-
-  async function saveLobbyNav(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token) return;
-    await withBusy('lobby-nav', async () => {
-      const next = await patchAdminLobbyNav(token, lobbyNav, gameCatalog, mobileTabs);
-      setLobbyNav(normalizeLobbyNavConfig(next.items));
-      setMobileTabs(normalizeMobileTabBarConfig(next.mobileTabBar));
-      setGameCatalog(normalizeGameCatalog(next.games));
-      flash('Sidebar & mobile bottom bar saved');
-    });
-  }
-
   function toggleUiLook(id: UiLooksConfig['defaultLook'], visible: boolean) {
     setUiLooks((cur) => {
       const nextVisible = visible
@@ -623,20 +543,6 @@ function AdminPageInner() {
     });
   }
 
-  async function savePages(e: React.FormEvent) {
-    e.preventDefault();
-    if (!token) return;
-    await withBusy('pages', async () => {
-      const res = await patchAdminPages(token, pagesByTheme[pagesCopyTheme], pagesCopyTheme);
-      setPagesByTheme((bags) =>
-        res.pagesByTheme
-          ? bagsFromPagesResponse(res)
-          : { ...bags, [pagesCopyTheme]: clonePagesCopy(res.pages) },
-      );
-      flash('Page text saved');
-    });
-  }
-
   async function saveAvatarPresets() {
     if (!token) return;
     await withBusy('avatar-presets', async () => {
@@ -692,6 +598,69 @@ function AdminPageInner() {
       );
       flash('Bot groups saved');
     });
+  }
+
+  async function saveTrophies(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token) return;
+    await withBusy('trophies', async () => {
+      const res = await patchAdminTrophies(
+        token,
+        trophies.map((trophy, index) => ({ ...trophy, sort: index })),
+      );
+      setTrophies(cloneTrophies(res.trophies));
+      flash('Trophies saved');
+    });
+  }
+
+  function applyImportedTrophies(
+    imported: TrophyDefinition[],
+    mode: TrophiesImportMode,
+  ) {
+    const applied = applyTrophiesImport(trophies, imported, mode);
+    if (!applied.ok) {
+      setError(applied.errors[0] ?? 'Could not import trophies');
+      return;
+    }
+    setTrophies(applied.trophies);
+    setShowTrophyJsonImport(false);
+    setTrophyImportJsonText('');
+    setError(null);
+    const summary =
+      mode === 'replace'
+        ? `Replaced with ${applied.trophies.length} troph${applied.trophies.length === 1 ? 'y' : 'ies'}`
+        : `Imported ${applied.added} new, updated ${applied.replaced}`;
+    flash(`${summary} — save to persist`);
+  }
+
+  async function importTrophiesFromJson() {
+    const parsed = parseTrophiesJson(trophyImportJsonText);
+    if (!parsed.ok) {
+      setError(parsed.errors[0] ?? 'Invalid JSON');
+      return;
+    }
+    if (trophyImportMode === 'replace') {
+      const ok = await confirm({
+        title: 'Replace all trophies?',
+        description: `This replaces your ${trophies.length} troph${trophies.length === 1 ? 'y' : 'ies'} with ${parsed.trophies.length} from JSON. Save afterward to persist.`,
+        confirmLabel: 'Replace',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+    applyImportedTrophies(parsed.trophies, trophyImportMode);
+  }
+
+  async function exportTrophiesJson() {
+    const text = serializeTrophiesJson(trophies);
+    try {
+      await navigator.clipboard.writeText(text);
+      flash('Trophies JSON copied to clipboard');
+    } catch {
+      setShowTrophyJsonImport(true);
+      setTrophyImportJsonText(text);
+      flash('Could not copy — JSON shown in the import box');
+    }
   }
 
   async function saveCardThemes(e: React.FormEvent) {
@@ -1085,16 +1054,7 @@ function AdminPageInner() {
     flash(`Copied from ${from === 'v2' ? 'Arcade' : 'Classic'} — save to publish`);
   }
 
-  function copyPagesFromOther() {
-    const from = otherCopyTheme(pagesCopyTheme);
-    setPagesByTheme((bags) => ({
-      ...bags,
-      [pagesCopyTheme]: clonePagesCopy(bags[from]),
-    }));
-    flash(`Copied from ${from === 'v2' ? 'Arcade' : 'Classic'} — save to publish`);
-  }
-
-  function triggerImageUpload(target: { type: 'home'; index: number } | { type: 'page' }) {
+  function triggerImageUpload(target: { type: 'home'; index: number }) {
     if (imageUploadDisabled || uploadingImage) return;
     imageUploadTargetRef.current = target;
     imageFileInputRef.current?.click();
@@ -1103,6 +1063,12 @@ function AdminPageInner() {
   function triggerAvatarPresetUpload(index: number) {
     if (imageUploadDisabled || uploadingAvatarPresetIndex !== null) return;
     imageUploadTargetRef.current = { type: 'avatarPreset', index };
+    imageFileInputRef.current?.click();
+  }
+
+  function triggerTrophyUpload(index: number) {
+    if (imageUploadDisabled || uploadingImage) return;
+    imageUploadTargetRef.current = { type: 'trophy', index };
     imageFileInputRef.current?.click();
   }
 
@@ -1156,31 +1122,35 @@ function AdminPageInner() {
       }
       return;
     }
-    const purpose: SiteImagePurpose =
-      target.type === 'home'
-        ? 'home'
-        : PAGE_COPY_KEYS.includes(openPage as PageCopyKey) && openPage !== 'homeAuthFooter'
-          ? (openPage as SiteImagePurpose)
-          : 'host';
-    const uploadKey = target.type === 'home' ? `home-${target.index}` : `page-${purpose}`;
+    if (target.type === 'trophy') {
+      setUploadingImage(`trophy-${target.index}`);
+      setError(null);
+      try {
+        const publicUrl = await uploadSiteImage(file, 'trophy');
+        setTrophies((prev) =>
+          prev.map((trophy, index) =>
+            index === target.index ? { ...trophy, badgeImage: publicUrl } : trophy,
+          ),
+        );
+        flash('Badge uploaded — save trophies to publish');
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Could not upload image';
+        if (msg.includes('storage is not configured') || msg.includes('503')) {
+          setImageUploadDisabled(true);
+        }
+        setError(msg);
+      } finally {
+        setUploadingImage(null);
+      }
+      return;
+    }
+    if (target.type !== 'home') return;
+    const uploadKey = `home-${target.index}`;
     setUploadingImage(uploadKey);
     setError(null);
     try {
-      const publicUrl = await uploadSiteImage(file, purpose);
-      if (target.type === 'home') {
-        updateHomeFeature(target.index, { image: publicUrl });
-      } else {
-        const key = (openPage && (PAGE_COPY_KEYS as string[]).includes(openPage)
-          ? openPage
-          : 'host') as PageCopyKey;
-        setPagesByTheme((bags) => ({
-          ...bags,
-          [pagesCopyTheme]: {
-            ...bags[pagesCopyTheme],
-            [key]: { ...bags[pagesCopyTheme][key], image: publicUrl },
-          },
-        }));
-      }
+      const publicUrl = await uploadSiteImage(file, 'home');
+      updateHomeFeature(target.index, { image: publicUrl });
       flash('Image uploaded — save to publish');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not upload image';
@@ -1348,7 +1318,7 @@ function AdminPageInner() {
   }
 
   if (!authReady || checking) {
-    return <LoadingScreen label="Loading admin…" />;
+    return <PageSkeleton variant="default" label="Loading admin…" />;
   }
 
   if (!signedIn || !token) {
@@ -1356,9 +1326,9 @@ function AdminPageInner() {
       <AdminShell tab={tab} onSelectTab={selectTab} stats={null} economy={null}>
         <Section title="Sign in required" description="Admin is limited to operators.">
           <p className="text-sm text-muted">
-            <Link href={authHref('sign-in', adminBasePath())} className="font-semibold text-sidebar underline-offset-2 hover:underline">
+            <Button href={authHref('sign-in', adminBasePath())} variant="text">
               Sign in
-            </Link>{' '}
+            </Button>{' '}
             with an admin account.
           </p>
         </Section>
@@ -1386,7 +1356,6 @@ function AdminPageInner() {
       stats={stats}
       economy={economy}
       error={error}
-      okMsg={okMsg}
     >
       <input
         ref={imageFileInputRef}
@@ -1493,35 +1462,39 @@ function AdminPageInner() {
                       placeholder="Quick phrase…"
                       className="min-w-0 flex-1 rounded-xl border border-line bg-panel px-3 py-2 text-sm text-primary"
                     />
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       type="button"
                       disabled={tableChatPresets.length <= 1 || busyKey !== null}
                       onClick={() =>
                         setTableChatPresets((list) => list.filter((_, i) => i !== index))
                       }
-                      className="btn-ghost px-3 py-2 text-xs"
                     >
                       Remove
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   type="button"
                   disabled={tableChatPresets.length >= MAX_TABLE_CHAT_PRESETS || busyKey !== null}
                   onClick={() => setTableChatPresets((list) => [...list, ''])}
-                  className="btn-ghost px-3 py-2 text-xs"
                 >
                   + Add preset
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
                   type="submit"
                   disabled={busyKey !== null}
-                  className="btn-primary ml-auto px-4 py-2 text-xs"
+                  className="ml-auto"
                 >
                   {busyKey === 'table-chat-presets' ? 'Saving…' : 'Save table presets'}
-                </button>
+                </Button>
               </div>
             </form>
 
@@ -1541,40 +1514,36 @@ function AdminPageInner() {
           </div>
         ) : null}
 
-        {tab === 'sidebar' ? (
-          <SidebarSection
-            items={lobbyNav}
-            games={gameCatalog}
-            mobileTabs={mobileTabs}
-            busy={busy}
-            busyKey={busyKey}
-            onMove={moveLobbyNavItem}
-            onToggle={(id, visible) =>
-              setLobbyNav((items) => items.map((i) => (i.id === id ? { ...i, visible } : i)))
-            }
-            onToggleGame={(id: GameCatalogId, visible) =>
-              setGameCatalog((items) => items.map((g) => (g.id === id ? { ...g, visible } : g)))
-            }
-            onToggleMobileTab={toggleMobileTab}
-            onMoveMobileTab={moveMobileTab}
-            onReset={() => {
-              setLobbyNav(cloneLobbyNavConfig(DEFAULT_LOBBY_NAV));
-              setMobileTabs(cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR));
-              setGameCatalog(cloneGameCatalog(DEFAULT_GAME_CATALOG));
-            }}
-            onSave={(e) => void saveLobbyNav(e)}
-          />
-        ) : null}
-
         {tab === 'looks' ? (
-          <AppLooksSection
-            config={uiLooks}
-            busy={busy}
-            busyKey={busyKey}
-            onToggle={toggleUiLook}
-            onDefault={(id) => setUiLooks((cur) => ({ ...cur, defaultLook: id }))}
-            onSave={(e) => void saveUiLooks(e)}
-          />
+          <div className="space-y-6">
+            <AppLooksSection
+              config={uiLooks}
+              busy={busy}
+              busyKey={busyKey}
+              onToggle={toggleUiLook}
+              onDefault={(id) => setUiLooks((cur) => ({ ...cur, defaultLook: id }))}
+              onSave={(e) => void saveUiLooks(e)}
+            />
+            <AvatarPresetsSection
+              avatarPresets={avatarPresets}
+              busy={busy}
+              busyKey={busyKey}
+              imageUploadDisabled={imageUploadDisabled}
+              uploadingAvatarPresetIndex={uploadingAvatarPresetIndex}
+              onAvatarPresetUrl={(index, value) =>
+                setAvatarPresets((prev) => {
+                  const urls = [...prev.urls];
+                  while (urls.length < DEFAULT_AVATAR_PRESET_URLS.length) {
+                    urls.push(DEFAULT_AVATAR_PRESET_URLS[urls.length]!);
+                  }
+                  urls[index] = value;
+                  return { urls };
+                })
+              }
+              onAvatarPresetUpload={triggerAvatarPresetUpload}
+              onSave={() => void saveAvatarPresets()}
+            />
+          </div>
         ) : null}
 
         {tab === 'legal' ? (
@@ -1585,46 +1554,6 @@ function AdminPageInner() {
             onChange={updateLegalDoc}
             onResetDoc={(key) => void resetLegalDoc(key)}
             onSave={(e) => void saveLegal(e)}
-          />
-        ) : null}
-
-        {tab === 'pages' ? (
-          <PagesSection
-            pagesCopy={pagesByTheme[pagesCopyTheme]}
-            copyTheme={pagesCopyTheme}
-            openPage={openPage}
-            busy={busy}
-            busyKey={busyKey}
-            onCopyTheme={setPagesCopyTheme}
-            onCopyFromOther={copyPagesFromOther}
-            onOpenPage={setOpenPage}
-            onPagesCopy={(key, patch) =>
-              setPagesByTheme((bags) => ({
-                ...bags,
-                [pagesCopyTheme]: {
-                  ...bags[pagesCopyTheme],
-                  [key]: { ...bags[pagesCopyTheme][key], ...patch },
-                },
-              }))
-            }
-            onUploadImage={() => triggerImageUpload({ type: 'page' })}
-            imageUploadDisabled={imageUploadDisabled}
-            uploadingImage={uploadingImage?.startsWith('page-') === true}
-            avatarPresets={avatarPresets}
-            onAvatarPresetUrl={(index, value) =>
-              setAvatarPresets((prev) => {
-                const urls = [...prev.urls];
-                while (urls.length < DEFAULT_AVATAR_PRESET_URLS.length) {
-                  urls.push(DEFAULT_AVATAR_PRESET_URLS[urls.length]!);
-                }
-                urls[index] = value;
-                return { urls };
-              })
-            }
-            onAvatarPresetUpload={triggerAvatarPresetUpload}
-            uploadingAvatarPresetIndex={uploadingAvatarPresetIndex}
-            onSaveAvatarPresets={() => void saveAvatarPresets()}
-            onSave={(e) => void savePages(e)}
           />
         ) : null}
 
@@ -1787,13 +1716,59 @@ function AdminPageInner() {
         ) : null}
 
         {tab === 'hands' && token ? <HandsSection token={token} /> : null}
+
+        {tab === 'trophies' ? (
+          <TrophiesSection
+            trophies={trophies}
+            busy={busy}
+            busyKey={busyKey}
+            imageUploadDisabled={imageUploadDisabled}
+            uploadingIndex={
+              uploadingImage?.startsWith('trophy-')
+                ? Number(uploadingImage.slice('trophy-'.length))
+                : null
+            }
+            showJsonImport={showTrophyJsonImport}
+            importJsonText={trophyImportJsonText}
+            importMode={trophyImportMode}
+            onChange={(index, patch) =>
+              setTrophies((prev) =>
+                prev.map((trophy, i) => (i === index ? { ...trophy, ...patch } : trophy)),
+              )
+            }
+            onAdd={() =>
+              setTrophies((prev) => [...prev, blankTrophy(prev.length)])
+            }
+            onRemove={(index) => setTrophies((prev) => prev.filter((_, i) => i !== index))}
+            onMove={(index, dir) =>
+              setTrophies((prev) => {
+                const next = [...prev];
+                const swap = index + dir;
+                if (swap < 0 || swap >= next.length) return prev;
+                const current = next[index]!;
+                next[index] = next[swap]!;
+                next[swap] = current;
+                return next.map((trophy, i) => ({ ...trophy, sort: i }));
+              })
+            }
+            onUpload={triggerTrophyUpload}
+            onToggleJsonImport={() => {
+              setShowTrophyJsonImport((v) => !v);
+            }}
+            onImportJsonText={setTrophyImportJsonText}
+            onImportMode={setTrophyImportMode}
+            onImportJson={() => void importTrophiesFromJson()}
+            onExportJson={() => void exportTrophiesJson()}
+            onSave={(e) => void saveTrophies(e)}
+          />
+        ) : null}
     </AdminShell>
   );
 }
 
 export default function AdminPage() {
   return (
-    <Suspense fallback={<LoadingScreen label="Loading admin…" />}>
+    <Suspense fallback={<PageSkeleton variant="default" label="Loading admin…" />}>
       <AdminPageInner />
     </Suspense>
   );

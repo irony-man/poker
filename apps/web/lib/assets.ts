@@ -32,3 +32,11 @@ export function resolvePublicImage(path: string): string {
   }
   return assetUrl(`/${normalized}`);
 }
+
+/** Trophy badges under `/art` and `/trophies` ship with the web app; uploads use the public resolver. */
+export function trophyBadgeSrc(path: string): string {
+  const value = path.trim() || '/art/art-trophy.webp';
+  if (value.startsWith('/art/') || value.startsWith('/trophies/')) return value;
+  if (value.startsWith('art/') || value.startsWith('trophies/')) return `/${value}`;
+  return resolvePublicImage(value);
+}

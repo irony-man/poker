@@ -51,6 +51,8 @@ export type WalletReason =
   | 'contest_payout'
   | 'admin_credit'
   | 'admin_reset'
+  | 'daily_bonus'
+  | 'player_reset'
   | 'opening_balance';
 
 /** Reasons for Whuffie (rating) mutations — not spent at tables. */
@@ -61,7 +63,12 @@ export type WhuffieReason =
   | 'table_game'
   | 'admin_credit'
   | 'admin_reset'
-  | 'opening_balance';
+  | 'opening_balance'
+  | 'gift_sent'
+  | 'gift_received';
+
+/** Max Whuffies in a single player-to-player gift (matches admin credit cap). */
+export const GIFT_WHUFFIES_MAX = 100_000_000;
 
 export class WalletError extends Error {
   constructor(

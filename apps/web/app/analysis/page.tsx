@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { AnalysisScreen } from '@/features/analysis/AnalysisScreen';
 
 function AnalysisHome() {
@@ -26,14 +26,14 @@ function AnalysisHome() {
     router.replace(`/analysis/${encodeURIComponent(tableId)}${qs ? `?${qs}` : ''}`);
   }, [router, searchParams, tableId]);
 
-  if (tableId) return <LoadingScreen label="Loading…" />;
+  if (tableId) return <PageSkeleton variant="list" label="Loading…" />;
   const vs = searchParams.get('vs')?.trim() || undefined;
   return <AnalysisScreen vs={vs} />;
 }
 
 export default function AnalysisPage() {
   return (
-    <Suspense fallback={<LoadingScreen label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="list" label="Loading…" />}>
       <AnalysisHome />
     </Suspense>
   );

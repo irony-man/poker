@@ -1,13 +1,14 @@
 'use client';
 import { Button } from '@/components/ui';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useHydratedSearchParams } from '@/lib/useHydratedSearchParams';
 import { useEffect, useState } from 'react';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { ShellIcon } from '@/components/ShellIcon';
 import { LearnFrame } from '@/components/learn/LearnFrame';
 import { useLearn } from '@/components/learn/LearnProgress';
-import { buttonClass } from '@/components/ui/Button';
 import { QUIZ, quizByIndex, type QuizChoice } from '@/lib/learn/quiz';
 import { cn } from '@/lib/cn';
 
@@ -19,7 +20,7 @@ const OPTIONS: { key: QuizChoice; label: string }[] = [
 
 export function QuizView() {
   const router = useRouter();
-  const params = useSearchParams();
+  const params = useHydratedSearchParams();
   const index = Math.min(QUIZ.length, Math.max(1, Math.round(Number(params.get('q') ?? '1')) || 1));
   const question = quizByIndex(index);
   const { ready, state, openModule, answerQuiz, finishQuiz } = useLearn();
@@ -84,7 +85,7 @@ export function QuizView() {
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">You</p>
               <div className="flex gap-1">
-                {question.you.map((code) => (
+                {sortCards(question.you).map((code) => (
                   <PlayingCard key={code} code={code} size="xs" />
                 ))}
               </div>
@@ -92,7 +93,7 @@ export function QuizView() {
             <div>
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Opponent</p>
               <div className="flex gap-1">
-                {question.opponent.map((code) => (
+                {sortCards(question.opponent).map((code) => (
                   <PlayingCard key={code} code={code} size="xs" />
                 ))}
               </div>
@@ -115,7 +116,16 @@ export function QuizView() {
             const cards =
               option.key === 'you' ? question.you : option.key === 'opponent' ? question.opponent : [];
             return (
-              <Button variant="unstyled"
+              <Button
+                variant={
+                  isAnswer
+                    ? 'choiceCardCorrect'
+                    : isWrongPick
+                      ? 'choiceCardWrong'
+                      : isPick
+                        ? 'choiceCardSelected'
+                        : 'choiceCard'
+                }
                 key={option.key}
                 type="button"
                 role="radio"
@@ -123,11 +133,8 @@ export function QuizView() {
                 disabled={locked}
                 onClick={() => choose(option.key)}
                 className={cn(
-                  'flex min-h-14 items-center justify-between gap-3 rounded-xl border-2 bg-panel px-4 text-left text-base font-semibold',
-                  !locked && 'border-line hover:border-strong',
-                  locked && !isAnswer && !isWrongPick && 'border-line opacity-55',
-                  isAnswer && 'border-positive bg-positive/10',
-                  isWrongPick && 'border-danger bg-danger/10',
+                  'min-h-14 w-full justify-between gap-3 px-4 text-left',
+                  locked && !isAnswer && !isWrongPick && 'opacity-55',
                 )}
               >
                 <span className="flex items-center gap-2">
@@ -136,7 +143,7 @@ export function QuizView() {
                   {isWrongPick ? <span className="text-xs font-semibold text-danger">Your pick</span> : null}
                 </span>
                 <span className="hidden gap-0.5 sm:flex">
-                  {cards.map((code) => (
+                  {sortCards(cards).map((code) => (
                     <PlayingCard key={code} code={code} size="xs" />
                   ))}
                 </span>
@@ -162,12 +169,12 @@ export function QuizView() {
             <p className="text-sm text-muted">Pick one answer. It locks in right away.</p>
           )}
           {locked ? (
-            <Button variant="unstyled" type="button" onClick={goNext} className={cn(buttonClass('ink'), 'self-end')}>
+            <Button variant="ink" type="button" onClick={goNext} className="self-end">
               {index === QUIZ.length ? 'See results' : 'Next question'}
               <ShellIcon name="chevron-right" size={16} />
             </Button>
           ) : (
-            <Button variant="unstyled" type="button" disabled className={cn(buttonClass('ghost'), 'self-end')}>
+            <Button variant="ghost" type="button" disabled className="self-end">
               Pick an answer
             </Button>
           )}

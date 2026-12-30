@@ -64,8 +64,8 @@ export const PAGE_COPY_LABELS: Record<PageCopyKey, string> = {
 };
 
 export const PAGE_COPY_PATHS: Record<PageCopyKey, string> = {
-  host: '/play',
-  join: '/play?mode=join',
+  host: '/host',
+  join: '/join',
   public: '/public',
   contests: '/contests',
   friends: '/friends',

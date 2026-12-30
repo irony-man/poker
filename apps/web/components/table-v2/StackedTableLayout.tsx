@@ -5,6 +5,7 @@ import { ChipDisc, ChipStack } from '../ChipStack';
 import { CommunityBoard } from '../CommunityBoard';
 import { HoleCardFan } from '../PlayingCard';
 import { PlayerAvatar } from '../PlayerAvatar';
+import { SeatTurnRing } from '../TurnTimer';
 import { formatMoneyAmount } from '@/lib/currency';
 import { computeHeroHandName } from '@/lib/heroHudOdds';
 import type { PrivateView, PublicPlayer, PublicTable } from '@/lib/store';
@@ -62,9 +63,13 @@ function OpponentSeat({
   winPct,
   showCards,
   pos,
+  turnEndsAt,
+  turnTotalMs,
 }: {
   player: PublicPlayer;
   isToAct: boolean;
+  turnEndsAt?: number | null;
+  turnTotalMs: number;
   isDealer: boolean;
   onSit?: () => void;
   focused?: boolean;
@@ -103,10 +108,17 @@ function OpponentSeat({
 
   const body = (
     <>
-      <div className="relative">
+      <div className="relative mb-1.5">
+        <SeatTurnRing
+          endsAt={turnEndsAt}
+          totalMs={turnTotalMs}
+          active={isToAct}
+          size={40}
+          showSeconds={false}
+        />
         <div
           className={`overflow-hidden rounded-full ${
-            isToAct ? 'ring-2 ring-[#e8c15a] ring-offset-2 ring-offset-transparent' : ''
+            isToAct && !turnEndsAt ? 'ring-2 ring-[#e8c15a] ring-offset-2 ring-offset-transparent' : ''
           } ${focused ? 'ring-2 ring-amber-300 ring-offset-2 ring-offset-transparent' : ''} ${
             folded || sittingOut ? 'opacity-55' : ''
           }`}
@@ -120,13 +132,13 @@ function OpponentSeat({
           />
         </div>
         {isDealer ? (
-          <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[8px] font-black text-black shadow">
+          <span className="absolute -bottom-0.5 -right-0.5 z-[3] flex h-4 w-4 items-center justify-center rounded-full bg-white text-[8px] font-black text-black shadow">
             D
           </span>
         ) : null}
       </div>
       <div
-        className={`-mt-1 flex max-w-[82px] flex-col items-center rounded-lg border px-1.5 py-0.5 text-center shadow-sm ${
+        className={`flex max-w-[82px] flex-col items-center rounded-lg border px-1.5 py-0.5 text-center shadow-sm ${
           folded || sittingOut
             ? 'border-white/10 bg-[#101830]/75 opacity-65'
             : 'border-white/15 bg-[#101830]/90'
@@ -193,6 +205,7 @@ export function StackedTableLayout({
   onFocusSeat,
   winPctBySeat,
   perspective = '2d',
+  turnTotalMs,
 }: {
   table: PublicTable;
   priv: PrivateView | null;
@@ -208,7 +221,10 @@ export function StackedTableLayout({
   winPctBySeat?: Map<number, number>;
   /** When `3d`, the parent `Table3dStage` draws the tilted oval — skip the flat felt. */
   perspective?: '2d' | '3d';
+  /** Full length of the current turn; defaults to the table's turn time. */
+  turnTotalMs?: number;
 }) {
+  const timerTotal = turnTotalMs ?? table.config.turnTimeMs;
   const mySeat = table.players.find((p) => p.userId === userId)?.seat;
   const hero = mySeat !== undefined ? table.players[mySeat] : undefined;
   const opponents = table.players.filter((p) => p.seat !== mySeat);
@@ -259,6 +275,8 @@ export function StackedTableLayout({
             player={p}
             pos={coords[idx] ?? { x: 50, y: 12 }}
             isToAct={table.toAct === p.seat}
+            turnEndsAt={table.toAct === p.seat ? table.turnEndsAt : null}
+            turnTotalMs={timerTotal}
             isDealer={table.dealerButton === p.seat}
             onSit={
               canSit && p.status === 'empty' && onSit ? () => onSit(p.seat) : undefined
@@ -333,23 +351,31 @@ export function StackedTableLayout({
             )}
           </div>
           {hero ? (
-            <div className="flex flex-col items-center">
-              <div
-                className={`overflow-hidden rounded-full ${
-                  table.toAct === hero.seat
-                    ? 'ring-2 ring-[#e8c15a] ring-offset-2 ring-offset-transparent'
-                    : ''
-                }`}
-              >
-                <PlayerAvatar
-                  avatarId={hero.avatarId}
-                  avatarUrl={hero.avatarUrl}
-                  userId={hero.userId}
+            <div className="flex flex-col items-center pt-1.5">
+              <div className="relative mb-2">
+                <SeatTurnRing
+                  endsAt={table.turnEndsAt}
+                  totalMs={timerTotal}
+                  active={table.toAct === hero.seat}
                   size={44}
-                  title={hero.name ?? 'You'}
                 />
+                <div
+                  className={`overflow-hidden rounded-full ${
+                    table.toAct === hero.seat && !table.turnEndsAt
+                      ? 'ring-2 ring-[#e8c15a] ring-offset-2 ring-offset-transparent'
+                      : ''
+                  }`}
+                >
+                  <PlayerAvatar
+                    avatarId={hero.avatarId}
+                    avatarUrl={hero.avatarUrl}
+                    userId={hero.userId}
+                    size={44}
+                    title={hero.name ?? 'You'}
+                  />
+                </div>
               </div>
-              <div className="-mt-1 flex flex-col items-center rounded-lg border border-[#e8c15a]/60 bg-[#101830]/95 px-2.5 py-1 text-center shadow">
+              <div className="flex flex-col items-center rounded-lg border border-[#e8c15a]/60 bg-[#101830]/95 px-2.5 py-1 text-center shadow">
                 <span className="max-w-[96px] truncate text-[11px] font-semibold leading-tight text-white">
                   {hero.name ?? 'You'} (you)
                 </span>

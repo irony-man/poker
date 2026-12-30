@@ -317,6 +317,37 @@ export interface HandStatsView {
   /** Viewer's best made hand so far; `at` is the end time of the session it was made in. */
   bestHand: { handName: string; at: number } | null;
   favouriteTable: { name: string; hands: number } | null;
+  bestHands: { handName: string; net: number; at: number; tableName: string | null }[];
+  byPosition: { position: string; hands: number; won: number; winRate: number }[];
+}
+
+function positionFor(result: HandResultPayload, userId: string): string | null {
+  const seat = result.players?.find((p) => p?.userId === userId)?.seat;
+  if (typeof seat !== 'number') return null;
+  const blinds = (result.actions ?? []).find((action) => action?.type === 'blinds_posted');
+  const sb = typeof blinds?.sbSeat === 'number' ? blinds.sbSeat : null;
+  const bb = typeof blinds?.bbSeat === 'number' ? blinds.bbSeat : null;
+  if (sb == null || bb == null) return null;
+  const seats = (result.players ?? [])
+    .map((p) => p?.seat)
+    .filter((value): value is number => typeof value === 'number')
+    .sort((a, b) => a - b);
+  if (seats.length < 2) return null;
+  if (seat === sb) return seats.length === 2 ? 'BTN' : 'SB';
+  if (seat === bb) return 'BB';
+  const button = seats.length === 2 ? sb : (sb - 1 + Math.max(...seats) + 1) % (Math.max(...seats) + 1);
+  if (seat === button) return 'BTN';
+  const order = seats.filter((s) => s !== sb && s !== bb);
+  const fromButton = order.sort((a, b) => {
+    const da = (a - button + seats.length) % seats.length;
+    const db = (b - button + seats.length) % seats.length;
+    return da - db;
+  });
+  const idx = fromButton.indexOf(seat);
+  if (idx < 0) return 'MP';
+  if (idx === fromButton.length - 1) return 'CO';
+  if (idx === 0) return 'UTG';
+  return 'MP';
 }
 
 /** True when the viewer is still live at the end and at least two seats reached the end, so the hand went to showdown. */
@@ -672,6 +703,42 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
       if (viewerWon(result, userId)) showdownsWon += 1;
     }
 
+    const bestHands: HandStatsView['bestHands'] = [];
+    const positionStats = new Map<string, { hands: number; won: number }>();
+    for (const session of sessions) {
+      if (session.bestHandOwner === 'you' && session.bestHandName) {
+        bestHands.push({
+          handName: session.bestHandName,
+          net: session.viewerNet,
+          at: session.endedAt,
+          tableName: session.name,
+        });
+      }
+    }
+    bestHands.sort((a, b) => b.net - a.net);
+    for (const row of rows) {
+      const result = parseResult(row.resultJson) as HandResultPayload | null;
+      if (!result) continue;
+      const position = positionFor(result, userId);
+      if (!position) continue;
+      const slot = positionStats.get(position) ?? { hands: 0, won: 0 };
+      slot.hands += 1;
+      if (viewerWon(result, userId)) slot.won += 1;
+      positionStats.set(position, slot);
+    }
+    const order = ['SB', 'BB', 'UTG', 'MP', 'CO', 'BTN'];
+    const byPosition = order
+      .filter((position) => positionStats.has(position))
+      .map((position) => {
+        const slot = positionStats.get(position)!;
+        return {
+          position,
+          hands: slot.hands,
+          won: slot.won,
+          winRate: slot.hands ? slot.won / slot.hands : 0,
+        };
+      });
+
     return {
       handsPlayed,
       handsWon,
@@ -679,6 +746,8 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
       showdownsWon,
       bestHand,
       favouriteTable: favourite ? { name: favourite.name, hands: favourite.sharedHands } : null,
+      bestHands: bestHands.slice(0, 5),
+      byPosition,
     };
   }
 
@@ -946,6 +1015,51 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     } catch (err) {
       console.error('[recap] save banter failed', err);
     }
+  }
+
+  /** Private tables this user hosted. */
+  async countPrivateTablesHosted(userId: string): Promise<number> {
+    if (!userId || typeof this.dataSource?.query !== 'function') return 0;
+    try {
+      const res = await this.dataSource.query(
+        `SELECT COUNT(*)::int AS n FROM tables WHERE host_user_id = $1 AND is_private = true`,
+        [userId],
+      );
+      const rows = Array.isArray(res) ? (res as { n?: unknown }[]) : [];
+      const n = Number(rows[0]?.n);
+      return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    } catch (err) {
+      console.error('[history] hosted table count failed', err);
+      return 0;
+    }
+  }
+
+  /** Challenge tables in the same recent-hand window the tables list uses. */
+  async countHeadsUpTables(
+    userId: string,
+    headsUpTableIds: (
+      tableIds: string[],
+      metas: Map<string, TogetherTableMeta>,
+    ) => Promise<Set<string>>,
+  ): Promise<number> {
+    const rows = await this.listHandsForUser(userId, HAND_SCAN_CAP);
+    const hands = rows.flatMap((row) => {
+      const hand = toTogetherHand(row);
+      return hand ? [hand] : [];
+    });
+    const metas = await this.tableMetaByIds(hands.map((hand) => hand.tableId));
+    const headsUp = await headsUpTableIds(
+      [...metas.keys(), ...hands.map((h) => h.tableId)],
+      metas,
+    );
+    const sessions = buildTableSessions({
+      viewerId: userId,
+      otherId: null,
+      hands,
+      tables: metas,
+      headsUpTableIds: headsUp,
+    });
+    return sessions.filter((session) => session.kind === 'challenge').length;
   }
 
   /** Names and stakes for tables that already have recorded hands. */

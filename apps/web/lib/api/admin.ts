@@ -1,13 +1,9 @@
 import type {
   ContestView,
-  GameCatalogConfig,
   LegalDocs,
-  LobbyNavConfig,
-  MobileTabBarConfig,
   UiLooksConfig,
   WalletTrailPage,
 } from '@poker/protocol';
-import type { PagesCopy } from '@/lib/pageCopy';
 import { apiBase, apiFetch, authedFetch, parseError, sessionHeaders } from './client';
 import { walletTrailQueryString, type WalletTrailQuery } from './wallet';
 import type {
@@ -167,25 +163,6 @@ export async function patchAdminHomeFeatures(
   }>;
 }
 
-export async function fetchAdminPages(sessionToken: string) {
-  return authedFetch('/api/admin/pages', { sessionToken }) as Promise<{
-    pages: PagesCopy;
-    pagesByTheme?: PagesByTheme;
-  }>;
-}
-
-export async function patchAdminPages(
-  sessionToken: string,
-  pages: PagesCopy,
-  theme: CopyTheme = 'v1',
-): Promise<{ pages: PagesCopy; theme?: CopyTheme; pagesByTheme?: PagesByTheme }> {
-  return authedFetch('/api/admin/pages', {
-    sessionToken,
-    method: 'PATCH',
-    body: { pages, theme },
-  }) as Promise<{ pages: PagesCopy; theme?: CopyTheme; pagesByTheme?: PagesByTheme }>;
-}
-
 export async function fetchAdminOverview(sessionToken: string) {
   return authedFetch('/api/admin/overview', { sessionToken }) as Promise<{
     userCount: number;
@@ -277,27 +254,6 @@ export async function patchAdminUiLooks(
     method: 'PATCH',
     body: config,
   }) as Promise<UiLooksConfig>;
-}
-
-export async function fetchAdminLobbyNav(sessionToken: string) {
-  return authedFetch('/api/admin/lobby-nav', { sessionToken }) as Promise<{
-    items: LobbyNavConfig;
-    games: GameCatalogConfig;
-    mobileTabBar: MobileTabBarConfig;
-  }>;
-}
-
-export async function patchAdminLobbyNav(
-  sessionToken: string,
-  items: LobbyNavConfig,
-  games: GameCatalogConfig,
-  mobileTabBar: MobileTabBarConfig,
-): Promise<{ items: LobbyNavConfig; games: GameCatalogConfig; mobileTabBar: MobileTabBarConfig }> {
-  return authedFetch('/api/admin/lobby-nav', {
-    sessionToken,
-    method: 'PATCH',
-    body: { items, games, mobileTabBar },
-  }) as Promise<{ items: LobbyNavConfig; games: GameCatalogConfig; mobileTabBar: MobileTabBarConfig }>;
 }
 
 export async function fetchAdminEconomy(sessionToken: string) {
@@ -430,7 +386,7 @@ export async function fetchAdminUserTrail(
 ): Promise<WalletTrailPage> {
   return authedFetch(
     `/api/admin/users/${encodeURIComponent(userId)}/trail?${walletTrailQueryString(q)}`,
-    { sessionToken },
+    { sessionToken, silent: true },
   ) as Promise<WalletTrailPage>;
 }
 
@@ -532,6 +488,23 @@ export async function patchAdminAvatarPresets(
 
 export type { CardFaceTheme } from '@/lib/cardFaceTheme';
 
+export async function fetchAdminTrophies(sessionToken: string) {
+  return authedFetch('/api/admin/trophies', { sessionToken }) as Promise<{
+    trophies: import('@poker/protocol').TrophyDefinition[];
+  }>;
+}
+
+export async function patchAdminTrophies(
+  sessionToken: string,
+  trophies: import('@poker/protocol').TrophyDefinition[],
+): Promise<{ trophies: import('@poker/protocol').TrophyDefinition[] }> {
+  return authedFetch('/api/admin/trophies', {
+    sessionToken,
+    method: 'PATCH',
+    body: { trophies },
+  }) as Promise<{ trophies: import('@poker/protocol').TrophyDefinition[] }>;
+}
+
 export async function fetchAdminCardThemes(
   sessionToken: string,
 ): Promise<{ themes: import('@/lib/cardFaceTheme').CardFaceTheme[] }> {
@@ -578,7 +551,8 @@ export type SiteImagePurpose =
   | 'solo'
   | 'signIn'
   | 'signUp'
-  | 'avatarPreset';
+  | 'avatarPreset'
+  | 'trophy';
 
 export async function requestAdminImageUploadUrl(
   sessionToken: string,
@@ -641,11 +615,12 @@ export async function fetchAdminHands(
   if (opts.tableId) params.set('tableId', opts.tableId);
   if (opts.q) params.set('q', opts.q);
   const qs = params.toString();
-  return authedFetch(`/api/admin/hands${qs ? `?${qs}` : ''}`, { sessionToken }) as Promise<AdminHandsPage>;
+  return authedFetch(`/api/admin/hands${qs ? `?${qs}` : ''}`, { sessionToken, silent: true }) as Promise<AdminHandsPage>;
 }
 
 export async function fetchAdminHand(sessionToken: string, id: string): Promise<AdminHandDetail> {
   return authedFetch(`/api/admin/hands/${encodeURIComponent(id)}`, {
     sessionToken,
+    silent: true,
   }) as Promise<AdminHandDetail>;
 }

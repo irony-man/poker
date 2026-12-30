@@ -10,10 +10,12 @@ import { MailService } from '../mail/mail.service.js';
 import { playerUserIdsFromResultJson } from '../history/history.store.js';
 import { HistoryService } from '../history/history.service.js';
 import { PresenceService } from '../presence/presence.service.js';
+import { RoomsService } from '../rooms/rooms.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { normalizeInviteEmails, splitInviteTargets } from './email-invites.js';
 import { FriendsStore, type Challenge, type FriendProfile } from './friends.store.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { PrivacyService } from '../account/privacy.service.js';
 import { rankSuggestions, type SuggestionReason } from './suggestions.js';
 
 /** Recent hands scanned for "played together" suggestions. */
@@ -52,6 +54,8 @@ export class FriendsService implements OnModuleInit {
     private readonly mail: MailService,
     @InjectDataSource() private readonly dataSource: DataSource,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly rooms?: RoomsService,
+    @Optional() private readonly privacy?: PrivacyService,
   ) {
     const dataDir = this.config.get<string>('DATA_DIR') ?? `${process.cwd()}/data`;
     this.store = new FriendsStore(dataDir, dataSourceAsQueryable(this.dataSource));
@@ -153,10 +157,18 @@ export class FriendsService implements OnModuleInit {
 
   async listFriends(userId: string) {
     const list = await this.store.listFriends(this.authStore(), userId);
-    return list.map((p) => ({
-      ...p,
-      online: this.presence.isOnline(p.userId),
-    }));
+    return list.map((p) => {
+      const seat = this.rooms?.locateSeated?.(p.userId) ?? null;
+      const subject = this.auth.getUser(p.userId);
+      const showOnline = subject ? subject.privacy?.showOnlineStatus !== false : true;
+      return {
+        ...p,
+        online: showOnline && this.presence.isOnline(p.userId),
+        playing: seat
+          ? { tableId: seat.tableId, name: seat.name, isPrivate: seat.isPrivate }
+          : null,
+      };
+    });
   }
 
   listIncomingRequests(userId: string) {
@@ -180,7 +192,9 @@ export class FriendsService implements OnModuleInit {
   }
 
   searchUsers(query: string, excludeUserId: string) {
-    return this.store.searchUsers(this.authStore(), query, excludeUserId);
+    const rows = this.store.searchUsers(this.authStore(), query, excludeUserId);
+    if (!this.privacy) return rows;
+    return rows.filter((user) => !this.privacy!.isBlockedEitherWay(excludeUserId, user.id));
   }
 
   private async handsTogetherCounts(userId: string): Promise<Map<string, number>> {
@@ -215,6 +229,9 @@ export class FriendsService implements OnModuleInit {
     for (const s of ranked) {
       const user = auth.getUser(s.userId);
       if (!user) continue;
+      if (this.privacy && (!this.privacy.allowsSuggestions(user) || this.privacy.isBlockedEitherWay(userId, user.id))) {
+        continue;
+      }
       const mutualNames = s.mutualFriendIds
         .map((id) => auth.getUser(id)?.name)
         .filter((n): n is string => Boolean(n))
@@ -398,6 +415,14 @@ export class FriendsService implements OnModuleInit {
     inviteCode: string,
     extra?: { groupId?: string; groupName?: string },
   ) {
+    const challenged = this.auth.getUser(challengedId);
+    if (challenged && this.privacy) {
+      const rel = await this.getRelationship(challengerId, challengedId);
+      const friends = rel.relationship === 'friends';
+      if (!this.privacy.canReceiveInvite(challengerId, challenged, friends, 'challenge')) {
+        throw new Error('This player is not accepting challenges');
+      }
+    }
     const challenge = await this.store.createChallenge(
       challengerId,
       challengedId,
@@ -421,7 +446,20 @@ export class FriendsService implements OnModuleInit {
       | { kind: 'memory'; memoryId: string; inviteCode: string }
       | { kind: 'courtpiece'; courtpieceId: string; inviteCode: string },
   ) {
-    const result = await this.store.createFriendInvites(hostUserId, friendUserIds, target);
+    const allowed: string[] = [];
+    for (const friendId of friendUserIds) {
+      const other = this.auth.getUser(friendId);
+      if (!other || !this.privacy) {
+        allowed.push(friendId);
+        continue;
+      }
+      const rel = await this.getRelationship(hostUserId, friendId);
+      const kind = target.kind === 'table' ? 'table' : 'challenge';
+      if (this.privacy.canReceiveInvite(hostUserId, other, rel.relationship === 'friends', kind)) {
+        allowed.push(friendId);
+      }
+    }
+    const result = await this.store.createFriendInvites(hostUserId, allowed, target);
     await this.notifyUsers(hostUserId, ...friendUserIds);
     for (const challenge of result) await this.notifyChallengeInvite(challenge);
     return result;

@@ -1,6 +1,14 @@
 import type { WalletCurrency, WalletTrailPage } from '@poker/protocol';
 import { authedFetch } from './client';
 
+export type GiftWhuffiesResult = {
+  ok: true;
+  amount: number;
+  balance: number;
+  recipientBalance: number;
+  username: string;
+};
+
 export type WalletTrailQuery = {
   currency: WalletCurrency;
   before?: string | null;
@@ -23,4 +31,18 @@ export async function fetchWalletTrail(
     sessionToken,
     silent: opts.silent,
   }) as Promise<WalletTrailPage>;
+}
+
+export async function giftWhuffies(
+  username: string,
+  amount: number,
+  sessionToken: string,
+  opts: { silent?: boolean } = {},
+): Promise<GiftWhuffiesResult> {
+  return authedFetch(`/api/users/${encodeURIComponent(username)}/gift-whuffies`, {
+    sessionToken,
+    method: 'POST',
+    body: { amount },
+    silent: opts.silent,
+  }) as Promise<GiftWhuffiesResult>;
 }

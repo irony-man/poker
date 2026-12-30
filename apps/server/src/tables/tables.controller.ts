@@ -18,6 +18,7 @@ import { FriendsService } from '../friends/friends.service.js';
 import { HistoryService, toPublicHandRows } from '../history/history.service.js';
 import { parseTogetherQuery } from '../history/tables-together.js';
 import { MAX_TABLE_SEATS } from '../rooms/room.js';
+import { AuthService } from '../auth/auth.service.js';
 import { RoomsService } from '../rooms/rooms.service.js';
 import { SiteConfigService } from '../site-config/site-config.service.js';
 import { publicErrorMessage } from '../common/public-error.js';
@@ -29,6 +30,7 @@ export class TablesController {
     private readonly friends: FriendsService,
     private readonly history: HistoryService,
     private readonly site: SiteConfigService,
+    private readonly auth: AuthService,
   ) {}
 
   @Post()
@@ -99,7 +101,32 @@ export class TablesController {
 
   @Get()
   listPublic() {
-    return { tables: this.rooms.listPublicLobby() };
+    return { tables: this.withAvatars(this.rooms.listPublicLobby()) };
+  }
+
+  @Get('lobby-stats')
+  lobbyStats() {
+    const tables = this.rooms.listPublicLobby();
+    const playingNow = tables.reduce((sum, table) => sum + table.seatedCount, 0);
+    const openTables = tables.filter((table) => table.seatedCount < table.maxSeats).length;
+    return { playingNow, openTables, foreverFree: true };
+  }
+
+  private withAvatars(
+    tables: ReturnType<RoomsService['listPublicLobby']>,
+  ) {
+    return tables.map((table) => ({
+      ...table,
+      players: table.players.map((player) => {
+        const user = this.auth.getUser(player.userId);
+        return {
+          ...player,
+          name: user?.tableNickname || user?.name || player.name,
+          avatarId: user?.avatarId ?? 0,
+          avatarUrl: user?.avatarUrl ?? null,
+        };
+      }),
+    }));
   }
 
   @Get('recent')

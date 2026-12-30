@@ -42,6 +42,7 @@ jobs:
       - name: Build web
         env:
           NEXT_PUBLIC_SITE_URL: https://pokr.site
+          SITE_ENV: production
           NEXT_PUBLIC_API_URL: https://pokr.site
           NEXT_PUBLIC_WS_URL: wss://pokr.site/ws
           API_REWRITE_TARGET: http://server:4000

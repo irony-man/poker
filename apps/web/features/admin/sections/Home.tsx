@@ -78,9 +78,9 @@ export function HomeSection({
           return (
             <PanelBlock key={index} className="space-y-0 overflow-hidden p-0">
               <div className="flex flex-wrap items-center gap-2 border-b border-sidebar/8 px-3 py-2.5 sm:px-4">
-                <Button variant="unstyled"
+                <Button variant="row"
                   type="button"
-                  className="min-w-0 flex-1 text-left"
+                  className="min-w-0 flex-1 px-0"
                   onClick={() => onToggleBlock(index)}
                   aria-expanded={open}
                 >

@@ -352,7 +352,7 @@ export function WalletTrailChart({
   const tipTop = Math.min(Math.max(ay - 44, 0), HEIGHT - 112);
 
   return (
-    <section className={cn('flex flex-col gap-3', className)} aria-label={`${currencyName} balance`}>
+    <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={`${currencyName} balance`}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <p className="flex items-center gap-2.5 font-display text-3xl font-bold tabular-nums tracking-tight text-primary">
@@ -386,10 +386,11 @@ export function WalletTrailChart({
           </p>
         </div>
         {sel ? (
-          <Button variant="unstyled"
+          <Button
+            variant="filter"
             type="button"
             onClick={() => setSpan(null)}
-            className="rounded-full border border-sidebar/20 px-3 py-1 text-[11px] font-semibold text-primary transition hover:border-sidebar/40 hover:bg-sidebar/[0.06]"
+            className="h-auto px-3 py-1 text-[11px]"
           >
             Clear comparison
           </Button>
@@ -400,7 +401,7 @@ export function WalletTrailChart({
         )}
       </div>
 
-      <div ref={wrapRef} className="relative w-full select-none">
+      <div ref={wrapRef} className="relative w-full min-w-0 select-none">
         <svg
           width={width}
           height={HEIGHT}

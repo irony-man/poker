@@ -62,8 +62,15 @@ function analysisSearch(query: AnalysisHandsQuery): string {
   return qs ? `?${qs}` : '';
 }
 
-export async function fetchAnalysisHands(sessionToken: string, query: AnalysisHandsQuery = {}) {
-  return authedFetch(`/api/me/analysis/hands${analysisSearch(query)}`, { sessionToken }) as Promise<{
+export async function fetchAnalysisHands(
+  sessionToken: string,
+  query: AnalysisHandsQuery = {},
+  opts?: { silent?: boolean },
+) {
+  return authedFetch(`/api/me/analysis/hands${analysisSearch(query)}`, {
+    sessionToken,
+    silent: opts?.silent,
+  }) as Promise<{
     hands: MyHandRow[];
     nextBefore: number | null;
   }>;
@@ -176,6 +183,8 @@ export type MyHandStats = {
   /** `at` is the end time of the session the hand was made in (ms). */
   bestHand: { handName: string; at: number } | null;
   favouriteTable: { name: string; hands: number } | null;
+  bestHands?: { handName: string; net: number; at: number; tableName: string | null }[];
+  byPosition?: { position: string; hands: number; won: number; winRate: number }[];
 };
 
 export async function fetchMyHandStats(sessionToken: string) {

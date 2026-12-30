@@ -185,7 +185,7 @@ export function RoomCodeInput({
   );
 
   return (
-    <div className={cn('block w-full', className)}>
+    <div className={cn('block', className)}>
       {label ? (
         <span id={labelId} className={variant === 'hud' ? 'hud-label' : FORM_LABEL_CLASS}>
           {label}

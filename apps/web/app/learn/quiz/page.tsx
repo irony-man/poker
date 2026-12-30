@@ -1,18 +1,19 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
+import { JsonLd } from '@/components/JsonLd';
 import { QuizView } from '@/components/learn/QuizView';
-import { publicPageMetadata } from '@/lib/site';
+import { pageJsonLd, publicPageMetadata } from '@/lib/site';
 
-export const metadata: Metadata = publicPageMetadata({
-  title: 'Which hand wins?',
-  description: "Ten No-Limit Hold'em showdown questions. Play money only.",
-  path: '/learn/quiz',
-});
+const title = 'Which hand wins?';
+const description = "Ten No-Limit Hold'em showdown questions. Play money only.";
+const path = '/learn/quiz';
+
+export const metadata: Metadata = publicPageMetadata({ title, description, path });
 
 export default function QuizPage() {
   return (
-    <Suspense fallback={null}>
+    <>
+      <JsonLd data={pageJsonLd({ path, name: title, description })} />
       <QuizView />
-    </Suspense>
+    </>
   );
 }

@@ -1,8 +1,9 @@
 'use client';
 import { Button } from '@/components/ui';
 
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useHydratedSearchParams } from '@/lib/useHydratedSearchParams';
+import { useEffect, type ReactNode } from 'react';
 import { HAND_CATEGORY_NAMES, categoryOf, evaluateBest, parseCards } from '@poker/engine';
 import { MiniTable } from '@/components/learn/MiniTable';
 import { LearnFrame } from '@/components/learn/LearnFrame';
@@ -29,9 +30,9 @@ function showdownLine(hero: readonly string[], villain: readonly string[], board
   return `The other hand makes ${villainName}, which beats your ${heroName}.`;
 }
 
-export function HandFlow() {
+export function HandFlow({ steps }: { /** Full step list rendered on the server. */ steps?: ReactNode }) {
   const router = useRouter();
-  const params = useSearchParams();
+  const params = useHydratedSearchParams();
   const step = clampStep(params.get('step'));
   const current = HAND_STEPS[step - 1]!;
   const { ready, openModule, completeModule } = useLearn();
@@ -86,7 +87,8 @@ export function HandFlow() {
           const currentStep = item.n === step;
           return (
             <li key={item.n} className="min-w-0 flex-1">
-              <Button variant="unstyled"
+              <Button
+                variant="unstyled"
                 type="button"
                 aria-current={currentStep ? 'step' : undefined}
                 onClick={() => router.push(`/learn/hand?step=${item.n}`)}
@@ -138,6 +140,7 @@ export function HandFlow() {
           ) : null}
         </div>
       </div>
+      {steps}
     </LearnFrame>
   );
 }

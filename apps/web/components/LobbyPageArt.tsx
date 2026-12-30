@@ -2,11 +2,11 @@
 
 import Image from 'next/image';
 import type { ReactNode } from 'react';
-import { ArtHero, ArtHeroEyebrow, type ArtHeroTone } from '@/components/ArtHero';
+import { ArtHero, type ArtHeroTone } from '@/components/ArtHero';
 import { imageAssetUrl } from '@/lib/assets';
 import { cn } from '@/lib/cn';
 
-export { ArtHero, ArtHeroEyebrow };
+export { ArtHero };
 
 /** Compact classic Pokr illustration beside a lobby page title. */
 export function LobbyPageArt({
@@ -49,7 +49,6 @@ export function LobbyPageHead({
   className,
   /** When set with artSrc, renders as a full ArtHero instead of the compact title row. */
   hero,
-  eyebrow,
 }: {
   title: string;
   subtitle?: string;
@@ -58,7 +57,6 @@ export function LobbyPageHead({
   aside?: ReactNode;
   className?: string;
   hero?: boolean | { tone?: ArtHeroTone; height?: number | string };
-  eyebrow?: ReactNode;
 }) {
   if (hero && artSrc) {
     const opts = typeof hero === 'object' ? hero : {};
@@ -70,12 +68,10 @@ export function LobbyPageHead({
         height={opts.height}
         className={className}
       >
-        {eyebrow ? <ArtHeroEyebrow onDark={opts.tone === 'dark'}>{eyebrow}</ArtHeroEyebrow> : null}
         <h1
           className={cn(
             'font-heading text-[34px] font-bold leading-[1.05] tracking-tight md:text-[46px]',
             opts.tone === 'dark' ? 'text-on-chrome' : 'text-primary',
-            eyebrow ? 'mt-3' : '',
           )}
         >
           {title}

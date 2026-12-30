@@ -1,7 +1,7 @@
 'use client';
-import { Button } from '@/components/ui';
+import { Button } from '@/components/ui/Button';
 
-import Image from 'next/image';
+import { FixedImage } from '@/components/FixedImage';
 import type { ReactNode } from 'react';
 import {
   AVATAR_LABELS,
@@ -61,6 +61,7 @@ export function PlayerAvatar({
   const label = title ?? AVATAR_LABELS[id] ?? `Avatar ${id + 1}`;
   const remote = isRemoteAvatarSrc(src);
   const px = resolveSizePx(size);
+  const imagePx = fill ? Math.max(px, 96) : px;
   const ringMode = ring ?? (px >= 46 ? 'white' : 'none');
 
   return (
@@ -82,17 +83,22 @@ export function PlayerAvatar({
           <img
             src={src}
             alt={title ? label : ''}
+            width={imagePx}
+            height={imagePx}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover object-center"
             draggable={false}
           />
         ) : (
-          <Image
+          <FixedImage
+            px={imagePx}
             src={src}
             alt={title ? label : ''}
-            fill
-            loading="eager"
-            sizes={`${Math.max(px, 48)}px`}
-            className="object-cover object-center"
+            width={imagePx}
+            height={imagePx}
+            loading="lazy"
+            className="h-full w-full object-cover object-center"
             draggable={false}
           />
         )}
@@ -168,15 +174,12 @@ export function AvatarPicker({
         {Array.from({ length: AVATAR_PRESET_COUNT }, (_, id) => {
           const selected = value === id;
           return (
-            <Button variant="unstyled"
+            <Button
+              variant={selected ? 'choiceSelected' : 'choice'}
               key={id}
               type="button"
               onClick={() => onChange(id)}
-              className={`flex size-10 shrink-0 items-center justify-center rounded-full p-0.5 transition sm:size-11 ${
-                selected
-                  ? 'ring-2 ring-sidebar'
-                  : 'hover:bg-sidebar/5'
-              }`}
+              className="size-10 shrink-0 rounded-full p-0.5 sm:size-11"
               aria-label={AVATAR_LABELS[id]}
               aria-pressed={selected}
             >

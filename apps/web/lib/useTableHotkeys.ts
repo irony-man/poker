@@ -15,6 +15,9 @@ export type PlayHotkeyHandlers = {
   check: () => void;
   betRaise: () => void;
   allIn: () => void;
+  potThird?: () => void;
+  potThreeQuarter?: () => void;
+  potFull?: () => void;
   /** When true, letter play hotkeys are ignored (confirm dialog owns Enter). */
   confirmOpen: boolean;
 };
@@ -23,11 +26,16 @@ export type TableHotkeyHandlers = {
   voiceToggle?: () => void;
   micMute?: () => void;
   chat?: () => void;
+  emote?: () => void;
   sfxMute?: () => void;
   help?: () => void;
   ready?: () => void;
   sitOut?: () => void;
   sitIn?: () => void;
+  showCards?: () => void;
+  handHistory?: () => void;
+  niceHand?: () => void;
+  leave?: () => void;
 };
 
 /**
@@ -54,6 +62,7 @@ export function useTableHotkeys({
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.repeat) return;
       if (isTypingTarget(e.target)) return;
+      if (document.querySelector('[data-table-settings]')) return;
 
       const key = eventShortcutKey(e);
       if (!key) return;
@@ -97,6 +106,21 @@ export function useTableHotkeys({
           e.preventDefault();
           play.allIn();
           return;
+        case 'potThird':
+          if (!play?.potThird) return;
+          e.preventDefault();
+          play.potThird();
+          return;
+        case 'potThreeQuarter':
+          if (!play?.potThreeQuarter) return;
+          e.preventDefault();
+          play.potThreeQuarter();
+          return;
+        case 'potFull':
+          if (!play?.potFull) return;
+          e.preventDefault();
+          play.potFull();
+          return;
         case 'voiceToggle':
           runChrome(action, chromeRef.current?.voiceToggle);
           return;
@@ -105,6 +129,9 @@ export function useTableHotkeys({
           return;
         case 'chat':
           runChrome(action, chromeRef.current?.chat);
+          return;
+        case 'emote':
+          runChrome(action, chromeRef.current?.emote);
           return;
         case 'sfxMute':
           runChrome(action, chromeRef.current?.sfxMute);
@@ -120,6 +147,18 @@ export function useTableHotkeys({
           return;
         case 'sitIn':
           runChrome(action, chromeRef.current?.sitIn);
+          return;
+        case 'showCards':
+          runChrome(action, chromeRef.current?.showCards);
+          return;
+        case 'handHistory':
+          runChrome(action, chromeRef.current?.handHistory);
+          return;
+        case 'niceHand':
+          runChrome(action, chromeRef.current?.niceHand);
+          return;
+        case 'leave':
+          runChrome(action, chromeRef.current?.leave);
           return;
         default:
           return;

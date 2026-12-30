@@ -87,6 +87,7 @@ export function TableShell({
   chatEmptyHint,
   chatFocusRequestId = 0,
   lobbyMode = false,
+  feltChrome = false,
 }: {
   children: ReactNode;
   onSend: (text: string) => void;
@@ -108,6 +109,8 @@ export function TableShell({
   chatFocusRequestId?: number;
   /** When true, host layout owns desktop chat & bottom strip (waiting lobby). */
   lobbyMode?: boolean;
+  /** Poker felt: dark chrome ground and action dock at every width. */
+  feltChrome?: boolean;
 }) {
   const narrow = useIsNarrow();
   const landscape = useIsLandscapePhone();
@@ -243,20 +246,24 @@ export function TableShell({
   return (
     <div
       className={`table-theme relative flex h-full min-h-0 flex-1 overflow-hidden ${
-        resizing ? 'select-none' : ''
-      }`}
+        feltChrome ? 'felt-chrome bg-chrome' : 'bg-page md:bg-page'
+      } ${resizing ? 'select-none' : ''}`}
       data-table-color={tableColorId}
     >
       <EmojiOverlay />
 
       <div
         className={`relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-chrome [--on-chrome:255_255_255] ${
-          landscape && showFloat ? 'flex-row' : 'flex-col'
-        }`}
-        style={{
-          backgroundImage:
-            'radial-gradient(ellipse at 42% 40%, rgb(var(--felt-mid) / 0.55), rgb(var(--bg-chrome)) 68%)',
-        }}
+          lobbyMode || feltChrome ? '' : 'md:bg-page md:[--on-chrome:30_5_54]'
+        } ${landscape && showFloat ? 'flex-row' : 'flex-col'}`}
+        style={
+          narrow || (feltChrome && !lobbyMode)
+            ? {
+                backgroundImage:
+                  'radial-gradient(ellipse at 42% 40%, rgb(var(--felt-mid) / 0.55), rgb(var(--bg-chrome)) 68%)',
+              }
+            : undefined
+        }
       >
         <div
           className={`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ${floatSafeArea}`}
@@ -265,10 +272,10 @@ export function TableShell({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
           {narrow && !lobbyMode && !mobileOpen ? (
             <div className="flex shrink-0 items-center gap-2 px-3 pb-1.5">
-              <Button variant="unstyled"
+              <Button variant="choiceOnChrome"
                 type="button"
                 onClick={() => setMobileOpen(true)}
-                className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-[13px] font-semibold text-on-chrome"
+                className="h-10 gap-1.5 px-3 text-[13px]"
                 aria-label="Open chat"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -293,7 +300,12 @@ export function TableShell({
           {!lobbyMode ? <OnlineFriendsOverlay signedIn={signedIn} /> : null}
         </div>
         {showFloat ? (
-          <FloatingActionDock expanded={actionsExpanded} label="Actions" onHeightChange={onDockHeight}>
+          <FloatingActionDock
+            expanded={actionsExpanded}
+            label="Actions"
+            onHeightChange={onDockHeight}
+            feltChrome={feltChrome}
+          >
             {actions}
           </FloatingActionDock>
         ) : null}
@@ -369,10 +381,11 @@ export function TableShell({
       ) : null}
 
       {!narrow && !lobbyMode && !desktopOpen ? (
-        <Button variant="unstyled"
+        <Button
+          variant="chrome"
           type="button"
           onClick={() => setChatVisible(true)}
-          className="play-chat-toggle fixed right-4 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-2 rounded-full border border-white/20 bg-chrome px-3 py-5 text-[10px] font-display font-bold uppercase tracking-[0.18em] text-on-chrome shadow-[0_10px_28px_rgb(0_0_0/0.35)] [--on-chrome:255_255_255]"
+          className="play-chat-toggle fixed right-4 top-1/2 z-40 -translate-y-1/2 flex-col gap-2 px-3 py-5 text-[10px]"
           style={{ writingMode: 'vertical-rl' }}
           title="Show chat"
         >
@@ -382,10 +395,11 @@ export function TableShell({
 
       {/* Floating Chat CTA only when not controlled by table overflow */}
       {narrow && chatOpen === undefined && (
-        <Button variant="unstyled"
+        <Button
+          variant="chrome"
           type="button"
           onClick={() => setMobileOpen(true)}
-          className="play-chat-toggle fixed right-2 top-2 z-40 flex h-11 min-w-11 items-center justify-center rounded-full border border-white/20 bg-chrome px-3.5 text-[10px] font-display font-bold uppercase tracking-wider text-on-chrome [--on-chrome:255_255_255]"
+          className="play-chat-toggle fixed right-2 top-2 z-40 h-11 min-w-11 px-3.5 text-[10px]"
         >
           Chat
         </Button>
@@ -393,10 +407,9 @@ export function TableShell({
 
       {narrow && mobileOpen && (
         <div className="fixed inset-0 z-50 flex items-end">
-          <Button variant="unstyled"
+          <Button variant="overlay"
             type="button"
             aria-label="Close chat"
-            className="absolute inset-0 bg-black/55"
             onClick={() => setMobileOpen(false)}
           />
           <aside

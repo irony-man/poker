@@ -53,11 +53,12 @@ import { TableShell } from './TableShell';
 import { FeltTopBar, streetCaption } from '@/features/table/FeltTopBar';
 import { Button } from '@/components/ui/Button';
 import { WinHandModal } from './WinHandModal';
+import { useShowWinModal } from '@/lib/winModalPref';
 import { avatarIdFromUserId, loadSavedAvatarId } from '@/lib/avatars';
-import { loadSavedTableColorId } from '@/lib/tableColors';
+import { useTableColorId } from '@/lib/useTableColorId';
 import { coerceMoney, formatMoneyAmount } from '@/lib/currency';
 import { isOfflineGameComplete } from '@/lib/offlineGameComplete';
-import { useHandPresentation } from '@/hooks/useHandPresentation';
+import { useHandPresentation, useHandSummaryChat } from '@/hooks/useHandPresentation';
 import { useRevealedWinPct } from '@/hooks/useRevealedWinPct';
 import { useTableSounds } from '@/hooks/useTableSounds';
 import { useSession, type ChatMessage, type PrivateView, type PublicTable } from '@/lib/store';
@@ -66,7 +67,7 @@ import { useTableLayout } from '@/lib/useTableLayout';
 import { useTablePerspective } from '@/lib/useTablePerspective';
 import { StackedTableLayout } from '@/components/table-v2/StackedTableLayout';
 import { Table3dStage } from '@/components/Table3dFelt';
-import { TablePerspectiveToggle } from '@/components/TablePerspectiveToggle';
+import { TableSettingsButton } from '@/components/TableSettings';
 import {
   buildOfflineHandResult,
   flushOfflineHandQueue,
@@ -251,7 +252,9 @@ export function OfflineTableView({
   const [state, setState] = useState<HandState>(() => createEmptyTable(config));
   const [bootstrapped, setBootstrapped] = useState(false);
   const [turnEndsAt, setTurnEndsAt] = useState<number | null>(null);
+  const [turnTotalMs, setTurnTotalMs] = useState<number>(config.turnTimeMs);
   const [dismissedWinHandId, setDismissedWinHandId] = useState<string | null>(null);
+  const winModalEnabled = useShowWinModal();
   const [dismissedGameWonModal, setDismissedGameWonModal] = useState(false);
   const [whuffiesAwardedForGame, setWhuffiesAwardedForGame] = useState<number | null>(
     null,
@@ -261,11 +264,7 @@ export function OfflineTableView({
   const [helpOpen, setHelpOpen] = useState(false);
   const playHotkeysRef = useRef<PlayHotkeyHandlers | null>(null);
   const { muted: sfxMuted, setMuted: setSfxMutedPref } = useSfxMuted();
-  const [tableColorId, setTableColorId] = useState(0);
-
-  useEffect(() => {
-    setTableColorId(loadSavedTableColorId());
-  }, []);
+  const tableColorId = useTableColorId();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const botReadyTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const botReadyIdsRef = useRef<Set<string>>(new Set());
@@ -638,6 +637,7 @@ export function OfflineTableView({
 
       if (isBotUserId(actor.userId)) {
         const delay = botThinkDelayMs(s, s.toAct, config);
+        setTurnTotalMs(delay);
         setTurnEndsAt(Date.now() + delay);
         const seat = s.toAct;
         const userId = actor.userId!;
@@ -694,6 +694,7 @@ export function OfflineTableView({
       }
 
       // Human turn — timeout: check if free, else fold
+      setTurnTotalMs(config.turnTimeMs);
       setTurnEndsAt(Date.now() + config.turnTimeMs);
       timerRef.current = setTimeout(() => {
         setState((curr) => {
@@ -895,6 +896,13 @@ export function OfflineTableView({
       sitIn: () => {
         if (canSitIn && !offlineGameComplete) doSitIn();
       },
+      emote: () => {
+        const at = Date.now();
+        setEmoji({ emoji: '👏', name: playerName, at });
+        window.setTimeout(() => setEmoji(null), 1800);
+      },
+      niceHand: () => recordChat({ userId: HUMAN_ID, name: playerName, text: 'Nice hand', at: Date.now() }),
+      leave: () => leaveOfflineTable(),
     },
   });
 
@@ -911,8 +919,9 @@ export function OfflineTableView({
     showWinModal,
     youWon,
   } = useHandPresentation(publicTable, HUMAN_ID, dismissedWinHandId, priv?.holeCards);
+  useHandSummaryChat(publicTable, winLines);
   const signedIn = !!readStoredSession()?.sessionToken;
-  const showHandWinModal = showWinModal;
+  const showHandWinModal = winModalEnabled && showWinModal;
   const showGameWonModal =
     offlineGameComplete && !dismissedGameWonModal && !showHandWinModal;
   const openWinModal = showHandWinModal || showGameWonModal;
@@ -1073,6 +1082,7 @@ export function OfflineTableView({
 
   return (
     <TableShell
+      feltChrome
       tableColorId={tableColorId}
       onSend={(text) => {
         const trimmed = text.trim();
@@ -1115,20 +1125,24 @@ export function OfflineTableView({
               : null
           }
           onLeave={leaveOfflineTable}
+          onChat={() => {
+            setChatOpen(true);
+            setChatFocusRequestId((n) => n + 1);
+          }}
           trailing={
             narrow ? (
               <>
-                <TablePerspectiveToggle compact />
                 <StreamingModeButton applies />
                 <TableSoundMuteButton />
+                <TableSettingsButton />
                 <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                 <TableOverflowMenu items={offlineOverflow} />
               </>
             ) : (
               <>
-                <TablePerspectiveToggle />
                 <StreamingModeButton applies />
                 <TableSoundMuteButton />
+                <TableSettingsButton />
                 <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                 <Button type="button" variant="chrome" onClick={startNewGame}>
                   New game
@@ -1152,6 +1166,7 @@ export function OfflineTableView({
               winningCards={winningCards}
               winPctBySeat={winPctBySeat}
               perspective={tablePerspective}
+              turnTotalMs={turnTotalMs}
             />
           ) : (
             <>
@@ -1203,7 +1218,7 @@ export function OfflineTableView({
                 myCards={p.seat === mySeat ? priv?.holeCards ?? null : null}
                 winningCards={highlightMode ? winningCards : null}
                 turnEndsAt={publicTable.toAct === p.seat ? turnEndsAt : null}
-                turnTotalMs={config.turnTimeMs}
+                turnTotalMs={turnTotalMs}
                 canManageBots={false}
                 compact={narrow}
                 landscape={landscape}

@@ -1,11 +1,19 @@
 import Link from "next/link";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { AnchoredMenu } from "@/components/ui/AnchoredMenu";
 import { Button } from "@/components/ui/Button";
 import type { FriendProfile } from "@/lib/api";
 import { publicProfileHref } from "@/lib/publicProfile";
-import { ChallengeIcon } from "./icons";
+
+export function friendStatusLabel(friend: FriendProfile): string | null {
+  if (friend.playing?.tableId) {
+    return friend.playing.name ? `At ${friend.playing.name}` : "At table";
+  }
+  if (friend.online === true) return "In lobby";
+  if (friend.online === false) return "Offline";
+  return null;
+}
 
 export function FriendList({
   friends,
@@ -14,6 +22,7 @@ export function FriendList({
   onlineOnly = false,
   onRemoveFriend,
   onChallenge,
+  onGift,
 }: {
   friends: FriendProfile[];
   busy: string | null;
@@ -21,10 +30,11 @@ export function FriendList({
   onlineOnly?: boolean;
   onRemoveFriend: (friend: FriendProfile) => void;
   onChallenge: (friendUserId: string) => void;
+  onGift: (friend: FriendProfile) => void;
 }) {
   if (friends.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-line px-4 py-8 text-center">
+      <div className="surface-empty-lg">
         <p className="text-sm font-semibold text-primary">No friends yet</p>
         <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-muted">
           Search for an exact username, or send a friend link. Once they accept, you can challenge them or add them to a group.
@@ -33,183 +43,164 @@ export function FriendList({
     );
   }
 
-  const online = friends.filter((f) => f.online === true);
-  const offline = friends.filter((f) => f.online === false);
-  const unknown = friends.filter((f) => f.online == null);
-  const shownOnline = onlineOnly ? online : online;
-  const shownOffline = onlineOnly ? [] : offline;
-  const shownUnknown = onlineOnly ? [] : unknown;
-  const visibleCount = shownOnline.length + shownOffline.length + shownUnknown.length;
+  const shown = onlineOnly ? friends.filter((f) => f.online === true) : friends;
 
-  if (visibleCount === 0) {
+  if (shown.length === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-line px-4 py-8 text-center">
+      <div className="surface-empty-lg">
         <p className="text-sm font-semibold text-primary">Nobody online right now</p>
         <p className="mt-1 text-xs text-muted">Turn off Online only to see the rest of your list.</p>
       </div>
     );
   }
 
-  const labeled = online.length > 0 || offline.length > 0;
-
   return (
-    <div className="flex flex-col gap-2">
-      {labeled && shownOnline.length > 0 ? <SectionLabel>Online · {shownOnline.length}</SectionLabel> : null}
-      <FriendRows
-        friends={shownOnline}
-        busy={busy}
-        disabled={disabled}
-        onRemoveFriend={onRemoveFriend}
-        onChallenge={onChallenge}
-      />
-      {labeled && shownOffline.length > 0 ? <SectionLabel>Offline · {shownOffline.length}</SectionLabel> : null}
-      <FriendRows
-        friends={shownOffline}
-        busy={busy}
-        disabled={disabled}
-        onRemoveFriend={onRemoveFriend}
-        onChallenge={onChallenge}
-      />
-      {shownUnknown.length > 0 ? (
-        <FriendRows
-          friends={shownUnknown}
-          busy={busy}
-          disabled={disabled}
-          onRemoveFriend={onRemoveFriend}
-          onChallenge={onChallenge}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function SectionLabel({ children }: { children: ReactNode }) {
-  return <p className="px-1 pt-2 text-xs font-bold uppercase tracking-wide text-caption">{children}</p>;
-}
-
-function FriendRows({
-  friends,
-  busy,
-  disabled,
-  onRemoveFriend,
-  onChallenge,
-}: {
-  friends: FriendProfile[];
-  busy: string | null;
-  disabled: boolean;
-  onRemoveFriend: (friend: FriendProfile) => void;
-  onChallenge: (friendUserId: string) => void;
-}) {
-  const [menuFor, setMenuFor] = useState<string | null>(null);
-  if (friends.length === 0) return null;
-  return (
-    <ul className="divide-y divide-line">
-      {friends.map((f) => (
-        <FriendRow
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {shown.map((f) => (
+        <FriendCard
           key={f.userId}
           friend={f}
           busy={busy}
           disabled={disabled}
-          menuOpen={menuFor === f.userId}
-          onToggleMenu={() => setMenuFor((id) => (id === f.userId ? null : f.userId))}
-          onCloseMenu={() => setMenuFor(null)}
           onRemoveFriend={onRemoveFriend}
           onChallenge={onChallenge}
+          onGift={onGift}
         />
       ))}
     </ul>
   );
 }
 
-function FriendRow({
+function FriendCard({
   friend,
   busy,
   disabled,
-  menuOpen,
-  onToggleMenu,
-  onCloseMenu,
   onRemoveFriend,
   onChallenge,
+  onGift,
 }: {
   friend: FriendProfile;
   busy: string | null;
   disabled: boolean;
-  menuOpen: boolean;
-  onToggleMenu: () => void;
-  onCloseMenu: () => void;
   onRemoveFriend: (friend: FriendProfile) => void;
   onChallenge: (friendUserId: string) => void;
+  onGift: (friend: FriendProfile) => void;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const handle = friend.username ?? friend.name;
   const removing = busy === `remove-${friend.userId}`;
   const challenging = busy === `challenge-${friend.userId}`;
-  const status =
-    friend.online === true ? "Online" : friend.online === false ? "Offline" : null;
+  const tableId = friend.playing?.tableId ?? null;
+  const status = friendStatusLabel(friend);
 
   return (
-    <li className="flex items-center gap-3 py-3">
+    <li className="flex items-center gap-3 rounded-[20px] border border-line bg-lobby-card px-3.5 py-3 shadow-soft">
       <Link
         href={publicProfileHref(handle)}
         className="relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-sidebar/40"
         title={`View ${handle}`}
       >
-        <PlayerAvatar userId={friend.userId} avatarId={friend.avatarId} avatarUrl={friend.avatarUrl} size={44} title={friend.name} />
+        <PlayerAvatar userId={friend.userId} avatarId={friend.avatarId} avatarUrl={friend.avatarUrl} size={52} title={friend.name} />
         {friend.online != null ? (
           <span
-            className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-panel ${friend.online ? "bg-positive" : "bg-caption"}`}
+            className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-lobby-card ${friend.online ? "bg-positive" : "bg-caption"}`}
             title={friend.online ? "Online" : "Offline"}
             aria-hidden
           />
         ) : null}
       </Link>
-      <Link href={publicProfileHref(handle)} className="min-w-0 flex-1 outline-none focus-visible:underline">
-        <span className="block truncate text-[15px] font-semibold text-primary hover:underline">{friend.name}</span>
-        {status ? (
-          <span className={`block truncate text-xs ${friend.online ? "font-semibold text-positive" : "text-muted"}`}>{status}</span>
-        ) : null}
-      </Link>
-      <Button
-        variant="ink"
-        size="sm"
-        disabled={disabled || challenging || removing}
-        onClick={() => onChallenge(friend.userId)}
-        aria-label={`Challenge ${friend.name} to heads-up`}
-        title={`Challenge ${friend.name} to heads-up`}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4"
-      >
-        <ChallengeIcon className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">{challenging ? "Starting…" : "Challenge"}</span>
-      </Button>
+      <div className="min-w-0 flex-1">
+        <Link href={publicProfileHref(handle)} className="block truncate text-[15px] font-bold text-primary hover:underline">
+          {friend.name}
+        </Link>
+        {status ? <p className="truncate text-xs text-muted">{status}</p> : null}
+        <div className="mt-2 hidden items-center gap-2 lg:flex">
+          {tableId ? (
+            <Button href={`/table/${tableId}`} variant="gold" size="sm">
+              Join
+            </Button>
+          ) : (
+            <Button
+              variant="gold"
+              size="sm"
+              disabled={disabled || challenging || removing}
+              onClick={() => onChallenge(friend.userId)}
+            >
+              {challenging ? "Starting…" : "Challenge"}
+            </Button>
+          )}
+          <Button href={publicProfileHref(handle)} variant="ghost" size="sm">
+            Profile
+          </Button>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-1 lg:hidden">
+        {tableId ? (
+          <Button href={`/table/${tableId}`} variant="gold" size="sm">
+            Join
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={disabled || challenging || removing}
+            onClick={() => onChallenge(friend.userId)}
+          >
+            {challenging ? "…" : "Challenge"}
+          </Button>
+        )}
+      </div>
       <div className="relative shrink-0">
-        <Button variant="unstyled"
+        <Button
+          variant="iconGhost"
           ref={triggerRef}
           type="button"
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           aria-label={`More actions for ${friend.name}`}
           disabled={disabled}
-          onClick={onToggleMenu}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-panel text-primary transition hover:bg-raised disabled:opacity-40"
+          onClick={() => setMenuOpen((v) => !v)}
         >
           <DotsIcon />
         </Button>
         <AnchoredMenu
           open={menuOpen}
-          onClose={onCloseMenu}
+          onClose={() => setMenuOpen(false)}
           anchorRef={triggerRef}
           align="end"
-          className="min-w-36 rounded-xl border border-line bg-panel p-1 shadow-elev-sm"
+          className="glass-sheet min-w-36 rounded-xl border border-line p-1 shadow-elev-sm"
         >
-          <Button variant="unstyled"
+          <Button
+            href={publicProfileHref(handle)}
+            variant="menu"
+            role="menuitem"
+            onClick={() => setMenuOpen(false)}
+            className="lg:hidden"
+          >
+            Profile
+          </Button>
+          <Button
+            variant="menu"
             type="button"
             role="menuitem"
             disabled={disabled || removing || challenging}
             onClick={() => {
-              onCloseMenu();
+              setMenuOpen(false);
+              onGift(friend);
+            }}
+          >
+            Gift Whuffies
+          </Button>
+          <Button
+            variant="menuDanger"
+            type="button"
+            role="menuitem"
+            disabled={disabled || removing || challenging}
+            onClick={() => {
+              setMenuOpen(false);
               onRemoveFriend(friend);
             }}
-            className="w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-danger hover:bg-danger/10 disabled:opacity-40"
           >
             {removing ? "Removing…" : "Remove"}
           </Button>

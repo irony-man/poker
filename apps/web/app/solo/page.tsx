@@ -1,147 +1,71 @@
-'use client';
+import Link from 'next/link';
+import { JsonLd } from '@/components/JsonLd';
+import { SeoGuide } from '@/components/SeoGuide';
+import { coercePublicBotGroupLabels } from '@/lib/api/site';
+import { buildBotCatalog, fallbackBotGroups } from '@/lib/botCatalog';
+import { botCatalogJsonLd } from '@/lib/site';
+import { fetchPublicSiteServer } from '@/lib/siteServer';
+import { SoloLobby } from './SoloLobby';
 
-import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  clearOfflineSession,
-  loadOfflineSession,
-  type OfflineSessionSnapshot,
-} from '@/lib/offlineSession';
-import { LobbyPageShell } from '@/components/LobbyPageShell';
-import { LoadingScreen } from '@/components/LoadingScreen';
-import { OfflineArena } from '@/features/offline/OfflineArena';
-import {
-  fetchPublicBotGroupsWithLabels,
-  type BotGroupLabels,
-  type PublicBotGroup,
-} from '@/lib/api';
-import { DEFAULT_BOT_GROUP_LABELS } from '@/lib/api';
-import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
-import { useLobbySession } from '@/lib/useLobbySession';
-import { useSession } from '@/lib/store';
-import { markFeatureSeen } from '@/lib/newFeatures';
+export const revalidate = 60;
 
-function SoloPageInner() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { authReady, signedIn, name } = useLobbySession();
-  const userId = useSession((s) => s.userId);
-  const [offlineSeats, setOfflineSeats] = useState(6);
-  const [botGroups, setBotGroups] = useState<PublicBotGroup[]>([]);
-  const [botGroupLabels, setBotGroupLabels] = useState<BotGroupLabels>([
-    ...DEFAULT_BOT_GROUP_LABELS,
-  ]);
-  const [botGroupId, setBotGroupId] = useState<string | null>(null);
-  const [groupsReady, setGroupsReady] = useState(false);
-  const [savedSession, setSavedSession] = useState<OfflineSessionSnapshot | null>(null);
-
-  useEffect(() => {
-    setSavedSession(loadOfflineSession());
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetchPublicBotGroupsWithLabels()
-      .then(({ groups, labels }) => {
-        if (cancelled) return;
-        setBotGroups(groups);
-        setBotGroupLabels(labels);
-        const fromUrl = searchParams.get('botGroup');
-        setBotGroupId((current) => {
-          if (fromUrl && groups.some((group) => group.id === fromUrl)) return fromUrl;
-          if (current && groups.some((group) => group.id === current)) return current;
-          return (
-            groups.find((group) => group.id === 'medium')?.id ??
-            groups.find((group) => group.hotOfflineNav)?.id ??
-            groups.find((group) => group.isDefault)?.id ??
-            groups[0]?.id ??
-            null
-          );
-        });
-      })
-      .finally(() => {
-        if (!cancelled) setGroupsReady(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [searchParams]);
-
-  useEffect(() => {
-    if (botGroups.length > 0) markFeatureSeen('solo-bot-groups');
-  }, [botGroups.length]);
-
-  if (!authReady) {
-    return <LoadingScreen label="Loading…" />;
-  }
-
-  const displayName = name.trim() || 'Player';
-
-  function goOffline(opts: {
-    resume?: boolean;
-    seats?: number;
-    botGroup?: string | null;
-    name?: string;
-  }) {
-    enterMobileFullscreen();
-    const params = new URLSearchParams({
-      name: opts.name ?? displayName,
-      seats: String(opts.seats ?? offlineSeats),
-    });
-    const group = opts.botGroup !== undefined ? opts.botGroup : botGroupId;
-    if (group) params.set('botGroup', group);
-    if (opts.resume) params.set('resume', '1');
-    router.push(`/offline?${params.toString()}`);
-  }
-
-  function selectBotGroup(id: string) {
-    setBotGroupId(id);
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('botGroup', id);
-    router.replace(`/solo?${params.toString()}`, { scroll: false });
-  }
-
-  function onStart() {
-    clearOfflineSession();
-    setSavedSession(null);
-    goOffline({});
-  }
-
-  function onResume() {
-    if (!savedSession) return;
-    goOffline({
-      resume: true,
-      seats: savedSession.seats,
-      botGroup: savedSession.botGroupId,
-      name: displayName || savedSession.playerName,
-    });
-  }
+export default async function SoloPage() {
+  const site = await fetchPublicSiteServer(revalidate);
+  const groups = site.botGroups?.length ? site.botGroups : fallbackBotGroups();
+  const labels = coercePublicBotGroupLabels(site.botGroupLabels);
+  const catalog = buildBotCatalog(groups, labels);
 
   return (
-    <LobbyPageShell signedIn={signedIn} requireAuth={false}>
-      <OfflineArena
-        signedIn={signedIn}
-        displayName={displayName}
-        heroUserId={signedIn ? userId : null}
-        seats={offlineSeats}
-        onSeats={setOfflineSeats}
-        groups={botGroups}
-        labels={botGroupLabels}
-        groupsReady={groupsReady}
-        selectedId={botGroupId}
-        onSelectGroup={selectBotGroup}
-        savedSession={savedSession}
-        onStart={onStart}
-        onResume={onResume}
+    <>
+      <JsonLd data={botCatalogJsonLd(catalog)} />
+      <SoloLobby
+        initialBots={{ groups, labels }}
+        guide={
+          <SeoGuide
+            sections={[
+              {
+                heading: 'How free play-money poker practice against bots works',
+                body: (
+                  <>
+                    <p>
+                      Solo practice on pokr.site is 100% free. Every hand is played with practice chips, so there is
+                      no real money on the table and nothing to buy. You can start as a guest without creating an
+                      account, and your wallet balance is never touched.
+                    </p>
+                    <p>
+                      Begin by choosing a table size, from heads-up against a single bot to a full nine-handed
+                      game. Then pick a lineup from the bot catalog. Each lineup has its own personality: tight
+                      players wait for strong hands, calling stations refuse to fold, and aggressive bots keep
+                      raising. The Easy, Medium and Hard levels let you set the pace, while themed lineups recreate
+                      familiar tables from poker movies and everyday home games.
+                    </p>
+                    <p>
+                      The game follows the same No-Limit Texas Hold&apos;em rules as our live tables. Use it to test
+                      opening ranges, rehearse bet sizing, or simply get comfortable with the flow of a hand. Your
+                      session is saved in this browser, so you can step away and resume later.
+                    </p>
+                    <p>
+                      New to poker? Start with{' '}
+                      <Link href="/learn" className="link-sidebar font-semibold">
+                        Meera&apos;s beginner lessons
+                      </Link>
+                      . When you are ready for real opponents, move on to{' '}
+                      <Link href="/public" className="link-sidebar font-semibold">
+                        public tables
+                      </Link>{' '}
+                      or{' '}
+                      <Link href="/contests" className="link-sidebar font-semibold">
+                        play-money contests
+                      </Link>
+                      .
+                    </p>
+                  </>
+                ),
+              },
+            ]}
+          />
+        }
       />
-    </LobbyPageShell>
-  );
-}
-
-export default function SoloPage() {
-  return (
-    <Suspense fallback={<LoadingScreen label="Loading…" />}>
-      <SoloPageInner />
-    </Suspense>
+    </>
   );
 }

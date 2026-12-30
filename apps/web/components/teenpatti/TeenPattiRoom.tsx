@@ -7,6 +7,7 @@ import { CopyRoomLink } from '@/components/CopyRoomLink';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { PlayTableLogo } from '@/components/PlayTableLogo';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { TableOverflowMenu, type OverflowItem } from '@/components/TableOverflowMenu';
 import { TableShell } from '@/components/TableShell';
 import { Button } from '@/components/ui/Button';
@@ -178,7 +179,7 @@ export function TeenPattiRoom({
 
   if (lastErrorCode === 'not_found' || lastErrorCode === 'kicked' || lastErrorCode === 'room_closed') {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+      <div className="glass-light-chrome flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
         <p className="text-on-chrome">This table is gone.</p>
         <Button type="button" onClick={() => router.push('/teen-patti')}>
           Back to Teen Patti
@@ -189,7 +190,7 @@ export function TeenPattiRoom({
 
   if (!teenpatti && (lastErrorCode === 'bad_auth' || connection === 'closed')) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+      <div className="glass-light-chrome flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
         <p className="text-on-chrome">
           {lastErrorCode === 'bad_auth' ? 'Session expired' : "Can't reach the table"}
         </p>
@@ -213,7 +214,7 @@ export function TeenPattiRoom({
 
   if (!teenpatti || !legal) {
     return (
-      <div className="flex flex-1 items-center justify-center">
+      <div className="glass-light-chrome flex flex-1 items-center justify-center">
         <p className="text-on-chrome/70">{connection === 'open' ? 'Syncing table…' : 'Connecting…'}</p>
       </div>
     );
@@ -289,11 +290,6 @@ export function TeenPattiRoom({
   const actions = (
     <div className="flex flex-col gap-2 px-3 py-3">
       <MoveTimerStrip endsAt={playing ? table.turnEndsAt : null} totalMs={table.turnTimeMs} />
-      {lastError ? (
-        <p className="text-center text-[11px] text-danger" role="alert">
-          {lastError}
-        </p>
-      ) : null}
       {playing && table.toAct === mySeat && !legal.answerSideshow ? (
         <p className="text-center text-[11px] font-display font-semibold uppercase tracking-wider text-primary">
           Your turn
@@ -517,7 +513,7 @@ export function TeenPattiRoom({
               </div>
               <div className="flex gap-1">
                 {myPlayer?.inHand && !myPlayer.packed
-                  ? (myCodes && myCodes.length > 0 ? myCodes : Array.from({ length: myPlayer.cardCount || 3 }, () => '')).map(
+                  ? (myCodes && myCodes.length > 0 ? sortCards(myCodes) : Array.from({ length: myPlayer.cardCount || 3 }, () => '')).map(
                       (code, index) =>
                         code ? (
                           <PlayingCard key={`${code}-${index}`} code={code} size="hand" />
@@ -543,7 +539,7 @@ export function TeenPattiRoom({
                     {table.result.hands.map((hand) => (
                       <div key={hand.seat}>
                         <div className="flex gap-1">
-                          {hand.cards.map((code) => (
+                          {sortCards(hand.cards).map((code) => (
                             <PlayingCard key={`${hand.seat}-${code}`} code={code} size="sm" highlight={hand.winner} />
                           ))}
                         </div>
@@ -638,11 +634,11 @@ function SeatPlaque({
   if (!seat.userId) {
     return (
       <div className="absolute w-28 -translate-x-1/2 -translate-y-1/2 sm:w-32" style={style}>
-        <Button variant="unstyled"
+        <Button variant="choiceOnChrome"
           type="button"
           disabled={!canSit}
           onClick={onSit}
-          className="w-full rounded-2xl border border-on-chrome/25 bg-chrome/80 px-2 py-2 text-left text-on-chrome [--on-chrome:255_255_255] disabled:opacity-60"
+          className="w-full px-2 py-2 text-left"
         >
           <p className="text-xs font-bold">{canSit ? 'Sit here' : 'Open'}</p>
           <p className="text-[11px] text-on-chrome/70">Seat {seat.seat + 1}</p>
@@ -681,7 +677,7 @@ function SeatPlaque({
       </div>
       {cards.length > 0 ? (
         <div className="mt-1 flex justify-center gap-0.5">
-          {cards.map((code, index) => (
+          {sortCards(cards).map((code, index) => (
             <PlayingCard key={`${code}-${index}`} code={code} size="xs" highlight={Boolean(revealed?.winner)} />
           ))}
         </div>
@@ -708,12 +704,10 @@ function ActionButton({
   tone?: 'default' | 'danger';
 }) {
   return (
-    <Button variant="unstyled"
+    <Button variant={tone === 'danger' ? 'dangerQuiet' : 'choiceCard'}
       type="button"
       onClick={onClick}
-      className={`min-h-14 w-full rounded-2xl border px-3 py-2 text-left ${
-        tone === 'danger' ? 'border-danger/40 text-danger' : 'border-line text-primary'
-      } bg-page`}
+      className="min-h-14 w-full px-3 py-2 text-left"
     >
       <span className="block text-sm font-bold">{label}</span>
       <span className="block text-[11px] text-muted">{hint}</span>

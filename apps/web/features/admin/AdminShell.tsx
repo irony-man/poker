@@ -6,15 +6,13 @@ import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
 import { SiteLegalFooter } from '@/components/SiteLegalFooter';
 import { SkipLink } from '@/components/SkipLink';
-import { StatusChip } from '@/components/ui/StatusChip';
 import { lobbyHomeHref } from '@/lib/adminHost';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { imageAssetUrl } from '@/lib/assets';
 import { formatMoneyLabel } from '@/lib/currency';
 import type { SiteEconomy } from '@/lib/api';
 import { ADMIN_NAV, TABS, adminTabHref, type AdminTab } from './tabs';
 import { StatCard } from './ui';
-import { cn } from '@/lib/cn';
-
 function MenuIcon() {
   return (
     <span className="flex flex-col gap-1" aria-hidden>
@@ -45,19 +43,15 @@ function AdminNav({
             {group.items.map((item) => {
               const active = item.id === tab;
               return (
-                <Button variant="unstyled"
+                <Button
+                  variant={active ? 'choiceOnChromeSelected' : 'choiceOnChrome'}
                   key={item.id}
                   type="button"
                   onClick={() => {
                     onSelect(item.id);
                     onClose?.();
                   }}
-                  className={cn(
-                    'nav-sidebar-item py-2',
-                    active
-                      ? 'nav-sidebar-item-active bg-on-chrome/15 text-on-chrome'
-                      : 'text-on-chrome/80 hover:bg-on-chrome/12 hover:text-on-chrome',
-                  )}
+                  className="w-full justify-start py-2"
                 >
                   {item.label}
                 </Button>
@@ -98,7 +92,6 @@ export function AdminShell({
   stats,
   economy,
   error,
-  okMsg,
   children,
 }: {
   tab: AdminTab;
@@ -106,11 +99,11 @@ export function AdminShell({
   stats: { userCount: number; liveTables: number; liveContests: number } | null;
   economy: SiteEconomy | null;
   error?: string | null;
-  okMsg?: string | null;
   children: ReactNode;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const current = TABS.find((t) => t.id === tab)?.label ?? 'Admin';
+  useToastOnMessage(error);
 
   const sidebarInner = (
     <>
@@ -138,11 +131,10 @@ export function AdminShell({
         className={`fixed inset-0 z-50 md:hidden ${menuOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
         aria-hidden={!menuOpen}
       >
-        <Button variant="unstyled"
+        <Button
+          variant="overlay"
           type="button"
-          className={`absolute inset-0 bg-sidebar/60 transition-opacity duration-base ${
-            menuOpen ? 'opacity-100' : 'opacity-0'
-          }`}
+          className={menuOpen ? 'opacity-100' : 'opacity-0'}
           aria-label="Close menu"
           onClick={() => setMenuOpen(false)}
         />
@@ -153,10 +145,11 @@ export function AdminShell({
         >
           <div className="flex items-start justify-between pr-2">
             <AdminBrand onClick={() => setMenuOpen(false)} />
-            <Button variant="unstyled"
+            <Button
+              variant="iconOnChrome"
               type="button"
               onClick={() => setMenuOpen(false)}
-              className="mr-2 mt-5 rounded-md px-2 py-1.5 text-on-chrome/60 hover:text-on-chrome"
+              className="mr-2 mt-5"
               aria-label="Close"
             >
               ✕
@@ -176,11 +169,12 @@ export function AdminShell({
       </div>
 
       <div className="lobby-main lobby-main-fill">
-        <header className="flex shrink-0 items-center gap-3 bg-sidebar px-3 py-2.5 md:hidden">
-          <Button variant="unstyled"
+        <header className="admin-mobile-bar flex shrink-0 items-center gap-3 bg-sidebar px-3 py-2.5 md:hidden">
+          <Button
+            variant="iconOnChrome"
             type="button"
             onClick={() => setMenuOpen(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-md border border-subtle/20 text-on-chrome"
+            className="h-10 w-10"
             aria-label="Open admin menu"
           >
             <MenuIcon />
@@ -199,17 +193,6 @@ export function AdminShell({
             <h1 className="font-title-page">Admin</h1>
             <p className="mt-1.5 text-sm text-muted">Site, players, and live tables</p>
           </header>
-
-          {okMsg ? (
-            <StatusChip tone="positive" className="mb-4 text-xs" role="status">
-              {okMsg}
-            </StatusChip>
-          ) : null}
-          {error ? (
-            <StatusChip tone="danger" role="alert" className="mb-4 text-xs">
-              {error}
-            </StatusChip>
-          ) : null}
 
           {stats && economy ? (
             <div className="mb-5 flex flex-wrap gap-3">

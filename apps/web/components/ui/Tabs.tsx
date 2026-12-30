@@ -1,11 +1,8 @@
 'use client';
 
 import { useCallback, type KeyboardEvent, type ReactNode } from 'react';
-import {
-  type ChoiceStyle,
-  choiceOptionClass,
-  choiceTrackClass,
-} from './choiceStyles';
+import { Button, type ButtonVariant } from './Button';
+import { type ChoiceStyle, choiceTrackClass } from './choiceStyles';
 
 export type TabOption<T extends string> = {
   id: T;
@@ -88,8 +85,9 @@ export function Tabs<T extends string>({
         const isSelected = tab.id === selected;
         const tabId = `${idPrefix}-${tab.id}`;
         return (
-          <button
+          <Button
             key={tab.id}
+            variant={tabVariant(variant, isSelected)}
             type="button"
             role="tab"
             id={tabId}
@@ -98,29 +96,25 @@ export function Tabs<T extends string>({
             aria-controls={tab.panelId}
             disabled={disabled}
             onClick={() => onSelect(tab.id)}
-            className={choiceOptionClass(
-              variant,
-              isSelected,
-              variant === 'pill' || isUnderline
-                ? 'shrink-0 whitespace-nowrap'
-                : undefined,
-            )}
+            className={
+              variant === 'pill' || isUnderline ? 'shrink-0 whitespace-nowrap' : undefined
+            }
           >
             {tab.label}
             {tab.badge}
-            {isUnderline && isSelected ? (
-              <span
-                className={
-                  variant === 'underlineChrome'
-                    ? 'absolute inset-x-0 bottom-0 h-[3px] rounded-t-sm bg-on-chrome'
-                    : 'absolute inset-x-0 bottom-0 h-[3px] rounded-t-sm bg-sidebar'
-                }
-                aria-hidden
-              />
-            ) : null}
-          </button>
+          </Button>
         );
       })}
     </div>
   );
+}
+
+function tabVariant(
+  variant: Extract<ChoiceStyle, 'segmented' | 'underline' | 'underlineChrome' | 'pill'>,
+  selected: boolean,
+): ButtonVariant {
+  if (variant === 'pill') return selected ? 'pillSelected' : 'pill';
+  if (variant === 'segmented') return selected ? 'segmentSelected' : 'segment';
+  if (variant === 'underlineChrome') return selected ? 'underlineChromeSelected' : 'underlineChrome';
+  return selected ? 'underlineSelected' : 'underline';
 }

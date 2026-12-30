@@ -4,10 +4,10 @@ import { FormEvent, Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { AuthSession } from '@poker/protocol';
 import { AvatarPicker } from '@/components/PlayerAvatar';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { Button } from '@/components/ui/Button';
-import { StatusChip } from '@/components/ui/StatusChip';
 import { TextField } from '@/components/ui/TextField';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import {
   instagramAuth,
   isInstagramLinked,
@@ -31,6 +31,7 @@ function InstagramCallbackInner() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const next = safeReturnPath(search.get('next'));
+  useToastOnMessage(error);
 
   function finish(session: AuthSession, dest: string) {
     const stored = { ...session, avatarId: session.avatarId ?? loadSavedAvatarId() };
@@ -146,11 +147,6 @@ function InstagramCallbackInner() {
               saveAvatarId(id);
             }}
           />
-          {error && (
-            <StatusChip tone="danger" role="alert" className="text-xs">
-              {error}
-            </StatusChip>
-          )}
           <Button disabled={busy} type="submit" className="min-h-11 w-full">
             {busy ? 'Creating…' : 'Create account'}
           </Button>
@@ -166,11 +162,6 @@ function InstagramCallbackInner() {
         <p className="mt-2 text-sm text-muted">Finishing sign-in…</p>
       ) : (
         <>
-          {error && (
-            <StatusChip tone="danger" role="alert" className="mt-4 text-xs">
-              {error}
-            </StatusChip>
-          )}
           <Button
             type="button"
             className="mt-4 min-h-11 w-full"
@@ -186,7 +177,7 @@ function InstagramCallbackInner() {
 
 export default function InstagramCallbackPage() {
   return (
-    <Suspense fallback={<LoadingScreen compact label="Signing in…" />}>
+    <Suspense fallback={<PageSkeleton variant="compact" label="Signing in…" />}>
       <InstagramCallbackInner />
     </Suspense>
   );

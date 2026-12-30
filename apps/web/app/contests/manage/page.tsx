@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import type { ContestView } from '@poker/protocol';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
@@ -43,7 +43,7 @@ export default function ManageContestsPage() {
       return;
     }
     let cancelled = false;
-    void listMyContests({ sessionToken: token })
+    void listMyContests({ sessionToken: token, silent: true })
       .then((result) => {
         if (!cancelled) setRows(result.contests.filter((contest) => contest.hostUserId === userId));
       })
@@ -66,21 +66,28 @@ export default function ManageContestsPage() {
     setPreset(next ?? { mode: 'chips', fieldSize: 6, stakeId: 'low' });
   }
 
-  if (!authReady || (signedIn && loading)) return <LoadingScreen label="Loading contests…" />;
+  if (!authReady || (signedIn && loading)) return <PageSkeleton variant="list" label="Loading contests…" />;
 
   return (
     <LobbyPageShell
       breadcrumb={<p className="text-xs text-muted">Contests <span aria-hidden>›</span> Manage</p>}
-      title="Manage contests"
-      subtitle="Contests you host. Cancel is only available before the first hand."
       signedIn={signedIn}
       requireAuth={false}
       error={error}
     >
-      <div className="mb-4 flex justify-end">
-        <Button type="button" className="h-11" onClick={() => openCreate()}>
-          + Create contest
-        </Button>
+      <div className="mb-5">
+        <LobbyFeatured
+          heading="Manage contests"
+          subtitle="Contests you host. Cancel is only available before the first hand."
+          artSrc="/chips-stack.webp"
+          artAlt="Contest prize chips"
+        >
+          {signedIn && rows.length === 0 ? null : (
+            <Button type="button" className="h-11" onClick={() => openCreate()}>
+              + Create contest
+            </Button>
+          )}
+        </LobbyFeatured>
       </div>
 
       {!signedIn ? (
@@ -139,7 +146,7 @@ export default function ManageContestsPage() {
           <h2 className="font-display text-lg font-bold text-primary">Start from a real format</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {TEMPLATES.map((template) => (
-              <Button variant="unstyled" key={template.title} type="button" className="surface-card flex items-start gap-3 p-4 text-left" onClick={() => openCreate(template.preset)}>
+              <Button variant="choiceCard" key={template.title} type="button" className="items-start gap-3 p-4 text-left" onClick={() => openCreate(template.preset)}>
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-chrome text-on-chrome [--on-chrome:255_255_255]">
                   <ShellIcon name={template.icon} size={18} />
                 </span>
@@ -175,7 +182,7 @@ export default function ManageContestsPage() {
                 disabled={busy}
                 onClick={() => {
                   setBusy(true);
-                  void cancelContest(pending.id, { sessionToken: token })
+                  void cancelContest(pending.id, { sessionToken: token, silent: true })
                     .then((result) => {
                       // /api/contests/mine omits cancelled contests — drop it here too.
                       setRows((current) => current.filter((row) => row.id !== result.contest.id));
@@ -201,7 +208,7 @@ export default function ManageContestsPage() {
       ) : null}
       <ProfileSignInGate open={gate} title="Sign in to manage contests" returnTo="/contests/manage" onClose={() => setGate(false)} />
       <p className="mt-4 text-xs text-muted">
-        <Link href="/contests" className="font-semibold text-primary">Back to contests</Link>
+        <Button href="/contests" variant="text">Back to contests</Button>
         . Reschedule, bulk edit and removing a player are not available.
       </p>
     </LobbyPageShell>

@@ -270,6 +270,7 @@ export const TABLE_COLOR_PRESETS: readonly TableColorPreset[] = [
 ] as const;
 
 const TABLE_COLOR_KEY = 'felt-table-color-id';
+const TABLE_COLOR_EVENT = 'felt-table-color';
 
 export function clampTableColorId(id: number | undefined | null, fallback = 0): number {
   if (id == null || !Number.isFinite(id) || !Number.isInteger(id)) {
@@ -295,9 +296,27 @@ export function loadSavedTableColorId(): number {
 }
 
 export function saveTableColorId(id: number): void {
+  const next = clampTableColorId(id);
   try {
-    localStorage.setItem(TABLE_COLOR_KEY, String(clampTableColorId(id)));
+    localStorage.setItem(TABLE_COLOR_KEY, String(next));
   } catch {
     /* ignore */
   }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(TABLE_COLOR_EVENT, { detail: next }));
+  }
+}
+
+export function subscribeTableColorId(listener: (id: number) => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  const onCustom = (event: Event) => listener(clampTableColorId((event as CustomEvent<number>).detail));
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === TABLE_COLOR_KEY) listener(loadSavedTableColorId());
+  };
+  window.addEventListener(TABLE_COLOR_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(TABLE_COLOR_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
 }

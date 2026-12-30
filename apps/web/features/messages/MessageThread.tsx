@@ -1,23 +1,25 @@
 'use client';
 import { Button } from '@/components/ui';
-
 import { TextField } from '@/components/ui';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { PageSkeleton } from '@/components/skeleton';
 import { ShellIcon } from '@/components/ShellIcon';
 import { DM_TEXT_MAX } from '@poker/protocol';
 import {
   challengeFriend,
   fetchDmThread,
+  fetchTablesTogether,
   markDmRead,
   sendDm,
   type DmMessage,
   type PendingChallenge,
 } from '@/lib/api';
 import { useDms } from '@/lib/dmsStore';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { publicProfileHref } from '@/lib/publicProfile';
 import { joinIncomingChallenge } from '@/lib/socialInvites';
 import { useSession } from '@/lib/store';
@@ -83,6 +85,7 @@ export function MessageThread({
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [peer, setPeer] = useState(conversation?.peer ?? null);
@@ -90,6 +93,7 @@ export function MessageThread({
   const [plusOpen, setPlusOpen] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [handsTogether, setHandsTogether] = useState<number | null>(null);
 
   const scroller = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -132,6 +136,27 @@ export function MessageThread({
       cancelled = true;
     };
   }, [sessionToken, disabled, peerUserId, setThread, applyConversation]);
+
+  useEffect(() => {
+    const username = peer?.username;
+    if (!sessionToken || !username) {
+      setHandsTogether(null);
+      return;
+    }
+    let cancelled = false;
+    void fetchTablesTogether(username, sessionToken, { limit: 1 }, { silent: true })
+      .then((data) => {
+        if (cancelled) return;
+        const hands = data.summary?.sharedHands ?? data.matchHands ?? data.stats?.hands;
+        setHandsTogether(typeof hands === 'number' && hands > 0 ? hands : null);
+      })
+      .catch(() => {
+        if (!cancelled) setHandsTogether(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionToken, peer?.username]);
 
   useEffect(() => {
     if (!stickToBottom.current) return;
@@ -185,7 +210,7 @@ export function MessageThread({
     setPlusOpen(false);
     setError(null);
     try {
-      const res = await challengeFriend(peerUserId, { sessionToken });
+      const res = await challengeFriend(peerUserId, { sessionToken, silent: true });
       router.push(`/table/${res.tableId}?invite=${encodeURIComponent(res.inviteCode)}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send table invite');
@@ -206,10 +231,15 @@ export function MessageThread({
   }
 
   const handle = peer?.username ?? peer?.name ?? 'Friend';
+  const statusBits: string[] = [];
+  if (peer?.online === true) statusBits.push('Online');
+  else if (peer?.online === false) statusBits.push('Offline');
+  if (handsTogether != null) statusBits.push(`${handsTogether} hands together`);
+  const statusLine = statusBits.join(' · ');
 
   if (disabled) {
     return (
-      <div className="rounded-2xl border border-dashed border-line bg-panel px-4 py-10 text-center">
+      <div className="rounded-[20px] border-2 border-dashed border-line bg-[rgb(var(--lobby-card))] px-4 py-10 text-center">
         <p className="text-sm font-semibold text-primary">Sign in to message friends</p>
       </div>
     );
@@ -219,128 +249,126 @@ export function MessageThread({
     <div
       className={
         embedded
-          ? 'flex h-full min-h-0 w-full flex-col bg-page'
-          : 'flex h-full min-h-[32rem] w-full flex-col overflow-hidden rounded-[24px] border border-line bg-page shadow-elev-sm'
+          ? 'flex h-full min-h-0 w-full flex-col bg-transparent'
+          : 'flex h-full min-h-0 w-full flex-col overflow-hidden rounded-[24px] border border-line bg-white shadow-soft'
       }
     >
-      {/* Mobile: aubergine header. Desktop embedded: cream bar (prototype split view). */}
-      <header
-        className={
-          embedded
-            ? 'relative flex shrink-0 items-center gap-3 border-b border-line bg-panel px-4 py-3 text-primary lg:px-6'
-            : 'lobby-appbar relative flex shrink-0 items-center gap-3 bg-chrome px-4 py-3 text-on-chrome'
-        }
-      >
-        <Link
-          href="/messages"
-          className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
-            embedded
-              ? 'bg-brand-soft text-primary hover:brightness-95 lg:hidden'
-              : 'bg-white/10 text-on-chrome hover:bg-white/15'
-          }`}
-          aria-label="Back to messages"
-        >
-          <ShellIcon name="chevron-left" size={20} />
-        </Link>
-
-        {peer ? (
-          <Link
-            href={publicProfileHref(handle)}
-            className="flex min-w-0 flex-1 items-center gap-3 outline-none focus-visible:underline"
+      <header className="relative shrink-0 border-b-2 border-line bg-white px-4 py-3 lg:px-6 lg:py-4">
+        <div className="flex items-start gap-3 lg:items-center">
+          <Button
+            href="/messages"
+            variant="ghost"
+            size="icon"
+            className="mt-1 h-10 w-10 lg:hidden"
+            aria-label="Back to messages"
           >
-            <span className="relative shrink-0">
-              <PlayerAvatar
-                userId={peer.userId}
-                avatarId={peer.avatarId}
-                avatarUrl={peer.avatarUrl}
-                size={40}
-                title={peer.name}
-              />
-              {peer.online ? (
-                <span
-                  className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 bg-positive ${
-                    embedded ? 'border-panel' : 'border-chrome'
-                  }`}
-                  aria-hidden
-                />
-              ) : null}
-            </span>
-            <span className="min-w-0">
-              <span
-                className={`block truncate font-display text-[15px] font-bold lg:text-[19px] ${
-                  embedded ? 'text-primary' : 'text-on-chrome'
-                }`}
-              >
-                {handle}
-              </span>
-              {peer.online != null ? (
-                <span
-                  className={`block truncate text-xs font-semibold ${
-                    peer.online
-                      ? embedded
-                        ? 'text-positive'
-                        : 'text-brass'
-                      : embedded
-                        ? 'text-muted'
-                        : 'text-on-chrome/70'
-                  }`}
-                >
-                  {peer.online ? 'Online' : 'Offline'}
-                </span>
-              ) : null}
-            </span>
-          </Link>
-        ) : (
-          <span className={`flex-1 text-sm font-bold ${embedded ? 'text-primary' : 'text-on-chrome'}`}>
-            Messages
-          </span>
-        )}
-
-        <div className="relative">
-          <Button variant="unstyled"
-            type="button"
-            onClick={() => setMenuOpen((o) => !o)}
-            className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${
-              embedded
-                ? 'bg-brand-soft text-primary hover:brightness-95'
-                : 'bg-white/10 text-on-chrome hover:bg-white/15'
-            }`}
-            aria-label="Conversation options"
-            aria-expanded={menuOpen}
-          >
-            <ShellIcon name="more" size={20} />
+            <ShellIcon name="chevron-left" size={20} />
           </Button>
 
-          {menuOpen ? (
-            <div className="absolute right-0 top-12 z-20 w-48 overflow-hidden rounded-2xl border border-line bg-panel py-1 text-primary shadow-elev-md">
-              {peer ? (
-                <Link
-                  href={publicProfileHref(handle)}
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 text-sm font-semibold hover:bg-raised"
-                >
-                  <ShellIcon name="user" size={16} />
-                  View profile
-                </Link>
-              ) : null}
-              <Button variant="unstyled"
-                type="button"
-                disabled={inviting}
-                onClick={() => void handleSendInvite()}
-                className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-raised disabled:opacity-50"
-              >
-                <ShellIcon name="play" size={16} />
-                {inviting ? 'Creating table…' : 'Send table invite'}
+          {peer ? (
+            <Link
+              href={publicProfileHref(handle)}
+              className="flex min-w-0 flex-1 items-center gap-3 outline-none focus-visible:underline lg:gap-4"
+            >
+              <span className="relative shrink-0 rounded-full border-2 border-line bg-white p-1 shadow-soft">
+                <PlayerAvatar
+                  userId={peer.userId}
+                  avatarId={peer.avatarId}
+                  avatarUrl={peer.avatarUrl}
+                  size={64}
+                  title={peer.name}
+                />
+                {peer.online ? (
+                  <span
+                    className="absolute bottom-1 right-1 h-3.5 w-3.5 rounded-full border-2 border-white bg-positive"
+                    aria-hidden
+                  />
+                ) : null}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-display text-2xl font-bold leading-tight text-primary lg:text-[28px]">
+                  {handle}
+                </span>
+                {statusLine ? (
+                  <span className="mt-0.5 block truncate text-sm font-medium text-muted">{statusLine}</span>
+                ) : null}
+              </span>
+            </Link>
+          ) : (
+            <span className="flex-1 text-sm font-bold text-primary">Messages</span>
+          )}
+
+          <div className="hidden shrink-0 items-center gap-2 lg:flex">
+            <Button
+              type="button"
+              variant="gold"
+              disabled={inviting}
+              onClick={() => void handleSendInvite()}
+              className="h-11"
+            >
+              {inviting ? 'Opening…' : 'Invite to table'}
+            </Button>
+            {peer ? (
+              <Button href={publicProfileHref(handle)} variant="ghost" className="h-11">
+                View profile
               </Button>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            <Button
+              type="button"
+              variant="gold"
+              size="sm"
+              disabled={inviting}
+              onClick={() => void handleSendInvite()}
+              className="min-h-10"
+            >
+              {inviting ? '…' : 'Invite to table'}
+            </Button>
+            <Button
+              variant="iconGhost"
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              className="h-10 w-10"
+              aria-label="Conversation options"
+              aria-expanded={menuOpen}
+            >
+              <ShellIcon name="more" size={20} />
+            </Button>
+          </div>
         </div>
+
+        {menuOpen ? (
+          <div className="absolute right-4 top-[4.75rem] z-20 w-48 overflow-hidden rounded-2xl border-2 border-line bg-white py-1 text-primary shadow-float lg:hidden">
+            {peer ? (
+              <Button
+                href={publicProfileHref(handle)}
+                variant="menu"
+                onClick={() => setMenuOpen(false)}
+                className="gap-2.5"
+              >
+                <ShellIcon name="user" size={16} />
+                View profile
+              </Button>
+            ) : null}
+            <Button
+              variant="menu"
+              type="button"
+              disabled={inviting}
+              onClick={() => void handleSendInvite()}
+              className="gap-2.5"
+            >
+              <ShellIcon name="play" size={16} />
+              {inviting ? 'Creating table…' : 'Send table invite'}
+            </Button>
+          </div>
+        ) : null}
       </header>
 
-      {/* Message scroller */}
       <div
         ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
+        className="min-h-0 flex-1 overflow-y-auto px-4 py-4 lg:px-6"
         onScroll={(e) => {
           const el = e.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
@@ -348,11 +376,12 @@ export function MessageThread({
       >
         {nextBefore ? (
           <div className="mb-3 flex justify-center">
-            <Button variant="unstyled"
+            <Button
+              variant="filter"
               type="button"
               disabled={loadingMore}
               onClick={() => void loadOlder()}
-              className="rounded-full bg-panel/80 px-3.5 py-1 text-xs font-semibold text-primary shadow-soft hover:bg-panel disabled:opacity-50"
+              className="h-auto px-3.5 py-1 text-xs"
             >
               {loadingMore ? 'Loading…' : 'Load older'}
             </Button>
@@ -360,23 +389,23 @@ export function MessageThread({
         ) : null}
 
         {loading ? (
-          <p className="py-8 text-center text-sm text-muted">Loading…</p>
+          <PageSkeleton variant="rows" label="Loading…" className="py-2" />
         ) : messages.length === 0 && peerInvites.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted">
-            Say hi — this chat is just between you two.
-          </p>
+          <div className="mx-auto my-8 max-w-sm rounded-[20px] border-2 border-dashed border-line bg-white/70 px-4 py-8 text-center">
+            <p className="text-sm font-semibold text-primary">Say hi</p>
+            <p className="mt-1 text-sm text-muted">This chat is just between you two.</p>
+          </div>
         ) : (
           <ul className="flex flex-col gap-3">
             {messages.map((m, idx) => {
               const dayLabel = formatDayPill(m.createdAt);
-              const prevDayLabel =
-                idx > 0 ? formatDayPill(messages[idx - 1].createdAt) : null;
+              const prevDayLabel = idx > 0 ? formatDayPill(messages[idx - 1].createdAt) : null;
               const showDay = dayLabel && dayLabel !== prevDayLabel;
               return (
                 <Fragment key={m.id}>
                   {showDay ? (
                     <li className="my-1 flex justify-center">
-                      <span className="rounded-full bg-black/10 px-3 py-1 text-[11px] font-semibold text-muted">
+                      <span className="rounded-full border-2 border-line bg-white px-3 py-1 text-[11px] font-semibold text-muted shadow-soft">
                         {dayLabel}
                       </span>
                     </li>
@@ -387,10 +416,10 @@ export function MessageThread({
             })}
 
             {peerInvites.map((invite) => (
-              <li key={invite.id} className="flex flex-col items-start gap-1">
+              <li key={invite.id} className="flex flex-col items-end gap-1">
                 <TableInviteCard
                   title={invite.groupName ?? "Hold'em Table"}
-                  meta="Open seat · Tap below to join"
+                  meta="Open seat · Tap Join to sit"
                   ageLabel={formatAge(invite.createdAt)}
                   joining={joiningId === invite.id}
                   onJoin={() => void handleJoinInvite(invite)}
@@ -403,28 +432,25 @@ export function MessageThread({
                     },
                   ]}
                 />
-                <span className="px-1 text-[11px] text-muted">
-                  {formatMessageTime(invite.createdAt)}
-                </span>
+                <span className="px-1 text-[11px] text-muted">{formatMessageTime(invite.createdAt)}</span>
               </li>
             ))}
           </ul>
         )}
       </div>
 
-      {error ? <p className="px-4 pb-2 text-xs font-medium text-danger">{error}</p> : null}
 
-      {/* Bottom composer bar */}
-      <div className="relative border-t border-line bg-panel px-3 py-2.5">
+      <div className="relative border-t-2 border-line bg-white px-3 py-3 lg:px-5">
         {plusOpen ? (
-          <div className="absolute bottom-16 left-3 z-20 w-52 overflow-hidden rounded-2xl border border-line bg-panel py-1 text-primary shadow-elev-md">
-            <Button variant="unstyled"
+          <div className="absolute bottom-16 left-3 z-20 w-52 overflow-hidden rounded-2xl border-2 border-line bg-white py-1 text-primary shadow-float">
+            <Button
+              variant="menu"
               type="button"
               disabled={inviting}
               onClick={() => void handleSendInvite()}
-              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-raised disabled:opacity-50"
+              className="gap-2.5"
             >
-              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brass text-accent-ink">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border-2 border-line bg-brass text-[rgb(var(--accent-ink))]">
                 <ShellIcon name="play" size={14} />
               </span>
               {inviting ? 'Creating table…' : 'Send table invite'}
@@ -439,45 +465,43 @@ export function MessageThread({
             void submit();
           }}
         >
-          <Button variant="unstyled"
+          <Button
+            variant="iconGhost"
             type="button"
             onClick={() => setPlusOpen((o) => !o)}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-primary transition hover:brightness-95"
+            className="h-11 w-11 rounded-full lg:hidden"
             aria-label="More message actions"
             aria-expanded={plusOpen}
           >
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
+            <ShellIcon name="plus" size={20} />
           </Button>
 
           <TextField
-            variant="unstyled"
+            variant="form"
             ref={inputRef}
             type="text"
             value={draft}
             maxLength={DM_TEXT_MAX}
             disabled={sending}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={`Message ${handle}...`}
-            className="h-10 min-w-0 flex-1 rounded-full border border-line bg-raised px-4 text-sm text-primary outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-sidebar/40"
+            placeholder={`Message ${handle}…`}
+            className="min-w-0 flex-1"
             aria-label={`Message ${handle}`}
           />
 
-          <Button variant="unstyled"
+          <Button
+            variant="gold"
             type="submit"
             disabled={sending || !draft.trim()}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brass text-accent-ink shadow-sm transition hover:brightness-105 active:scale-95 disabled:opacity-50"
+            className="hidden h-12 min-w-[5.5rem] lg:inline-flex"
+          >
+            Send
+          </Button>
+          <Button
+            variant="gold"
+            type="submit"
+            disabled={sending || !draft.trim()}
+            className="h-11 w-11 min-h-11 shrink-0 rounded-full p-0 lg:hidden"
             aria-label="Send message"
           >
             <svg
@@ -511,10 +535,10 @@ function MessageBubble({ message, mine }: { message: DmMessage; mine: boolean })
         <SharedHandCard href={shared.href} label={shared.label} mine={mine} />
       ) : (
         <div
-          className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-soft ${
+          className={`max-w-[82%] rounded-[18px] border-2 border-line px-4 py-2.5 text-sm leading-relaxed shadow-soft ${
             mine
               ? 'rounded-br-md bg-chrome text-on-chrome'
-              : 'rounded-bl-md border border-line bg-panel text-primary'
+              : 'rounded-bl-md bg-white text-primary'
           }`}
         >
           <p className="whitespace-pre-wrap break-words">{message.text}</p>

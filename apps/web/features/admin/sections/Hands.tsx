@@ -3,8 +3,10 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { fetchAdminHand, fetchAdminHands, type AdminHandSummary } from '@/lib/api';
 import { formatMoneyAmount } from '@/lib/currency';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import {
   ADMIN_CELL_MONO,
   ADMIN_CELL_PRIMARY,
@@ -198,13 +200,21 @@ function ActionLog({ actions, players }: { actions: HandAction[]; players: HandP
   );
 }
 
-function CardRow({ codes, highlight }: { codes: string[]; highlight?: boolean }) {
+function CardRow({
+  codes,
+  highlight,
+  keepOrder = false,
+}: {
+  codes: string[];
+  highlight?: boolean;
+  keepOrder?: boolean;
+}) {
   if (codes.length === 0) {
     return <span className="text-xs text-muted">—</span>;
   }
   return (
     <div className="flex items-center gap-1">
-      {codes.map((code, i) => (
+      {(keepOrder ? codes : sortCards(codes)).map((code, i) => (
         <PlayingCard key={`${code}-${i}`} code={code} size="xs" highlight={highlight} dealDelay={0} />
       ))}
     </div>
@@ -218,6 +228,7 @@ export function HandsSection({ token }: { token: string }) {
   const [items, setItems] = useState<AdminHandSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<HandDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -319,7 +330,6 @@ export function HandsSection({ token }: { token: string }) {
         </Button>
       }
     >
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
       <DataTable
         minWidth="44rem"
         empty={items.length === 0 && !loading ? <EmptyState>No hands recorded yet.</EmptyState> : null}
@@ -358,7 +368,7 @@ export function HandsSection({ token }: { token: string }) {
                       <div className="space-y-4">
                         <div>
                           <Subhead>Board</Subhead>
-                          <CardRow codes={detail.community} />
+                          <CardRow codes={detail.community} keepOrder />
                         </div>
                         <div>
                           <Subhead>Hands</Subhead>

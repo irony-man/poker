@@ -9,11 +9,12 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { cn } from '@/lib/cn';
+import { Button } from './Button';
 import { Select, type SelectProps } from './Select';
 
 /* Paper fill + fixed dark ink — do not use text-primary (Glass page ground is light-on-dusk). */
 export const FORM_FIELD_CLASS =
-  'w-full rounded-lg border border-sidebar/15 bg-white px-3 py-2.5 text-sm text-[rgb(22_12_40)] shadow-sm outline-none transition placeholder:text-[rgb(58_40_82)]/75 focus:border-sidebar/40 focus:ring-2 focus:ring-sidebar/10 [color-scheme:light]';
+  'form-field w-full rounded-lg border border-sidebar/15 bg-white px-3 py-2.5 text-sm text-[rgb(22_12_40)] shadow-sm outline-none transition placeholder:text-[rgb(58_40_82)]/75 focus:border-sidebar/40 focus:ring-2 focus:ring-sidebar/10 [color-scheme:light]';
 
 export const FORM_LABEL_CLASS =
   'block text-xs font-display font-semibold uppercase tracking-[0.12em] text-muted';
@@ -106,16 +107,17 @@ export function TextField({
       {isPassword ? (
         <span className="relative block">
           {input}
-          <button
+          <Button
+            variant="iconGhost"
             type="button"
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md text-muted transition hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar/25"
+            className="absolute inset-y-0 right-0 h-auto w-11 rounded-md"
             aria-label={passwordVisible ? 'Hide password' : 'Show password'}
             aria-pressed={passwordVisible}
             aria-controls={fieldId}
             onClick={() => setPasswordVisible((v) => !v)}
           >
             <EyeIcon slashed={passwordVisible} />
-          </button>
+          </Button>
         </span>
       ) : (
         input

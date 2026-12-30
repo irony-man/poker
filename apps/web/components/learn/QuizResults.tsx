@@ -1,10 +1,9 @@
 'use client';
 
-import Link from 'next/link';
 import { ShellIcon } from '@/components/ShellIcon';
 import { LearnFrame } from '@/components/learn/LearnFrame';
 import { useLearn } from '@/components/learn/LearnProgress';
-import { buttonClass } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { QUIZ } from '@/lib/learn/quiz';
 import { cn } from '@/lib/cn';
 
@@ -28,9 +27,9 @@ export function QuizResults() {
           <p className="mt-2 max-w-lg text-sm leading-6 text-muted">
             Answer the 10 questions to see a score. Nothing here is a saved result.
           </p>
-          <Link href="/learn/quiz?q=1" className={cn(buttonClass('primary'), 'mt-4')}>
+          <Button href="/learn/quiz?q=1" variant="primary" className="mt-4">
             Start the quiz
-          </Link>
+          </Button>
         </section>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -62,13 +61,13 @@ export function QuizResults() {
               </p>
             ) : null}
             <div className="mt-5 flex flex-wrap justify-center gap-2">
-              <Link href="/learn/quiz?q=1" onClick={() => resetQuiz()} className={buttonClass('ghost')}>
+              <Button href="/learn/quiz?q=1" onClick={() => resetQuiz()} variant="ghost">
                 Retry quiz
-              </Link>
-              <Link href="/learn/practice?step=1" className={buttonClass('primary')}>
+              </Button>
+              <Button href="/learn/practice?step=1" variant="primary">
                 <ShellIcon name="play" size={16} />
                 Start practice hand
-              </Link>
+              </Button>
             </div>
           </section>
           <section className="rounded-xl border border-line bg-panel p-4 shadow-elev-sm">

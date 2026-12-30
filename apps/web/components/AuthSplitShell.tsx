@@ -166,8 +166,10 @@ export function AuthSplitShell({
   mode,
   title,
   subtitle,
-  heroTitle = 'Your seat is waiting.',
-  heroSubtitle = "Free No-Limit Hold'em with friends. Play money only — no deposits, ever.",
+  heroTitle = mode === 'sign-in' ? "Welcome back. Your seat's warm." : 'Your seat is waiting.',
+  heroSubtitle = mode === 'sign-in'
+    ? 'Sign in to rejoin your tables, friends and contests.'
+    : "Free No-Limit Hold'em with friends. Play money only — no deposits, ever.",
   contextNote,
   children,
 }: {
@@ -207,7 +209,7 @@ export function AuthSplitShell({
         <div className="my-auto py-5 lg:py-10">
           <div className="relative mx-auto aspect-[4/3] max-w-[280px] lg:max-w-[340px]">
             <Image
-              src="/art/art-welcome.webp"
+              src="/home-host.webp"
               alt=""
               fill
               className="object-contain object-center"
@@ -241,7 +243,7 @@ export function AuthSplitShell({
       </aside>
 
       {/* Right form panel */}
-      <section className="flex flex-col items-center justify-center bg-[rgb(var(--bg-page))] px-5 py-7 sm:px-10 lg:px-14">
+      <section className="auth-form-pane flex flex-col items-center justify-center bg-[rgb(var(--bg-page))] px-5 py-7 sm:px-10 lg:px-14">
         <div className="w-full max-w-[440px]">
           {contextNote ? (
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#D9CDD5] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#2A0440] shadow-sm">

@@ -24,10 +24,14 @@ import {
   normalizeLobbyNavConfig,
   normalizeMobileTabBarConfig,
   normalizeUiLooks,
+  cloneTrophies,
+  defaultTrophies,
+  normalizeTrophies,
   type GameCatalogConfig,
   type LegalDocs,
   type LobbyNavConfig,
   type MobileTabBarConfig,
+  type TrophyDefinition,
   type UiLooksConfig,
 } from '@poker/protocol';
 import {
@@ -73,6 +77,14 @@ export type { GameCatalogConfig, GameCatalogId, GameCatalogItemConfig } from '@p
 export { cloneGameCatalog, isGameVisible, normalizeGameCatalog } from '@poker/protocol';
 export type { UiLooksConfig } from '@poker/protocol';
 export { cloneUiLooks, normalizeUiLooks } from '@poker/protocol';
+export type { TrophyDefinition, TrophyMetric, TrophyShelfItem } from '@poker/protocol';
+export {
+  cloneTrophies,
+  defaultTrophies,
+  normalizeTrophies,
+  TROPHY_METRICS,
+  MAX_TROPHIES,
+} from '@poker/protocol';
 
 export interface SiteAnnouncement {
   enabled: boolean;
@@ -505,6 +517,8 @@ export interface SiteConfigPayload {
   gameCatalog: GameCatalogConfig;
   /** App looks players can pick + the default for new players and hidden choices. */
   uiLooks: UiLooksConfig;
+  /** Profile trophy catalog. Players earn a trophy when the metric reaches the threshold. */
+  trophies: TrophyDefinition[];
 }
 
 /** Ordered picker rows; packs reference a row via `BotGroup.labelId`. */
@@ -610,7 +624,7 @@ export const DEFAULT_HOME_FEATURES: HomeLandingFeature[] = [
     title: 'Open Tables',
     body: "Hold'em that runs the way a home game does, no set number of hands and no cap on buy-ins, so you can add chips whenever your stack runs low and leave when the night feels done.",
     cta: 'Join a Table',
-    href: '/play?mode=join',
+    href: '/join',
     image: '/poker-chip-shuffle.svg',
     imageAlt: 'POKR chips stacking for a fixed-round session',
     imageFirst: false,
@@ -775,8 +789,8 @@ export const DEFAULT_PAGES_COPY: PagesCopy = {
 };
 
 export const PAGE_COPY_LABELS: Record<PageCopyKey, string> = {
-  host: 'Host (/play)',
-  join: 'Join (/play?mode=join)',
+  host: 'Host (/host)',
+  join: 'Join (/join)',
   public: 'Public tables (/public)',
   contests: 'Contests (/contests)',
   friends: 'Friends (/friends)',
@@ -845,6 +859,7 @@ export function defaultSiteConfig(): SiteConfigPayload {
     mobileTabBar: cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR),
     gameCatalog: cloneGameCatalog(DEFAULT_GAME_CATALOG),
     uiLooks: cloneUiLooks(DEFAULT_UI_LOOKS),
+    trophies: defaultTrophies(),
   };
 }
 
@@ -1071,8 +1086,20 @@ function normalizeHref(value: unknown, fallback: string): string {
   if (typeof value !== 'string') return fallback;
   const t = value.trim().slice(0, 500);
   if (!t) return fallback;
+  if (t === '/play' || t.startsWith('/play?')) {
+    const params = new URLSearchParams(t.slice('/play'.length));
+    const target = params.get('mode') === 'join' ? '/join' : '/host';
+    params.delete('mode');
+    const qs = params.toString();
+    return qs ? `${target}?${qs}` : target;
+  }
   if (t.startsWith('/') || /^https:\/\//i.test(t)) return t;
   return fallback;
+}
+
+/** Stored copy predates the standard "Whuffies" spelling. */
+function spellWhuffies(text: string): string {
+  return text.replace(/\bwuffie/gi, (m) => (m[0] === 'W' ? 'Whuffie' : 'whuffie'));
 }
 
 export function normalizeHomeFeature(
@@ -1082,12 +1109,12 @@ export function normalizeHomeFeature(
   if (!raw || typeof raw !== 'object') return { ...fallback };
   const o = raw as Record<string, unknown>;
   return {
-    title: asTrimmedString(o.title, 120, fallback.title),
-    body: asTrimmedString(o.body, 2000, fallback.body),
-    cta: asTrimmedString(o.cta, 80, fallback.cta),
+    title: spellWhuffies(asTrimmedString(o.title, 120, fallback.title)),
+    body: spellWhuffies(asTrimmedString(o.body, 2000, fallback.body)),
+    cta: spellWhuffies(asTrimmedString(o.cta, 80, fallback.cta)),
     href: normalizeHref(o.href, fallback.href),
     image: asTrimmedString(o.image, 500, fallback.image),
-    imageAlt: asTrimmedString(o.imageAlt, 200, fallback.imageAlt),
+    imageAlt: spellWhuffies(asTrimmedString(o.imageAlt, 200, fallback.imageAlt)),
     imageFirst: typeof o.imageFirst === 'boolean' ? o.imageFirst : fallback.imageFirst,
   };
 }
@@ -1339,6 +1366,8 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
 
   const uiLooks = normalizeUiLooks(o.uiLooks);
 
+  const trophies = o.trophies !== undefined ? normalizeTrophies(o.trophies) : defaults.trophies;
+
   return {
     announcement,
     economy,
@@ -1359,5 +1388,6 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
     mobileTabBar,
     gameCatalog,
     uiLooks,
+    trophies,
   };
 }

@@ -25,9 +25,11 @@ import { PresenceModule } from './presence/presence.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { SiteConfigModule } from './site-config/site-config.module.js';
 import { SnakesModule } from './snakes/snakes.module.js';
+import { TrophiesModule } from './trophies/trophies.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { TablesModule } from './tables/tables.module.js';
 import { UsersModule } from './users/users.module.js';
+import { AccountModule } from './account/account.module.js';
 import { WalletModule } from './wallet/wallet.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 
@@ -57,6 +59,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
     HistoryModule,
     AuthModule,
     UsersModule,
+    AccountModule,
     WalletModule,
     BotBanterModule,
     TablesModule,
@@ -69,6 +72,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
     FriendsModule,
     DmsModule,
     ContestsModule,
+    TrophiesModule,
     AdminModule,
     GatewayModule,
   ],

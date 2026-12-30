@@ -51,6 +51,7 @@ export async function createGadha(input: CreateGadhaBody, sessionToken: string) 
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(input),
+    silent: true,
   });
   if (!res.ok) {
     throw new Error(await parseError(res, 'Failed to open Gadha Ladan table'));
@@ -69,7 +70,7 @@ export async function createGadha(input: CreateGadhaBody, sessionToken: string) 
 }
 
 export async function resolveGadhaInvite(code: string) {
-  const res = await apiFetch(`${apiBase()}/api/gadha/invite/${encodeURIComponent(code)}`);
+  const res = await apiFetch(`${apiBase()}/api/gadha/invite/${encodeURIComponent(code)}`, { silent: true });
   if (!res.ok) throw new Error('Invite not found');
   const raw = asRecord(await res.json()) ?? {};
   const gadhaId = pickGadhaId(raw);

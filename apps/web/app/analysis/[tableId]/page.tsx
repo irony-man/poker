@@ -2,7 +2,7 @@
 
 import { Suspense } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { AnalysisScreen } from '@/features/analysis/AnalysisScreen';
 
 function AnalysisTablePage() {
@@ -29,7 +29,7 @@ function AnalysisTablePage() {
 
 export default function Page() {
   return (
-    <Suspense fallback={<LoadingScreen label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="list" label="Loading…" />}>
       <AnalysisTablePage />
     </Suspense>
   );

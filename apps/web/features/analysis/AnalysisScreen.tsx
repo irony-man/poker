@@ -4,13 +4,15 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Breadcrumb } from '@/components/Breadcrumb';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { ShellIcon } from '@/components/ShellIcon';
+import { Button } from '@/components/ui/Button';
 import { authHref } from '@/lib/authRedirect';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
-import { LobbyPageHead } from '@/components/LobbyPageArt';
+import { usePageHeading } from '@/lib/usePageHeading';
 import { AnalysisPanel } from './AnalysisPanel';
 
 const BLURB =
@@ -31,6 +33,7 @@ export function AnalysisScreen({
   vs?: string;
 }) {
   const { authReady, signedIn, sessionToken } = useLobbySession();
+  const pageHeading = usePageHeading('analysis');
   const userId = useSession((s) => s.userId);
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -39,7 +42,7 @@ export function AnalysisScreen({
     hand: null,
   });
 
-  if (!authReady) return <LoadingScreen label="Loading…" />;
+  if (!authReady) return <PageSkeleton variant="list" label="Loading…" />;
 
   const qs = searchParams.toString();
   const returnTo = `${pathname}${qs ? `?${qs}` : ''}`;
@@ -80,20 +83,18 @@ export function AnalysisScreen({
         />
       ) : (
         <div>
-          <LobbyPageHead
-            hero={{ tone: 'blush', height: 320 }}
-            className="lobby-art-bleed mb-5"
-            eyebrow="Review & improve"
-            title="Hand analysis"
-            subtitle={BLURB}
-            artSrc="/art/art-analysis.webp"
-            artAlt="Coach reviewing hand stats"
-            aside={
-              <span className="rounded-full border border-line bg-panel px-3 py-1 text-xs font-semibold text-muted">
+          <div className="mb-5">
+            <LobbyFeatured
+              heading={pageHeading.heading}
+              subtitle={pageHeading.subtitle}
+              artSrc="/art/art-analysis.webp"
+              artAlt="Coach reviewing hand stats"
+            >
+              <span className="inline-flex rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-muted">
                 Sample data shown
               </span>
-            }
-          />
+            </LobbyFeatured>
+          </div>
 
           <div className="relative min-h-[34rem] overflow-hidden rounded-[24px] border border-line bg-panel shadow-elev-sm sm:min-h-[28rem]">
             <div
@@ -144,12 +145,13 @@ export function AnalysisScreen({
                   ))}
                 </ul>
                 <div className="mt-5 flex flex-col gap-2.5">
-                  <Link
+                  <Button
                     href={authHref('sign-up', returnTo)}
-                    className="inline-flex min-h-11 w-full items-center justify-center rounded-[12px] bg-[#E8C15A] px-4 text-sm font-semibold text-[#1E0536] shadow-[0_3px_0_#B8902F] transition hover:brightness-105"
+                    variant="gold"
+                    className="min-h-11 w-full rounded-[12px] px-4"
                   >
                     Join free
-                  </Link>
+                  </Button>
                   <p className="text-center text-[13px] text-muted">
                     Already playing?{' '}
                     <Link

@@ -5,8 +5,9 @@ import { z } from 'zod';
  * - `rounds`: fixed hand count, equal start stacks, no top-ups; chip leader wins.
  * - `chips`: knockout freezeout — equal start stacks, no top-ups; last player with chips wins.
  *
- * New contests are paid: `entryFee` is debited from each entrant's wallet on registration and
- * the whole pot goes to first place. Contests saved before paid entries have `entryFee` 0.
+ * New contests are paid: `entryFee` is debited from each entrant's wallet on registration.
+ * Finish awards podium Whuffies only; entry chips are not returned as prizes.
+ * Contests saved before paid entries have `entryFee` 0.
  */
 export const ContestModeSchema = z.enum(['rounds', 'chips']);
 export type ContestMode = z.infer<typeof ContestModeSchema>;
@@ -60,7 +61,7 @@ export const ContestPlacementSchema = z.object({
   place: z.number().int().positive(),
   /** Whuffies (rating) awarded for finishing this contest (0 if none). */
   prizeWhuffies: z.number().int().nonnegative().optional(),
-  /** Wallet chips won from a paid contest's pot (first place only). */
+  /** Wallet chips won from a contest pot. Always 0: contests award Whuffies only. */
   prizeChips: z.number().int().nonnegative().optional(),
   /** Skill rating before and after this contest, when it was rated. */
   ratingBefore: z.number().int().optional(),
@@ -69,10 +70,10 @@ export const ContestPlacementSchema = z.object({
 export type ContestPlacement = z.infer<typeof ContestPlacementSchema>;
 
 /**
- * Whuffies every player earns when a contest completes, regardless of place.
- * Cancelled contests award nothing (paid entries are refunded instead).
+ * Fallback Whuffies shown for a completed contest when a placement has no stored award.
+ * Live payouts use `contestWhuffieForPlace`. Cancelled contests award nothing.
  */
-export const CONTEST_COMPLETION_WHUFFIES = 1;
+export const CONTEST_COMPLETION_WHUFFIES = 0;
 
 /** One finished hand in a contest, for the contest page's hand list. */
 export interface ContestHandSummary {
@@ -118,7 +119,7 @@ export const ContestViewSchema = z.object({
   turnTimeMs: z.number().int().positive(),
   /** Wallet chips each entrant pays to register; 0 only for contests created before paid entries. */
   entryFee: z.number().int().nonnegative().default(0),
-  /** Wallet chips first place receives: entry fee times paid entrants. */
+  /** Entry fees collected. Not paid back as chip prizes. */
   prizePool: z.number().int().nonnegative().default(0),
   isPrivate: z.boolean(),
   entrants: z.array(ContestEntrantSchema),

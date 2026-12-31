@@ -140,14 +140,9 @@ const nextConfig: NextConfig = {
             },
           ]
         : []),
-      // Host + join are separate pages; keep old /play bookmarks working.
-      {
-        source: '/play',
-        has: [{ type: 'query', key: 'mode', value: 'join' }],
-        destination: '/join',
-        permanent: true,
-      },
-      { source: '/play', destination: '/host', permanent: true },
+      // `/play` → `/host` or `/join` is handled in middleware so the 308 can
+      // drop `mode` and still carry the staging `X-Robots-Tag`. next.config
+      // redirects run before middleware and used to forward `?mode=join`.
     ];
   },
   // Browser calls same-origin `/api/*`; Next proxies to the Nest server (no CORS).

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { CONTEST_COMPLETION_WHUFFIES, type ContestHandSummary, type ContestPlacement, type ContestView } from '@poker/protocol';
+import { contestWhuffieForPlace, type ContestHandSummary, type ContestPlacement, type ContestView } from '@poker/protocol';
 import { ChipsImage, CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
@@ -74,7 +74,7 @@ function whuffiesFor(contest: ContestView, place: ContestPlacement): number {
   if (place.prizeWhuffies != null) return place.prizeWhuffies;
   const entrant = contest.entrants.find((row) => row.userId === place.userId);
   if (entrant?.isBot) return 0;
-  return CONTEST_COMPLETION_WHUFFIES;
+  return contestWhuffieForPlace(place.place);
 }
 
 function lastStacks(series: HandStacks[]): Map<string, number> {
@@ -86,9 +86,7 @@ function lastStacks(series: HandStacks[]): Map<string, number> {
 }
 
 function netChips(contest: ContestView, place: ContestPlacement, finals: Map<string, number>): number | null {
-  const prize = place.prizeChips ?? 0;
-  if (place.place === 1 && prize > 0) return prize - contest.entryFee;
-  if (place.place !== 1 && contest.entryFee > 0) return -contest.entryFee;
+  if (contest.entryFee > 0) return (place.prizeChips ?? 0) - contest.entryFee;
   const finalStack = finals.get(place.userId);
   if (finalStack == null) return null;
   return finalStack - contest.startingStack;
@@ -543,7 +541,7 @@ function KpiStrip({ contest }: { contest: ContestView }) {
   const window = started && ended ? `${started} – ${ended}` : null;
   return (
     <section className={`${PANEL} grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6`}>
-      <Kpi label="Total pot" value={formatMoneyLabel(contest.prizePool)} note={contest.entryFee > 0 ? 'Rake-free' : 'No chip entry'} />
+      <Kpi label="Podium" value="3 / 2 / 1" note="Whuffies" />
       <Kpi label="Hands" value={String(contest.handsPlayed)} note={contest.handsPlayed > 0 ? `Last #${contest.handsPlayed}` : 'None played'} />
       <Kpi label="Duration" value={duration ?? '—'} note={window} />
       <Kpi label="Buy-in" value={contest.entryFee > 0 ? formatMoneyLabel(contest.entryFee) : 'Free'} note="Play chips" />
@@ -1134,13 +1132,13 @@ function Settings({ contest, blinds }: { contest: ContestView; blinds: string })
 function Rules({ contest }: { contest: ContestView }) {
   const lines = [
     contest.mode === 'chips'
-      ? 'Last player standing wins the pot.'
-      : `Play ${contest.handLimit ?? 20} hands. Highest stack when the session ends wins the pot.`,
+      ? 'Last player standing takes first.'
+      : `Play ${contest.handLimit ?? 20} hands. Highest stack when the session ends takes first.`,
     contest.mode === 'rounds' && contest.entryFee === 0
-      ? 'Top-ups are allowed on this free rounds contest.'
+      ? 'Broke stacks are rebought on this free rounds contest.'
       : 'Equal stacks, no top-ups.',
-    'Whuffies follow the payout ladder. Cancelled contests pay nothing.',
-    'Play chips only. No rake is taken from the pot.',
+    'Podium Whuffies are 3 / 2 / 1. Fourth place and below earn none. Cancelled contests pay nothing.',
+    'Entry chips stay charged. Contests award no chip prizes.',
   ];
   return (
     <section className={PANEL}>

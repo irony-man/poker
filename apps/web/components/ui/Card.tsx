@@ -71,15 +71,13 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        'mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-sidebar/8 pb-4',
+        'mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4',
         className,
       )}
     >
       <div className="min-w-0">
         {typeof title === 'string' ? (
-          <h2 className="font-display text-lg font-bold uppercase tracking-[0.12em] text-primary">
-            {title}
-          </h2>
+          <h2 className="home-section-title">{title}</h2>
         ) : (
           title
         )}

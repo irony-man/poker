@@ -375,7 +375,7 @@ function LineupCard({
       className="min-h-[4.25rem] rounded-2xl px-3.5 py-3 text-left"
     >
       <span className="flex items-start justify-between gap-2">
-        <span className="block truncate text-sm font-bold text-primary">
+        <span className="min-w-0 text-sm font-bold leading-5 text-primary">
           {group.name}
         </span>
         {selected ? (

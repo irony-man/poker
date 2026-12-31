@@ -6,6 +6,7 @@ import {
   computeEquity,
   fastHandRank,
   handOpponents,
+  committedChipsBySeat,
   handPayouts,
   isAnalyzableHand,
 } from '../src/hand-analysis.js';
@@ -221,6 +222,10 @@ describe('analyzeHand', () => {
       ],
     };
     expect(handPayouts(foldOut)[0]).toMatchObject({ awarded: 70, returned: 30, won: 40 });
+    expect([...committedChipsBySeat(foldOut).entries()]).toEqual([
+      [0, 50],
+      [1, 20],
+    ]);
   });
 
   it('treats every bot hand as analysable', () => {

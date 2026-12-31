@@ -516,9 +516,8 @@ export function TableLobby({
             Before you start
           </h2>
           <p className="tl-card-copy">
-            Everyone gets {formatMoneyAmount(table.config.buyIn)} chips. You can leave
-            before the game starts — nothing is charged.
-            {table.playMoney ? ' Play money only.' : ''}
+            Sitting takes {formatMoneyAmount(table.config.buyIn)} chips from your wallet.
+            Leave to cash out your remaining stack. Busting rebought when your wallet covers it.
           </p>
         </section>
       </div>
@@ -1411,7 +1410,7 @@ export function TableLobby({
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10">
               <span className="text-xs opacity-70">
-                Bots use play money only
+                Bots keep their own analysis ledgers
               </span>
               <div className="flex items-center gap-2 ml-auto">
                 <Button

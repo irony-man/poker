@@ -14,7 +14,7 @@ import { formatMoneyAmount, formatMoneyLabel } from '@/lib/currency';
 import { cn } from '@/lib/cn';
 
 export const PAYOUT_LADDER_COPY =
-  'Chips split 50% / 25% / 12.5% / remainder across 4th–10th. Whuffies 500 / 300 / 200 / 100 / 25. Dust goes to 1st.';
+  'No chip prizes. Podium Whuffies: 3 / 2 / 1. Fourth place and below earn none.';
 
 export function isKnockoutContest(contest: ContestView): boolean {
   return contest.mode === 'chips';
@@ -179,14 +179,14 @@ export function ContestDetailHero({
                   knockout ? 'text-brass' : 'text-[#B8902F]',
                 )}
               >
-                {formatMoneyLabel(contest.prizePool)}{' '}
+                3 / 2 / 1 Whuffies{' '}
                 <span
                   className={cn(
                     'text-base font-semibold',
                     knockout ? 'text-on-chrome/80' : 'text-muted',
                   )}
                 >
-                  chip prize pool
+                  podium
                 </span>
               </p>
               <p className={cn('mt-2 text-sm', knockout ? 'text-on-chrome/75' : 'text-muted')}>
@@ -422,7 +422,7 @@ export function ContestLastWeekWinners({ winners }: { winners: LastWeekWinner[] 
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold text-[#1E0536]">{winner.name}</span>
                 <span className="block truncate text-xs text-muted">
-                  {winner.prizeChips > 0 ? formatMoneyLabel(winner.prizeChips) : winner.contestName}
+                  {winner.prizeWhuffies > 0 ? `+${winner.prizeWhuffies} Whuffies` : winner.contestName}
                 </span>
               </span>
             </li>

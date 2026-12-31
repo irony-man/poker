@@ -10,7 +10,7 @@ import { Button, CheckboxField } from '@/components/ui';
 import { respondFriendRequest } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatRelativeTime, useNotifications } from '@/lib/notifications';
-import { disablePush, enablePush, getPushState } from '@/lib/push';
+import { BRAVE_PUSH_HINT, disablePush, enablePush, isBraveBrowser, readPushStatus } from '@/lib/push';
 import { useSession } from '@/lib/store';
 import { toast } from '@/lib/toast';
 
@@ -314,9 +314,6 @@ export function NotificationList({
       <div className="flex flex-col gap-5">
         {fresh.length > 0 ? (
           <section>
-            <p className="mb-2 px-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-brass-dim">
-              New · {fresh.length}
-            </p>
             <ul className="flex flex-col gap-2.5">
               {fresh.map((n) => (
                 <InboxNotificationCard key={n.id} n={n} sessionToken={sessionToken} />
@@ -372,15 +369,17 @@ function PrefToggle({
   label,
   hint,
   checked,
+  disabled,
   onChange,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-3 py-2">
+    <label className={`flex items-center gap-3 py-2 ${disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-primary">{label}</span>
         {hint ? <span className="block text-xs text-muted">{hint}</span> : null}
@@ -388,6 +387,7 @@ function PrefToggle({
       <CheckboxField
         inputClassName="h-5 w-5 shrink-0 accent-[#5b21b6]"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
     </label>
@@ -434,13 +434,14 @@ export function NotificationSettings({ variant = 'detailed' }: { variant?: 'deta
   const savePreferences = useNotifications((s) => s.savePreferences);
   const loadPreferences = useNotifications((s) => s.loadPreferences);
   const pushState = useNotifications((s) => s.pushState);
-  const setPushState = useNotifications((s) => s.setPushState);
+  const pushMessage = useNotifications((s) => s.pushMessage);
+  const setPushStatus = useNotifications((s) => s.setPushStatus);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (sessionToken) void loadPreferences(sessionToken);
-    void getPushState().then(setPushState);
-  }, [sessionToken, loadPreferences, setPushState]);
+    void readPushStatus().then(({ state, message }) => setPushStatus(state, message));
+  }, [sessionToken, loadPreferences, setPushStatus]);
 
   if (!sessionToken) return null;
 
@@ -449,11 +450,23 @@ export function NotificationSettings({ variant = 'detailed' }: { variant?: 'deta
   const onPushToggle = async (on: boolean) => {
     setBusy(true);
     try {
-      setPushState(on ? await enablePush(sessionToken) : await disablePush(sessionToken));
+      const next = on ? await enablePush(sessionToken) : await disablePush(sessionToken);
+      setPushStatus(next.state, next.message);
     } finally {
       setBusy(false);
     }
   };
+
+  const pushHint =
+    pushMessage ??
+    (pushState === 'unsupported'
+      ? 'Not supported in this browser'
+      : pushState === 'denied'
+        ? 'Blocked in browser settings'
+        : isBraveBrowser() && pushState !== 'subscribed'
+          ? 'Brave needs Google push messaging turned on in privacy settings'
+          : 'Browser notifications for this device');
+  const pushBlocked = busy || pushState === 'unsupported' || pushState === 'denied';
 
   if (variant === 'inbox') {
     const socialOn = preferences.social.inApp;
@@ -470,14 +483,12 @@ export function NotificationSettings({ variant = 'detailed' }: { variant?: 'deta
         <InboxSwitch
           label="Push on this device"
           checked={pushState === 'subscribed'}
-          disabled={busy || pushState === 'unsupported' || pushState === 'denied'}
+          disabled={pushBlocked}
           onChange={(v) => void onPushToggle(v)}
         />
-        {pushState === 'unsupported' ? (
-          <p className="pb-2 text-xs text-muted">Push is not supported in this browser.</p>
-        ) : null}
-        {pushState === 'denied' ? (
-          <p className="pb-2 text-xs text-muted">Push is blocked in browser settings.</p>
+        {pushMessage ? <p className="pb-2 text-xs text-muted">{pushMessage}</p> : null}
+        {!pushMessage && isBraveBrowser() && pushState !== 'subscribed' && pushState !== 'denied' ? (
+          <p className="pb-2 text-xs text-muted">{BRAVE_PUSH_HINT}</p>
         ) : null}
         {busy ? <p className="pb-2 text-xs text-muted">Working…</p> : null}
       </div>
@@ -488,7 +499,7 @@ export function NotificationSettings({ variant = 'detailed' }: { variant?: 'deta
     <div className="divide-y divide-line/60 px-3">
       <div>
         <PrefToggle label="Social" hint="Friend requests and game invites — in app" checked={preferences.social.inApp} onChange={(v) => save({ social: { ...preferences.social, inApp: v } })} />
-        <PrefToggle label="Social push" hint="Browser notification when the tab is closed" checked={preferences.social.push} onChange={(v) => save({ social: { ...preferences.social, push: v } })} />
+        <PrefToggle label="Social push" hint="Browser notification on this device" checked={preferences.social.push} onChange={(v) => save({ social: { ...preferences.social, push: v } })} />
       </div>
       <div>
         <PrefToggle label="Game" hint="Contests and wallet credits — in app" checked={preferences.game.inApp} onChange={(v) => save({ game: { ...preferences.game, inApp: v } })} />
@@ -503,13 +514,12 @@ export function NotificationSettings({ variant = 'detailed' }: { variant?: 'deta
         <PrefToggle
           label="Push on this device"
           hint={
-            pushState === 'unsupported'
-              ? 'Not supported in this browser'
-              : pushState === 'denied'
-                ? 'Blocked in browser settings'
-                : 'Browser notifications for this device'
+            pushState === 'subscribed'
+              ? 'Browser notifications for this device'
+              : pushMessage ?? pushHint
           }
           checked={pushState === 'subscribed'}
+          disabled={pushBlocked}
           onChange={(v) => void onPushToggle(v)}
         />
         {busy ? <p className="text-xs text-muted">Working…</p> : null}

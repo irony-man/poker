@@ -102,7 +102,7 @@ function quickStartCards(stats: HomeStats, botGroupCount: number | null): {
     nav: 'solo',
     href: '/solo',
     icon: 'offline',
-    title: 'Offline arena',
+    title: 'You vs Bots',
     body:
       botGroupCount != null && botGroupCount > 0
         ? `Practice against ${botGroupCount} ${plural(botGroupCount, 'bot style', 'bot styles')}. No chips at risk.`
@@ -462,7 +462,7 @@ function WaysToPlay({
       nav: 'solo',
       href: '/solo',
       art: '/home-offline.webp',
-      title: 'Solo vs bots',
+      title: 'You vs bots',
       body: 'Practice anytime',
     },
   ];

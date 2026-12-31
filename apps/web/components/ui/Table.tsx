@@ -8,11 +8,11 @@ import type {
 import { cn } from '@/lib/cn';
 
 export const TABLE_SHELL_CLASS =
-  'overflow-x-auto overflow-hidden rounded-xl border border-sidebar/12';
+  'overflow-x-auto overflow-hidden rounded-xl border border-line';
 
-export const TABLE_ROW_DIVIDER_CLASS = 'border-b border-sidebar/6 last:border-0';
+export const TABLE_ROW_DIVIDER_CLASS = 'border-b border-line last:border-0';
 
-export const TABLE_ROW_INTERACTIVE_CLASS = 'cursor-pointer transition hover:bg-sidebar/[0.03]';
+export const TABLE_ROW_INTERACTIVE_CLASS = 'cursor-pointer transition hover:bg-brand-soft/60';
 
 export type TableProps = TableHTMLAttributes<HTMLTableElement> & {
   /** Optional minimum width (e.g. `'640px'`) to trigger horizontal scrolling inside the shell. */
@@ -88,7 +88,7 @@ export function TableRow({
       className={cn(
         TABLE_ROW_DIVIDER_CLASS,
         interactive && TABLE_ROW_INTERACTIVE_CLASS,
-        active && 'bg-sidebar/[0.03]',
+        active && 'bg-brand-soft/60',
         className,
       )}
       {...rest}

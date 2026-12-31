@@ -30,20 +30,15 @@ function Stat({
 
 export function HomeHero({
   signedIn: _signedIn,
-  stats,
   hostVisible = true,
   joinVisible = true,
   offlineVisible = true,
 }: {
   signedIn: boolean;
-  stats: HomeStats;
   hostVisible?: boolean;
   joinVisible?: boolean;
   offlineVisible?: boolean;
 }) {
-  const hasStats =
-    stats.seatedAtPublic != null || stats.openTables != null || stats.contestsLive != null;
-
   return (
     <ArtHero
       art="home-host.webp"
@@ -80,19 +75,10 @@ export function HomeHero({
         {offlineVisible ? (
           <Button href="/solo" variant="ghost" className="min-h-11 px-5">
             <ShellIcon name="offline" size={18} />
-            Offline arena
+            You vs Bots
           </Button>
         ) : null}
       </div>
-      {hasStats ? (
-        <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-on-chrome/75">
-          <Stat value={stats.seatedAtPublic} one="playing now" many="playing now" live />
-          {stats.seatedAtPublic != null && stats.openTables != null ? <span aria-hidden>·</span> : null}
-          <Stat value={stats.openTables} one="open table" many="open tables" />
-          {stats.openTables != null && stats.contestsLive != null ? <span aria-hidden>·</span> : null}
-          <Stat value={stats.contestsLive} one="contest live" many="contests live" />
-        </p>
-      ) : null}
     </ArtHero>
   );
 }

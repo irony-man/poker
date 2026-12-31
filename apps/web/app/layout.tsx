@@ -4,6 +4,7 @@ import { Inter, Outfit } from 'next/font/google';
 import './globals.css';
 import './glass.css';
 import { AppChrome } from '@/components/AppChrome';
+import { IOS_VIEWPORT_BOOT_SCRIPT } from '@/lib/iosViewport';
 import {
   absoluteUrl,
   gaMeasurementId,
@@ -100,6 +101,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             __html: `(function(){try{var p=location.pathname;if(p.indexOf('/table/')===0||p==='/offline'||(p.indexOf('/ludo/')===0&&p!=='/ludo')||(p.indexOf('/snakes/')===0&&p!=='/snakes')||(p.indexOf('/memory/')===0&&p!=='/memory')||(p.indexOf('/courtpiece/')===0&&p!=='/courtpiece')||(p.indexOf('/court-piece/')===0&&p!=='/court-piece')||(p.indexOf('/gadha-ladan/')===0&&p!=='/gadha-ladan')||p.indexOf('/teen-patti/play')===0)return;var t=localStorage.getItem('pokr-ui-theme');var c=JSON.parse(localStorage.getItem('pokr-ui-looks')||'null');if(c&&Array.isArray(c.visible)&&c.visible.indexOf(t)<0)t=c.defaultLook;if(t==='v2'||t==='v3')document.documentElement.setAttribute('data-ui-theme',t);}catch(e){}})();`,
           }}
         />
+        <script dangerouslySetInnerHTML={{ __html: IOS_VIEWPORT_BOOT_SCRIPT }} />
       </head>
       <body className="flex h-dvh flex-col overflow-hidden">
         <AppChrome>{children}</AppChrome>

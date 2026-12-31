@@ -76,14 +76,15 @@
 }
 
 .dock :global(.btn-ghost.fold) {
-  background: transparent;
+  background: rgb(var(--danger));
   border-color: rgb(var(--danger));
-  color: #ff9a9c;
+  color: #fff;
 }
 
 .dock :global(.btn-ghost.fold:hover) {
-  background: rgb(var(--danger) / 0.12);
-  color: #ffb4b6;
+  background: rgb(var(--danger) / 0.88);
+  border-color: rgb(var(--danger) / 0.88);
+  color: #fff;
 }
 
 .dock :global(.btn-danger-quiet) {

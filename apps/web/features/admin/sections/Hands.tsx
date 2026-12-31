@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { StatusChip } from '@/components/ui/StatusChip';
 import { PlayingCard } from '@/components/PlayingCard';
 import { sortCards } from '@/lib/sortCards';
 import { fetchAdminHand, fetchAdminHands, type AdminHandSummary } from '@/lib/api';
@@ -186,7 +187,7 @@ function ActionLog({ actions, players }: { actions: HandAction[]; players: HandP
     <ul className="max-h-64 space-y-1 overflow-y-auto text-xs text-primary">
       {groups.map((group) => (
         <Fragment key={group.street}>
-          <li className="pt-1.5 text-[10px] font-display font-semibold uppercase tracking-[0.14em] text-muted first:pt-0">
+          <li className="font-kicker-xs pt-1.5 first:pt-0">
             {group.street}
           </li>
           {group.lines.map((line, i) => (
@@ -324,7 +325,7 @@ export function HandsSection({ token }: { token: string }) {
           variant="ghost"
           disabled={loading}
           onClick={() => void load(page)}
-          className="min-h-9 px-4 text-xs"
+          size="sm"
         >
           {loading ? '…' : 'Refresh'}
         </Button>
@@ -385,9 +386,9 @@ export function HandsSection({ token }: { token: string }) {
                                       <p className="truncate text-sm font-medium text-primary">
                                         {p.name}
                                         {won ? (
-                                          <span className="ml-1.5 text-[10px] font-display font-semibold uppercase tracking-[0.12em] text-sidebar">
+                                          <StatusChip tone="positive" className="ml-1.5">
                                             Win
-                                          </span>
+                                          </StatusChip>
                                         ) : null}
                                       </p>
                                       <p className="text-[10px] text-muted">Seat {p.seat}</p>
@@ -421,7 +422,7 @@ export function HandsSection({ token }: { token: string }) {
       >
         <Button
           variant="ghost"
-          className="min-h-9 px-3 text-xs"
+          size="sm"
           disabled={loading || page <= 1}
           onClick={() => setPage((p) => Math.max(1, p - 1))}
         >
@@ -429,7 +430,7 @@ export function HandsSection({ token }: { token: string }) {
         </Button>
         <Button
           variant="ghost"
-          className="min-h-9 px-3 text-xs"
+          size="sm"
           disabled={loading || page >= pageCount}
           onClick={() => setPage((p) => p + 1)}
         >

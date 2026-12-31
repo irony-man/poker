@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { BOT_PERSONALITY_IDS } from '@poker/engine';
 import { Button } from '@/components/ui/Button';
+import { StatusChip } from '@/components/ui/StatusChip';
 import { Select } from '@/components/ui/Select';
 import { SelectField, TextAreaField, TextField } from '@/components/ui/TextField';
 import type { BotGroup, BotGroupLabels } from '@/lib/api';
@@ -134,7 +135,7 @@ export function BotsSection({
             variant="ghost"
             disabled={busy}
             onClick={onExportJson}
-            className="min-h-9 px-4 text-xs"
+            size="sm"
           >
             Export JSON
           </Button>
@@ -142,7 +143,7 @@ export function BotsSection({
             variant="ghost"
             disabled={busy}
             onClick={onResetDefaults}
-            className="min-h-9 px-4 text-xs"
+            size="sm"
           >
             Reset to defaults
           </Button>
@@ -150,7 +151,7 @@ export function BotsSection({
             variant="ghost"
             disabled={busy}
             onClick={onToggleJsonImport}
-            className="min-h-9 px-4 text-xs"
+            size="sm"
           >
             {showJsonImport ? 'Hide import' : 'Import JSON'}
           </Button>
@@ -158,7 +159,7 @@ export function BotsSection({
             variant="ghost"
             disabled={busy || botGroups.length >= MAX_BOT_GROUPS}
             onClick={onAddGroup}
-            className="min-h-9 px-4 text-xs"
+            size="sm"
           >
             Add group
           </Button>
@@ -179,7 +180,7 @@ export function BotsSection({
               variant="ghost"
               disabled={busy || labels.length >= 12}
               onClick={onAddLabel}
-              className="min-h-9 px-4 text-xs"
+              size="sm"
             >
               Add label
             </Button>
@@ -280,7 +281,7 @@ export function BotsSection({
                 variant="ghost"
                 disabled={busy || !importJsonText.trim() || importPreview?.ok !== true}
                 onClick={onImportJson}
-                className="min-h-9 px-4 text-xs"
+                size="sm"
               >
                 Import into editor
               </Button>
@@ -451,15 +452,13 @@ function BotGroupEditor({
         actions={
           <>
             {group.isDefault ? (
-              <span className="inline-flex min-h-9 items-center rounded-full border border-sidebar/20 bg-sidebar/8 px-3 text-[10px] font-display font-bold uppercase tracking-[0.14em] text-sidebar">
-                Default pack
-              </span>
+              <StatusChip>Default pack</StatusChip>
             ) : (
               <Button
                 variant="ghost"
                 disabled={busy}
                 onClick={() => onUpdateGroup(group.id, { isDefault: true })}
-                className="min-h-9 px-3 text-xs"
+                size="sm"
               >
                 Make default
               </Button>
@@ -471,7 +470,7 @@ function BotGroupEditor({
                 if (!canRemove) return;
                 onRemoveGroup(group.id);
               }}
-              className="min-h-9 px-3 text-xs"
+              size="sm"
             >
               Remove
             </Button>
@@ -624,7 +623,7 @@ function BotGroupEditor({
                 <li className="admin-empty">No names yet.</li>
               ) : null}
             </AdminList>
-            <div className="flex flex-col gap-2 border-t border-sidebar/8 bg-page/[0.55] px-3 py-2.5 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-2 border-t border-line bg-page/[0.55] px-3 py-2.5 sm:flex-row sm:items-center">
               <TextField
                 value={botNameInput}
                 onChange={(e) => onNameInput(e.target.value.slice(0, 24))}
@@ -644,7 +643,7 @@ function BotGroupEditor({
                 variant="ghost"
                 disabled={busy || names.length >= 40 || !botNameInput.trim()}
                 onClick={() => onAddName(group.id, botNameInput)}
-                className="min-h-9 px-4 text-xs"
+                size="sm"
               >
                 Add name
               </Button>

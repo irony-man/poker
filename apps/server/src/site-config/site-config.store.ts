@@ -18,6 +18,7 @@ import {
   isLobbyNavVisible,
   normalizeBotGroupLabels,
   normalizeBotGroups,
+  normalizeBotPersonas,
   normalizeHomeFeatures,
   normalizeLegalDocs,
   normalizeGameCatalog,
@@ -37,6 +38,7 @@ import {
   resolveBotSeatingConfig,
   type BotGroup,
   type BotGroupLabels,
+  type BotPersona,
   type BotSeatingConfig,
   type CopyTheme,
   type HomeFeaturesByTheme,
@@ -160,6 +162,7 @@ export class SiteConfigStore {
         winWhuffies: g.winWhuffies,
         hotOfflineNav: g.hotOfflineNav,
       })),
+      botPersonas: (this.cache.botPersonas ?? []).map((p) => ({ ...p })),
       botGroupLabels: this.cache.botGroupLabels.map((l) => ({ ...l })),
       sounds: {
         enabled: this.cache.sounds.enabled,
@@ -231,6 +234,10 @@ export class SiteConfigStore {
 
   getRoomSettings(): RoomSettings {
     return { ...this.cache.rooms, publicTable: { ...this.cache.rooms.publicTable } };
+  }
+
+  getBotPersonas(): BotPersona[] {
+    return (this.cache.botPersonas ?? []).map((p) => ({ ...p }));
   }
 
   getBotGroups(): BotGroup[] {
@@ -411,6 +418,16 @@ export class SiteConfigStore {
     };
     await this.serialized(() => this.persist());
     return { groups: this.getBotGroups(), labels: this.getBotGroupLabels() };
+  }
+
+  async setBotPersonas(personas: BotPersona[]): Promise<BotPersona[]> {
+    await this.ensureLoaded();
+    this.cache = {
+      ...this.cache,
+      botPersonas: normalizeBotPersonas(personas),
+    };
+    await this.serialized(() => this.persist());
+    return this.getBotPersonas();
   }
 
   async setSounds(next: TableSoundsConfig): Promise<TableSoundsConfig> {

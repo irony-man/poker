@@ -97,11 +97,11 @@ describe('rating hooks', () => {
     expect(nets).toEqual({ u1: committed, u2: -committed });
   });
 
-  it('skips play-money tables', async () => {
+  it('rates tables that used to be play-money', async () => {
     const room = await table(true);
     room.leave('u2');
     await settle();
-    expect(hands).toHaveLength(0);
+    expect(hands).toHaveLength(1);
   });
 
   it('rates a finished contest and stores the change on placements', async () => {

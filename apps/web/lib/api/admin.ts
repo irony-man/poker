@@ -118,6 +118,27 @@ export interface BotGroup {
   hotOfflineNav: boolean;
 }
 
+export interface BotPersona {
+  id: string;
+  name: string;
+  personality: BotPersonalityId;
+  enabled: boolean;
+}
+
+export interface BotPersonaStats {
+  hands: number;
+  wins: number;
+  net: number;
+  vsHumans: number;
+  publicHands: number;
+  privateHands: number;
+}
+
+export interface BotPersonaAnalytics {
+  personalities: Array<BotPersonaStats & { personality: BotPersonalityId }>;
+  personas: Array<BotPersonaStats & { id: string; name: string; personality: BotPersonalityId }>;
+}
+
 /** Public list of bot groups for host / table / offline. */
 export interface PublicBotGroup {
   id: string;
@@ -448,6 +469,26 @@ export async function patchAdminBotGroups(
     method: 'PATCH',
     body: { groups, ...(labels ? { labels } : {}) },
   }) as Promise<{ groups: BotGroup[]; labels: BotGroupLabels }>;
+}
+
+export async function fetchAdminBotPersonas(sessionToken: string) {
+  return authedFetch('/api/admin/bot-personas', { sessionToken }) as Promise<{
+    personas: BotPersona[];
+  }>;
+}
+
+export async function patchAdminBotPersonas(sessionToken: string, personas: BotPersona[]) {
+  return authedFetch('/api/admin/bot-personas', {
+    sessionToken,
+    method: 'PATCH',
+    body: { personas },
+  }) as Promise<{ personas: BotPersona[] }>;
+}
+
+export async function fetchAdminBotPersonaAnalytics(sessionToken: string) {
+  return authedFetch('/api/admin/bot-persona-analytics', {
+    sessionToken,
+  }) as Promise<BotPersonaAnalytics>;
 }
 
 export async function fetchAdminSounds(sessionToken: string): Promise<TableSoundsConfig> {

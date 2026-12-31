@@ -25,7 +25,9 @@ interface NotificationsState {
   loading: boolean;
   preferences: NotificationPreferences;
   pushState: PushState;
+  pushMessage: string | null;
   setPushState: (s: PushState) => void;
+  setPushStatus: (s: PushState, message?: string | null) => void;
   applySync: (items: NotificationDto[], unreadCount: number) => void;
   applyCreated: (item: NotificationDto, unreadCount: number) => void;
   fetchInitial: (sessionToken: string) => Promise<void>;
@@ -73,8 +75,10 @@ export const useNotifications = create<NotificationsState>((set, get) => ({
   loading: false,
   preferences: DEFAULT_NOTIFICATION_PREFERENCES,
   pushState: 'unknown',
+  pushMessage: null,
 
   setPushState: (pushState) => set({ pushState }),
+  setPushStatus: (pushState, pushMessage = null) => set({ pushState, pushMessage }),
 
   applySync: (items, unreadCount) =>
     set({
@@ -201,5 +205,6 @@ export const useNotifications = create<NotificationsState>((set, get) => ({
       loading: false,
       preferences: DEFAULT_NOTIFICATION_PREFERENCES,
       pushState: 'unknown',
+      pushMessage: null,
     }),
 }));

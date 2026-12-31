@@ -268,7 +268,9 @@ html[data-ui-theme='v3'] .btn-stake-card {
 
 html[data-ui-theme='v3'] .btn-choice-card-selected:not(.home-card),
 html[data-ui-theme='v3'] .btn-stake-card-selected {
-  background-color: rgb(var(--brass) / 0.12);
+  border-color: rgb(var(--brass));
+  background-color: rgb(var(--brass) / 0.16);
+  box-shadow: 0 0 0 1px rgb(var(--brass));
 }
 
 html[data-ui-theme='v3'] :is(.btn-ghost, .btn-soft, .btn-secondary, .btn-pill:not(.btn-pill-selected)):hover:not(:disabled) {

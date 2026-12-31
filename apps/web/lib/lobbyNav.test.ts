@@ -103,6 +103,14 @@ describe('lobbyNav', () => {
     expect(isLobbyNavActive('/friends', '/chat')).toBe(false);
   });
 
+  it('keeps Private Tables active on host and join routes', () => {
+    expect(isLobbyNavActive('/host', '/host')).toBe(true);
+    expect(isLobbyNavActive('/join', '/host')).toBe(true);
+    expect(isLobbyNavActive('/play', '/host', 'mode=join')).toBe(true);
+    expect(isLobbyNavActive('/join', '/join')).toBe(true);
+    expect(isLobbyNavActive('/host', '/join')).toBe(true);
+  });
+
   it('Offline nav is inactive when a botGroup query is set', () => {
     expect(isLobbyNavActive('/solo', '/solo', 'botGroup=medium')).toBe(false);
     expect(isLobbyNavActive('/solo', '/solo')).toBe(true);

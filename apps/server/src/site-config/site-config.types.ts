@@ -9,6 +9,12 @@ import {
   type BotGroupLabelDef,
 } from '@poker/engine';
 import {
+  cloneBotPersona,
+  defaultBotPersonas,
+  normalizeBotPersonas,
+  type BotPersona,
+} from '../bot/bot-personas.js';
+import {
   cloneGameCatalog,
   cloneLegalDocs,
   cloneLobbyNavConfig,
@@ -63,6 +69,8 @@ export type {
 export { defaultCardFaceThemes, normalizeCardFaceThemes, DEFAULT_CARD_THEME_ID } from '../card-face-theme.js';
 
 export type { BotGroupLabelDef };
+export type { BotPersona };
+export { defaultBotPersonas, normalizeBotPersonas } from '../bot/bot-personas.js';
 export type { LegalDoc, LegalDocKey, LegalDocs } from '@poker/protocol';
 export { cloneLegalDocs, normalizeLegalDocs } from '@poker/protocol';
 export type { LobbyNavConfig, LobbyNavId, LobbyNavItemConfig } from '@poker/protocol';
@@ -499,6 +507,8 @@ export interface SiteConfigPayload {
   homeFeaturesByTheme: HomeFeaturesByTheme;
   rooms: RoomSettings;
   botGroups: BotGroup[];
+  /** Named table-only bots with human-like names. */
+  botPersonas: BotPersona[];
   /** Picker section titles on host / offline (Level vs Groups rows). */
   botGroupLabels: BotGroupLabels;
   sounds: TableSoundsConfig;
@@ -648,23 +658,14 @@ export const DEFAULT_HOME_FEATURES: HomeLandingFeature[] = [
     imageFirst: false,
   },
   {
-    title: 'Offline arena',
+    title: 'You vs Bots',
     body: "Play Hold'em against bots with no connection. Practice lines and timing offline, then jump into live modes when you're ready.",
     cta: 'Offline',
     href: '/solo',
     image: '/home-offline.webp',
     imageAlt: 'Stack of red and white chips',
     imageFirst: true,
-  },
-  {
-    title: 'Chat with Bots',
-    body: 'Talk to BanterBot for sharp roasts — no table required.',
-    cta: 'Open Chat',
-    href: '/chat',
-    image: '/home-offline.webp',
-    imageAlt: 'Chat with BanterBot',
-    imageFirst: false,
-  },
+  }
 ];
 
 export const PAGE_COPY_KEYS: PageCopyKey[] = [
@@ -848,6 +849,7 @@ export function defaultSiteConfig(): SiteConfigPayload {
       publicTable: { ...DEFAULT_PUBLIC_TABLE_TIMINGS },
     },
     botGroups: DEFAULT_BOT_GROUPS.map((g) => cloneBotGroup(g)),
+    botPersonas: defaultBotPersonas().map(cloneBotPersona),
     botGroupLabels: DEFAULT_BOT_GROUP_LABELS.map((l) => ({ ...l })),
     sounds: defaultTableSounds(),
     avatarPresets: defaultAvatarPresets(),
@@ -1338,6 +1340,9 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
   const botGroups =
     o.botGroups !== undefined ? normalizeBotGroups(o.botGroups) : defaults.botGroups;
 
+  const botPersonas =
+    o.botPersonas !== undefined ? normalizeBotPersonas(o.botPersonas) : defaults.botPersonas;
+
   const botGroupLabels = normalizeBotGroupLabels(o.botGroupLabels);
 
   const sounds = o.sounds !== undefined ? normalizeTableSounds(o.sounds) : defaults.sounds;
@@ -1377,6 +1382,7 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
     pagesByTheme,
     rooms,
     botGroups,
+    botPersonas,
     botGroupLabels,
     sounds,
     avatarPresets,

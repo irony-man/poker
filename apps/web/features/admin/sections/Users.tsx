@@ -6,6 +6,7 @@ import { ChipsImage, CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { WalletTrail } from '@/components/WalletTrail';
 import { Button } from '@/components/ui/Button';
+import { StatusChip } from '@/components/ui/StatusChip';
 import { FORM_LABEL_CLASS, TextField } from '@/components/ui/TextField';
 import type { AdminUserRow, SiteEconomy } from '@/lib/api';
 import { formatMoneyLabel } from '@/lib/currency';
@@ -240,7 +241,7 @@ export function UsersSection({
             const historyPanelId = `user-history-${u.id}`;
 
             return (
-              <li key={u.id} className="border-b border-sidebar/6 last:border-0">
+              <li key={u.id} className="border-b border-line last:border-0">
                 <AdminTableBodyRow
                   className={ROW_GRID}
                   interactive
@@ -258,19 +259,11 @@ export function UsersSection({
                         <p className={cn('truncate', ADMIN_CELL_PRIMARY_DISPLAY)}>
                           {u.username}
                         </p>
-                        {isSelf ? (
-                          <span className="shrink-0 rounded-full border border-sidebar/15 bg-sidebar/8 px-1.5 py-px text-[10px] font-display font-semibold uppercase tracking-wider text-sidebar">
-                            You
-                          </span>
-                        ) : null}
+                        {isSelf ? <StatusChip tone="muted">You</StatusChip> : null}
                         {u.role === 'superadmin' ? (
-                          <span className="shrink-0 rounded-full border border-brass/30 bg-brass/15 px-1.5 py-px text-[10px] font-display font-semibold uppercase tracking-wider text-brass">
-                            Superadmin
-                          </span>
+                          <StatusChip tone="brass">Superadmin</StatusChip>
                         ) : u.role === 'admin' ? (
-                          <span className="shrink-0 rounded-full border border-sidebar/20 bg-sidebar/10 px-1.5 py-px text-[10px] font-display font-semibold uppercase tracking-wider text-sidebar">
-                            Admin
-                          </span>
+                          <StatusChip>Admin</StatusChip>
                         ) : null}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted sm:hidden">
@@ -358,7 +351,7 @@ export function UsersSection({
                       />
                     </div>
                     {!isSelf ? (
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sidebar/8 pt-3">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
                         {isSuperAdmin && u.role !== 'superadmin' ? (
                           <Button
                             type="button"

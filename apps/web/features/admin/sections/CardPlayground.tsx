@@ -302,7 +302,7 @@ export function CardPlaygroundSection({
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <AdminInset className="space-y-4 p-4">
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Layout suit</p>
+              <p className={FORM_LABEL_CLASS}>Layout suit</p>
               <div className="flex flex-wrap gap-1.5">
                 {SUIT_KEYS.map((key) => (
                   <Button
@@ -329,7 +329,7 @@ export function CardPlaygroundSection({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Layers</p>
+              <p className={FORM_LABEL_CLASS}>Layers</p>
               <div className="flex flex-wrap gap-1.5">
                 <Button
                   type="button"
@@ -429,7 +429,7 @@ export function CardPlaygroundSection({
                     onChange={(e) => setSvgDraft(e.target.value)}
                     rows={6}
                     spellCheck={false}
-                    className="mt-1 w-full rounded-lg border border-sidebar/15 bg-page px-3 py-2 font-mono text-xs leading-relaxed"
+                    className="form-field mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 font-mono text-xs leading-relaxed text-primary"
                     placeholder="<svg ...>...</svg>"
                   />
                 </label>
@@ -448,7 +448,7 @@ export function CardPlaygroundSection({
                         void onSvgFile(f);
                       }}
                     />
-                    <span className="inline-flex min-h-9 items-center rounded-lg border border-sidebar/15 bg-page px-3 text-xs font-semibold text-sidebar hover:bg-sidebar/[0.04]">
+                    <span className="btn-ghost inline-flex min-h-9 items-center px-3 text-xs">
                       Upload .svg
                     </span>
                   </label>
@@ -457,7 +457,7 @@ export function CardPlaygroundSection({
               </div>
             ) : null}
 
-            <div className="space-y-2 border-t border-sidebar/8 pt-3">
+            <div className="space-y-2 border-t border-line pt-3">
               <CheckboxRow
                 checked={snapEnabled}
                 onChange={setSnapEnabled}
@@ -476,7 +476,7 @@ export function CardPlaygroundSection({
               />
             </div>
 
-            <p className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted">Suit colors</p>
+            <p className={`${FORM_LABEL_CLASS} pt-2`}>Suit colors</p>
             <div className="grid grid-cols-2 gap-3">
               {(Object.keys(SUIT_LABELS) as (keyof typeof SUIT_LABELS)[]).map((key) => (
                 <label key={key} className="flex items-center gap-2 text-sm">
@@ -488,14 +488,14 @@ export function CardPlaygroundSection({
                         suitColors: { ...activeTheme.suitColors, [key]: e.target.value.toUpperCase() },
                       })
                     }
-                    className="h-9 w-12 cursor-pointer rounded border border-sidebar/15"
+                    className="h-9 w-12 cursor-pointer rounded border border-line"
                   />
                   <span>{SUIT_LABELS[key]}</span>
                 </label>
               ))}
             </div>
 
-            <p className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted">Selection</p>
+            <p className={`${FORM_LABEL_CLASS} pt-2`}>Selection</p>
             <div className="grid grid-cols-3 gap-2">
               <TextField
                 label="X %"

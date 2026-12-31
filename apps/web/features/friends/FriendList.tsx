@@ -130,9 +130,6 @@ function FriendCard({
               {challenging ? "Starting…" : "Challenge"}
             </Button>
           )}
-          <Button href={publicProfileHref(handle)} variant="ghost" size="sm">
-            Profile
-          </Button>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1 lg:hidden">
@@ -176,7 +173,6 @@ function FriendCard({
             variant="menu"
             role="menuitem"
             onClick={() => setMenuOpen(false)}
-            className="lg:hidden"
           >
             Profile
           </Button>

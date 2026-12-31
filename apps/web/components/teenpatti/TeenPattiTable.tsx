@@ -138,7 +138,10 @@ export function TeenPattiTable() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-page text-primary">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 bg-chrome px-4 py-3 text-on-chrome [--on-chrome:255_255_255]">
+      <header
+        className="app-edge-top flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 bg-chrome px-4 py-3 text-on-chrome [--on-chrome:255_255_255]"
+        style={{ ['--app-edge-pad-top' as string]: '0.75rem' }}
+      >
         <Button href="/teen-patti" variant="textBrass">
           Leave
         </Button>

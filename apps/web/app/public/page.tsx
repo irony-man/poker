@@ -63,8 +63,8 @@ export default async function PublicTablesPage() {
               body: (
                 <p>
                   Every public table is 100% free and uses play money only. Chips have no cash value and cannot be
-                  bought or cashed out. New accounts receive starter chips, and you can top up your stack from your
-                  play-money balance. Prefer a quieter game?{' '}
+                  bought or cashed out. Sitting takes the table buy-in from your wallet, and leaving cashes out your
+                  remaining stack. Prefer a quieter game?{' '}
                   <Link href="/host" className="link-sidebar font-semibold">
                     Host a private table
                   </Link>{' '}

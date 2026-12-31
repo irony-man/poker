@@ -1,6 +1,7 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { AccountModule } from '../account/account.module.js';
 import { BotBanterModule } from '../bot/bot-banter.module.js';
+import { BotPersonaModule } from '../bot/bot-persona.module.js';
 import { HistoryModule } from '../history/history.module.js';
 import { KvModule } from '../kv/kv.module.js';
 import { TableChipsModule } from '../table-chips/table-chips.module.js';
@@ -14,6 +15,7 @@ import { RoomsService } from './rooms.service.js';
     HistoryModule,
     TableChipsModule,
     BotBanterModule,
+    BotPersonaModule,
     WalletModule,
     RatingsModule,
     forwardRef(() => AccountModule),

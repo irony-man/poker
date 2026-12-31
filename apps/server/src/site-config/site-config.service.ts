@@ -19,6 +19,7 @@ import { publicTableTimingsToMs } from './site-config.types.js';
 import type {
   BotGroup,
   BotGroupLabels,
+  BotPersona,
   BotSeatingConfig,
   CopyTheme,
   HomeFeaturesByTheme,
@@ -108,6 +109,10 @@ export class SiteConfigService implements OnModuleInit {
     return this.store.getBotGroups();
   }
 
+  getBotPersonas(): BotPersona[] {
+    return this.store.getBotPersonas();
+  }
+
   getBotGroupLabels(): BotGroupLabels {
     return this.store.getBotGroupLabels();
   }
@@ -178,6 +183,10 @@ export class SiteConfigService implements OnModuleInit {
     labels?: BotGroupLabels | null,
   ): Promise<{ groups: BotGroup[]; labels: BotGroupLabels }> {
     return this.store.setBotGroups(groups, labels);
+  }
+
+  setBotPersonas(personas: BotPersona[]): Promise<BotPersona[]> {
+    return this.store.setBotPersonas(personas);
   }
 
   setSounds(next: TableSoundsConfig): Promise<TableSoundsConfig> {

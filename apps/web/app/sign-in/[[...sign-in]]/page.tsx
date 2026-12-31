@@ -230,7 +230,7 @@ function SignInForm() {
                 <line x1="8" x2="8" y1="16" y2="16" />
                 <line x1="16" x2="16" y1="16" y2="16" />
               </svg>
-              <span>Continue as guest → Offline arena</span>
+              <span>Continue as guest → You vs Bots</span>
             </Button>
           </div>
         </form>

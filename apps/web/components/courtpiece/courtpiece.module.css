@@ -626,6 +626,7 @@
   align-items: center;
   gap: 10px;
   padding: 14px 18px;
+  padding-top: calc(14px + var(--safe-top, 0px));
   flex-wrap: nowrap;
   min-width: 0;
 }
@@ -1818,6 +1819,7 @@
   }
   .topBar {
     padding: 10px 12px;
+    padding-top: calc(10px + var(--safe-top, 0px));
   }
   .topPillHideSm,
   .leaveLabel {
@@ -1930,6 +1932,7 @@
     top: 0;
     z-index: 4;
     padding: 8px 12px;
+    padding-top: calc(8px + var(--safe-top, 0px));
     pointer-events: none;
   }
   .topBar > * {

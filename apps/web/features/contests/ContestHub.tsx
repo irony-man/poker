@@ -1008,7 +1008,7 @@ function ContestCard({
       </div>
       <dl className="grid grid-cols-3 gap-2">
         <Stat label="Buy-in" value={<ChipAmount amount={contest.entryFee} />} />
-        <Stat label="Prize pool" value={<ChipAmount amount={contest.prizePool} />} />
+        <Stat label="Podium" value="3 / 2 / 1" />
         <Stat
           label={running ? 'Left' : 'Players'}
           value={running ? `${playersLeft(contest)}/${contest.entrants.length}` : `${contest.entrants.length}/${contest.fieldSize}`}
@@ -1168,8 +1168,8 @@ function FeaturedContest({
             <Link href={href}>{contest.name}</Link>
           </h2>
           <p className="ct-featured-prize">
-            <span className="text-brass-dim">{formatMoneyLabel(contest.prizePool || contest.entryFee * contest.fieldSize)}</span>{' '}
-            chip prize pool
+            <span className="text-brass-dim">3 / 2 / 1</span>{' '}
+            podium Whuffies
           </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
             {cta}
@@ -1265,7 +1265,7 @@ function RegisterDialog({
         </dl>
 
         <p className="mt-3 text-xs leading-5 text-muted">
-          Chips are held until the contest starts. Unregister before it starts to get them back. Play money only.
+          The buy-in is taken when you register. Unregister before the contest starts to get it back. Finish awards podium Whuffies only.
         </p>
 
         <div className="mt-5 flex justify-end gap-2">
@@ -1385,7 +1385,7 @@ export function HostDialog({
             <ShellIcon name="close" size={18} />
           </Button>
         </div>
-        <p className="mt-1 text-sm text-muted">Knockout or Rounds. Each player pays the buy-in. Winner takes the pot. A schedule, repeat, and split prizes are not available.</p>
+        <p className="mt-1 text-sm text-muted">Knockout or Rounds. Each player pays the buy-in. Finish awards podium Whuffies only. A schedule and repeating contests are not available.</p>
         <label className="mt-4 block text-xs font-bold uppercase tracking-wide text-caption">
           Name
           <TextField variant="unstyled" value={name} onChange={(event) => setName(event.target.value)} maxLength={64} className="mt-1 h-11 w-full rounded-xl border border-line-strong bg-panel px-3 text-sm text-primary" />

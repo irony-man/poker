@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import { CONTEST_COMPLETION_WHUFFIES } from '@poker/protocol';
+import { contestWhuffieForPlace } from '@poker/protocol';
 import { MemoryKv } from './kv/kv.store.js';
 import { memoryHistoryStore, type HandHistoryStore } from './history/history.store.js';
 import { RoomManager } from './rooms/room.js';
@@ -206,7 +206,7 @@ describe('TournamentManager', () => {
     expect(c.placements.find((p) => p.userId === others[2]!)?.place).toBe(2);
   });
 
-  it('pays every player 1 Whuffie and no chips when a contest completes', async () => {
+  it('pays podium Whuffies and no chips when a contest completes', async () => {
     const created = await tournaments.create({
       name: 'Prize freezeout',
       mode: 'chips',
@@ -232,22 +232,24 @@ describe('TournamentManager', () => {
     expect(c.status).toBe('completed');
     expect(c.placements).toHaveLength(4);
     for (const p of c.placements) {
-      expect(p.prizeWhuffies).toBe(CONTEST_COMPLETION_WHUFFIES);
+      expect(p.prizeWhuffies).toBe(contestWhuffieForPlace(p.place));
+      expect(p.prizeChips ?? 0).toBe(0);
     }
 
     await new Promise((r) => setTimeout(r, 0));
-    expect(CONTEST_COMPLETION_WHUFFIES).toBe(1);
-    expect(wallet.whuffieCredits).toHaveLength(4);
+    expect(wallet.whuffieCredits).toHaveLength(3);
     expect(wallet.whuffieCredits).toEqual(
-      expect.arrayContaining(
-        ['host', ...others].map((userId) => ({ userId, amount: 1, reason: 'contest_prize' })),
-      ),
+      expect.arrayContaining([
+        { userId: 'host', amount: 3, reason: 'contest_prize' },
+        { userId: others[2]!, amount: 2, reason: 'contest_prize' },
+        { userId: others[1]!, amount: 1, reason: 'contest_prize' },
+      ]),
     );
     expect(wallet.credits).toEqual([]);
     expect(wallet.debits).toEqual([]);
   });
 
-  it('pays 1 Whuffie to every player when a rounds contest completes', async () => {
+  it('pays podium Whuffies when a rounds contest completes', async () => {
     const created = await tournaments.create({
       name: 'Rounds prize',
       mode: 'rounds',
@@ -269,8 +271,16 @@ describe('TournamentManager', () => {
     expect(tournaments.get(view.id)!.status).toBe('completed');
 
     await new Promise((r) => setTimeout(r, 0));
-    expect(wallet.whuffieCredits.map((x) => x.userId).sort()).toEqual(['host', ...others].sort());
-    expect(wallet.whuffieCredits.every((x) => x.amount === 1)).toBe(true);
+    const done = tournaments.get(view.id)!;
+    expect(wallet.whuffieCredits).toHaveLength(3);
+    for (const p of done.placements) {
+      expect(p.prizeWhuffies).toBe(contestWhuffieForPlace(p.place));
+      expect(wallet.whuffieCredits).toEqual(
+        expect.arrayContaining([
+          { userId: p.userId, amount: contestWhuffieForPlace(p.place), reason: 'contest_prize' },
+        ]),
+      );
+    }
     expect(wallet.credits).toEqual([]);
   });
 
@@ -604,7 +614,7 @@ describe('TournamentManager paid entries', () => {
     expect(wallet.credits).toHaveLength(2);
   });
 
-  it('pays the whole pot to the winner exactly once', async () => {
+  it('keeps paid entries and pays no contest chip prizes', async () => {
     const created = await tournaments.create({ ...paidOpts, mode: 'chips' });
     await fillHumans(tournaments, created.id, 2);
     await tournaments.start(created.id, 'host');
@@ -612,17 +622,12 @@ describe('TournamentManager paid entries', () => {
     tournaments.forceEliminate(created.id, 'p3');
 
     await vi.waitFor(() => {
-      expect(wallet.credits.filter((c) => c.reason === 'contest_payout')).toEqual([
-        { userId: 'host', amount: 1500, reason: 'contest_payout' },
-      ]);
+      expect(tournaments.get(created.id)?.status).toBe('completed');
     });
     const view = tournaments.get(created.id)!;
-    expect(view.status).toBe('completed');
-    expect(view.placements.find((p) => p.place === 1)).toMatchObject({
-      userId: 'host',
-      prizeChips: 1500,
-    });
-    expect(view.placements.filter((p) => p.prizeChips)).toHaveLength(1);
+    expect(wallet.credits.filter((c) => c.reason === 'contest_payout')).toEqual([]);
+    expect(view.placements.every((p) => (p.prizeChips ?? 0) === 0)).toBe(true);
+    expect(view.placements.find((p) => p.place === 1)?.prizeWhuffies).toBe(3);
   });
 
   it('disables top-ups in paid rounds contests', async () => {
@@ -849,12 +854,13 @@ describe('TournamentManager persistence', () => {
     await tournaments.start(created.id, 'host');
     tournaments.forceEliminate(created.id, 'p2');
     await vi.waitFor(() => {
-      expect(wallet.credits).toEqual([{ userId: 'host', amount: 1000, reason: 'contest_payout' }]);
+      expect(tournaments.get(created.id)?.status).toBe('completed');
     });
+    expect(wallet.credits.filter((c) => c.reason === 'contest_payout')).toEqual([]);
 
     const after = await restart();
-    expect(after.get(created.id)?.placements[0]?.prizeChips).toBe(1000);
-    expect(wallet.credits).toHaveLength(0);
+    expect(after.get(created.id)?.placements[0]?.prizeChips ?? 0).toBe(0);
+    expect(wallet.credits.filter((c) => c.reason === 'contest_payout')).toHaveLength(0);
   });
 
   it('keeps completed contests with standings and does not pay again', async () => {

@@ -197,7 +197,6 @@ export function TableView({
   const walletChips = coerceMoney(chipBalance);
   const isTournament = Boolean(table?.tournament);
   const contestOver = Boolean(table?.tournament?.frozen);
-  /** Cash rooms: free rebuy to full buy-in. Contests: bankroll-funded (partial OK). */
   const topUpAmount =
     table == null
       ? 0
@@ -275,11 +274,15 @@ export function TableView({
     !!myPlayer &&
     myStack === 0 &&
     betweenHands;
-  const canTopUp = brokeAtTable && topUpAmount > 0;
-  const brokeNoWallet = isTournament && brokeAtTable && topUpAmount <= 0 && chipBalance !== null;
-  const needChips = isTournament && brokeAtTable && topUpAmount <= 0;
+  const canTopUp = false;
+  const needChips =
+    brokeAtTable &&
+    chipBalance !== null &&
+    (isTournament
+      ? Boolean(table?.tournament?.noTopUp) || walletChips < (table?.config.buyIn ?? 0)
+      : walletChips < (table?.config.buyIn ?? 0));
+  const brokeNoWallet = needChips;
 
-  /** Cash: free table rebuy. Contest: funded from global bankroll (partial OK). */
   const doTopUp = () => {
     if (!table || mySeat === undefined || !canTopUp || topUpAmount <= 0) return;
     send({

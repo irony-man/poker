@@ -30,7 +30,7 @@ const TIPS: { title: string; body: string }[] = [
   },
   {
     title: 'Table tools',
-    body: 'Between hands: Ready starts the next deal. Sit out skips hands; sit in when you want the next hand. Mid-hand you can request “Sit out next hand” and still finish this one. Chat and voice sit in the toolbar. Broke stacks can Top up between hands from your bankroll.',
+    body: 'Between hands: Ready starts the next deal. Sit out skips hands; sit in when you want the next hand. Mid-hand you can request “Sit out next hand” and still finish this one. Chat and voice sit in the toolbar. Sitting takes the table buy-in from your wallet. Busting rebought automatically when the wallet covers it; otherwise you stay seated at 0.',
   },
   {
     title: 'Keyboard shortcuts',

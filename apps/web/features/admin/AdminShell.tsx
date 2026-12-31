@@ -4,24 +4,34 @@ import { Button } from '@/components/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
+import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { SiteLegalFooter } from '@/components/SiteLegalFooter';
 import { SkipLink } from '@/components/SkipLink';
+import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
 import { lobbyHomeHref } from '@/lib/adminHost';
 import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { imageAssetUrl } from '@/lib/assets';
 import { formatMoneyLabel } from '@/lib/currency';
+import { cn } from '@/lib/cn';
 import type { SiteEconomy } from '@/lib/api';
 import { ADMIN_NAV, TABS, adminTabHref, type AdminTab } from './tabs';
 import { StatCard } from './ui';
-function MenuIcon() {
-  return (
-    <span className="flex flex-col gap-1" aria-hidden>
-      <span className="block h-0.5 w-4 bg-on-chrome" />
-      <span className="block h-0.5 w-4 bg-on-chrome" />
-      <span className="block h-0.5 w-4 bg-on-chrome" />
-    </span>
-  );
-}
+
+const ADMIN_TAB_ICON: Record<AdminTab, ShellIconName> = {
+  users: 'user',
+  hands: 'cards',
+  trophies: 'trophy',
+  content: 'bell',
+  home: 'home',
+  looks: 'palette',
+  chat: 'chat',
+  legal: 'file',
+  sounds: 'sparkles',
+  cards: 'cards',
+  bots: 'offline',
+  economy: 'sliders',
+  games: 'public',
+};
 
 function AdminNav({
   tab,
@@ -33,31 +43,34 @@ function AdminNav({
   onClose?: () => void;
 }) {
   return (
-    <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-3" aria-label="Admin">
+    <nav
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-2"
+      aria-label="Admin"
+    >
       {ADMIN_NAV.map((group) => (
-        <div key={group.label}>
-          <p className="sidebar-nav-kicker">
-            {group.label}
-          </p>
-          <div className="flex flex-col gap-0.5">
+        <div key={group.label} className="flex flex-col gap-0.5 pt-3">
+          <p className="sidebar-nav-kicker">{group.label}</p>
+          <ul className="flex flex-col gap-0.5">
             {group.items.map((item) => {
               const active = item.id === tab;
               return (
-                <Button
-                  variant={active ? 'choiceOnChromeSelected' : 'choiceOnChrome'}
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onSelect(item.id);
-                    onClose?.();
-                  }}
-                  className="w-full justify-start py-2"
-                >
-                  {item.label}
-                </Button>
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={active ? 'page' : undefined}
+                    onClick={() => {
+                      onSelect(item.id);
+                      onClose?.();
+                    }}
+                    className={cn('nav-sidebar-item w-full', active && 'nav-sidebar-item-active')}
+                  >
+                    <ShellIcon name={ADMIN_TAB_ICON[item.id]} />
+                    <span className="flex-1">{item.label}</span>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
       ))}
     </nav>
@@ -66,23 +79,28 @@ function AdminNav({
 
 function AdminBrand({ onClick }: { onClick?: () => void }) {
   return (
-    <Link
-      href="/"
-      onClick={onClick}
-      className="group sidebar-brand"
-    >
-      <Image
-        src={imageAssetUrl('pokr-logo.webp')}
-        alt="POKR"
-        width={160}
-        height={48}
-        className="h-11 w-auto object-contain object-left"
-        priority
-      />
-      <p className="mt-2 font-display text-[11px] font-semibold uppercase tracking-[0.18em] text-on-chrome/90">
-        Admin
-      </p>
-    </Link>
+    <div className="flex shrink-0 items-center justify-between px-6 pb-1 pt-6">
+      <Link href="/" onClick={onClick} className="sidebar-brand" aria-label="POKR home">
+        <Image
+          src={imageAssetUrl('pokr-logo.webp')}
+          alt="POKR"
+          width={160}
+          height={48}
+          className="h-8 w-auto object-contain object-left"
+          priority
+        />
+      </Link>
+    </div>
+  );
+}
+
+function AdminFooter({ onClick }: { onClick?: () => void }) {
+  return (
+    <div className="sidebar-footer">
+      <Link href={lobbyHomeHref()} onClick={onClick} className="sidebar-footer-link">
+        Back to lobby
+      </Link>
+    </div>
   );
 }
 
@@ -109,23 +127,13 @@ export function AdminShell({
     <>
       <AdminBrand onClick={() => setMenuOpen(false)} />
       <AdminNav tab={tab} onSelect={onSelectTab} onClose={() => setMenuOpen(false)} />
-      <div className="sidebar-footer">
-        <Link
-          href={lobbyHomeHref()}
-          onClick={() => setMenuOpen(false)}
-          className="sidebar-footer-link"
-        >
-          Back to lobby
-        </Link>
-      </div>
+      <AdminFooter onClick={() => setMenuOpen(false)} />
     </>
   );
 
   return (
     <div className="flex h-full min-h-0 w-full overflow-hidden">
-      <aside className="lobby-sidebar sidebar-rail">
-        {sidebarInner}
-      </aside>
+      <aside className="lobby-sidebar sidebar-rail">{sidebarInner}</aside>
 
       <div
         className={`fixed inset-0 z-50 md:hidden ${menuOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
@@ -152,68 +160,74 @@ export function AdminShell({
               className="mr-2 mt-5"
               aria-label="Close"
             >
-              ✕
+              <ShellIcon name="close" size={18} />
             </Button>
           </div>
           <AdminNav tab={tab} onSelect={onSelectTab} onClose={() => setMenuOpen(false)} />
-          <div className="sidebar-footer">
-            <Link
-              href={lobbyHomeHref()}
-              onClick={() => setMenuOpen(false)}
-              className="sidebar-footer-link"
-            >
-              Back to lobby
-            </Link>
-          </div>
+          <AdminFooter onClick={() => setMenuOpen(false)} />
         </aside>
       </div>
 
       <div className="lobby-main lobby-main-fill">
-        <header className="admin-mobile-bar flex shrink-0 items-center gap-3 bg-sidebar px-3 py-2.5 md:hidden">
-          <Button
-            variant="iconOnChrome"
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            className="h-10 w-10"
-            aria-label="Open admin menu"
-          >
-            <MenuIcon />
-          </Button>
-          <p className="font-display text-sm font-semibold uppercase tracking-[0.14em] text-on-chrome">
-            {current}
-          </p>
+        <header className="lobby-appbar relative z-30 flex shrink-0 md:hidden">
+          <div className="flex h-14 w-full items-center gap-2 pl-3 pr-2.5">
+            <Button
+              variant="iconOnChrome"
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              className="h-10 w-10"
+              aria-label="Open admin menu"
+            >
+              <ShellIcon name="more" size={20} />
+            </Button>
+            <Link href="/" className="flex shrink-0 items-center" aria-label="POKR home">
+              <Image
+                src={imageAssetUrl('pokr-logo.webp')}
+                alt="POKR"
+                width={120}
+                height={36}
+                className="h-7 w-auto object-contain"
+                priority
+              />
+            </Link>
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-on-chrome">{current}</p>
+          </div>
         </header>
 
         <SkipLink />
         <main
           id="main-content"
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-4 pb-4 sm:px-8 sm:py-5 lg:px-12"
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-4 pt-4 md:px-10 md:pt-8"
         >
-          <header className="mb-5 hidden md:block">
-            <h1 className="font-title-page">Admin</h1>
-            <p className="mt-1.5 text-sm text-muted">Site, players, and live tables</p>
-          </header>
+          <div className="lobby-content flex-1">
+            <LobbyPageShell
+              title={current}
+              subtitle="Site, players, and live tables"
+              signedIn
+              requireAuth={false}
+            >
+              {stats && economy ? (
+                <div className="mb-5 flex flex-wrap gap-3">
+                  <StatCard label="Users" value={stats.userCount} href={adminTabHref('users')} />
+                  <StatCard label="Live tables" value={stats.liveTables} href={adminTabHref('games')} />
+                  <StatCard label="Contests" value={stats.liveContests} href={adminTabHref('games')} />
+                  <StatCard
+                    label="Start chips"
+                    value={formatMoneyLabel(economy.startingChipGrant)}
+                    href={adminTabHref('economy')}
+                  />
+                  <StatCard
+                    label="Start Whuffies"
+                    value={formatMoneyLabel(economy.startingWhuffieGrant)}
+                    href={adminTabHref('economy')}
+                  />
+                </div>
+              ) : null}
 
-          {stats && economy ? (
-            <div className="mb-5 flex flex-wrap gap-3">
-              <StatCard label="Users" value={stats.userCount} href={adminTabHref('users')} />
-              <StatCard label="Live tables" value={stats.liveTables} href={adminTabHref('games')} />
-              <StatCard label="Contests" value={stats.liveContests} href={adminTabHref('games')} />
-              <StatCard
-                label="Start chips"
-                value={formatMoneyLabel(economy.startingChipGrant)}
-                href={adminTabHref('economy')}
-              />
-              <StatCard
-                label="Start Whuffies"
-                value={formatMoneyLabel(economy.startingWhuffieGrant)}
-                href={adminTabHref('economy')}
-              />
-            </div>
-          ) : null}
-
-          <div className="flex flex-col gap-5">{children}</div>
-          <SiteLegalFooter inset />
+              <div className="flex flex-col gap-5">{children}</div>
+            </LobbyPageShell>
+            <SiteLegalFooter />
+          </div>
         </main>
       </div>
     </div>

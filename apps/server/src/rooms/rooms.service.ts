@@ -10,6 +10,7 @@ import type { TableConfig } from '@poker/engine';
 import { AuthService } from '../auth/auth.service.js';
 import { PrivacyService } from '../account/privacy.service.js';
 import { BotBanterLlmService } from '../bot/bot-banter-llm.service.js';
+import { BotPersonaService } from '../bot/bot-persona.service.js';
 import { PlayerExploitLlmService } from '../bot/player-exploit-llm.service.js';
 import { HistoryService } from '../history/history.service.js';
 import { KvService } from '../kv/kv.service.js';
@@ -55,6 +56,7 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     @Optional() private readonly notifications?: NotificationsService,
     @Optional() private readonly privacy?: PrivacyService,
     @Optional() private readonly ratings?: RatingService,
+    @Optional() private readonly botPersonas?: BotPersonaService,
   ) {}
 
   onModuleInit(): void {
@@ -87,6 +89,15 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
       this.manager.setHandRatingHook((hand) => {
         void ratings.recordHand(hand).catch((err) => {
           this.logger.error(`Hand rating failed: ${errorText(err)}`);
+        });
+      });
+    }
+    this.manager.setBotPersonaSource(() => this.siteConfig.getBotPersonas());
+    if (this.botPersonas) {
+      const botPersonas = this.botPersonas;
+      this.manager.setBotHandHook((hand) => {
+        void botPersonas.recordHand(hand).catch((err) => {
+          this.logger.error(`Bot persona ledger failed: ${errorText(err)}`);
         });
       });
     }

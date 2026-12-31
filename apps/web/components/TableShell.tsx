@@ -223,8 +223,7 @@ export function TableShell({
   }, []);
   /**
    * Safe area under the felt for the floating dock, so the hero seat (bottom
-   * centre) is never covered. The dock measures itself (idle, sizing and
-   * roster states are all different heights); the class is only the
+   * centre) is never covered. The dock measures itself; the class is only the
    * first-paint fallback before that measurement lands.
    */
   const floatSafeArea =

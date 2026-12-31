@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui';
+import Link from 'next/link';
 import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 import { Card, CardHeader, CheckboxField, FORM_LABEL_CLASS, Table, TABLE_ROW_DIVIDER_CLASS, TABLE_ROW_INTERACTIVE_CLASS, TABLE_SHELL_CLASS } from '@/components/ui';
 import { cn } from '@/lib/cn';
@@ -58,17 +59,21 @@ export function StatCard({
   value: string | number;
   href?: string;
 }) {
-  return (
-    <Card
-      variant={href ? 'interactive' : 'raised'}
-      padding="md"
-      href={href}
-      className="min-w-[7.5rem] flex-1"
-    >
+  const body = (
+    <>
       <p className="font-kicker-xs">{label}</p>
-      <p className="mt-1 font-display text-2xl font-bold tabular-nums text-sidebar">{value}</p>
-    </Card>
+      <p className="mt-1 font-display text-2xl font-bold tabular-nums text-primary">{value}</p>
+    </>
   );
+  const cls = 'home-card min-w-[7.5rem] flex-1';
+  if (href) {
+    return (
+      <Link href={href} className={cn(cls, 'home-card-link')}>
+        {body}
+      </Link>
+    );
+  }
+  return <div className={cls}>{body}</div>;
 }
 
 export function Subhead({ children }: { children: ReactNode }) {
@@ -132,7 +137,7 @@ export function AdminTableBodyRow({
         ADMIN_TABLE_HEAD_CELL,
         ADMIN_ROW_DIVIDER,
         interactive && ADMIN_ROW_INTERACTIVE,
-        active && 'bg-sidebar/[0.03]',
+        active && 'bg-brand-soft',
         className,
       )}
     >
@@ -154,7 +159,7 @@ export function AdminExpandPanel({
     <div
       id={id}
       className={cn(
-        'border-t border-sidebar/8 bg-page/[0.55] px-3 py-3',
+        'border-t border-line bg-page/[0.55] px-3 py-3',
         className,
       )}
     >
@@ -183,7 +188,7 @@ export function PanelBlock({
   return (
     <div
       className={cn(
-        'space-y-3 rounded-xl border border-sidebar/12 bg-page/[0.55] p-4',
+        'space-y-3 rounded-xl border border-line bg-page/[0.55] p-4',
         className,
       )}
     >
@@ -319,7 +324,7 @@ export function SaveBar({
   hint?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-sidebar/8 pt-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
       {hint ? <p className="text-xs text-muted">{hint}</p> : <span />}
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
@@ -336,9 +341,9 @@ export function SplitPane({
   children: ReactNode;
 }) {
   return (
-    <div className="grid min-h-[32rem] overflow-hidden rounded-xl border border-sidebar/12 bg-raised lg:grid-cols-[minmax(13.5rem,18rem)_minmax(0,1fr)]">
+    <div className="grid min-h-[32rem] overflow-hidden rounded-[22px] border border-line bg-raised shadow-[var(--shadow-soft)] lg:grid-cols-[minmax(13.5rem,18rem)_minmax(0,1fr)]">
       <div
-        className="flex flex-col gap-0.5 overflow-y-auto border-b border-sidebar/12 bg-sidebar/[0.08] p-2 lg:max-h-[min(70vh,44rem)] lg:border-b-0 lg:border-r"
+        className="flex flex-col gap-0.5 overflow-y-auto border-b border-line bg-page/70 p-2 lg:max-h-[min(70vh,44rem)] lg:border-b-0 lg:border-r"
         role="listbox"
         aria-label={sidebarLabel}
       >
@@ -372,40 +377,22 @@ export function SplitItem({
 }) {
   return (
     <Button
-      variant={selected ? 'segmentSelected' : 'segment'}
+      variant={selected ? 'filterSelected' : 'filter'}
       type="button"
       role="option"
       aria-selected={selected}
       onClick={onSelect}
-      className="h-auto w-full justify-start px-3 py-2.5 text-left font-semibold"
+      className="h-auto min-h-11 w-full flex-col items-stretch justify-start rounded-xl px-3 py-2.5 text-left font-semibold"
     >
-      <span className="flex items-center justify-between gap-2">
-        <span
-          className={`truncate font-display text-sm font-semibold uppercase tracking-wider ${
-            selected ? 'text-on-chrome' : 'text-primary'
-          }`}
-        >
-          {title}
-        </span>
+      <span className="flex w-full items-center justify-between gap-2">
+        <span className="truncate text-sm font-semibold">{title}</span>
         {badge ? (
-          <span
-            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] ${
-              selected ? 'bg-on-chrome/20 text-on-chrome' : 'bg-sidebar/10 text-sidebar'
-            }`}
-          >
+          <span className="shrink-0 rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold">
             {badge}
           </span>
         ) : null}
       </span>
-      {meta ? (
-        <span
-          className={`mt-0.5 block truncate text-xs ${
-            selected ? 'text-on-chrome/70' : 'text-muted'
-          }`}
-        >
-          {meta}
-        </span>
-      ) : null}
+      {meta ? <span className="mt-0.5 block truncate text-xs text-muted">{meta}</span> : null}
     </Button>
   );
 }
@@ -420,7 +407,7 @@ export function DetailHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-sidebar/8 pb-4">
+    <div className="mb-5 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
       <div className="min-w-0 flex-1">{title}{meta}</div>
       {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
     </div>

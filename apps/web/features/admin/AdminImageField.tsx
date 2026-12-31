@@ -64,7 +64,7 @@ export function AdminImageField({
         maxLength={200}
       />
       {src ? (
-        <div className="relative aspect-[5/4] max-w-xs overflow-hidden rounded-xl border border-sidebar/10 bg-page/30">
+        <div className="relative aspect-[5/4] max-w-xs overflow-hidden rounded-xl border border-line bg-page/30">
           {/* Admin preview of arbitrary local/S3 URLs. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

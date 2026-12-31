@@ -54,6 +54,8 @@ import { StorageService } from '../storage/storage.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { TrophyService } from '../trophies/trophy.service.js';
 import { RatingService } from '../ratings/rating.service.js';
+import { BotPersonaService } from '../bot/bot-persona.service.js';
+import { normalizeBotPersonas } from '../bot/bot-personas.js';
 import { MAX_TABLE_GAME_MIN_HANDS, WalletError } from '../wallet/wallet.constants.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { listTrailFromQuery } from '../wallet/wallet-trail.query.js';
@@ -168,6 +170,17 @@ const BotGroupBody = z.object({
 const BotGroupLabelBody = z.object({
   id: z.string().min(1).max(32),
   name: z.string().min(1).max(32),
+});
+
+const BotPersonaBody = z.object({
+  id: z.string().min(1).max(32).optional(),
+  name: z.string().min(1).max(24),
+  personality: BotPersonalityIdSchema,
+  enabled: z.boolean().optional(),
+});
+
+const BotPersonasBody = z.object({
+  personas: z.array(BotPersonaBody).max(80),
 });
 
 const BotGroupsBody = z.object({
@@ -308,6 +321,7 @@ export class AdminController {
     private readonly trophies: TrophyService,
     @Optional() private readonly notifications?: NotificationsService,
     @Optional() private readonly ratings?: RatingService,
+    @Optional() private readonly botPersonas?: BotPersonaService,
   ) {}
 
   @Get('overview')
@@ -495,6 +509,29 @@ export class AdminController {
       groups,
       parsed.data.labels ? normalizeBotGroupLabels(parsed.data.labels) : null,
     );
+  }
+
+  @Get('bot-personas')
+  getBotPersonas() {
+    return { personas: this.site.getBotPersonas() };
+  }
+
+  @Patch('bot-personas')
+  async patchBotPersonas(@Body() body: unknown) {
+    const parsed = BotPersonasBody.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ error: parsed.error.message });
+    }
+    const personas = await this.site.setBotPersonas(normalizeBotPersonas(parsed.data.personas));
+    return { personas };
+  }
+
+  @Get('bot-persona-analytics')
+  async botPersonaAnalytics() {
+    if (!this.botPersonas) {
+      return { personalities: [], personas: [] };
+    }
+    return this.botPersonas.analytics();
   }
 
   @Get('sounds')

@@ -40,7 +40,7 @@ export const DEFAULT_HOME_FEATURES: HomeLandingFeature[] = [
     imageFirst: false,
   },
   {
-    title: 'Offline arena',
+    title: 'You vs Bots',
     body: "Play Hold'em against bots with no connection. Practice lines and timing offline, then jump into live modes when you're ready.",
     cta: 'Offline',
     href: '/solo',

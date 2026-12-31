@@ -136,14 +136,6 @@ function isPlayPath(pathname: string): boolean {
   );
 }
 
-function playModeFromSearch(search?: string | null): 'host' | 'join' {
-  if (!search) return 'host';
-  const params = new URLSearchParams(
-    search.startsWith('?') ? search.slice(1) : search,
-  );
-  return params.get('mode') === 'join' ? 'join' : 'host';
-}
-
 export function isLobbyNavActive(
   pathname: string,
   href: LobbyHref,
@@ -159,19 +151,8 @@ export function isLobbyNavActive(
   if (href === '/chat') {
     return pathname === '/chat' || pathname.startsWith('/chat/');
   }
-  if (href === '/host') {
-    if (pathname === '/host' || pathname.startsWith('/host/')) return true;
-    if (pathname === '/play' || pathname.startsWith('/play/')) {
-      return playModeFromSearch(search) !== 'join';
-    }
-    return false;
-  }
-  if (href === '/join') {
-    if (pathname === '/join' || pathname.startsWith('/join/')) return true;
-    if (pathname === '/play' || pathname.startsWith('/play/')) {
-      return playModeFromSearch(search) === 'join';
-    }
-    return false;
+  if (href === '/host' || href === '/join') {
+    return isPlayPath(pathname);
   }
   if (href === '/solo') {
     if (pathname !== '/solo' && !pathname.startsWith('/solo/')) {
@@ -216,6 +197,8 @@ export function isMobileNavActive(pathname: string, item: MobileBottomNavItem): 
 
 /* —— Redesign shell (2026): grouped sidebar + 5-slot mobile tab bar —— */
 
+const SIDEBAR_PRIVATE_TABLES_LABEL = 'Private Tables';
+
 export type LobbyNavGroupId = 'play' | 'compete' | 'social' | 'improve';
 
 export const LOBBY_NAV_GROUP_LABELS: Record<LobbyNavGroupId, string> = {
@@ -258,9 +241,23 @@ export function groupedLobbyNav(config: LobbyNavConfig): LobbyNavGroup[] {
     label: LOBBY_NAV_GROUP_LABELS[id],
     items: [],
   }));
-  for (const entry of orderedLobbyNav(config)) {
+  const visible = orderedLobbyNav(config);
+  const hostVisible = visible.some((entry) => entry.id === 'host');
+  const joinEntry = visible.find((entry) => entry.id === 'join');
+  for (const entry of visible) {
+    if (entry.id === 'join') continue;
     const group = groups.find((g) => g.id === LOBBY_NAV_GROUP_OF[entry.id]);
     group?.items.push(entry);
+  }
+  // Join lives on the Private Tables page; keep a sidebar entry if only Join is on.
+  if (!hostVisible && joinEntry) {
+    const play = groups.find((g) => g.id === 'play');
+    const hostConfig = config.find((item) => item.id === 'host');
+    play?.items.unshift({
+      ...LOBBY_NAV_ITEMS.host,
+      href: '/join',
+      label: hostConfig?.label?.trim() || SIDEBAR_PRIVATE_TABLES_LABEL,
+    });
   }
   return groups.filter((g) => g.id === 'play' || g.items.length > 0);
 }

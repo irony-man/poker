@@ -136,8 +136,8 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
   return (
     <div className="flex h-full min-h-0 flex-col bg-page text-primary">
       <header
-        className="flex shrink-0 flex-wrap items-center gap-2 bg-chrome px-3 py-2 text-on-chrome"
-        style={{ ['--on-chrome' as string]: '255 255 255' }}
+        className="app-edge-top flex shrink-0 flex-wrap items-center gap-2 bg-chrome px-3 py-2 text-on-chrome"
+        style={{ ['--on-chrome' as string]: '255 255 255', ['--app-edge-pad-top' as string]: '0.5rem' }}
       >
         <Button
           variant="chrome"

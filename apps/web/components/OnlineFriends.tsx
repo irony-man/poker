@@ -1,5 +1,4 @@
 'use client';
-import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/Button';
 
 import Link from 'next/link';
@@ -14,15 +13,11 @@ import {
 } from 'react';
 import { listFriends, type FriendProfile } from '@/lib/api';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { SocialNotificationHost } from '@/components/SocialNotificationHost';
 import { publicProfileHref } from '@/lib/publicProfile';
 import { socialSnapshotFromList } from '@/lib/socialInvites';
 import { useSession } from '@/lib/store';
 import { useIsNarrow } from '@/lib/tableLayout';
-
-const SocialNotificationHost = dynamic(
-  () => import('@/components/SocialNotificationHost').then((m) => m.SocialNotificationHost),
-  { ssr: false },
-);
 
 type OnlineFriendsContextValue = {
   online: FriendProfile[];

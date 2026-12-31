@@ -77,7 +77,7 @@ export function ReadyPlayersRoster({
       aria-label={heading}
       className={
         compact
-          ? `mx-auto w-full max-w-sm rounded-lg border border-white/12 bg-white/[0.06] px-2.5 py-2 ${className}`.trim()
+          ? `mx-auto w-full rounded-lg border border-white/12 bg-white/[0.06] px-2.5 py-2 ${className}`.trim()
           : `rounded-2xl border border-sidebar/12 bg-white/95 px-3 py-3 shadow-[0_12px_32px_rgb(29_4_50_/_0.12)] sm:px-4 sm:py-3.5 ${className}`.trim()
       }
     >
@@ -103,7 +103,7 @@ export function ReadyPlayersRoster({
       <ul
         className={
           compact
-            ? 'flex flex-wrap items-end justify-center gap-x-3 gap-y-1.5'
+            ? 'flex flex-nowrap items-end justify-start gap-x-2 overflow-x-auto sm:justify-center sm:gap-x-3'
             : 'flex flex-nowrap items-end justify-between gap-1 sm:gap-1.5'
         }
       >

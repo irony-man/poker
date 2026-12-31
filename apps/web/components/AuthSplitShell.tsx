@@ -198,10 +198,10 @@ export function AuthSplitShell({
             />
           </Link>
           <Link
-            href="/offline"
+            href="/solo"
             className="text-xs font-medium text-white/75 transition hover:text-white lg:hidden"
           >
-            Offline arena →
+            You vs Bots →
           </Link>
         </div>
 

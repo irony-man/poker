@@ -2,15 +2,14 @@
 
 import { useState } from 'react';
 import { isLobbyNavVisible } from '@poker/protocol';
-import { ArtImage } from '@/components/ArtImage';
 import { JoinTableForm } from '@/components/JoinTableForm';
 import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
+import { PrivateTableModeSwitch } from '@/components/PrivateTableModeSwitch';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button, buttonClass } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { canShowTestingPages } from '@/lib/adminTestingNav';
 import { authHref } from '@/lib/authRedirect';
-import { cn } from '@/lib/cn';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { usePageHeading } from '@/lib/usePageHeading';
 import { useLobbySession } from '@/lib/useLobbySession';
@@ -62,26 +61,13 @@ export default function JoinPage() {
           subtitle={pageHeading.subtitle}
           artSrc="/art/art-join-code.webp"
           artAlt="Enter a table with an invite code"
-        />
-
+        >
+          <div className="mt-10">
+            <PrivateTableModeSwitch mode="join" hostVisible={hostVisible} joinVisible={joinVisible} />
+          </div>
+        </LobbyFeatured>
         <div className="w-full">
           <JoinTableForm ensureSession={ensureSession} onError={setError} />
-          {hostVisible ? (
-            <Button
-              href="/host"
-              variant="choiceCard"
-              className="mt-4 flex w-full items-center gap-3 px-4 py-3 text-left"
-            >
-              <ArtImage src="/host-table.webp" alt="" sizes="56px" className="h-12 w-14 object-contain" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-primary">Want to deal?</span>
-                <span className="block text-xs text-muted">Host a private table for friends</span>
-              </span>
-              <span className={cn(buttonClass('gold', 'sm'), 'pointer-events-none shrink-0 px-3')}>
-                Host
-              </span>
-            </Button>
-          ) : null}
         </div>
       </div>
     </LobbyPageShell>

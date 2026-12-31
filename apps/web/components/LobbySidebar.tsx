@@ -1,6 +1,6 @@
 'use client';
-import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/Button';
+import { NotificationBell } from '@/components/NotificationBell';
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -35,17 +35,12 @@ import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { useDms } from '@/lib/dmsStore';
 
-const NotificationBell = dynamic(
-  () => import('@/components/NotificationBell').then((m) => m.NotificationBell),
-  { ssr: false },
-);
-
 /** Sidebar copy + icon per lobby item (labels are sentence case in the redesign). */
 export const SIDEBAR_NAV_META: Record<LobbyNavId, { label: string; icon: ShellIconName }> = {
-  host: { label: 'Host a table', icon: 'host' },
+  host: { label: 'Private Tables', icon: 'host' },
   join: { label: 'Join with code', icon: 'join' },
   public: { label: 'Public tables', icon: 'public' },
-  solo: { label: 'Solo vs bots', icon: 'offline' },
+  solo: { label: 'You vs bots', icon: 'offline' },
   contests: { label: 'Contests', icon: 'contests' },
   friends: { label: 'Friends', icon: 'friends' },
   messages: { label: 'Messages', icon: 'chat' },

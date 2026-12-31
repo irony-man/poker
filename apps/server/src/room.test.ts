@@ -306,7 +306,7 @@ describe('RoomManager', () => {
     expect(room.detachIfActive('u1', newSend)).toBe(true);
   });
 
-  it('practice table: reseat after kick restores reserved chip stack, not table buy-in', async () => {
+  it('hosted table: kick cashes out and reseat is a fresh buy-in', async () => {
     const kv = new MemoryKv();
     const history = new FileHistoryStore(path.join(os.tmpdir(), `poker-kick-stack-${Date.now()}`));
     const chips = new MemoryTableChipStore();
@@ -326,14 +326,8 @@ describe('RoomManager', () => {
     expect((await room.kickPlayer('host1', 1)).ok).toBe(true);
     expect(room.state.players[1]?.status).toBe('empty');
 
-    // Client always sends table buy-in; server should use reserved 420 instead.
     expect((await room.sit('u2', 'Guest', 1, 1000)).ok).toBe(true);
     expect(room.state.players[1]?.userId).toBe('u2');
-    expect(room.state.players[1]?.stack).toBe(420);
-
-    // Reserved stack is single-use.
-    await room.stand('u2', 1);
-    expect((await room.sit('u2', 'Guest', 1, 1000)).ok).toBe(true);
     expect(room.state.players[1]?.stack).toBe(1000);
   });
 

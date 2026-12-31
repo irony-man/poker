@@ -288,7 +288,7 @@ function SignUpForm() {
           </p>
 
           <div className="mt-1 flex justify-center">
-            <Button href="/offline" variant="text" className="gap-2 text-xs">
+            <Button href="/solo" variant="text" className="gap-2 text-xs">
               <svg
                 className="h-3.5 w-3.5"
                 viewBox="0 0 24 24"
@@ -305,7 +305,7 @@ function SignUpForm() {
                 <line x1="8" x2="8" y1="16" y2="16" />
                 <line x1="16" x2="16" y1="16" y2="16" />
               </svg>
-              <span>Continue as guest → Offline arena</span>
+              <span>Continue as guest → You vs Bots</span>
             </Button>
           </div>
         </form>

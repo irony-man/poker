@@ -5,28 +5,32 @@ import { PlayingCard } from '@/components/PlayingCard';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { updateMe } from '@/lib/api';
-import { loadSfxVolume, playSound, saveSfxVolume, subscribeSfxVolume } from '@/lib/audio';
+import {
+  isSfxMuted,
+  loadSfxVolume,
+  playSound,
+  saveSfxVolume,
+  setSfxMuted,
+} from '@/lib/audio';
 import type { CardFaceTheme } from '@/lib/cardFaceTheme';
-import { saveCardThemeId } from '@/lib/cardThemePref';
+import { loadSavedCardThemeId, saveCardThemeId } from '@/lib/cardThemePref';
 import { getConfiguredCardThemes, subscribeCardThemes } from '@/lib/cardThemesRegistry';
 import { cn } from '@/lib/cn';
 import { readStoredSession } from '@/lib/session';
 import { useSession } from '@/lib/store';
-import { saveTableColorId, TABLE_COLOR_PRESETS, tableColorPreset } from '@/lib/tableColors';
-import { saveTableLayout, type TableLayout } from '@/lib/tableLayoutPref';
-import { saveTablePerspective, type TablePerspective } from '@/lib/tablePerspectivePref';
-import { useCardFaceTheme } from '@/lib/useCardFaceTheme';
+import { loadSavedTableColorId, saveTableColorId, TABLE_COLOR_PRESETS, tableColorPreset } from '@/lib/tableColors';
+import { clampTableLayout, loadSavedTableLayout, saveTableLayout, type TableLayout } from '@/lib/tableLayoutPref';
+import { clampTablePerspective, loadSavedTablePerspective, saveTablePerspective, type TablePerspective } from '@/lib/tablePerspectivePref';
 import { useRadioGroupKeyboard } from '@/lib/useRadioGroupKeyboard';
-import { useSfxMuted } from '@/lib/useSfxMuted';
-import { useTableColorId } from '@/lib/useTableColorId';
-import { useTableLayout } from '@/lib/useTableLayout';
-import { useTablePerspective } from '@/lib/useTablePerspective';
-import { saveShowWinModal, useShowWinModal } from '@/lib/winModalPref';
+import { loadSavedShowWinModal, saveShowWinModal } from '@/lib/winModalPref';
 
-type AccountPrefs = {
+type Draft = {
   tableColorId: number;
   cardThemeId: string;
   tableLayout: TableLayout;
+  perspective: TablePerspective;
+  sfxMuted: boolean;
+  volume: number;
   showWinModal: boolean;
 };
 
@@ -39,6 +43,41 @@ const LAYOUTS: readonly { id: TableLayout; label: string }[] = [
   { id: 'v2', label: 'Stacked' },
   { id: 'v1', label: 'Oval table' },
 ];
+
+function readDraft(): Draft {
+  return {
+    tableColorId: loadSavedTableColorId(),
+    cardThemeId: loadSavedCardThemeId(),
+    tableLayout: loadSavedTableLayout(),
+    perspective: loadSavedTablePerspective(),
+    sfxMuted: isSfxMuted(),
+    volume: loadSfxVolume(),
+    showWinModal: loadSavedShowWinModal(),
+  };
+}
+
+function draftsEqual(a: Draft, b: Draft): boolean {
+  return (
+    a.tableColorId === b.tableColorId &&
+    a.cardThemeId === b.cardThemeId &&
+    a.tableLayout === b.tableLayout &&
+    a.perspective === b.perspective &&
+    a.sfxMuted === b.sfxMuted &&
+    Math.round(a.volume * 100) === Math.round(b.volume * 100) &&
+    a.showWinModal === b.showWinModal
+  );
+}
+
+function applyDraft(draft: Draft, setSessionCardTheme: (id: string | null) => void, signedIn: boolean) {
+  saveTableColorId(draft.tableColorId);
+  saveTableLayout(draft.tableLayout);
+  saveTablePerspective(draft.perspective);
+  saveCardThemeId(draft.cardThemeId);
+  if (signedIn) setSessionCardTheme(draft.cardThemeId);
+  setSfxMuted(draft.sfxMuted);
+  saveSfxVolume(draft.volume);
+  saveShowWinModal(draft.showWinModal);
+}
 
 function GearIcon() {
   return (
@@ -82,63 +121,86 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const sessionToken = useSession((s) => s.sessionToken);
   const setSessionCardTheme = useSession((s) => s.setCardThemeId);
-  const colorId = useTableColorId();
-  const cardTheme = useCardFaceTheme();
-  const layout = useTableLayout();
-  const perspective = useTablePerspective();
-  const showWinModal = useShowWinModal();
-  const { muted, setMuted } = useSfxMuted();
-  const [volume, setVolume] = useState(loadSfxVolume);
+  const signedIn = Boolean(sessionToken ?? readStoredSession()?.sessionToken);
+  const [draft, setDraft] = useState<Draft>(readDraft);
+  const baseline = useRef<Draft>(draft);
   const [cardThemes, setCardThemes] = useState<CardFaceTheme[]>(getConfiguredCardThemes);
   const [error, setError] = useState<string | null>(null);
-  const queue = useRef<Promise<void>>(Promise.resolve());
-  const latest = useRef<Partial<Record<keyof AccountPrefs, number>>>({});
+  const [saving, setSaving] = useState(false);
+  const dirty = !draftsEqual(draft, baseline.current);
+  const closed = useRef(false);
 
-  useEffect(() => subscribeSfxVolume(setVolume), []);
   useEffect(() => subscribeCardThemes(setCardThemes), []);
 
-  /** Apply locally right away, then sync to the account in order. */
-  const persist = useCallback(
-    <K extends keyof AccountPrefs>(
-      key: K,
-      next: AccountPrefs[K],
-      previous: AccountPrefs[K],
-      apply: (value: AccountPrefs[K]) => void,
-    ) => {
-      apply(next);
-      setError(null);
-      const token = sessionToken ?? readStoredSession()?.sessionToken ?? null;
-      if (!token) return;
-      const seq = (latest.current[key] ?? 0) + 1;
-      latest.current[key] = seq;
-      queue.current = queue.current.then(async () => {
-        if (latest.current[key] !== seq) return;
-        try {
-          await updateMe(token, { [key]: next }, { silent: true });
-        } catch (err) {
-          if (latest.current[key] !== seq) return;
-          apply(previous);
-          setError(err instanceof Error ? err.message : 'Could not save that setting');
+  const patch = (next: Partial<Draft>) => {
+    setDraft((cur) => ({ ...cur, ...next }));
+    setError(null);
+  };
+
+  useEffect(() => {
+    if (closed.current) return;
+    applyDraft(draft, setSessionCardTheme, signedIn);
+  }, [draft, setSessionCardTheme, signedIn]);
+
+  const closeWithoutSaving = useCallback(() => {
+    closed.current = true;
+    if (dirty) applyDraft(baseline.current, setSessionCardTheme, signedIn);
+    onClose();
+  }, [dirty, onClose, setSessionCardTheme, signedIn]);
+
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    closed.current = true;
+    applyDraft(draft, setSessionCardTheme, signedIn);
+    const token = sessionToken ?? readStoredSession()?.sessionToken ?? null;
+    if (token) {
+      const prev = baseline.current;
+      const body: {
+        tableColorId?: number;
+        cardThemeId?: string;
+        tableLayout?: TableLayout;
+        sfxMuted?: boolean;
+        showWinModal?: boolean;
+      } = {};
+      if (draft.tableColorId !== prev.tableColorId) body.tableColorId = draft.tableColorId;
+      if (draft.cardThemeId !== prev.cardThemeId) body.cardThemeId = draft.cardThemeId;
+      if (draft.tableLayout !== prev.tableLayout) body.tableLayout = draft.tableLayout;
+      if (draft.sfxMuted !== prev.sfxMuted) body.sfxMuted = draft.sfxMuted;
+      if (draft.showWinModal !== prev.showWinModal) body.showWinModal = draft.showWinModal;
+      try {
+        if (Object.keys(body).length > 0) {
+          const me = await updateMe(token, body, { silent: true });
+          saveTableColorId(me.tableColorId);
+          saveCardThemeId(me.cardThemeId);
+          setSessionCardTheme(me.cardThemeId);
+          saveTableLayout(clampTableLayout(me.tableLayout));
+          setSfxMuted(me.sfxMuted);
+          saveShowWinModal(me.showWinModal !== false);
         }
-      });
-    },
-    [sessionToken],
-  );
+        baseline.current = readDraft();
+        setDraft(baseline.current);
+        onClose();
+      } catch (err) {
+        closed.current = false;
+        setError(err instanceof Error ? err.message : 'Could not save settings');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+    baseline.current = readDraft();
+    onClose();
+  };
 
-  const applyCardTheme = useCallback(
-    (id: string) => {
-      saveCardThemeId(id);
-      if (sessionToken) setSessionCardTheme(id);
-    },
-    [sessionToken, setSessionCardTheme],
-  );
-
-  const volumePct = Math.round(volume * 100);
+  const volumePct = Math.round(draft.volume * 100);
+  const selectedColor = tableColorPreset(draft.tableColorId);
 
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={closeWithoutSaving}
       labelledBy={titleId}
       size="lg"
       bare
@@ -146,14 +208,12 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
       overlayClassName="lobby-paper bg-overlay/55 backdrop-blur-[3px]"
       panelClassName="surface-modal text-primary"
     >
-      <div
-        data-table-settings=""
-        className="flex shrink-0 items-center justify-between gap-3 border-b border-sidebar/10 px-5 py-3.5"
-      >
+      <div data-table-settings="" className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-sidebar/10 px-5 py-3.5">
         <h2 id={titleId} className="font-display text-lg font-bold text-primary">
           Table settings
         </h2>
-        <Button ref={closeRef} type="button" variant="close" onClick={onClose} aria-label="Close settings">
+        <Button ref={closeRef} type="button" variant="close" onClick={closeWithoutSaving} aria-label="Close settings">
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
             <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
@@ -167,12 +227,8 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
           </p>
         ) : null}
 
-        <Section title="Felt color" aside={tableColorPreset(colorId).label}>
-          <div
-            aria-hidden
-            className="table-theme mb-3"
-            data-table-color={colorId}
-          >
+        <Section title="Felt color" aside={selectedColor.label}>
+          <div aria-hidden className="table-theme mb-3" data-table-color={draft.tableColorId}>
             <div className="felt-surface table-rim flex h-28 items-center justify-center gap-1.5 rounded-[999px] border-[6px]">
               {['As', 'Kh', 'Qd'].map((code) => (
                 <PlayingCard key={code} code={code} size="xs" dealDelay={0} />
@@ -183,12 +239,12 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
             label="Felt color"
             className="grid grid-cols-5 gap-2 sm:grid-cols-9"
             options={TABLE_COLOR_PRESETS.map((p) => p.id)}
-            selected={colorId}
-            onSelect={(id) => persist('tableColorId', id, colorId, saveTableColorId)}
+            selected={draft.tableColorId}
+            onSelect={(id) => patch({ tableColorId: id })}
           >
             {(tabIndexFor, select) =>
               TABLE_COLOR_PRESETS.map((preset) => {
-                const selected = preset.id === colorId;
+                const selected = preset.id === draft.tableColorId;
                 return (
                   <Button
                     key={preset.id}
@@ -223,10 +279,10 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
           <Toggle
             label="Table sounds"
             hint="Deal, action and win effects"
-            on={!muted}
-            onChange={(on) => setMuted(!on)}
+            on={!draft.sfxMuted}
+            onChange={(on) => patch({ sfxMuted: !on })}
           />
-          <div className={cn('mt-3 flex items-center gap-3', muted && 'opacity-50')}>
+          <div className={cn('mt-3 flex items-center gap-3', draft.sfxMuted && 'opacity-50')}>
             <label htmlFor={volumeId} className="shrink-0 text-sm font-semibold text-primary">
               Volume
             </label>
@@ -237,10 +293,12 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
               max={100}
               step={5}
               value={volumePct}
-              disabled={muted}
+              disabled={draft.sfxMuted}
               aria-valuetext={`${volumePct}%`}
-              onChange={(e) => saveSfxVolume(Number(e.target.value) / 100)}
-              onPointerUp={() => playSound('check')}
+              onChange={(e) => patch({ volume: Number(e.target.value) / 100 })}
+              onPointerUp={() => {
+                if (!draft.sfxMuted) playSound('check');
+              }}
               className="min-w-0 flex-1 accent-sidebar"
             />
             <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-muted">
@@ -253,8 +311,8 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
           <Segmented
             label="Table view"
             options={PERSPECTIVES}
-            selected={perspective}
-            onSelect={saveTablePerspective}
+            selected={draft.perspective}
+            onSelect={(id) => patch({ perspective: clampTablePerspective(id) })}
           />
         </Section>
 
@@ -262,8 +320,8 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
           <Segmented
             label="Phone layout"
             options={LAYOUTS}
-            selected={layout}
-            onSelect={(id) => persist('tableLayout', id, layout, saveTableLayout)}
+            selected={draft.tableLayout}
+            onSelect={(id) => patch({ tableLayout: clampTableLayout(id) })}
           />
         </Section>
 
@@ -273,12 +331,12 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
               label="Card style"
               className="grid grid-cols-3 gap-2"
               options={cardThemes.map((t) => t.id)}
-              selected={cardTheme.id}
-              onSelect={(id) => persist('cardThemeId', id, cardTheme.id, applyCardTheme)}
+              selected={draft.cardThemeId}
+              onSelect={(id) => patch({ cardThemeId: id })}
             >
               {(tabIndexFor, select) =>
                 cardThemes.map((theme) => {
-                  const selected = theme.id === cardTheme.id;
+                  const selected = theme.id === draft.cardThemeId;
                   return (
                     <Button
                       key={theme.id}
@@ -313,16 +371,20 @@ function TableSettingsModal({ onClose }: { onClose: () => void }) {
           <Toggle
             label="Hand result popup"
             hint="Show the winner and best hands after each hand"
-            on={showWinModal}
-            onChange={(on) => persist('showWinModal', on, showWinModal, saveShowWinModal)}
+            on={draft.showWinModal}
+            onChange={(on) => patch({ showWinModal: on })}
           />
         </Section>
       </div>
 
-      <div className="flex shrink-0 justify-end border-t border-sidebar/10 px-5 py-3">
-        <Button type="button" variant="primary" size="sm" onClick={onClose} className="px-6">
-          Done
+      <div className="flex shrink-0 items-center justify-end gap-2 border-t border-sidebar/10 px-5 py-3">
+        <Button type="button" variant="ghost" size="sm" onClick={closeWithoutSaving} disabled={saving}>
+          Cancel
         </Button>
+        <Button type="button" variant="primary" size="sm" onClick={() => void save()} disabled={saving} className="px-6">
+          {saving ? 'Saving…' : 'Save'}
+        </Button>
+      </div>
       </div>
     </Modal>
   );

@@ -1,9 +1,9 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import { HomeFeatureRows } from '@/components/HomeFeatureRows';
 import { HomeGuestHero } from '@/components/HomeGuestHero';
+import { HomeSignedIn } from '@/components/HomeSignedIn';
 import { ShellIcon } from '@/components/ShellIcon';
 import type { HomeLandingFeature } from '@/lib/api/site';
 import { filterHomeFeaturesByLobbyNav } from '@/lib/homeFeatures';
@@ -11,10 +11,6 @@ import { readStoredSession } from '@/lib/session';
 import { HOME_FAQ_ITEMS } from '@/lib/site';
 import { useSession } from '@/lib/store';
 import { useLobbyNav } from '@/lib/useLobbyNav';
-
-const HomeSignedIn = dynamic(() => import('@/components/HomeSignedIn').then((m) => m.HomeSignedIn), {
-  ssr: false,
-});
 
 function Questions() {
   return (

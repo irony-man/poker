@@ -5,6 +5,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AdminModule } from './admin/admin.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BotBanterModule } from './bot/bot-banter.module.js';
+import { BotPersonaModule } from './bot/bot-persona.module.js';
 import { ApiExceptionFilter } from './common/api-exception.filter.js';
 import { LoadtestThrottlerGuard } from './common/loadtest-throttler.guard.js';
 import { ContestsModule } from './contests/contests.module.js';
@@ -62,6 +63,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
     AccountModule,
     WalletModule,
     BotBanterModule,
+    BotPersonaModule,
     TablesModule,
     LudoModule,
     SnakesModule,

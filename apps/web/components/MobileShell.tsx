@@ -1,6 +1,7 @@
 'use client';
-import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/Button';
+import { HowToPlayHelp } from '@/components/HowToPlayHelp';
+import { NotificationBell } from '@/components/NotificationBell';
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -26,15 +27,6 @@ import { useSession } from '@/lib/store';
 import { useSheetSwipe } from '@/lib/useSheetSwipe';
 import { cn } from '@/lib/cn';
 
-/** Card rendering and animation load only once How to play is opened. */
-const HowToPlayHelp = dynamic(() => import('@/components/HowToPlayHelp').then((m) => m.HowToPlayHelp), {
-  ssr: false,
-});
-const NotificationBell = dynamic(
-  () => import('@/components/NotificationBell').then((m) => m.NotificationBell),
-  { ssr: false },
-);
-
 /** Routes where the first viewport uses a dark art hero under the mobile bar. */
 function mobileAppBarTransparent(pathname: string): boolean {
   if (pathname === '/') return true;
@@ -58,7 +50,7 @@ function mobileAppBarTransparent(pathname: string): boolean {
 const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; title: string; sub: string }>> = {
   play: { icon: 'play', title: "Host or join Hold'em", sub: 'Private tables with a room code' },
   public: { icon: 'public', title: 'Public tables', sub: 'Drop into an open table' },
-  offline: { icon: 'offline', title: 'Offline arena', sub: 'Practice against bots · no chips at risk' },
+  offline: { icon: 'offline', title: 'You vs Bots', sub: 'Practice against bots · no chips at risk' },
   analysis: { icon: 'analysis', title: 'Hand analysis', sub: 'Review your tables and hands' },
   messages: { icon: 'chat', title: 'Messages', sub: 'Private chats with friends' },
   chat: { icon: 'chat', title: 'Chat', sub: 'Ask the Pokr assistant' },

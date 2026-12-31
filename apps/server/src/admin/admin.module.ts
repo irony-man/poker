@@ -10,6 +10,7 @@ import { SiteConfigModule } from '../site-config/site-config.module.js';
 import { TrophiesModule } from '../trophies/trophies.module.js';
 import { WalletModule } from '../wallet/wallet.module.js';
 import { RatingsModule } from '../ratings/ratings.module.js';
+import { BotPersonaModule } from '../bot/bot-persona.module.js';
 import { AdminController } from './admin.controller.js';
 
 @Module({
@@ -24,6 +25,7 @@ import { AdminController } from './admin.controller.js';
     SiteConfigModule,
     TrophiesModule,
     RatingsModule,
+    BotPersonaModule,
   ],
   controllers: [AdminController],
   providers: [AdminGuard],

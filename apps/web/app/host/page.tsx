@@ -2,16 +2,15 @@
 
 import { useState } from 'react';
 import { isLobbyNavVisible } from '@poker/protocol';
-import { ArtImage } from '@/components/ArtImage';
 import { HostTableForm } from '@/components/HostTableForm';
 import { InvitedTables } from '@/components/InvitedTables';
 import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
+import { PrivateTableModeSwitch } from '@/components/PrivateTableModeSwitch';
 import { ShellIcon } from '@/components/ShellIcon';
-import { Button, buttonClass } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { canShowTestingPages } from '@/lib/adminTestingNav';
 import { authHref } from '@/lib/authRedirect';
-import { cn } from '@/lib/cn';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { usePageHeading } from '@/lib/usePageHeading';
 import { useLobbySession } from '@/lib/useLobbySession';
@@ -65,8 +64,11 @@ export default function HostPage() {
           subtitle={pageHeading.subtitle}
           artSrc="/host-table.webp"
           artAlt="Host a private table for your group"
-        />
-
+        >
+          <div className="mt-10">
+            <PrivateTableModeSwitch mode="host" hostVisible={hostVisible} joinVisible={joinVisible} />
+          </div>
+        </LobbyFeatured>
         <div className="host-page w-full">
           <div className="mb-4">
             <InvitedTables
@@ -76,22 +78,6 @@ export default function HostPage() {
             />
           </div>
           <HostTableForm sessionToken={sessionToken} ensureSession={ensureSession} onError={setError} />
-          {joinVisible ? (
-            <Button
-              href="/join"
-              variant="choiceCard"
-              className="mt-4 flex w-full items-center gap-3 px-4 py-3 text-left"
-            >
-              <ArtImage src="/art/art-join-code.webp" alt="" sizes="56px" className="h-12 w-14 object-contain" />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-primary">Have a code?</span>
-                <span className="block text-xs text-muted">Join a friend&apos;s table</span>
-              </span>
-              <span className={cn(buttonClass('gold', 'sm'), 'pointer-events-none shrink-0 px-3')}>
-                Join
-              </span>
-            </Button>
-          ) : null}
         </div>
       </div>
     </LobbyPageShell>

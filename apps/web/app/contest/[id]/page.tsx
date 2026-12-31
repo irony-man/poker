@@ -463,7 +463,7 @@ export default function ContestPage() {
             <h2 id="register-title" className="font-display text-xl font-bold text-[#1E0536]">Register for {contest.name}</h2>
             <p className="mt-2 text-sm text-muted">
               {paid
-                ? `${formatMoneyLabel(contest.entryFee)} chips are held until the host starts. Unregister before then and the entry is refunded. ${PAYOUT_LADDER_COPY}`
+                ? `${formatMoneyLabel(contest.entryFee)} chips are taken when you register. Unregister before the host starts and the entry is refunded. Leaving after start does not refund. ${PAYOUT_LADDER_COPY}`
                 : `No chip entry on this contest. ${PAYOUT_LADDER_COPY}`}
             </p>
             <div className="mt-4 flex justify-end gap-2">

@@ -37,7 +37,10 @@ export function FeltTopBar({
 
   if (narrow) {
     return (
-      <header className={`${styles.bar} relative z-40 flex shrink-0 items-center gap-1 px-1.5 py-1.5`}>
+      <header
+        className={`${styles.bar} app-edge-top relative z-40 flex shrink-0 items-center gap-1 px-1.5 py-1.5`}
+        style={{ ['--app-edge-pad-top' as string]: '0.375rem' }}
+      >
         <Button
           type="button"
           variant="chrome"
@@ -82,7 +85,10 @@ export function FeltTopBar({
   }
 
   return (
-    <header className={`${styles.bar} relative z-40 flex shrink-0 items-center justify-between gap-3 px-4 py-2.5`}>
+    <header
+      className={`${styles.bar} app-edge-top relative z-40 flex shrink-0 items-center justify-between gap-3 px-4 py-2.5`}
+      style={{ ['--app-edge-pad-top' as string]: '0.625rem' }}
+    >
       <div className="flex min-w-0 items-center gap-2">
         <Image
           src={imageAssetUrl('pokr-logo.webp')}

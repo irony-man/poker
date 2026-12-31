@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStore } from './auth/auth.store.js';
 import { makeBotUserId } from './bot.js';
 import { MemoryKv } from './kv/kv.store.js';
@@ -408,6 +408,7 @@ describe('Room wallet economy', () => {
   });
 
   afterEach(async () => {
+    await settle();
     await rm(dir, { recursive: true, force: true });
   });
 
@@ -521,60 +522,7 @@ describe('Room wallet economy', () => {
     expect(rooms.get(room.meta.id)).toBeUndefined();
   });
 
-  it('play-money table: sit and leave freeze balance', async () => {
-    const meta = rooms.create({
-      name: 'Practice',
-      hostUserId: 'u1',
-      isPrivate: true,
-      playMoney: true,
-      config: {
-        maxSeats: 6,
-        smallBlind: 5,
-        bigBlind: 10,
-        buyIn: 1000,
-        turnTimeMs: 20_000,
-      },
-    });
-    const room = rooms.get(meta.id)!;
-    const before = wallet.getBalance('u1');
-    const sit = await room.sit('u1', 'alice', 0, 1000);
-    expect(sit.ok).toBe(true);
-    expect(wallet.getBalance('u1')).toBe(before);
-    expect(room.state.players[0]!.stack).toBe(1000);
-
-    room.state.players[0]!.stack = 2500;
-    const stand = room.stand('u1', 0);
-    expect(stand.ok).toBe(true);
-    await new Promise((r) => setTimeout(r, 20));
-    expect(wallet.getBalance('u1')).toBe(before);
-  });
-
-  it('play-money table: top-up freezes balance', async () => {
-    const meta = rooms.create({
-      name: 'Practice',
-      hostUserId: 'u1',
-      isPrivate: true,
-      playMoney: true,
-      config: {
-        maxSeats: 6,
-        smallBlind: 5,
-        bigBlind: 10,
-        buyIn: 1000,
-        turnTimeMs: 20_000,
-      },
-    });
-    const room = rooms.get(meta.id)!;
-    const before = wallet.getBalance('u1');
-    await room.sit('u1', 'alice', 0, 1000);
-    room.state.players[0]!.stack = 0;
-    room.state.street = 'waiting';
-    const top = await room.doTopUp('u1', 0, 1000);
-    expect(top.ok).toBe(true);
-    expect(wallet.getBalance('u1')).toBe(before);
-    expect(room.state.players[0]!.stack).toBe(1000);
-  });
-
-  it('addBot enables playMoney on private table before humans sit', async () => {
+  it('hosted table with bots: sit still debits the human buy-in', async () => {
     const meta = rooms.create({
       name: 'Host',
       hostUserId: 'u1',
@@ -590,16 +538,16 @@ describe('Room wallet economy', () => {
     const room = rooms.get(meta.id)!;
     expect(room.meta.playMoney).toBeFalsy();
     expect(room.addBot('u1').ok).toBe(true);
-    expect(room.meta.playMoney).toBe(true);
+    expect(room.meta.playMoney).toBeFalsy();
 
     const empty = room.state.players.find((p) => p.status === 'empty')!.seat;
     const before = wallet.getBalance('u1');
     const sit = await room.sit('u1', 'alice', empty, 1000);
     expect(sit.ok).toBe(true);
-    expect(wallet.getBalance('u1')).toBe(before);
+    expect(wallet.getBalance('u1')).toBe(before - 1000);
   });
 
-  it('public matchmade table: free buy-in stack and rejects player-added bots', async () => {
+  it('public matchmade table: sit debits the buy-in and rejects player-added bots', async () => {
     const meta = rooms.create({
       name: 'Public tables',
       hostUserId: 'felt-house',
@@ -621,8 +569,17 @@ describe('Room wallet economy', () => {
     const before = wallet.getBalance('u1');
     const sit = await room.sit('u1', 'alice', empty, 1000);
     expect(sit.ok).toBe(true);
-    expect(wallet.getBalance('u1')).toBe(before);
+    expect(wallet.getBalance('u1')).toBe(before - 1000);
     expect(room.state.players[empty]!.stack).toBe(1000);
+  });
+
+  it('bot wallets start at 0 and record signed buy-ins without blocking play', async () => {
+    const botId = makeBotUserId('ledger');
+    expect(wallet.getBalance(botId)).toBe(0);
+    await wallet.debit(botId, 1000, 'buy_in', 't1');
+    expect(wallet.getBalance(botId)).toBe(-1000);
+    await wallet.credit(botId, 1400, 'table_cash_out', 't1');
+    expect(wallet.getBalance(botId)).toBe(400);
   });
 });
 
@@ -716,11 +673,11 @@ describe('Table stake crash recovery', () => {
     expect(await stakes.takeAll()).toEqual([]);
   });
 
-  it('records nothing for practice tables', async () => {
+  it('records stakes for hosted tables that used to be practice', async () => {
     const room = createRoom(true);
     await room.sit('u1', 'alice', 0, 1000);
     await settle();
-    expect(await stakes.takeAll()).toEqual([]);
+    expect(await stakes.takeAll()).toEqual([{ tableId: room.meta.id, userId: 'u1', stack: 1000 }]);
   });
 });
 
@@ -773,11 +730,12 @@ describe('Table game Whuffies', () => {
   });
 
   afterEach(async () => {
+    await settle();
     await rm(dir, { recursive: true, force: true });
   });
 
   let rules: TableGameRules;
-  const settle = () => new Promise((r) => setTimeout(r, 20));
+  const settle = () => new Promise((r) => setTimeout(r, 50));
   const whuffies = (userId: string) => wallet.getWhuffieBalance(userId) - STARTING_WHUFFIE_GRANT;
 
   async function seatPair(opts: { playMoney?: boolean } = {}) {
@@ -815,8 +773,10 @@ describe('Table game Whuffies', () => {
   it('awards both players when a hosted game ends, once per hand', async () => {
     const room = await seatPair();
     await playHand(room, bust);
-    expect(whuffies('u1')).toBe(TABLE_GAME_WHUFFIES);
-    expect(whuffies('u2')).toBe(TABLE_GAME_WHUFFIES);
+    await vi.waitFor(() => {
+      expect(whuffies('u1')).toBe(TABLE_GAME_WHUFFIES);
+      expect(whuffies('u2')).toBe(TABLE_GAME_WHUFFIES);
+    });
 
     await endHand(room);
     expect(whuffies('u1')).toBe(TABLE_GAME_WHUFFIES);
@@ -825,15 +785,40 @@ describe('Table game Whuffies', () => {
   it('uses the configured amount, and 0 disables the award', async () => {
     rules = { whuffies: 5, minHands: 0 };
     await playHand(await seatPair(), bust);
-    expect(whuffies('u2')).toBe(5);
+    await vi.waitFor(() => {
+      expect(whuffies('u2')).toBe(5);
+    });
 
     rules = { whuffies: 0, minHands: 0 };
     await playHand(await seatPair(), bust);
     expect(whuffies('u2')).toBe(5);
   });
 
-  it('skips practice tables', async () => {
+  it('awards hosted tables that include bots or used to be practice', async () => {
     await playHand(await seatPair({ playMoney: true }), bust);
+    await vi.waitFor(() => {
+      expect(whuffies('u1')).toBe(TABLE_GAME_WHUFFIES);
+      expect(whuffies('u2')).toBe(TABLE_GAME_WHUFFIES);
+    });
+  });
+
+  it('skips public matchmade tables', async () => {
+    const meta = rooms.create({
+      name: 'Public',
+      hostUserId: 'felt-house',
+      isPrivate: false,
+      matchmade: true,
+      config: { maxSeats: 6, smallBlind: 5, bigBlind: 10, buyIn: 1000, turnTimeMs: 20_000 },
+    });
+    const room = rooms.get(meta.id)!;
+    expect((await room.sit('u1', 'alice', 0, 1000)).ok).toBe(true);
+    expect((await room.sit('u2', 'bob', 1, 1000)).ok).toBe(true);
+    (room as unknown as { dealHand(): unknown }).dealHand();
+    expect(room.state.street).not.toBe('waiting');
+    room.state.street = 'payout';
+    room.state.players[0]!.stack = bust[0];
+    room.state.players[1]!.stack = bust[1];
+    await endHand(room);
     expect(whuffies('u1')).toBe(0);
     expect(whuffies('u2')).toBe(0);
   });
@@ -853,8 +838,10 @@ describe('Table game Whuffies', () => {
     await playHand(room);
     await playHand(room);
     await playHand(room, bust);
-    expect(whuffies('u1')).toBe(1);
-    expect(whuffies('u2')).toBe(1);
+    await vi.waitFor(() => {
+      expect(whuffies('u1')).toBe(1);
+      expect(whuffies('u2')).toBe(1);
+    });
   });
 
   it('busting again right after a top-up does not pay (no rebuy farming)', async () => {
@@ -864,7 +851,9 @@ describe('Table game Whuffies', () => {
     await playHand(room, bust);
     expect(whuffies('u2')).toBe(1);
 
-    expect((await room.doTopUp('u2', 1, 1000)).ok).toBe(true);
+    await vi.waitFor(() => {
+      expect(room.state.players[1]!.stack).toBe(1000);
+    });
     await playHand(room, [3000, 0]);
     expect(whuffies('u1')).toBe(1);
     expect(whuffies('u2')).toBe(1);

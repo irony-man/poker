@@ -1,7 +1,6 @@
 import { nanoid } from 'nanoid';
 import {
   buildBlindSchedule,
-  contestChipPayouts,
   contestPayoutTable,
   contestWhuffieForPlace,
   resolveHandLimit,
@@ -943,7 +942,7 @@ export class TournamentManager {
     c.placements.sort((a, b) => a.place - b.place);
   }
 
-  /** House-funded Whuffies for every human who finished the contest, regardless of place. */
+  /** House-funded podium Whuffies for human finishers: 3 / 2 / 1, then none. */
   private payCompletionWhuffies(c: ContestState, room: Room | null): void {
     let paid = this.prizeSettled.get(c.id);
     if (!paid) {
@@ -954,7 +953,7 @@ export class TournamentManager {
       if (isBotUserId(p.userId)) continue;
       const amount = contestWhuffieForPlace(p.place);
       p.prizeWhuffies = amount;
-      if (paid.has(p.userId)) continue;
+      if (amount <= 0 || paid.has(p.userId)) continue;
       paid.add(p.userId);
       void this.wallet
         .creditWhuffies(p.userId, amount, 'contest_prize', c.id)
@@ -970,7 +969,7 @@ export class TournamentManager {
   }
 
   /**
-   * Paid contests: the whole pot goes to first place, once (tracked in `walletSettled`).
+   * Paid contests keep entry chips. Finish awards Whuffies only.
    * With no first place the entries are refunded instead.
    */
   private payWinner(c: ContestState, room: Room | null): void {
@@ -981,27 +980,10 @@ export class TournamentManager {
       void this.refundPaidEntries(c).then(() => this.persist(c));
       return;
     }
-    const payouts = contestChipPayouts(pot, c.placements.length);
-    const settled = this.walletSettled.get(c.id) ?? new Set<string>();
-    this.walletSettled.set(c.id, settled);
     for (const placement of c.placements) {
-      const chips = payouts[placement.place - 1] ?? 0;
-      placement.prizeChips = chips;
-      if (chips <= 0 || isBotUserId(placement.userId) || settled.has(placement.userId)) continue;
-      settled.add(placement.userId);
-      void this.wallet
-        .credit(placement.userId, chips, 'contest_payout', c.id)
-        .then((result) => room?.notifyWallet(placement.userId, result.balance))
-        .catch((err) => {
-          console.error('[wallet] contest payout failed', c.id, placement.userId, err);
-          settled.delete(placement.userId);
-          this.persist(c);
-        });
+      placement.prizeChips = 0;
     }
-    room?.systemChatPublic(
-      'Dealer',
-      `${winner.name} wins ${((winner.prizeChips ?? 0)).toLocaleString('en-US')} chips from the pot!`,
-    );
+    room?.systemChatPublic('Dealer', `${winner.name} wins the contest`);
   }
 
   private markRatingTie(c: ContestState, userId: string, key: string): void {

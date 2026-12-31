@@ -60,7 +60,7 @@ export function HomeSection({
           variant="ghost"
           disabled={busy || homeFeatures.length >= MAX_HOME_BLOCKS}
           onClick={onAdd}
-          className="min-h-9 px-4 text-xs"
+          size="sm"
         >
           Add block
         </Button>
@@ -77,14 +77,14 @@ export function HomeSection({
           const open = openBlocks[index] ?? false;
           return (
             <PanelBlock key={index} className="space-y-0 overflow-hidden p-0">
-              <div className="flex flex-wrap items-center gap-2 border-b border-sidebar/8 px-3 py-2.5 sm:px-4">
+              <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5 sm:px-4">
                 <Button variant="row"
                   type="button"
                   className="min-w-0 flex-1 px-0"
                   onClick={() => onToggleBlock(index)}
                   aria-expanded={open}
                 >
-                  <span className="font-display text-sm font-semibold uppercase tracking-wider text-primary">
+                  <span className="text-sm font-semibold text-primary">
                     Block {index + 1}
                   </span>
                   <span className="ml-2 truncate text-sm text-muted">

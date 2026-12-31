@@ -97,7 +97,7 @@ export function TrophiesSection({
             variant="ghost"
             disabled={busy}
             onClick={onExportJson}
-            className="min-h-9 px-4 text-xs"
+            size="sm"
           >
             Export JSON
           </Button>
@@ -105,7 +105,7 @@ export function TrophiesSection({
             variant="ghost"
             disabled={busy}
             onClick={onToggleJsonImport}
-            className="min-h-9 px-4 text-xs"
+            size="sm"
           >
             {showJsonImport ? 'Hide import' : 'Import JSON'}
           </Button>
@@ -113,7 +113,7 @@ export function TrophiesSection({
             variant="ghost"
             disabled={busy || trophies.length >= MAX_TROPHIES}
             onClick={onAdd}
-            className="min-h-9 px-4 text-xs"
+            size="sm"
           >
             Add trophy
           </Button>
@@ -160,7 +160,7 @@ export function TrophiesSection({
                 variant="ghost"
                 disabled={busy || !importJsonText.trim() || importPreview?.ok !== true}
                 onClick={onImportJson}
-                className="min-h-9 px-4 text-xs"
+                size="sm"
               >
                 Import into editor
               </Button>

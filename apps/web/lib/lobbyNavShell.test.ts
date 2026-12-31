@@ -15,7 +15,7 @@ describe('groupedLobbyNav', () => {
   it('groups the default sidebar into Play / Compete / Social / Improve', () => {
     const groups = groupedLobbyNav(DEFAULT_LOBBY_NAV);
     expect(groups.map((g) => g.label)).toEqual(['Play', 'Compete', 'Social', 'Improve']);
-    expect(groups[0].items.map((i) => i.id)).toEqual(['host', 'join', 'public', 'solo', 'games']);
+    expect(groups[0].items.map((i) => i.id)).toEqual(['host', 'public', 'solo', 'games']);
     expect(groups[1].items.map((i) => i.id)).toEqual(['contests']);
     expect(groups[2].items.map((i) => i.id)).toEqual(['friends', 'messages']);
     expect(groups[3].items.map((i) => i.id)).toEqual(['analysis', 'learn']);
@@ -36,6 +36,17 @@ describe('groupedLobbyNav', () => {
     expect(groups.map((g) => g.id)).toEqual(['play', 'social']);
     expect(groups[0].items.map((i) => i.id)).toEqual(['solo', 'host']);
     expect(groups[1].items.map((i) => i.id)).toEqual(['friends', 'chat']);
+  });
+
+  it('keeps Private Tables in Play when only Join is visible', () => {
+    const config: LobbyNavConfig = [
+      { id: 'host', visible: false, label: 'Private Tables' },
+      { id: 'join', visible: true },
+      { id: 'public', visible: true },
+    ];
+    const groups = groupedLobbyNav(config);
+    expect(groups[0].items.map((i) => i.id)).toEqual(['host', 'public']);
+    expect(groups[0].items[0]).toMatchObject({ id: 'host', href: '/join', label: 'Private Tables' });
   });
 });
 

@@ -97,34 +97,16 @@ export const ContestPayoutRowSchema = z.object({
 });
 export type ContestPayoutRow = z.infer<typeof ContestPayoutRowSchema>;
 
-/** Chip split for a paid contest pot: 50% / 25% / 12.5% / remainder across 4th–10th. Dust goes to 1st. */
-export function contestChipPayouts(pot: number, places: number): number[] {
-  const n = Math.max(0, Math.floor(places));
-  const pool = Math.max(0, Math.floor(pot));
-  const out = Array.from({ length: n }, () => 0);
-  if (n === 0 || pool === 0) return out;
-  out[0] = Math.floor(pool * 0.5);
-  if (n >= 2) out[1] = Math.floor(pool * 0.25);
-  if (n >= 3) out[2] = Math.floor(pool * 0.125);
-  const lastPaid = Math.min(n, 10);
-  const restPlaces = Math.max(0, lastPaid - 3);
-  const assigned = out.reduce((sum, value) => sum + value, 0);
-  const rest = Math.max(0, pool - assigned);
-  if (restPlaces > 0) {
-    const each = Math.floor(rest / restPlaces);
-    for (let i = 3; i < lastPaid; i++) out[i] = each;
-  }
-  const paid = out.reduce((sum, value) => sum + value, 0);
-  out[0] += pool - paid;
-  return out;
+/** Paid contests no longer pay chip prizes; kept so payout tables stay the same shape. */
+export function contestChipPayouts(_pot: number, places: number): number[] {
+  return Array.from({ length: Math.max(0, Math.floor(places)) }, () => 0);
 }
 
 export function contestWhuffieForPlace(place: number): number {
-  if (place === 1) return 500;
-  if (place === 2) return 300;
-  if (place === 3) return 200;
-  if (place >= 4 && place <= 10) return 100;
-  return 25;
+  if (place === 1) return 3;
+  if (place === 2) return 2;
+  if (place === 3) return 1;
+  return 0;
 }
 
 export function contestPayoutTable(pot: number, fieldSize: number): ContestPayoutRow[] {
@@ -143,15 +125,7 @@ export function contestPayoutTable(pot: number, fieldSize: number): ContestPayou
   push(1, 1);
   push(2, 2);
   push(3, 3);
-  push(4, 10);
-  if (fieldSize > 10) {
-    rows.push({
-      placeFrom: 11,
-      placeTo: fieldSize,
-      chipsEach: 0,
-      whuffiesEach: 25,
-    });
-  }
+  if (fieldSize > 3) push(4, fieldSize);
   return rows;
 }
 

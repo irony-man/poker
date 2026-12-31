@@ -30,6 +30,8 @@ import {
   creditAdminUser,
   creditAdminUserWhuffies,
   fetchAdminBotGroups,
+  fetchAdminBotPersonas,
+  fetchAdminBotPersonaAnalytics,
   fetchAdminEconomy,
   fetchAdminGames,
   fetchAdminHomeFeatures,
@@ -51,6 +53,7 @@ import {
   patchAdminLegal,
   patchAdminUiLooks,
   patchAdminBotGroups,
+  patchAdminBotPersonas,
   patchAdminEconomy,
   patchAdminHomeFeatures,
   patchAdminRoomSettings,
@@ -71,6 +74,8 @@ import {
   type AdminUserRow,
   type BotGroup,
   type BotGroupLabels,
+  type BotPersona,
+  type BotPersonaAnalytics,
   type CopyTheme,
   type HomeFeaturesByTheme,
   type HomeLandingFeature,
@@ -123,11 +128,21 @@ import { parseAdminTab, MAX_HOME_BLOCKS, type AdminTab } from './tabs';
 import { AdminShell } from './AdminShell';
 import { Section } from './ui';
 import { Button } from '@/components/ui/Button';
+import { TextField } from '@/components/ui/TextField';
 import { UsersSection } from './sections/Users';
 import { ContentSection } from './sections/Content';
 import { BLANK_HOME_BLOCK, HomeSection } from './sections/Home';
 import { AvatarPresetsSection } from './sections/AvatarPresets';
 import { BotsSection } from './sections/Bots';
+import { BotPersonasSection } from './sections/BotPersonas';
+import {
+  applyBotPersonasImport,
+  defaultBotPersonas,
+  emptyBotPersona,
+  parseBotPersonasJson,
+  serializeBotPersonasJson,
+  type BotPersonasImportMode,
+} from './botPersonas';
 import { EconomySection } from './sections/Economy';
 import { SoundsSection } from './sections/Sounds';
 import { GamesSection } from './sections/Games';
@@ -253,6 +268,11 @@ function AdminPageInner() {
       groups.map((g) => [g.id, rosterToBulkText(g.names, g.namePersonalities)]),
     );
   });
+  const [botPersonas, setBotPersonas] = useState<BotPersona[]>(() => defaultBotPersonas());
+  const [botPersonaAnalytics, setBotPersonaAnalytics] = useState<BotPersonaAnalytics | null>(null);
+  const [showPersonaJsonImport, setShowPersonaJsonImport] = useState(false);
+  const [personaImportJsonText, setPersonaImportJsonText] = useState('');
+  const [personaImportMode, setPersonaImportMode] = useState<BotPersonasImportMode>('merge');
   const [openBotGroup, setOpenBotGroup] = useState<string | null>('medium');
   const [botNameInput, setBotNameInput] = useState('');
   const [showBulkEdit, setShowBulkEdit] = useState(false);
@@ -313,7 +333,7 @@ function AdminPageInner() {
         return;
       }
       setIsAdmin(true);
-      const [overview, eco, games, userList, home, rooms, bots, soundCfg, avatarCfg, cardCfg, trophyCfg, chatStarters, chatPresets, legal, looks] =
+      const [overview, eco, games, userList, home, rooms, bots, personas, personaAnalytics, soundCfg, avatarCfg, cardCfg, trophyCfg, chatStarters, chatPresets, legal, looks] =
         await Promise.all([
         fetchAdminOverview(token),
         fetchAdminEconomy(token),
@@ -322,6 +342,8 @@ function AdminPageInner() {
         fetchAdminHomeFeatures(token),
         fetchAdminRoomSettings(token),
         fetchAdminBotGroups(token),
+        fetchAdminBotPersonas(token),
+        fetchAdminBotPersonaAnalytics(token),
         fetchAdminSounds(token),
         fetchAdminAvatarPresets(token),
         fetchAdminCardThemes(token),
@@ -376,6 +398,8 @@ function AdminPageInner() {
         ),
       );
       setOpenBotGroup((cur) => cur ?? groups[0]?.id ?? null);
+      setBotPersonas(Array.isArray(personas.personas) ? personas.personas : defaultBotPersonas());
+      setBotPersonaAnalytics(personaAnalytics);
       setStats({
         userCount: overview.userCount,
         liveTables: overview.liveTables,
@@ -598,6 +622,73 @@ function AdminPageInner() {
       );
       flash('Bot groups saved');
     });
+  }
+
+  async function saveBotPersonas(e: React.FormEvent) {
+    e.preventDefault();
+    if (!token) return;
+    await withBusy('bot-personas', async () => {
+      const payload = botPersonas
+        .map((p) => ({ ...p, name: p.name.trim() }))
+        .filter((p) => p.name.length > 0);
+      const res = await patchAdminBotPersonas(token, payload);
+      setBotPersonas(res.personas);
+      flash('Named table bots saved');
+    });
+  }
+
+  async function refreshBotPersonaAnalytics() {
+    if (!token) return;
+    await withBusy('bot-persona-analytics', async () => {
+      setBotPersonaAnalytics(await fetchAdminBotPersonaAnalytics(token));
+    });
+  }
+
+  function applyImportedBotPersonas(imported: BotPersona[], mode: BotPersonasImportMode) {
+    const applied = applyBotPersonasImport(botPersonas, imported, mode);
+    if (!applied.ok) {
+      setError(applied.errors[0] ?? 'Could not import named bots');
+      return;
+    }
+    setBotPersonas(applied.personas);
+    setShowPersonaJsonImport(false);
+    setPersonaImportJsonText('');
+    setError(null);
+    const summary =
+      mode === 'replace'
+        ? `Replaced with ${applied.personas.length} named bot${applied.personas.length === 1 ? '' : 's'}`
+        : `Imported ${applied.added} new, updated ${applied.replaced}`;
+    flash(`${summary} — save to persist`);
+  }
+
+  async function importBotPersonasFromJson() {
+    const parsed = parseBotPersonasJson(personaImportJsonText);
+    if (!parsed.ok) {
+      setError(parsed.errors[0] ?? 'Invalid JSON');
+      return;
+    }
+    if (personaImportMode === 'replace') {
+      const ok = await confirm({
+        title: 'Replace all named bots?',
+        description: `This replaces your ${botPersonas.length} named bot${botPersonas.length === 1 ? '' : 's'} with ${parsed.personas.length} from JSON. Save afterward to persist.`,
+        confirmLabel: 'Replace',
+        tone: 'danger',
+      });
+      if (!ok) return;
+    }
+    applyImportedBotPersonas(parsed.personas, personaImportMode);
+  }
+
+  async function exportBotPersonasJson() {
+    const text = serializeBotPersonasJson(botPersonas);
+    try {
+      await navigator.clipboard.writeText(text);
+      flash('Named bots JSON copied to clipboard');
+    } catch {
+      setShowPersonaJsonImport(true);
+      setPersonaImportJsonText(text);
+      flash('Could not copy — JSON shown in the import box');
+    }
   }
 
   async function saveTrophies(e: React.FormEvent) {
@@ -1342,7 +1433,7 @@ function AdminPageInner() {
         <Section title="No access" description="This account is not an admin.">
           <p className="text-sm text-muted">
             Ask an operator to set{' '}
-            <code className="rounded bg-sidebar/5 px-1.5 py-0.5 text-xs">is_admin</code> on your account.
+            <code className="rounded bg-raised px-1.5 py-0.5 text-xs">is_admin</code> on your account.
           </p>
         </Section>
       </AdminShell>
@@ -1435,68 +1526,61 @@ function AdminPageInner() {
 
         {tab === 'chat' ? (
           <div className="space-y-6">
-            <form
-              onSubmit={(e) => void saveTableChatPresets(e)}
-              className="surface-card space-y-4 p-5"
+            <Section
+              title="Table quick-chat presets"
+              description="Default one-tap phrases shown in the table chat panel. Players can override these locally."
             >
-              <div>
-                <h2 className="font-display text-lg font-bold text-primary">
-                  Table quick-chat presets
-                </h2>
-                <p className="text-xs text-muted">
-                  Default one-tap phrases shown in the table chat panel. Players can override these locally.
-                </p>
-              </div>
-              <div className="space-y-2">
-                {tableChatPresets.map((preset, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      maxLength={MAX_TABLE_CHAT_PRESET_CHARS}
-                      value={preset}
-                      onChange={(e) =>
-                        setTableChatPresets((list) =>
-                          list.map((p, i) => (i === index ? e.target.value : p)),
-                        )
-                      }
-                      placeholder="Quick phrase…"
-                      className="min-w-0 flex-1 rounded-xl border border-line bg-panel px-3 py-2 text-sm text-primary"
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      disabled={tableChatPresets.length <= 1 || busyKey !== null}
-                      onClick={() =>
-                        setTableChatPresets((list) => list.filter((_, i) => i !== index))
-                      }
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  type="button"
-                  disabled={tableChatPresets.length >= MAX_TABLE_CHAT_PRESETS || busyKey !== null}
-                  onClick={() => setTableChatPresets((list) => [...list, ''])}
-                >
-                  + Add preset
-                </Button>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  type="submit"
-                  disabled={busyKey !== null}
-                  className="ml-auto"
-                >
-                  {busyKey === 'table-chat-presets' ? 'Saving…' : 'Save table presets'}
-                </Button>
-              </div>
-            </form>
+              <form onSubmit={(e) => void saveTableChatPresets(e)} className="space-y-4">
+                <div className="space-y-2">
+                  {tableChatPresets.map((preset, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <TextField
+                        maxLength={MAX_TABLE_CHAT_PRESET_CHARS}
+                        value={preset}
+                        onChange={(e) =>
+                          setTableChatPresets((list) =>
+                            list.map((p, i) => (i === index ? e.target.value : p)),
+                          )
+                        }
+                        placeholder="Quick phrase…"
+                        className="min-w-0 flex-1"
+                      />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        disabled={tableChatPresets.length <= 1 || busyKey !== null}
+                        onClick={() =>
+                          setTableChatPresets((list) => list.filter((_, i) => i !== index))
+                        }
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    disabled={tableChatPresets.length >= MAX_TABLE_CHAT_PRESETS || busyKey !== null}
+                    onClick={() => setTableChatPresets((list) => [...list, ''])}
+                  >
+                    Add preset
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    type="submit"
+                    disabled={busyKey !== null}
+                    className="ml-auto"
+                  >
+                    {busyKey === 'table-chat-presets' ? 'Saving…' : 'Save table presets'}
+                  </Button>
+                </div>
+              </form>
+            </Section>
 
             <ChatStartersSection
               starters={botChatStarters}
@@ -1558,6 +1642,7 @@ function AdminPageInner() {
         ) : null}
 
         {tab === 'bots' ? (
+          <>
           <BotsSection
             botGroups={botGroups}
             labels={botGroupLabels}
@@ -1652,6 +1737,33 @@ function AdminPageInner() {
             onResetDefaults={() => void resetBotGroupsToDefaults()}
             onSave={(e) => void saveBotGroups(e)}
           />
+          <div className="mt-6">
+            <BotPersonasSection
+              personas={botPersonas}
+              analytics={botPersonaAnalytics}
+              showJsonImport={showPersonaJsonImport}
+              importJsonText={personaImportJsonText}
+              importMode={personaImportMode}
+              busy={busy}
+              onChange={(id, patch) =>
+                setBotPersonas((list) => list.map((p) => (p.id === id ? { ...p, ...patch } : p)))
+              }
+              onAdd={() => setBotPersonas((list) => [...list, emptyBotPersona()])}
+              onRemove={(id) => setBotPersonas((list) => list.filter((p) => p.id !== id))}
+              onResetDefaults={() => setBotPersonas(defaultBotPersonas())}
+              onToggleJsonImport={() => {
+                setShowPersonaJsonImport((v) => !v);
+                setError(null);
+              }}
+              onImportJsonText={setPersonaImportJsonText}
+              onImportMode={setPersonaImportMode}
+              onImportJson={() => void importBotPersonasFromJson()}
+              onExportJson={() => void exportBotPersonasJson()}
+              onRefreshAnalytics={() => void refreshBotPersonaAnalytics()}
+              onSave={(e) => void saveBotPersonas(e)}
+            />
+          </div>
+          </>
         ) : null}
 
         {tab === 'economy' ? (

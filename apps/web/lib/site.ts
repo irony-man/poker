@@ -231,22 +231,22 @@ export const HOME_FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: 'Do I need to download an app?',
     answer:
-      'No install is required. Open pokr.site in a modern browser on desktop or mobile.',
+      'No install is required. Open pokr.site in a modern browser on desktop or mobile to play Texas Hold\'em for free.',
   },
   {
     question: "How do I play Texas Hold'em with friends?",
     answer:
-      'Create a private table on Host a table, set stakes and seats, then share the invite code. Friends enter the code on Join with code to take a seat.',
+      'Create an online free private table on Host a table, set stakes and seats, then share the invite code. Friends enter the code on Join with code to take a seat.',
   },
   {
     question: 'What are contests on POKR?',
     answer:
-      'Contests are Knockout freezeouts (play until you bust) or fixed-round games with a set number of hands. They are free competitive formats with standings on pokr.site.',
+      'Contests are Knockout freezeouts (play until you bust) or fixed-round games with a set number of hands. They are free competitive Poker formats with standings on pokr.site.',
   },
   {
     question: 'Can I practice poker against bots?',
     answer:
-      "Yes. Solo vs bots lets you pick a bot lineup and play No-Limit Hold'em on your device with practice chips, using the same rules as live tables.",
+      "Yes. You vs bots lets you pick a bot lineup and play No-Limit Hold'em on your device with practice chips, using the same rules as live tables.",
   },
   {
     question: 'Who can use pokr.site?',

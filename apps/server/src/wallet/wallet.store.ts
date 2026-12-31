@@ -93,6 +93,9 @@ export class AuthWalletStore implements WalletStore {
   /** `${currency}:${userId}` already checked for an opening ledger entry this process. */
   private readonly openingChecked = new Set<string>();
 
+  /** Analysis-only signed chip totals for table bots. Start at 0; never gate play. */
+  private readonly botChipBalances = new Map<string, number>();
+
   constructor(private readonly owner: WalletBalanceOwner) {}
 
   setPool(pool: Queryable | null): void {
@@ -108,7 +111,7 @@ export class AuthWalletStore implements WalletStore {
   }
 
   getBalance(userId: string): number {
-    if (isBotUserId(userId)) return Number.MAX_SAFE_INTEGER;
+    if (isBotUserId(userId)) return this.botChipBalances.get(userId) ?? 0;
     const bal = this.owner.getChipBalance(userId);
     if (typeof bal !== 'number' || !Number.isFinite(bal)) return 0;
     return Math.max(0, Math.floor(bal));
@@ -122,7 +125,7 @@ export class AuthWalletStore implements WalletStore {
   }
 
   async ensureStartingBalance(userId: string): Promise<number> {
-    if (isBotUserId(userId)) return Number.MAX_SAFE_INTEGER;
+    if (isBotUserId(userId)) return this.getBalance(userId);
     const balance = await this.serialized(async () => {
       if (!this.owner.hasUser(userId)) {
         throw new WalletError('unknown_user', 'Unknown user');
@@ -268,12 +271,12 @@ export class AuthWalletStore implements WalletStore {
     reason: WalletReason,
     tableId = '',
   ): Promise<WalletMutationResult> {
-    if (isBotUserId(userId)) {
-      return { ok: true, balance: Number.MAX_SAFE_INTEGER };
-    }
     const n = Math.floor(amount);
     if (!Number.isFinite(n) || n <= 0) {
       throw new WalletError('invalid_amount', 'Invalid debit amount');
+    }
+    if (isBotUserId(userId)) {
+      return this.serialized(async () => this.applyBotChipDelta(userId, -n, reason, tableId));
     }
     await this.ensureOpeningEntry(userId, 'chips');
     return this.serialized(async () => {
@@ -303,15 +306,15 @@ export class AuthWalletStore implements WalletStore {
     reason: WalletReason,
     tableId = '',
   ): Promise<WalletMutationResult> {
-    if (isBotUserId(userId)) {
-      return { ok: true, balance: Number.MAX_SAFE_INTEGER };
-    }
     const n = Math.floor(amount);
     if (!Number.isFinite(n) || n < 0) {
       throw new WalletError('invalid_amount', 'Invalid credit amount');
     }
     if (n === 0) {
       return { ok: true, balance: this.getBalance(userId) };
+    }
+    if (isBotUserId(userId)) {
+      return this.serialized(async () => this.applyBotChipDelta(userId, n, reason, tableId));
     }
     await this.ensureOpeningEntry(userId, 'chips');
     return this.serialized(async () => {
@@ -490,6 +493,19 @@ export class AuthWalletStore implements WalletStore {
       threshold: eco.refillThreshold,
       grant: eco.refillGrant,
     };
+  }
+
+  /** Must run inside `serialized`. Signed analysis ledger; bots always have unlimited chips to play. */
+  private async applyBotChipDelta(
+    userId: string,
+    delta: number,
+    reason: WalletReason,
+    tableId: string,
+  ): Promise<WalletMutationResult> {
+    const next = (this.botChipBalances.get(userId) ?? 0) + delta;
+    this.botChipBalances.set(userId, next);
+    await this.appendLedger('chips', userId, delta, reason, tableId, next);
+    return { ok: true as const, balance: next };
   }
 
   /** Must run inside `serialized`. Backfills a missing starting grant. */

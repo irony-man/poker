@@ -83,7 +83,7 @@ export function PracticeDone() {
             </Button>
             <Button href="/solo" variant="ghost">
               <ShellIcon name="offline" size={16} />
-              Offline arena
+              You vs Bots
             </Button>
             <Button href="/public?stake=micro" variant="ink">
               <ShellIcon name="public" size={16} />

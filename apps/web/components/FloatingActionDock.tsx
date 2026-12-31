@@ -55,8 +55,7 @@ export function FloatingActionDock({
   label?: string;
   /**
    * Reports the dock's rendered height so the shell can reserve exactly
-   * that much safe area under the felt (idle, sizing and roster states
-   * are all different heights).
+   * that much safe area under the felt.
    */
   onHeightChange?: (height: number) => void;
   /** Keep the dark chrome dock on desktop. */
@@ -121,7 +120,7 @@ export function FloatingActionDock({
         <ActionDockBody
           tone={paper ? 'paper' : 'chrome'}
           fillMinHeight={false}
-          maxHeightClass={narrow ? 'max-h-[min(46dvh,20rem)]' : 'max-h-[min(36dvh,15rem)]'}
+          maxHeightClass={narrow ? 'max-h-[min(50dvh,22rem)]' : 'max-h-[min(42dvh,18rem)]'}
         >
           {children}
         </ActionDockBody>

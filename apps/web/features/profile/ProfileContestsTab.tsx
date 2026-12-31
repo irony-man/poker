@@ -151,7 +151,6 @@ export function ProfileContestsTab({
                   })
                 : 'Starts when the host is ready'}
               {upcoming.entryFee ? ` · ${formatMoneyLabel(upcoming.entryFee)} buy-in` : ''}
-              {upcoming.prizePool ? ` · ${formatMoneyLabel(upcoming.prizePool)} pool` : ''}
             </p>
             <div className="mt-3 flex items-center justify-between gap-2">
               <span className="flex -space-x-2">

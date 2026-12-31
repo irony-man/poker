@@ -46,8 +46,8 @@ export default async function ContestsListPage() {
                 heading: 'Free play-money buy-ins',
                 body: (
                   <p>
-                    Contests on pokr.site are 100% free. Buy-ins come from your play-money chip balance and go into
-                    the prize pool. No real money is ever staked, and chips and Whuffies have no cash value.
+                    Contests on pokr.site are 100% free. Buy-ins come from your play-money chip balance and stay as the entry.
+                    Finish awards podium Whuffies only. No real money is ever staked, and chips and Whuffies have no cash value.
                   </p>
                 ),
               },

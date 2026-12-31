@@ -95,12 +95,12 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
       subtitle: "Enter your host's room code to join a free play-money table.",
     },
     public: {
-      heading: "Watch free.\nSit in when you're\nready.",
+      heading: "Sit in when you're ready.",
       subtitle: 'Free public poker tables online. Play money only, and spectating needs no chips.',
     },
     contests: {
       heading: 'Play-money poker contests',
-      subtitle: 'Free play-money poker tournaments with chip buy-ins. Every finisher earns a Whuffie.',
+      subtitle: 'Free play-money poker tournaments with chip buy-ins. Podium finishers earn 3 / 2 / 1 Whuffies.',
     },
     friends: {
       heading: 'Your table crew',
@@ -172,10 +172,10 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
   },
   sidebar: [
     { id: 'home', label: 'Home', access: 'players' },
-    { id: 'host', label: 'Host a table', access: 'players' },
+    { id: 'host', label: 'Private Tables', access: 'players' },
     { id: 'join', label: 'Join with code', access: 'players' },
     { id: 'public', label: 'Public tables', access: 'players' },
-    { id: 'solo', label: 'Solo vs bots', access: 'players' },
+    { id: 'solo', label: 'You vs bots', access: 'players' },
     { id: 'games', label: 'Games', access: 'players' },
     { id: 'contests', label: 'Contests', access: 'players' },
     { id: 'friends', label: 'Friends', access: 'players' },

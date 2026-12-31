@@ -47,8 +47,6 @@ export class TablesController {
     }
     const maxBots = Math.max(0, d.maxSeats - 1);
     const bots = Math.min(d.botCount, maxBots);
-    // Private host tables with bots are free practice (no bankroll moves).
-    const playMoney = d.isPrivate && bots > 0;
     let meta;
     try {
       meta = this.rooms.create({
@@ -56,7 +54,6 @@ export class TablesController {
         hostUserId: user.id,
         isPrivate: d.isPrivate,
         inviteCode: d.inviteCode,
-        playMoney,
         lobby: d.lobby && d.isPrivate,
         config: {
           maxSeats: d.maxSeats,

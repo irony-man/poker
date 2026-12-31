@@ -103,7 +103,7 @@ export function LearnHub() {
             The path
           </Typography>
           <Typography as="p" variant="caption" color="muted" className="hidden sm:block">
-            Finish all six to practice the whole path in the Offline arena
+            Finish all six to practice the whole path in the Bots arena
           </Typography>
         </div>
 
@@ -130,7 +130,7 @@ export function LearnHub() {
                         row.status === 'done'
                           ? 'bg-positive text-white'
                           : upNext
-                            ? 'bg-[#E8C15A] text-[#1E0536]'
+                            ? 'bg-brass text-[rgb(var(--accent-ink))]'
                             : 'bg-[#EFE6F6] text-[#1E0536]',
                       )}
                     >
@@ -173,12 +173,12 @@ export function LearnHub() {
               Finish all six to practice the whole path
             </Typography>
             <Typography as="p" variant="body" color="muted">
-              Then try the Offline arena or a Micro stakes table. Play money only.
+              Then try the You vs Bots or a Micro stakes table. Play money only.
             </Typography>
           </div>
           <Button href="/solo" variant="ghost" size="sm">
             <ShellIcon name="offline" size={16} />
-            Offline arena
+            You vs Bots
           </Button>
         </section>
       </div>

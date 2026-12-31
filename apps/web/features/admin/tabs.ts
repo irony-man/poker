@@ -38,7 +38,7 @@ export const TABS: { id: AdminTab; label: string }[] = [
   { id: 'looks', label: 'App looks' },
   { id: 'chat', label: 'Bot chat' },
   { id: 'legal', label: 'Legal' },
-  { id: 'bots', label: 'Bot groups' },
+  { id: 'bots', label: 'Bots' },
   { id: 'economy', label: 'Economy' },
   { id: 'sounds', label: 'Sounds' },
   { id: 'cards', label: 'Cards' },
@@ -71,7 +71,7 @@ export const ADMIN_NAV: { label: string; items: { id: AdminTab; label: string }[
   {
     label: 'Tables',
     items: [
-      { id: 'bots', label: 'Bot groups' },
+      { id: 'bots', label: 'Bots' },
       { id: 'economy', label: 'Economy' },
       { id: 'games', label: 'Live games' },
     ],

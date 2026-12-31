@@ -10,14 +10,14 @@ export function canShowTestingPages(isSuperAdmin: boolean, isDev: boolean = isDe
 }
 
 const NAV_PRESENTATION: Record<LobbyNavId, { label: string; icon: ShellIconName; hint: string }> = {
-  host: { label: 'Host a table', icon: 'host', hint: '/host' },
+  host: { label: 'Private Tables', icon: 'host', hint: '/host' },
   join: { label: 'Join with code', icon: 'join', hint: '/join' },
   public: { label: 'Public tables', icon: 'public', hint: '/public' },
   contests: { label: 'Contests', icon: 'contests', hint: '/contests' },
   friends: { label: 'Friends', icon: 'friends', hint: '/friends' },
   messages: { label: 'Messages', icon: 'chat', hint: '/messages' },
   chat: { label: 'Chat', icon: 'chat', hint: '/chat' },
-  solo: { label: 'Offline arena', icon: 'offline', hint: '/solo' },
+  solo: { label: 'You vs Bots', icon: 'offline', hint: '/solo' },
   games: { label: 'Games', icon: 'cards', hint: '/games' },
   analysis: { label: 'Analysis', icon: 'analysis', hint: '/analysis' },
   learn: { label: 'Learn', icon: 'help', hint: '/learn' },

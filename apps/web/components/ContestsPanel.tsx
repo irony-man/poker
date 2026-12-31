@@ -39,7 +39,7 @@ const FORMAT_TABS: {
     points: [
       'Same stack for every seat at the start',
       "Bust out and you're eliminated",
-      'Last player standing wins the pot — everyone earns 1 Whuffie when it finishes',
+      'Last player standing takes first — podium Whuffies are 3 / 2 / 1',
     ],
   },
   {
@@ -50,7 +50,7 @@ const FORMAT_TABS: {
     points: [
       'Same stack for every seat at the start',
       'Session ends after the hand limit',
-      'Highest stack wins the pot — everyone earns 1 Whuffie when it finishes',
+      'Highest stack takes first — podium Whuffies are 3 / 2 / 1',
     ],
   },
 ];
@@ -320,8 +320,8 @@ export function ContestsPanel({
           />
           <p className="field-help mt-2.5">
             {stakes.error
-              ? 'Each player pays the starting stack from their wallet. Winner takes the pot.'
-              : `Each player pays ${formatMoneyLabel(stakes.stack)} chips. Winner takes the pot.`}
+              ? 'Each player pays the starting stack from their wallet. Podium finishers earn Whuffies.'
+              : `Each player pays ${formatMoneyLabel(stakes.stack)} chips. Podium finishers earn Whuffies.`}
           </p>
         </div>
 

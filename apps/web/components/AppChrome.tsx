@@ -1,12 +1,14 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSelectedLayoutSegment } from 'next/navigation';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { LobbySidebar } from '@/components/LobbySidebar';
 import { LobbyBottomNav } from '@/components/LobbyBottomNav';
 import { MobileAppBar } from '@/components/MobileShell';
 import { OnlineFriendsProvider } from '@/components/OnlineFriends';
+import { CardThemesLoader } from '@/components/CardThemesLoader';
+import { BotChatFab } from '@/components/BotChatFab';
+import { ToastViewport } from '@/components/ToastViewport';
 import {
   clearStoredSession,
   readStoredSession,
@@ -31,20 +33,9 @@ import { SkipLink } from '@/components/SkipLink';
 import { useSessionSocket } from '@/lib/ws';
 import { useNotifications } from '@/lib/notifications';
 import { useDms } from '@/lib/dmsStore';
-import { getPushState, registerServiceWorker, requestNotificationPermissionOnLoad } from '@/lib/push';
+import { registerServiceWorker, syncPushSubscription } from '@/lib/push';
 import { syncAdminPreviewCookie } from '@/lib/adminPreviewCookie';
 import { useLobbyNavVisible } from '@/lib/useLobbyNav';
-
-const CardThemesLoader = dynamic(
-  () => import('@/components/CardThemesLoader').then((m) => m.CardThemesLoader),
-  { ssr: false },
-);
-const BotChatFab = dynamic(() => import('@/components/BotChatFab').then((m) => m.BotChatFab), {
-  ssr: false,
-});
-const ToastViewport = dynamic(() => import('@/components/ToastViewport').then((m) => m.ToastViewport), {
-  ssr: false,
-});
 
 /** App shell: lobby sidebar + main, or immersive play with no chrome. */
 export function AppChrome({ children }: { children: ReactNode }) {
@@ -123,13 +114,10 @@ export function AppChrome({ children }: { children: ReactNode }) {
     void registerServiceWorker();
     void useNotifications.getState().fetchInitial(sessionToken);
     void useNotifications.getState().loadPreferences(sessionToken);
-    void getPushState().then((s) => useNotifications.getState().setPushState(s));
+    void syncPushSubscription(sessionToken).then(({ state, message }) => {
+      useNotifications.getState().setPushStatus(state, message);
+    });
   }, [sessionToken]);
-
-  // Ask notification access on first site open in this tab session.
-  useEffect(() => {
-    void requestNotificationPermissionOnLoad();
-  }, []);
 
   useEffect(() => {
     const stored = readStoredSession();

@@ -224,7 +224,7 @@ export function getLobbyBannerCopy({
 
   return {
     title: `${seatedCount} of ${maxSeats} seated · ready`,
-    subtitle: `Everyone gets ${buyIn} at ${blinds}. Invited friends can still join before you start.`,
+    subtitle: `Sitting takes ${buyIn} from your wallet at ${blinds}. Invited friends can still join before you start.`,
     canStart: true,
   };
 }

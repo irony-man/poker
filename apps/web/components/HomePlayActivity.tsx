@@ -91,9 +91,7 @@ function HomeTableInvites({ sessionToken }: { sessionToken: string }) {
   }
 
   return (
-    <section className="home-card home-panel gap-1" aria-labelledby="home-invites-title">
-      {invites.length === 0 ? <></>:(
-        <>
+    invites.length === 0 ? <></>: <section className="home-card home-panel gap-1" aria-labelledby="home-invites-title">
           <div className="flex min-w-0 items-center justify-between gap-2 pb-1">
             <h2 id="home-invites-title" className="home-panel-title min-w-0 truncate">
               Table invites
@@ -138,8 +136,6 @@ function HomeTableInvites({ sessionToken }: { sessionToken: string }) {
               );
             })}
           </ul>
-        </>
-      )}
     </section>
   );
 }

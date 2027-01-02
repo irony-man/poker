@@ -15,6 +15,7 @@ const NAV_PRESENTATION: Record<LobbyNavId, { label: string; icon: ShellIconName;
   public: { label: 'Public tables', icon: 'public', hint: '/public' },
   contests: { label: 'Contests', icon: 'contests', hint: '/contests' },
   friends: { label: 'Friends', icon: 'friends', hint: '/friends' },
+  crew: { label: 'Crew', icon: 'crew', hint: '/crew' },
   messages: { label: 'Messages', icon: 'chat', hint: '/messages' },
   chat: { label: 'Chat', icon: 'chat', hint: '/chat' },
   solo: { label: 'You vs Bots', icon: 'offline', hint: '/solo' },

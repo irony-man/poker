@@ -65,6 +65,7 @@ function OpponentSeat({
   pos,
   turnEndsAt,
   turnTotalMs,
+  onRemoveBot,
 }: {
   player: PublicPlayer;
   isToAct: boolean;
@@ -77,6 +78,7 @@ function OpponentSeat({
   winPct?: number | null;
   showCards?: boolean;
   pos: { x: number; y: number };
+  onRemoveBot?: () => void;
 }) {
   const empty = player.status === 'empty';
   const folded = player.status === 'folded';
@@ -108,7 +110,7 @@ function OpponentSeat({
 
   const body = (
     <>
-      <div className="relative mb-1.5">
+      <div className="relative mx-auto mb-1.5 w-10">
         <SeatTurnRing
           endsAt={turnEndsAt}
           totalMs={turnTotalMs}
@@ -131,6 +133,16 @@ function OpponentSeat({
             title={player.name ?? 'Player'}
           />
         </div>
+        {onRemoveBot && !onFocus ? (
+          <button
+            type="button"
+            className="seat-avatar-remove"
+            aria-label={`Remove ${player.name ?? 'bot'}`}
+            onClick={onRemoveBot}
+          >
+            ×
+          </button>
+        ) : null}
         {isDealer ? (
           <span className="absolute -bottom-0.5 -right-0.5 z-[3] flex h-4 w-4 items-center justify-center rounded-full bg-white text-[8px] font-black text-black shadow">
             D
@@ -170,14 +182,33 @@ function OpponentSeat({
 
   if (onFocus) {
     return (
-      <Button variant="unstyled"
-        type="button"
-        onClick={onFocus}
+      <div
         style={posStyle}
         className="absolute z-10 flex w-[84px] -translate-x-1/2 -translate-y-1/2 flex-col items-center"
       >
-        {body}
-      </Button>
+        <div className="relative flex w-full flex-col items-center">
+          <Button
+            variant="unstyled"
+            type="button"
+            onClick={onFocus}
+            className="flex w-full flex-col items-center"
+          >
+            {body}
+          </Button>
+          {onRemoveBot ? (
+            <div className="pointer-events-none absolute left-1/2 top-0 w-10 -translate-x-1/2">
+              <button
+                type="button"
+                className="seat-avatar-remove pointer-events-auto"
+                aria-label={`Remove ${player.name ?? 'bot'}`}
+                onClick={onRemoveBot}
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </div>
     );
   }
 
@@ -206,6 +237,8 @@ export function StackedTableLayout({
   winPctBySeat,
   perspective = '2d',
   turnTotalMs,
+  canManageBots = false,
+  onRemoveBot,
 }: {
   table: PublicTable;
   priv: PrivateView | null;
@@ -223,6 +256,8 @@ export function StackedTableLayout({
   perspective?: '2d' | '3d';
   /** Full length of the current turn; defaults to the table's turn time. */
   turnTotalMs?: number;
+  canManageBots?: boolean;
+  onRemoveBot?: (seat: number) => void;
 }) {
   const timerTotal = turnTotalMs ?? table.config.turnTimeMs;
   const mySeat = table.players.find((p) => p.userId === userId)?.seat;
@@ -291,6 +326,11 @@ export function StackedTableLayout({
               p.holeCards && winPctBySeat?.has(p.seat) ? winPctBySeat.get(p.seat)! : null
             }
             showCards={Boolean(p.holeCards)}
+            onRemoveBot={
+              canManageBots && onRemoveBot && p.userId?.startsWith('bot:')
+                ? () => onRemoveBot(p.seat)
+                : undefined
+            }
           />
         ))}
 

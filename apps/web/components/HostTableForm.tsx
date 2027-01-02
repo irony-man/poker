@@ -3,26 +3,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DEFAULT_STAKE_ID, validateStakes } from '@poker/protocol';
-import { ChoiceRow } from '@/components/ChoiceRow';
-import { BotGroupPicker } from '@/components/BotGroupPicker';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
-import { ShellIcon } from '@/components/ShellIcon';
 import {
   CUSTOM_STAKE_ID,
   presetStakeSelection,
   type StakeSelection,
 } from '@/components/StakeChoiceRow';
 import { Button, buttonClass } from '@/components/ui/Button';
-import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import { TextField } from '@/components/ui/TextField';
 import { StakeCards } from '@/features/play/StakeCards';
-import { createTable, fetchPublicBotGroupsWithLabels, type BotGroupLabels, type PublicBotGroup } from '@/lib/api';
-import { DEFAULT_BOT_GROUP_LABELS } from '@/lib/api';
+import { createTable } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatMoneyLabel } from '@/lib/currency';
 import { plural } from '@/lib/homeData';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
-import { markFeatureSeen } from '@/lib/newFeatures';
 import { useSession } from '@/lib/store';
 
 const SEAT_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -91,9 +85,6 @@ export function HostTableForm({
   const nameTouched = useRef(false);
   const [maxSeats, setMaxSeats] = useState(6);
   const [botCount, setBotCount] = useState(0);
-  const [botGroups, setBotGroups] = useState<PublicBotGroup[]>([]);
-  const [botGroupLabels, setBotGroupLabels] = useState<BotGroupLabels>([...DEFAULT_BOT_GROUP_LABELS]);
-  const [botGroupId, setBotGroupId] = useState<string | null>(null);
   const [hostStakeId, setHostStakeId] = useState(DEFAULT_STAKE_ID);
   const [stakes, setStakes] = useState<StakeSelection>(() => presetStakeSelection(DEFAULT_STAKE_ID));
   const [custom, setCustom] = useState(() => {
@@ -101,12 +92,10 @@ export function HostTableForm({
     return { smallBlind: String(s.smallBlind), bigBlind: String(s.bigBlind), stack: String(s.stack) };
   });
   const lastPreset = useRef(DEFAULT_STAKE_ID);
-  const [customRoomCode, setCustomRoomCode] = useState('');
   const [inviteFriendIds, setInviteFriendIds] = useState<string[]>([]);
   const [isPrivate, setIsPrivate] = useState(true);
   const [fillEmpty, setFillEmpty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
 
   const maxBots = Math.max(0, maxSeats - 1);
   const maxFriendInvites = Math.min(8, Math.max(0, maxSeats - botCount - 1));
@@ -126,22 +115,6 @@ export function HostTableForm({
     }
     if (botCount > maxBots) setBotCount(maxBots);
   }, [maxSeats, botCount, maxBots, fillEmpty]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetchPublicBotGroupsWithLabels().then(({ groups, labels }) => {
-      if (cancelled) return;
-      setBotGroups(groups);
-      setBotGroupLabels(labels);
-      setBotGroupId((cur) => {
-        if (cur && groups.some((g) => g.id === cur)) return cur;
-        return groups.find((g) => g.isDefault)?.id ?? groups[0]?.id ?? null;
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     if (inviteFriendIds.length > maxFriendInvites) {
@@ -186,12 +159,6 @@ export function HostTableForm({
     onError(null);
     try {
       const session = await ensureSession();
-      const code = customRoomCode.trim();
-      if (code && !/^\d{4,8}$/.test(code)) {
-        onError('Room code must be 4–8 digits');
-        setBusy(false);
-        return;
-      }
       const name = tableName.trim() || `${session.name}'s Table`;
       const table = await createTable(
         {
@@ -202,10 +169,8 @@ export function HostTableForm({
           turnTimeMs: 20000,
           maxSeats,
           botCount,
-          ...(botCount > 0 && botGroupId ? { botGroupId } : {}),
           isPrivate,
           lobby: true,
-          ...(code ? { inviteCode: code } : {}),
           inviteFriendIds,
         },
         session.sessionToken,
@@ -364,7 +329,9 @@ export function HostTableForm({
                   disabled={locked}
                   label="Fill empty seats with bots"
                 />
-                <p className="text-xs text-muted">Bots sit in any open seat so your game starts right away.</p>
+                <p className="text-xs text-muted">
+                  Named table bots sit in any open seat so your game starts right away.
+                </p>
               </div>
             </div>
             <Button
@@ -378,65 +345,6 @@ export function HostTableForm({
           </div>
 
           <p className="text-xs text-muted">100% free · play money only · no real money</p>
-
-          <div className="border-t border-line pt-3">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs text-muted">
-                {botCount === 0 ? 'No bots' : `${botCount} ${plural(botCount, 'bot', 'bots')}`}
-                {' · '}
-                {customRoomCode.trim() ? `Room code ${customRoomCode.trim()}` : 'Room code auto-generated'}
-              </p>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-expanded={moreOpen}
-                onClick={() => {
-                  setMoreOpen((v) => !v);
-                  if (!moreOpen && botGroups.length > 0) markFeatureSeen('host-bot-groups');
-                }}
-              >
-                Customize
-                <ShellIcon name="chevron-down" size={16} className={moreOpen ? 'rotate-180' : ''} />
-              </Button>
-            </div>
-            {moreOpen ? (
-              <div className="mt-4 flex flex-col gap-4">
-                <ChoiceRow
-                  label="Starting bots"
-                  name="host-bots"
-                  selected={botCount}
-                  options={Array.from({ length: maxBots + 1 }, (_, n) => n)}
-                  onSelect={(n) => {
-                    setBotCount(n);
-                    setFillEmpty(n > 0 && n >= maxBots);
-                  }}
-                  format={(n) => (n === 0 ? 'None' : String(n))}
-                  disabled={locked}
-                  variant="segmented"
-                  optionClassName="min-h-10 min-w-10 px-2"
-                />
-                {botCount > 0 && botGroups.length > 0 ? (
-                  <BotGroupPicker
-                    groups={botGroups}
-                    labels={botGroupLabels}
-                    name="host-bot-group"
-                    selectedId={botGroupId ?? botGroups[0]!.id}
-                    onSelect={setBotGroupId}
-                    disabled={locked}
-                  />
-                ) : null}
-                <RoomCodeInput
-                  variant="form"
-                  label="Room code (optional)"
-                  value={customRoomCode}
-                  onChange={setCustomRoomCode}
-                  help="Leave blank to auto-generate, or enter 4–8 digits"
-                  disabled={locked}
-                />
-              </div>
-            ) : null}
-          </div>
         </div>
       </div>
 

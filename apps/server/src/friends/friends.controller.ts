@@ -18,6 +18,7 @@ import {
   FriendEmailInviteBodySchema,
   FriendRequestBodySchema,
   FriendRespondBodySchema,
+  InviteCrewMemberBodySchema,
   DEFAULT_STAKE_ID,
   InviteFriendGroupBodySchema,
   stakeById,
@@ -46,14 +47,24 @@ export class FriendsController {
   @Get()
   async list(@CurrentUser() user: User) {
     try {
-      const [friendList, incoming, outgoing, pendingChallenges, outgoingChallenges, groups] =
-        await Promise.all([
+      const [
+        friendList,
+        incoming,
+        outgoing,
+        pendingChallenges,
+        outgoingChallenges,
+        groups,
+        incomingCrewInvites,
+        activeCrewTables,
+      ] = await Promise.all([
           this.friends.listFriends(user.id),
           this.friends.listIncomingRequests(user.id),
           this.friends.listOutgoingRequests(user.id),
           this.friends.listPendingChallenges(user.id),
           this.friends.listOutgoingChallenges(user.id),
           this.friends.listGroups(user.id),
+          this.friends.listIncomingCrewInvites(user.id),
+          this.friends.listActiveCrewTables(user.id),
         ]);
       return {
         friends: friendList,
@@ -62,7 +73,20 @@ export class FriendsController {
         pendingChallenges,
         outgoingChallenges,
         groups,
+        incomingCrewInvites,
+        activeCrewTables,
       };
+    } catch (err) {
+      throw new BadRequestException({
+        error: publicErrorMessage(err, 'Failed'),
+      });
+    }
+  }
+
+  @Get('crew-tables')
+  async crewTables(@CurrentUser() user: User) {
+    try {
+      return { tables: await this.friends.listActiveCrewTables(user.id) };
     } catch (err) {
       throw new BadRequestException({
         error: publicErrorMessage(err, 'Failed'),
@@ -293,7 +317,7 @@ export class FriendsController {
       return { group };
     } catch (err) {
       const message = publicErrorMessage(err, 'Failed');
-      if (message === 'Group not found') {
+      if (message === 'Crew not found' || message === 'Group not found') {
         throw new NotFoundException({ error: message });
       }
       throw new BadRequestException({ error: message });
@@ -307,11 +331,73 @@ export class FriendsController {
       return { ok: true };
     } catch (err) {
       const message = publicErrorMessage(err, 'Failed');
-      if (message === 'Group not found') {
+      if (message === 'Crew not found' || message === 'Group not found') {
         throw new NotFoundException({ error: message });
       }
       throw new BadRequestException({ error: message });
     }
+  }
+
+  @Post('groups/:id/leave')
+  async leaveGroup(@CurrentUser() user: User, @Param('id') id: string) {
+    try {
+      await this.friends.leaveGroup(user.id, id);
+      return { ok: true };
+    } catch (err) {
+      const message = publicErrorMessage(err, 'Failed');
+      if (message === 'Crew not found' || message === 'Group not found') {
+        throw new NotFoundException({ error: message });
+      }
+      throw new BadRequestException({ error: message });
+    }
+  }
+
+  @Post('groups/:id/crew-invites')
+  async inviteCrewMember(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = InviteCrewMemberBodySchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ error: parsed.error.message });
+    }
+    try {
+      const group = await this.friends.inviteToCrew(user.id, id, parsed.data.targetUserId);
+      return { group };
+    } catch (err) {
+      const message = publicErrorMessage(err, 'Failed');
+      if (message === 'Crew not found' || message === 'Group not found') {
+        throw new NotFoundException({ error: message });
+      }
+      throw new BadRequestException({ error: message });
+    }
+  }
+
+  @Post('crew-invites/:id/respond')
+  async respondCrewInvite(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = FriendRespondBodySchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ error: parsed.error.message });
+    }
+    const result = await this.friends.respondCrewInvite(user.id, id, parsed.data.accept);
+    if (!result.ok) {
+      throw new NotFoundException({ error: result.error });
+    }
+    return { ok: true };
+  }
+
+  @Delete('crew-invites/:id')
+  async cancelCrewInvite(@CurrentUser() user: User, @Param('id') id: string) {
+    const result = await this.friends.cancelCrewInvite(user.id, id);
+    if (!result.ok) {
+      throw new NotFoundException({ error: result.error });
+    }
+    return { ok: true };
   }
 
   @Post('groups/:id/invite')
@@ -329,7 +415,18 @@ export class FriendsController {
       const isInGroup =
         group.ownerUserId === user.id || group.memberUserIds.includes(user.id);
       if (!isInGroup) {
-        throw new ForbiddenException({ error: 'You are not in this group' });
+        throw new ForbiddenException({ error: 'You are not in this crew' });
+      }
+
+      const existing = this.rooms.findCrewTable(group.id);
+      if (existing) {
+        return {
+          tableId: existing.meta.id,
+          inviteCode: existing.meta.inviteCode,
+          inviteCount: 0,
+          challengeIds: [],
+          reused: true,
+        };
       }
 
       const defaultInvitees = [group.ownerUserId, ...group.memberUserIds].filter(
@@ -339,8 +436,8 @@ export class FriendsController {
         ? parsed.data.memberUserIds
         : defaultInvitees;
 
-      const seatsNeeded = Math.min(9, Math.max(2, inviteeIds.length + 1));
-      const maxSeats = parsed.data.maxSeats ?? seatsNeeded;
+      // Crew tables always have 9 seats so members can join after the first deal.
+      const maxSeats = parsed.data.maxSeats ?? 9;
       const smallBlind = parsed.data.smallBlind ?? defaultStake.smallBlind;
       const bigBlind = parsed.data.bigBlind ?? defaultStake.bigBlind;
       const buyIn = parsed.data.buyIn ?? defaultStake.buyIn;
@@ -349,7 +446,9 @@ export class FriendsController {
         name: `${group.name}`,
         hostUserId: user.id,
         isPrivate: true,
-        lobby: parsed.data.lobby,
+        // Skip the hosted lobby so members can sit as soon as the table is up.
+        lobby: false,
+        crewGroupId: group.id,
         config: {
           maxSeats,
           smallBlind,
@@ -372,11 +471,12 @@ export class FriendsController {
         inviteCode: meta.inviteCode,
         inviteCount: challenges.length,
         challengeIds: challenges.map((c) => c.id),
+        reused: false,
       };
     } catch (err) {
       if (err instanceof ForbiddenException) throw err;
       const message = publicErrorMessage(err, 'Invite failed');
-      if (message === 'Group not found') {
+      if (message === 'Crew not found' || message === 'Group not found') {
         throw new NotFoundException({ error: message });
       }
       throw new BadRequestException({ error: message });

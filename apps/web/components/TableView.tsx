@@ -7,7 +7,6 @@ import { CommunityBoard } from './CommunityBoard';
 import { DealerPotZone } from './DealerPotZone';
 import { HowToPlayHelp } from './HowToPlayHelp';
 import { StreamingModeButton } from './StreamingModeButton';
-import { TableSoundMuteButton } from './TableSoundMuteButton';
 import { PageSkeleton } from '@/components/skeleton';
 import { SeatView } from './SeatView';
 import { ShuffleDeckOverlay } from './ShuffleDeckOverlay';
@@ -41,11 +40,10 @@ import { TableSettingsButton } from '@/components/TableSettings';
 import { useConfirm } from './ConfirmPopover';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
-import { fetchPublicBotGroupsWithLabels, type BotGroupLabels, type PublicBotGroup } from '@/lib/api';
 import { useSfxMuted } from '@/lib/useSfxMuted';
 import { useTableHotkeys, type PlayHotkeyHandlers } from '@/lib/useTableHotkeys';
 import { rememberStayOnContest } from '@/lib/contestStay';
-import { DEFAULT_BOT_DIFFICULTY, type BotDifficulty } from '@/lib/tableLobbyData';
+import { DEFAULT_BOT_DIFFICULTY } from '@/lib/tableLobbyData';
 
 export function TableView({
   tableId,
@@ -80,39 +78,16 @@ export function TableView({
   const botAddCount = 3;
   const [spectating, setSpectating] = useState(initialSpectate);
   const tableColorId = useTableColorId();
-  const [botGroups, setBotGroups] = useState<PublicBotGroup[]>([]);
-  const [botGroupLabels, setBotGroupLabels] = useState<BotGroupLabels | null>(null);
-  const [botGroupId, setBotGroupId] = useState<string | null>(null);
-  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>(DEFAULT_BOT_DIFFICULTY);
 
-  useEffect(() => {
-    let cancelled = false;
-    void fetchPublicBotGroupsWithLabels().then(({ groups, labels }) => {
-      if (cancelled) return;
-      setBotGroups(groups);
-      setBotGroupLabels(labels);
-      setBotGroupId((cur) => {
-        if (cur && groups.some((g) => g.id === cur)) return cur;
-        return groups.find((g) => g.isDefault)?.id ?? groups[0]?.id ?? null;
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  function sendAddBot(opts: { seat?: number; count?: number; botGroupId?: string | null }) {
+  function sendAddBot(opts: { seat?: number; count?: number }) {
     if (!table) return;
-    const chosenGroupId = opts.botGroupId !== undefined ? opts.botGroupId : botGroupId;
-    if (opts.botGroupId) setBotGroupId(opts.botGroupId);
     send({
       type: 'add_bot',
       tableId,
       buyIn: table.config.buyIn,
+      difficulty: DEFAULT_BOT_DIFFICULTY,
       ...(opts.seat !== undefined ? { seat: opts.seat } : {}),
       ...(opts.count !== undefined ? { count: opts.count } : {}),
-      ...(chosenGroupId ? { botGroupId: chosenGroupId } : {}),
-      ...(botDifficulty ? { difficulty: botDifficulty } : {}),
     });
   }
   const [chatOpen, setChatOpen] = useState(false);
@@ -226,6 +201,12 @@ export function TableView({
   useEffect(() => {
     if (connection !== 'open') autoSitSent.current = false;
   }, [connection]);
+
+  // Join table voice with call sound on and the mic muted.
+  useEffect(() => {
+    if (!userId || connection !== 'open') return;
+    void voice.joinVoice();
+  }, [userId, connection, tableId, voice.joinVoice]);
 
   // Server auto-sits on join_table; client only sits via explicit Sit controls.
   // (A parallel client auto-sit raced the server and produced "Seat taken" toasts.)
@@ -729,11 +710,6 @@ export function TableView({
             onFillBots: () => sendAddBot({ count: emptySeats }),
             canRemoveBots: !isSpectating && botsAllowed && botSeats > 0,
             onRemoveBots: () => send({ type: 'remove_all_bots', tableId }),
-            botGroups: botsAllowed
-              ? botGroups.map((g) => ({ id: g.id, name: g.name }))
-              : undefined,
-            botGroupId,
-            onBotGroupChange: botsAllowed ? setBotGroupId : undefined,
           }}
         />
   );
@@ -764,11 +740,11 @@ export function TableView({
           inVoice={voice.inVoice}
           state={voice.state}
           muted={voice.muted}
-          peers={voice.peers}
+          deafened={voice.deafened}
           error={voice.error}
           onJoinVoice={voice.joinVoice}
-          onLeave={voice.leaveVoice}
           onToggleMute={voice.toggleMute}
+          onToggleDeafen={voice.toggleDeafen}
         />
       }
     >
@@ -803,7 +779,6 @@ export function TableView({
                   <StreamingModeButton
                     applies={Boolean(table.isPrivate) && !table.tournament && !table.autoDeal}
                   />
-                  <TableSoundMuteButton />
                   <TableSettingsButton />
                   <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                   <TableOverflowMenu items={mobileOverflowItems} />
@@ -820,16 +795,15 @@ export function TableView({
                     inVoice={voice.inVoice}
                     state={voice.state}
                     muted={voice.muted}
-                    peers={voice.peers}
+                    deafened={voice.deafened}
                     error={voice.error}
                     onJoinVoice={voice.joinVoice}
-                    onLeave={voice.leaveVoice}
                     onToggleMute={voice.toggleMute}
+                    onToggleDeafen={voice.toggleDeafen}
                   />
                   <StreamingModeButton
                     applies={Boolean(table.isPrivate) && !table.tournament && !table.autoDeal}
                   />
-                  <TableSoundMuteButton />
                   <TableSettingsButton />
                   <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                 </>
@@ -907,18 +881,11 @@ export function TableView({
             table={table}
             userId={userId}
             inviteCode={inviteCode ?? null}
-            botGroups={botGroups}
-            botGroupLabels={botGroupLabels}
-            botGroupId={botGroupId}
-            onBotGroupChange={setBotGroupId}
             onAddBot={(seat) => sendAddBot({ seat })}
-            onFillBots={() => sendAddBot({ count: emptySeats })}
             onRemoveBot={(seat) => send({ type: 'remove_bot', tableId, seat })}
             onSetSeats={(maxSeats) => send({ type: 'set_table_seats', tableId, maxSeats })}
             onStart={() => send({ type: 'start_game', tableId })}
             onCancelStart={() => send({ type: 'cancel_start', tableId })}
-            botDifficulty={botDifficulty}
-            onBotDifficultyChange={setBotDifficulty}
             onLeave={() => void leaveRoom()}
             isSpectating={isSpectating}
             voiceControl={
@@ -926,11 +893,11 @@ export function TableView({
                 inVoice={voice.inVoice}
                 state={voice.state}
                 muted={voice.muted}
-                peers={voice.peers}
+                deafened={voice.deafened}
                 error={voice.error}
                 onJoinVoice={voice.joinVoice}
-                onLeave={voice.leaveVoice}
                 onToggleMute={voice.toggleMute}
+                onToggleDeafen={voice.toggleDeafen}
               />
             }
             soundControl={
@@ -938,7 +905,6 @@ export function TableView({
                 <StreamingModeButton
                   applies={Boolean(table.isPrivate) && !table.tournament && !table.autoDeal}
                 />
-                <TableSoundMuteButton />
                 <TableSettingsButton />
               </>
             }
@@ -979,6 +945,8 @@ export function TableView({
                   buyIn: table.config.buyIn,
                 });
               }}
+              canManageBots={!isSpectating && botsAllowed}
+              onRemoveBot={(seat) => send({ type: 'remove_bot', tableId, seat })}
             />
           ) : (
             <>
@@ -1045,12 +1013,6 @@ export function TableView({
                   !isTournament &&
                   ((botsAllowed && p.userId.startsWith('bot:')) || (isHost && !p.ready))
                 }
-                botGroups={
-                  botsAllowed
-                    ? botGroups.map((g) => ({ id: g.id, name: g.name }))
-                    : undefined
-                }
-                selectedBotGroupId={botGroupId}
                 winPct={
                   p.holeCards && winPctBySeat.has(p.seat) ? winPctBySeat.get(p.seat)! : null
                 }
@@ -1075,7 +1037,7 @@ export function TableView({
                 }
                 onAddBot={
                   botsAllowed
-                    ? (groupId) => sendAddBot({ seat: p.seat, botGroupId: groupId })
+                    ? () => sendAddBot({ seat: p.seat })
                     : undefined
                 }
                 onRemoveBot={

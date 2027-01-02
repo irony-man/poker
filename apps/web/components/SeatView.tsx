@@ -72,6 +72,25 @@ function SeatKickButton({
   );
 }
 
+function SeatAvatarRemove({
+  onRemove,
+  label,
+}: {
+  onRemove: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      className="seat-avatar-remove"
+      aria-label={label}
+      onClick={onRemove}
+    >
+      ×
+    </button>
+  );
+}
+
 /** Nudge a centered seat inward so cards, avatar, and nameplate stay inside the table stage. */
 function useSeatInset(x: number, y: number, enabled: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -137,8 +156,6 @@ export function SeatView({
   winPct,
   focused = false,
   onFocus,
-  botGroups,
-  selectedBotGroupId,
 }: {
   player: PublicPlayer;
   isToAct: boolean;
@@ -152,7 +169,7 @@ export function SeatView({
   turnEndsAt?: number | null;
   turnTotalMs?: number;
   onSit?: () => void;
-  onAddBot?: (botGroupId?: string) => void;
+  onAddBot?: () => void;
   onRemoveBot?: () => void;
   onKick?: () => void;
   canManageBots?: boolean;
@@ -169,8 +186,6 @@ export function SeatView({
   winPct?: number | null;
   focused?: boolean;
   onFocus?: () => void;
-  botGroups?: { id: string; name: string }[];
-  selectedBotGroupId?: string | null;
 }) {
   const rad = (angle * Math.PI) / 180;
   const rx = landscape ? 41 : compact ? 42 : 42;
@@ -192,7 +207,6 @@ export function SeatView({
   const sessionToken = useSession((s) => s.sessionToken);
   const actionBurst = useSession((s) => s.actionBurst);
   const [friendMenuOpen, setFriendMenuOpen] = useState(false);
-  const [botPickerOpen, setBotPickerOpen] = useState(false);
   const [foldAnimKey, setFoldAnimKey] = useState(0);
   const prevStatusRef = useRef(player.status);
 
@@ -251,44 +265,13 @@ export function SeatView({
           Sit
         </Button>
         {canManageBots && onAddBot && (
-          <div className="relative">
-            <Button variant="choiceOnChrome"
-              type="button"
-              onClick={() => {
-                if (botGroups && botGroups.length > 1) {
-                  setBotPickerOpen((v) => !v);
-                } else {
-                  onAddBot(selectedBotGroupId ?? botGroups?.[0]?.id);
-                }
-              }}
-              className={compact ? 'min-h-6 px-2 py-1 text-[11px]' : 'min-h-6 px-2.5 py-1 text-[11px]'}
-            >
-              Bot
-            </Button>
-            {botPickerOpen && botGroups && botGroups.length > 1 ? (
-              <div className="absolute left-1/2 top-full z-40 mt-1.5 w-40 -translate-x-1/2 overflow-hidden rounded-xl border border-white/20 bg-chrome/95 p-1 text-on-chrome shadow-xl backdrop-blur [--bg-raised:61_23_102] [--text-primary:255_255_255]">
-                <div className="px-2 py-1 text-[10px] font-display font-bold uppercase tracking-wider text-brass">
-                  Pick bot group
-                </div>
-                <div className="max-h-44 space-y-0.5 overflow-y-auto">
-                  {botGroups.map((g) => (
-                    <Button
-                      variant={g.id === selectedBotGroupId ? 'choiceOnChromeSelected' : 'menu'}
-                      key={g.id}
-                      type="button"
-                      onClick={() => {
-                        setBotPickerOpen(false);
-                        onAddBot(g.id);
-                      }}
-                      className="w-full truncate text-xs"
-                    >
-                      {g.name}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
+          <Button variant="choiceOnChrome"
+            type="button"
+            onClick={() => onAddBot()}
+            className={compact ? 'min-h-6 px-2 py-1 text-[11px]' : 'min-h-6 px-2.5 py-1 text-[11px]'}
+          >
+            Bot
+          </Button>
         )}
       </div>
     );
@@ -665,6 +648,12 @@ export function SeatView({
                       className="relative z-[1]"
                     />
                   </FriendableSeatHit>
+                  {isBot && canManageBots && onRemoveBot ? (
+                    <SeatAvatarRemove
+                      onRemove={onRemoveBot}
+                      label={`Remove ${player.name ?? 'bot'}`}
+                    />
+                  ) : null}
                 </div>
                 <div className="relative w-full">
                   {showKick && onKick && <SeatKickButton onKick={onKick} compact />}
@@ -724,6 +713,12 @@ export function SeatView({
                         className="relative z-[1]"
                       />
                     </FriendableSeatHit>
+                    {isBot && canManageBots && onRemoveBot ? (
+                      <SeatAvatarRemove
+                        onRemove={onRemoveBot}
+                        label={`Remove ${player.name ?? 'bot'}`}
+                      />
+                    ) : null}
                   </div>
                   {holeCards}
                 </div>
@@ -833,25 +828,6 @@ export function SeatView({
           <div className="table-label-on-felt mt-0.5 text-center text-[11px] font-extrabold drop-shadow">
             +{formatMoneyAmount(winAmount)}
           </div>
-        )}
-        {isBot && canManageBots && onRemoveBot && !compact && (
-          <Button variant="textOnChrome"
-            type="button"
-            onClick={onRemoveBot}
-            className="mt-0.5 text-[11px] hover:text-red-300"
-          >
-            Remove
-          </Button>
-        )}
-        {isBot && canManageBots && onRemoveBot && compact && !landscape && (
-          <Button variant="iconOnChrome"
-            type="button"
-            onClick={onRemoveBot}
-            aria-label="Remove bot"
-            className="mt-0.5 h-6 w-6"
-          >
-            ×
-          </Button>
         )}
         </div>
       </div>

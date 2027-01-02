@@ -22,12 +22,8 @@ export default function HostLayout({ children }: { children: React.ReactNode }) 
             body: (
               <p>
                 Short a few players? Turn on <strong className="text-primary">Fill empty seats with bots</strong>{' '}
-                and bots take the open seats so the cards can start flying. You can also choose exactly how many
-                bots to add and which lineup they come from. Browse the{' '}
-                <Link href="/solo" className="link-sidebar font-semibold">
-                  bot catalog
-                </Link>{' '}
-                to find a playstyle your group will enjoy.
+                and named table bots take the open seats so the cards can start flying. You can add or remove those
+                bots from the lobby after the table opens.
               </p>
             ),
           },

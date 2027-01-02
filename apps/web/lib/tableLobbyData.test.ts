@@ -144,8 +144,8 @@ describe('tableLobbyData', () => {
   it('keeps 6 and 9 seat boxes from overlapping on the desktop felt', () => {
     const boxW = 132;
     const boxH = 110;
-    const stageW = 920;
-    const stageH = 410;
+    const stageW = 980;
+    const stageH = 540;
     for (const n of [6, 9] as const) {
       const players = Array.from({ length: n }, (_, seat) =>
         makePlayer(seat, seat === 0 ? 'u1' : undefined, seat === 0 ? 'shivam' : undefined),

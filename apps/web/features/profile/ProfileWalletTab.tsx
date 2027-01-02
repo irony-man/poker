@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { WalletCurrency, WalletTrailEntry } from '@poker/protocol';
 import { WalletTrailChart } from '@/components/WalletTrailChart';
@@ -14,7 +13,6 @@ import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import {
   walletActivityStats,
   walletBalanceSeries,
-  walletEntryHref,
   walletRangeSince,
   walletRangeSummary,
   walletReasonLabel,
@@ -60,7 +58,6 @@ export function ProfileWalletTab({
 }) {
   const setChipBalance = useSession((s) => s.setChipBalance);
   const [currency, setCurrency] = useState<WalletCurrency>(initialCurrency);
-  const [view, setView] = useState<'chart' | 'list'>('chart');
   const [entries, setEntries] = useState<WalletTrailEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -122,15 +119,22 @@ export function ProfileWalletTab({
     onCurrencyChange?.(next);
   };
 
+  const title = currency === 'chips' ? 'Chips' : 'Whuffies';
+
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(16rem,0.75fr)]">
-      <section className="rounded-[24px] border border-line bg-white p-5 shadow-elev-sm sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="inline-flex items-center gap-2 font-display text-lg font-bold text-primary">
-            {currency === 'chips' ? <ChipsImage className="!h-5" /> : <CurrencyIcon size={18} />}
-            {currency === 'chips' ? 'Chips' : 'Whuffies'} · last 30 days
-          </h2>
-          <div className="flex flex-wrap gap-1.5">
+    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(16rem,0.75fr)]">
+      <section className="min-w-0 rounded-[24px] border border-line bg-white p-5 shadow-elev-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="inline-flex items-center gap-2 font-display text-lg font-bold text-primary">
+              {currency === 'chips' ? <ChipsImage className="!h-5" /> : <CurrencyIcon size={18} />}
+              {title}
+            </h2>
+            <p className="text-sm text-muted">
+              {formatMoneyLabel(currentBalance)} · last 30 days
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
             {(['chips', 'whuffies'] as const).map((id) => (
               <Button
                 variant={currency === id ? 'filterSelected' : 'filter'}
@@ -149,62 +153,39 @@ export function ProfileWalletTab({
                 </span>
               </Button>
             ))}
-            {(['chart', 'list'] as const).map((id) => (
-              <Button
-                variant={view === id ? 'filterSelected' : 'filter'}
-                key={id}
-                type="button"
-                onClick={() => setView(id)}
-                className="h-auto px-3 py-1 text-xs capitalize"
-              >
-                {id}
-              </Button>
-            ))}
           </div>
         </div>
 
         {loading ? (
-          <p className="mt-6 text-sm text-muted">Loading wallet…</p>
+          <p className="mt-4 text-sm text-muted">Loading chart…</p>
         ) : error ? (
-          <p className="mt-6 text-sm text-muted">Could not load wallet.</p>
-        ) : view === 'chart' ? (
-          <>
-            {derived.summary ? (
-              <WalletTrailChart
-                className="mt-4"
-                summary={derived.summary}
-                currency={currency}
-                rangeLabel="30 days"
-              />
-            ) : (
-              <p className="mt-6 text-sm text-muted">No activity in the last 30 days.</p>
-            )}
-            {derived.summary ? (
-              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <MiniStat value={formatMoneyLabel(derived.summary.high.balance)} label="Highest balance" />
-                <MiniStat
-                  value={derived.stats.biggestGain ? signed(derived.stats.biggestGain.delta) : '—'}
-                  label="Biggest gain"
-                  tone="positive"
-                />
-                <MiniStat
-                  value={derived.stats.biggestLoss ? signed(derived.stats.biggestLoss.delta) : '—'}
-                  label="Biggest loss"
-                  tone="danger"
-                />
-                <MiniStat value={`${derived.stats.bestStreak} days`} label="Best gain streak" tone="gold" />
-              </div>
-            ) : null}
-          </>
-        ) : derived.activity.length === 0 ? (
-          <p className="mt-6 text-sm text-muted">No activity yet.</p>
+          <p className="mt-4 text-sm text-muted">Could not load {title.toLowerCase()} history.</p>
+        ) : derived.summary ? (
+          <WalletTrailChart
+            className="mt-3"
+            summary={derived.summary}
+            currency={currency}
+            rangeLabel="30 days"
+          />
         ) : (
-          <ul className="mt-4 divide-y divide-line">
-            {derived.activity.map((entry) => (
-              <ActivityRow key={entry.id} entry={entry} />
-            ))}
-          </ul>
+          <p className="mt-4 text-sm text-muted">No {title.toLowerCase()} activity in the last 30 days.</p>
         )}
+        {derived.summary ? (
+          <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+            <MiniStat value={formatMoneyLabel(derived.summary.high.balance)} label="Highest balance" />
+            <MiniStat
+              value={derived.stats.biggestGain ? signed(derived.stats.biggestGain.delta) : '—'}
+              label="Biggest gain"
+              tone="positive"
+            />
+            <MiniStat
+              value={derived.stats.biggestLoss ? signed(derived.stats.biggestLoss.delta) : '—'}
+              label="Biggest loss"
+              tone="danger"
+            />
+            <MiniStat value={`${derived.stats.bestStreak} days`} label="Best gain streak" tone="gold" />
+          </div>
+        ) : null}
 
         {bonus?.ready ? (
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-raised px-4 py-3">
@@ -234,7 +215,7 @@ export function ProfileWalletTab({
         ) : null}
       </section>
 
-      <aside className="rounded-[24px] border border-line bg-white p-5 shadow-elev-sm">
+      <aside className="min-w-0 rounded-[24px] border border-line bg-white p-5 shadow-elev-sm">
         <h2 className="font-display text-lg font-bold text-primary">Activity</h2>
         {loading ? (
           <p className="mt-4 text-sm text-muted">Loading…</p>
@@ -277,10 +258,10 @@ function MiniStat({
   tone?: 'positive' | 'danger' | 'gold';
 }) {
   return (
-    <div className="rounded-2xl border border-line bg-[#FBF7F4] px-3 py-3">
+    <div className="min-w-0 rounded-2xl border border-line bg-[#FBF7F4] px-3 py-3">
       <p
         className={cn(
-          'font-display text-lg font-bold tabular-nums',
+          'truncate font-display text-lg font-bold tabular-nums',
           tone === 'positive' ? 'text-positive' : tone === 'danger' ? 'text-danger' : tone === 'gold' ? 'text-brass-dim' : 'text-primary',
         )}
       >
@@ -288,27 +269,5 @@ function MiniStat({
       </p>
       <p className="text-xs text-muted">{label}</p>
     </div>
-  );
-}
-
-function ActivityRow({ entry }: { entry: WalletTrailEntry }) {
-  const href = walletEntryHref(entry);
-  const label = activityLabel(entry);
-  return (
-    <li className="flex items-center justify-between gap-3 py-3">
-      <span className="min-w-0">
-        {href ? (
-          <Link href={href} className="block truncate text-sm font-semibold text-primary hover:underline">
-            {label}
-          </Link>
-        ) : (
-          <span className="block truncate text-sm font-semibold text-primary">{label}</span>
-        )}
-        <span className="block text-xs text-muted">{relativeDay(entry.createdAt)}</span>
-      </span>
-      <span className={cn('text-sm font-bold tabular-nums', entry.delta >= 0 ? 'text-positive' : 'text-danger')}>
-        {signed(entry.delta)}
-      </span>
-    </li>
   );
 }

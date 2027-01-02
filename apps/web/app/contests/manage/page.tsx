@@ -102,7 +102,7 @@ export default function ManageContestsPage() {
           </div>
           <p className="mt-4 font-display text-xl font-bold text-primary">You haven&apos;t created any contests yet</p>
           <p className="mt-2 max-w-md text-sm text-muted">
-            Set a format and a chip buy-in. The host starts the contest. Finish awards podium Whuffies only. A calendar and repeating contests are not available.
+            Set a format and a chip buy-in. The host starts the contest. A calendar and repeating contests are not available.
           </p>
           <Button type="button" className="mt-5 h-11" onClick={() => openCreate()}>
             + Create contest

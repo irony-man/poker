@@ -734,6 +734,7 @@ function ProfilePageInner() {
               role="tabpanel"
               id="profile-panel-wallet"
               aria-labelledby="profile-tab-wallet"
+              className="min-w-0"
             >
               {token ? (
                 <ProfileWalletTab

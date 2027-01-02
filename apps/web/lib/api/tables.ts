@@ -67,6 +67,8 @@ export interface RecentTableSummary {
   maxSeats: number;
   handsPlayed: number;
   lastPlayedAt: number;
+  /** True when the viewer currently has a seat at this live table. */
+  seated?: boolean;
 }
 
 export async function listRecentTables(options: AuthOptions) {

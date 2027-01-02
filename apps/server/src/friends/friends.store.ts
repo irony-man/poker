@@ -41,7 +41,7 @@ export interface Challenge {
   /** Present when this challenge was created via a group quick-invite. */
   groupId?: string;
   groupName?: string;
-  /** Intended table seat for a private-table invite (not reserved in-engine until join). */
+  /** Reserved table seat for a private-table invite. */
   seat?: number;
   /** Heads-up challenge from the profile Challenge action. Absent on table invites. */
   headsUp?: boolean;
@@ -56,11 +56,26 @@ export interface FriendGroup {
   createdAt: number;
 }
 
+export type CrewInviteStatus = 'pending' | 'accepted' | 'declined' | 'cancelled';
+
+/** Pending membership invite for a crew (friend group). */
+export interface CrewInvite {
+  id: string;
+  groupId: string;
+  fromUserId: string;
+  toUserId: string;
+  status: CrewInviteStatus;
+  createdAt: number;
+}
+
+export const MAX_CREW_FRIENDS = 8;
+
 interface SocialSnapshot {
   requests: FriendRequest[];
   friendships: [string, string][];
   challenges: Challenge[];
   groups?: FriendGroup[];
+  crewInvites?: CrewInvite[];
   /** Per-user ids hidden from "People you may know". */
   dismissedSuggestions?: Record<string, string[]>;
   /** userId -> personal friend link code. */
@@ -146,6 +161,20 @@ export interface OutgoingChallengeView {
   groupName?: string;
 }
 
+export interface CrewPendingInviteView {
+  id: string;
+  to: FriendProfile;
+  createdAt: number;
+}
+
+export interface IncomingCrewInviteView {
+  id: string;
+  groupId: string;
+  groupName: string;
+  from: FriendProfile;
+  createdAt: number;
+}
+
 export interface FriendGroupView {
   id: string;
   name: string;
@@ -153,6 +182,8 @@ export interface FriendGroupView {
   isOwner: boolean;
   members: FriendProfile[];
   createdAt: number;
+  /** Present for the crew owner: friends who have not accepted yet. */
+  pendingInvites?: CrewPendingInviteView[];
 }
 
 function pairKey(a: string, b: string): [string, string] {
@@ -167,7 +198,9 @@ export class FriendsStore {
   private requests: FriendRequest[] = [];
   private friendships = new Set<string>();
   private challenges: Challenge[] = [];
+  private expiredTableInvites: { tableId: string; challengedId: string }[] = [];
   private groups: FriendGroup[] = [];
+  private crewInvites: CrewInvite[] = [];
   private dismissedSuggestions: Record<string, string[]> = {};
   private friendLinks: Record<string, string> = {};
   private emailInviteLog: Record<string, EmailInviteLogEntry[]> = {};
@@ -199,6 +232,7 @@ export class FriendsStore {
     this.friendships = new Set((snap.friendships ?? []).map(([a, b]) => `${a}:${b}`));
     this.challenges = snap.challenges ?? [];
     this.groups = snap.groups ?? [];
+    this.crewInvites = snap.crewInvites ?? [];
     this.dismissedSuggestions = snap.dismissedSuggestions ?? {};
     this.friendLinks = snap.friendLinks ?? {};
     this.emailInviteLog = snap.emailInviteLog ?? {};
@@ -213,6 +247,7 @@ export class FriendsStore {
       }),
       challenges: this.challenges,
       groups: this.groups,
+      crewInvites: this.crewInvites,
       dismissedSuggestions: this.dismissedSuggestions,
       friendLinks: this.friendLinks,
       emailInviteLog: this.emailInviteLog,
@@ -225,7 +260,7 @@ export class FriendsStore {
       const raw = await readFile(this.filePath, 'utf8');
       this.applySnapshot(JSON.parse(raw) as SocialSnapshot);
     } catch {
-      this.applySnapshot({ requests: [], friendships: [], challenges: [], groups: [] });
+      this.applySnapshot({ requests: [], friendships: [], challenges: [], groups: [], crewInvites: [] });
     }
   }
 
@@ -238,7 +273,7 @@ export class FriendsStore {
     if (row?.payload) {
       this.applySnapshot(row.payload);
     } else {
-      this.applySnapshot({ requests: [], friendships: [], challenges: [], groups: [] });
+      this.applySnapshot({ requests: [], friendships: [], challenges: [], groups: [], crewInvites: [] });
       await this.persist();
     }
   }
@@ -355,6 +390,12 @@ export class FriendsStore {
     for (const g of this.groups) {
       g.memberUserIds = g.memberUserIds.filter((id) => id !== userId);
     }
+    this.crewInvites = this.crewInvites.filter(
+      (invite) =>
+        invite.fromUserId !== userId &&
+        invite.toUserId !== userId &&
+        this.groups.some((g) => g.id === invite.groupId),
+    );
     delete this.dismissedSuggestions[userId];
     for (const [ownerId, ids] of Object.entries(this.dismissedSuggestions)) {
       this.dismissedSuggestions[ownerId] = ids.filter((id) => id !== userId);
@@ -552,13 +593,23 @@ export class FriendsStore {
         g.memberUserIds = g.memberUserIds.filter((id) => id !== userId);
       }
     }
+    for (const invite of this.crewInvites) {
+      if (invite.status !== 'pending') continue;
+      const pair =
+        (invite.fromUserId === userId && invite.toUserId === friendUserId) ||
+        (invite.fromUserId === friendUserId && invite.toUserId === userId);
+      if (pair) invite.status = 'cancelled';
+    }
     // Expire open challenges between the pair.
     for (const c of this.challenges) {
       if (c.status !== 'pending') continue;
       const pair =
         (c.challengerId === userId && c.challengedId === friendUserId) ||
         (c.challengerId === friendUserId && c.challengedId === userId);
-      if (pair) c.status = 'expired';
+      if (pair) {
+        c.status = 'expired';
+        this.noteExpiredTableInvite(c);
+      }
     }
     await this.persist();
     return { ok: true };
@@ -959,7 +1010,8 @@ export class FriendsStore {
     challengeId: string,
     userId: string,
   ): Promise<
-    { ok: true; challengerId: string; challengedId: string } | { ok: false; error: string }
+    | { ok: true; challengerId: string; challengedId: string; tableId: string }
+    | { ok: false; error: string }
   > {
     await this.ensureLoaded();
     await this.expireStaleChallenges();
@@ -972,9 +1024,10 @@ export class FriendsStore {
     }
     const challengerId = c.challengerId;
     const challengedId = c.challengedId;
+    const tableId = c.tableId;
     c.status = 'expired';
     await this.persist();
-    return { ok: true, challengerId, challengedId };
+    return { ok: true, challengerId, challengedId, tableId };
   }
 
   /** Persist intended seats on pending table invites (backward compatible). */
@@ -988,6 +1041,18 @@ export class FriendsStore {
       n += 1;
     }
     if (n > 0) await this.persist();
+  }
+
+  async challengeParticipantIds(challengeIds: readonly string[]): Promise<string[]> {
+    await this.ensureLoaded();
+    const want = new Set(challengeIds);
+    const users = new Set<string>();
+    for (const c of this.challenges) {
+      if (!want.has(c.id)) continue;
+      users.add(c.challengerId);
+      users.add(c.challengedId);
+    }
+    return [...users];
   }
 
   /** Reset the TTL on a still-pending invite the challenger sent. */
@@ -1012,6 +1077,19 @@ export class FriendsStore {
     return { ok: true, challengerId: c.challengerId, challengedId: c.challengedId };
   }
 
+  /** Table invites that expired since the last take (for releasing reserved seats). */
+  takeExpiredTableInvites(): { tableId: string; challengedId: string }[] {
+    const out = this.expiredTableInvites;
+    this.expiredTableInvites = [];
+    return out;
+  }
+
+  private noteExpiredTableInvite(c: Challenge): void {
+    if (!c.tableId) return;
+    if (c.kind && c.kind !== 'table') return;
+    this.expiredTableInvites.push({ tableId: c.tableId, challengedId: c.challengedId });
+  }
+
   /** Mark pending invites older than {@link CHALLENGE_TTL_MS} as expired. */
   private async expireStaleChallenges(now: number = Date.now()): Promise<number> {
     const cutoff = now - CHALLENGE_TTL_MS;
@@ -1020,6 +1098,7 @@ export class FriendsStore {
       if (c.status !== 'pending') continue;
       if (c.createdAt > cutoff) continue;
       c.status = 'expired';
+      this.noteExpiredTableInvite(c);
       n += 1;
     }
     if (n > 0) await this.persist();
@@ -1052,7 +1131,7 @@ export class FriendsStore {
     challengeId: string,
     userId: string,
   ): Promise<
-    | { ok: true; challengerId: string; challengedId: string }
+    | { ok: true; challengerId: string; challengedId: string; tableId: string }
     | { ok: false; error: string }
   > {
     await this.ensureLoaded();
@@ -1066,7 +1145,28 @@ export class FriendsStore {
     }
     c.status = 'declined';
     await this.persist();
-    return { ok: true, challengerId: c.challengerId, challengedId: c.challengedId };
+    return {
+      ok: true,
+      challengerId: c.challengerId,
+      challengedId: c.challengedId,
+      tableId: c.tableId,
+    };
+  }
+
+  private pendingCrewInvites(groupId: string): CrewInvite[] {
+    return this.crewInvites.filter((invite) => invite.groupId === groupId && invite.status === 'pending');
+  }
+
+  private occupiedCrewSlots(group: FriendGroup): number {
+    return group.memberUserIds.length + this.pendingCrewInvites(group.id).length;
+  }
+
+  private cancelPendingCrewInvites(groupId: string, toUserId?: string): void {
+    for (const invite of this.crewInvites) {
+      if (invite.groupId !== groupId || invite.status !== 'pending') continue;
+      if (toUserId && invite.toUserId !== toUserId) continue;
+      invite.status = 'cancelled';
+    }
   }
 
   private groupView(auth: AuthStore, group: FriendGroup, viewerId: string): FriendGroupView {
@@ -1078,6 +1178,15 @@ export class FriendsStore {
       if (p) others.push(p);
     }
     others.sort((a, b) => a.name.localeCompare(b.name));
+    const pendingInvites =
+      group.ownerUserId === viewerId
+        ? this.pendingCrewInvites(group.id)
+            .map((invite) => {
+              const to = this.profile(auth, invite.toUserId);
+              return to ? { id: invite.id, to, createdAt: invite.createdAt } : null;
+            })
+            .filter((row): row is CrewPendingInviteView => Boolean(row))
+        : undefined;
     return {
       id: group.id,
       name: group.name,
@@ -1085,6 +1194,7 @@ export class FriendsStore {
       isOwner: group.ownerUserId === viewerId,
       members: owner ? [owner, ...others] : others,
       createdAt: group.createdAt,
+      ...(pendingInvites ? { pendingInvites } : {}),
     };
   }
 
@@ -1096,6 +1206,51 @@ export class FriendsStore {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  async listIncomingCrewInvites(auth: AuthStore, userId: string): Promise<IncomingCrewInviteView[]> {
+    await this.ensureLoaded();
+    const views: IncomingCrewInviteView[] = [];
+    for (const invite of this.crewInvites) {
+      if (invite.toUserId !== userId || invite.status !== 'pending') continue;
+      const group = this.groups.find((g) => g.id === invite.groupId);
+      if (!group) continue;
+      const from = this.profile(auth, invite.fromUserId);
+      if (!from) continue;
+      views.push({
+        id: invite.id,
+        groupId: group.id,
+        groupName: group.name,
+        from,
+        createdAt: invite.createdAt,
+      });
+    }
+    return views.sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  private queueCrewInvite(auth: AuthStore, fromUserId: string, group: FriendGroup, toUserId: string): CrewInvite {
+    if (toUserId === fromUserId) throw new Error('You are already in this crew');
+    if (group.ownerUserId !== fromUserId) throw new Error('Only the owner can invite people to this crew');
+    if (group.memberUserIds.includes(toUserId) || group.ownerUserId === toUserId) {
+      throw new Error('They are already in this crew');
+    }
+    if (!this.areFriends(fromUserId, toUserId)) throw new Error('You can only invite friends to a crew');
+    if (!auth.getUser(toUserId)) throw new Error('Player not found');
+    const existing = this.pendingCrewInvites(group.id).find((invite) => invite.toUserId === toUserId);
+    if (existing) throw new Error('Invite already pending');
+    if (this.occupiedCrewSlots(group) >= MAX_CREW_FRIENDS) {
+      throw new Error('Max 8 friends per crew');
+    }
+    const invite: CrewInvite = {
+      id: nanoid(10),
+      groupId: group.id,
+      fromUserId,
+      toUserId,
+      status: 'pending',
+      createdAt: Date.now(),
+    };
+    this.crewInvites.push(invite);
+    return invite;
+  }
+
   async createGroup(
     auth: AuthStore,
     ownerUserId: string,
@@ -1104,10 +1259,10 @@ export class FriendsStore {
   ): Promise<FriendGroupView> {
     await this.ensureLoaded();
     const trimmed = name.trim().slice(0, 40);
-    if (!trimmed) throw new Error('Group name required');
+    if (!trimmed) throw new Error('Crew name required');
 
     const unique = [...new Set(memberUserIds.filter((id) => id !== ownerUserId))];
-    if (unique.length > 8) throw new Error('Max 8 friends per group');
+    if (unique.length > MAX_CREW_FRIENDS) throw new Error('Max 8 friends per crew');
     for (const id of unique) {
       if (!this.areFriends(ownerUserId, id)) {
         throw new Error('All members must be friends');
@@ -1121,12 +1276,105 @@ export class FriendsStore {
       id: nanoid(10),
       ownerUserId,
       name: trimmed,
-      memberUserIds: unique,
+      memberUserIds: [],
       createdAt: Date.now(),
     };
     this.groups.push(group);
+    for (const id of unique) {
+      this.queueCrewInvite(auth, ownerUserId, group, id);
+    }
     await this.persist();
     return this.groupView(auth, group, ownerUserId);
+  }
+
+  async inviteToCrew(
+    auth: AuthStore,
+    fromUserId: string,
+    groupId: string,
+    toUserId: string,
+  ): Promise<{ invite: CrewInvite; group: FriendGroupView }> {
+    await this.ensureLoaded();
+    const group = this.groups.find((g) => g.id === groupId);
+    if (!group) throw new Error('Crew not found');
+    const invite = this.queueCrewInvite(auth, fromUserId, group, toUserId);
+    await this.persist();
+    return { invite, group: this.groupView(auth, group, fromUserId) };
+  }
+
+  async respondCrewInvite(
+    auth: AuthStore,
+    userId: string,
+    inviteId: string,
+    accept: boolean,
+  ): Promise<
+    | { ok: true; fromUserId: string; toUserId: string; groupId: string; groupName: string; accepted: boolean }
+    | { ok: false; error: string }
+  > {
+    await this.ensureLoaded();
+    const invite = this.crewInvites.find((row) => row.id === inviteId);
+    if (!invite || invite.toUserId !== userId || invite.status !== 'pending') {
+      return { ok: false, error: 'Invite not found' };
+    }
+    const group = this.groups.find((g) => g.id === invite.groupId);
+    if (!group) {
+      invite.status = 'cancelled';
+      await this.persist();
+      return { ok: false, error: 'Crew not found' };
+    }
+    if (accept) {
+      if (!this.areFriends(invite.fromUserId, userId)) {
+        invite.status = 'cancelled';
+        await this.persist();
+        return { ok: false, error: 'You can only join a crew with friends' };
+      }
+      if (!group.memberUserIds.includes(userId) && group.ownerUserId !== userId) {
+        if (group.memberUserIds.length >= MAX_CREW_FRIENDS) {
+          return { ok: false, error: 'This crew is full' };
+        }
+        group.memberUserIds.push(userId);
+      }
+      invite.status = 'accepted';
+    } else {
+      invite.status = 'declined';
+    }
+    await this.persist();
+    return {
+      ok: true,
+      fromUserId: invite.fromUserId,
+      toUserId: invite.toUserId,
+      groupId: group.id,
+      groupName: group.name,
+      accepted: accept,
+    };
+  }
+
+  async cancelCrewInvite(
+    userId: string,
+    inviteId: string,
+  ): Promise<{ ok: true; fromUserId: string; toUserId: string } | { ok: false; error: string }> {
+    await this.ensureLoaded();
+    const invite = this.crewInvites.find((row) => row.id === inviteId);
+    if (!invite || invite.status !== 'pending') {
+      return { ok: false, error: 'Invite not found' };
+    }
+    const group = this.groups.find((g) => g.id === invite.groupId);
+    if (!group || group.ownerUserId !== userId) {
+      return { ok: false, error: 'Invite not found' };
+    }
+    invite.status = 'cancelled';
+    await this.persist();
+    return { ok: true, fromUserId: invite.fromUserId, toUserId: invite.toUserId };
+  }
+
+  async leaveGroup(userId: string, groupId: string): Promise<FriendGroup> {
+    await this.ensureLoaded();
+    const group = this.groups.find((g) => g.id === groupId);
+    if (!group) throw new Error('Crew not found');
+    if (group.ownerUserId === userId) throw new Error('The crew owner cannot leave — delete the crew instead');
+    if (!group.memberUserIds.includes(userId)) throw new Error('You are not in this crew');
+    group.memberUserIds = group.memberUserIds.filter((id) => id !== userId);
+    await this.persist();
+    return group;
   }
 
   async updateGroup(
@@ -1137,26 +1385,25 @@ export class FriendsStore {
   ): Promise<FriendGroupView> {
     await this.ensureLoaded();
     const group = this.groups.find((g) => g.id === groupId);
-    if (!group) throw new Error('Group not found');
-    if (group.ownerUserId !== userId) throw new Error('Only the owner can edit this group');
+    if (!group) throw new Error('Crew not found');
+    if (group.ownerUserId !== userId) throw new Error('Only the owner can edit this crew');
 
     if (patch.name !== undefined) {
       const trimmed = patch.name.trim().slice(0, 40);
-      if (!trimmed) throw new Error('Group name required');
+      if (!trimmed) throw new Error('Crew name required');
       group.name = trimmed;
     }
     if (patch.memberUserIds !== undefined) {
       const unique = [...new Set(patch.memberUserIds.filter((id) => id !== userId))];
-      if (unique.length > 8) throw new Error('Max 8 friends per group');
+      const current = new Set(group.memberUserIds);
       for (const id of unique) {
-        if (!this.areFriends(userId, id)) {
-          throw new Error('All members must be friends');
-        }
-        if (!auth.getUser(id)) {
-          throw new Error('Player not found');
+        if (!current.has(id)) {
+          throw new Error('Invite friends to join this crew');
         }
       }
+      const removed = group.memberUserIds.filter((id) => !unique.includes(id));
       group.memberUserIds = unique;
+      for (const id of removed) this.cancelPendingCrewInvites(group.id, id);
     }
     await this.persist();
     return this.groupView(auth, group, userId);
@@ -1165,10 +1412,11 @@ export class FriendsStore {
   async deleteGroup(userId: string, groupId: string): Promise<void> {
     await this.ensureLoaded();
     const idx = this.groups.findIndex((g) => g.id === groupId);
-    if (idx < 0) throw new Error('Group not found');
+    if (idx < 0) throw new Error('Crew not found');
     if (this.groups[idx]!.ownerUserId !== userId) {
-      throw new Error('Only the owner can delete this group');
+      throw new Error('Only the owner can delete this crew');
     }
+    this.cancelPendingCrewInvites(groupId);
     this.groups.splice(idx, 1);
     await this.persist();
   }
@@ -1181,7 +1429,7 @@ export class FriendsStore {
   async requireGroup(groupId: string): Promise<FriendGroup> {
     await this.ensureLoaded();
     const group = this.groups.find((g) => g.id === groupId);
-    if (!group) throw new Error('Group not found');
+    if (!group) throw new Error('Crew not found');
     return group;
   }
 
@@ -1199,10 +1447,10 @@ export class FriendsStore {
     await this.ensureLoaded();
     const isInGroup =
       group.ownerUserId === hostUserId || group.memberUserIds.includes(hostUserId);
-    if (!isInGroup) throw new Error('You are not in this group');
+    if (!isInGroup) throw new Error('You are not in this crew');
 
     const targets = [...new Set(inviteeIds)].filter((id) => id !== hostUserId);
-    if (targets.length === 0) throw new Error('Add friends to this group before starting a table');
+    if (targets.length === 0) throw new Error('Add friends to this crew before starting a table');
 
     const created: Challenge[] = [];
     for (const targetId of targets) {
@@ -1227,7 +1475,7 @@ export class FriendsStore {
       created.push(challenge);
     }
     if (created.length === 0) {
-      throw new Error('No friends available to invite — update group members first');
+      throw new Error('No friends available to invite — update crew members first');
     }
     await this.persist();
     return created;

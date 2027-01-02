@@ -4,41 +4,11 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ContestView } from '@poker/protocol';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { ChipsImage, CurrencyIcon } from '@/components/CurrencyIcon';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
-import { Table } from '@/components/ui';
 import type { LastWeekWinner } from '@/lib/api';
 import { contestModeLabel } from '@/lib/contestLabels';
-import { formatMoneyAmount, formatMoneyLabel } from '@/lib/currency';
-import { cn } from '@/lib/cn';
-
-export const PAYOUT_LADDER_COPY =
-  'No chip prizes. Podium Whuffies: 3 / 2 / 1. Fourth place and below earn none.';
-
-export function isKnockoutContest(contest: ContestView): boolean {
-  return contest.mode === 'chips';
-}
-
-export function ordinalPlace(place: number): string {
-  const mod100 = place % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${place}th`;
-  switch (place % 10) {
-    case 1:
-      return `${place}st`;
-    case 2:
-      return `${place}nd`;
-    case 3:
-      return `${place}rd`;
-    default:
-      return `${place}th`;
-  }
-}
-
-export function payoutPlaceLabel(placeFrom: number, placeTo: number): string {
-  if (placeFrom === placeTo) return ordinalPlace(placeFrom);
-  return `${ordinalPlace(placeFrom)}–${ordinalPlace(placeTo)}`;
-}
+import { formatMoneyLabel } from '@/lib/currency';
 
 export function contestStatusPill(contest: ContestView, now: number): string {
   if (contest.status === 'running') return 'Live now';
@@ -127,69 +97,30 @@ export function ContestDetailHero({
   onStart: () => void;
   onInvite: () => void;
 }) {
-  const knockout = isKnockoutContest(contest);
   const pill = contestStatusPill(contest, now);
   const paid = contest.entryFee > 0;
 
   return (
-
     <section className="ct-featured">
       <div className="ct-featured-inner">
         <div className="ct-featured-copy">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="flex flex-wrap items-center gap-2 text-xs">
-                <Link
-                  href="/contests"
-                  className={cn('font-semibold', knockout ? 'text-brass' : 'text-primary')}
-                >
+                <Link href="/contests" className="font-semibold text-primary">
                   ← Back to contests
                 </Link>
               </p>
-              <span
-                className={cn(
-                  'mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold',
-                  knockout ? 'bg-brass/25 text-brass-light' : 'bg-brass text-[#1E0536]',
-                )}
-              >
-                {pill}
-              </span>
+              <span className="ct-featured-pill mt-3">{pill}</span>
               <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
-                <h1
-                  className={cn(
-                    'font-heading text-[32px] font-bold leading-[0.95] tracking-tight md:text-[44px]',
-                    knockout ? 'text-on-chrome' : 'text-[#1E0536]',
-                  )}
-                >
-                  {contest.name}
-                </h1>
+                <h1 className="ct-featured-title !mt-0 text-[32px] md:text-[44px]">{contest.name}</h1>
                 {isHost ? (
-                  <Button
-                    href="/contests/manage"
-                    variant={knockout ? 'ghostOnChrome' : 'ghost'}
-                    className="h-11"
-                  >
+                  <Button href="/contests/manage" variant="ghost" className="h-11">
                     Manage
                   </Button>
                 ) : null}
               </div>
-              <p
-                className={cn(
-                  'mt-3 font-display text-3xl font-bold text-brass',
-                  knockout ? 'text-brass' : 'text-[#B8902F]',
-                )}
-              >
-                3 / 2 / 1 Whuffies{' '}
-                <span
-                  className={cn(
-                    'text-base font-semibold',
-                    knockout ? 'text-on-chrome/80' : 'text-muted',
-                  )}
-                >
-                  podium
-                </span>
-              </p>
-              <p className={cn('mt-2 text-sm', knockout ? 'text-on-chrome/75' : 'text-muted')}>
+              <p className="mt-3 text-sm text-muted">
                 Hosted by {hostName} · {contestModeLabel(contest.mode)} · {contest.fieldSize}-max ·{' '}
                 {contestBlinds(contest)}
                 {contest.isPrivate ? ' · Private' : ''}
@@ -207,22 +138,12 @@ export function ContestDetailHero({
                   </Button>
                 ) : null}
                 {contest.status === 'registering' ? (
-                  <Button
-                    type="button"
-                    variant={knockout ? 'ghostOnChrome' : 'ghost'}
-                    disabled={busy}
-                    onClick={onInvite}
-                  >
+                  <Button type="button" variant="ghost" disabled={busy} onClick={onInvite}>
                     Invite friends
                   </Button>
                 ) : null}
                 {contest.status === 'registering' && isRegistered && !isHost ? (
-                  <Button
-                    type="button"
-                    variant={knockout ? 'ghostOnChrome' : 'ghost'}
-                    disabled={busy}
-                    onClick={onUnregister}
-                  >
+                  <Button type="button" variant="ghost" disabled={busy} onClick={onUnregister}>
                     Unregister · chips back
                   </Button>
                 ) : null}
@@ -274,74 +195,6 @@ export function ContestAboutCard({
           </div>
         ))}
       </dl>
-    </section>
-  );
-}
-
-export function ContestPrizeTable({ contest }: { contest: ContestView }) {
-  const rows = contest.payouts ?? [];
-  return (
-    <section className="surface-card p-5">
-      <h2 className="font-display text-lg font-bold text-[#1E0536]">Prize structure</h2>
-      <p className="mt-1 text-xs text-muted">{PAYOUT_LADDER_COPY}</p>
-      <div className="mt-3 hidden overflow-x-auto md:block">
-        <Table framed={false}>
-          <thead className="text-left text-[11px] uppercase tracking-wide text-caption">
-            <tr>
-              <th className="py-2">Place</th>
-              <th>
-                <span className="inline-flex items-center gap-1">
-                  <ChipsImage className="!h-3.5" />
-                  Chips
-                </span>
-              </th>
-              <th>
-                <span className="inline-flex items-center gap-1">
-                  <CurrencyIcon size={13} />
-                  Whuffies
-                </span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 ? (
-              <tr className="border-t border-line">
-                <td className="py-2 text-muted" colSpan={3}>
-                  Payouts will show once this contest is listed.
-                </td>
-              </tr>
-            ) : (
-              rows.map((row) => (
-                <tr key={`${row.placeFrom}-${row.placeTo}`} className="border-t border-line">
-                  <td className="py-2 font-bold text-[#1E0536]">
-                    {payoutPlaceLabel(row.placeFrom, row.placeTo)}
-                  </td>
-                  <td className="font-semibold text-brass">
-                    {row.chipsEach > 0 ? formatMoneyLabel(row.chipsEach) : '—'}
-                  </td>
-                  <td className="text-[#1E0536]">{row.whuffiesEach}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </Table>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 md:hidden">
-        {rows.slice(0, 4).map((row) => (
-          <div
-            key={`${row.placeFrom}-${row.placeTo}`}
-            className="rounded-2xl border border-line bg-white px-3 py-3 text-center"
-          >
-            <p className="text-[11px] font-bold uppercase tracking-wide text-caption">
-              {payoutPlaceLabel(row.placeFrom, row.placeTo)}
-            </p>
-            <p className="mt-1 font-display text-lg font-bold text-[#B8902F]">
-              {row.chipsEach > 0 ? formatMoneyAmount(row.chipsEach) : '—'}
-            </p>
-            <p className="text-xs text-muted">{row.whuffiesEach} Whuffies</p>
-          </div>
-        ))}
-      </div>
     </section>
   );
 }

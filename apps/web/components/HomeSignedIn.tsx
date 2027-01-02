@@ -6,11 +6,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { isLobbyNavVisible, type LobbyNavId } from '@poker/protocol';
 import { ChipsImage } from '@/components/CurrencyIcon';
 import { ArtImage } from '@/components/ArtImage';
+import { HomePlayActivity } from '@/components/HomePlayActivity';
 import { HomeWelcomeHero } from '@/components/HomeWelcomeHero';
 import { useOnlineFriends } from '@/components/OnlineFriends';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
-import { challengeFriend } from '@/lib/api';
+import { challengeFriend, type ActiveCrewTable } from '@/lib/api';
 import { authHref } from '@/lib/authRedirect';
 import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { formatMoneyLabel } from '@/lib/currency';
@@ -26,6 +27,7 @@ import {
 import { useChipTrail, useHomeLiveData } from '@/lib/useHomeData';
 import { useLobbyNav } from '@/lib/useLobbyNav';
 import { useSession } from '@/lib/store';
+import { useActiveCrewTables } from '@/lib/useActiveCrewTables';
 import { cn } from '@/lib/cn';
 import { recapHref } from '@/features/recap/recapFormat';
 import { enterRecapFullscreen } from '@/lib/mobileFullscreen';
@@ -338,6 +340,51 @@ function Bankroll({ sessionToken, balance }: { sessionToken: string | null; bala
   );
 }
 
+/* —— Live crew tables —— */
+
+function ActiveCrewTables({ tables }: { tables: ActiveCrewTable[] }) {
+  if (tables.length === 0) return null;
+  return (
+    <section className="home-card home-panel gap-1" aria-labelledby="home-crew-tables-title">
+      <div className="flex min-w-0 items-center justify-between gap-2 pb-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 id="home-crew-tables-title" className="home-panel-title min-w-0 truncate">
+            Crew tables
+          </h2>
+          <span className="crew-live-dot" aria-hidden />
+        </div>
+        <Button href="/crew" variant="text" className="shrink-0 text-[13px]">
+          Open Crew
+        </Button>
+      </div>
+      <ul className="flex flex-col">
+        {tables.map((table) => (
+          <li key={table.tableId} className="home-row">
+            <span className="home-stake-tile" aria-hidden>
+              <ShellIcon name="crew" size={18} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-primary">{table.groupName}</span>
+              <span className="block truncate text-xs text-muted">
+                {table.seatedCount}/{table.maxSeats} seated
+                {table.handInProgress ? ' · hand in play' : ' · join anytime'}
+              </span>
+            </span>
+            <Button
+              href={`/table/${table.tableId}?invite=${encodeURIComponent(table.inviteCode)}`}
+              variant="ink"
+              size="sm"
+              className="home-row-btn"
+            >
+              Join
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /* —— Friends online —— */
 
 function FriendsOnline() {
@@ -513,10 +560,13 @@ export function HomeSignedIn({ footer }: { footer: ReactNode }) {
   const quick = useMemo(() => quickStartCards(stats, botGroupCount), [stats, botGroupCount]);
   const vis = (id: LobbyNavId) => isLobbyNavVisible(nav, id);
   const publicVisible = vis('public');
+  const { tables: crewTables } = useActiveCrewTables();
 
   return (
     <div className="home-page">
       <HomeWelcomeHero />
+      {sessionToken ? <HomePlayActivity sessionToken={sessionToken} /> : null}
+      {vis('crew') ? <ActiveCrewTables tables={crewTables} /> : null}
       <WaysToPlay vis={vis} stats={stats} />
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">

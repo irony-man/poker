@@ -128,6 +128,7 @@ export const ROBOTS_DISALLOW = [
   '/sign-in',
   '/sign-up',
   '/friends',
+  '/crew',
   '/messages',
   '/chat',
   '/admin',

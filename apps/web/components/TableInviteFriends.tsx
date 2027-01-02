@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { Button } from '@/components/ui/Button';
-import { inviteTableFriends } from '@/lib/api';
+import { cancelFriendChallenge, inviteTableFriends, resendFriendChallenge } from '@/lib/api';
 import { useSession } from '@/lib/store';
 import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { Modal } from '@/components/ui/Modal';
@@ -13,16 +13,35 @@ export const MAX_TABLE_SEATS = 9;
 
 /** Pending invites the host sent for this table (live via social_sync). */
 export function PendingTableInvites({ tableId }: { tableId: string }) {
+  const sessionToken = useSession((s) => s.sessionToken);
   const outgoing = useSession((s) => s.social?.outgoingChallenges);
   const pending = useMemo(
     () => (outgoing ?? []).filter((c) => c.tableId === tableId),
     [outgoing, tableId],
   );
+  const [busyId, setBusyId] = useState<string | null>(null);
   if (pending.length === 0) return null;
+
+  const run = async (id: string, action: 'cancel' | 'resend') => {
+    if (!sessionToken || busyId) return;
+    setBusyId(id);
+    try {
+      if (action === 'cancel') {
+        await cancelFriendChallenge(id, { sessionToken, silent: true });
+      } else {
+        await resendFriendChallenge(id, { sessionToken, silent: true });
+      }
+    } catch {
+      /* social_sync keeps the current list */
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <div>
       <p className="hud-label">Invited · waiting to join</p>
-      <ul className="mt-1.5 flex flex-wrap gap-2">
+      <ul className="mt-1.5 flex flex-col gap-2">
         {pending.map((c) => (
           <li
             key={c.id}
@@ -34,7 +53,28 @@ export function PendingTableInvites({ tableId }: { tableId: string }) {
               avatarUrl={c.challenged.avatarUrl}
               size={22}
             />
-            <span className="max-w-[9rem] truncate">{c.challenged.name}</span>
+            <span className="min-w-0 flex-1 truncate">{c.challenged.name}</span>
+            {typeof c.seat === 'number' ? (
+              <span className="tabular-nums text-muted">Seat {c.seat + 1}</span>
+            ) : null}
+            <Button
+              type="button"
+              variant="text"
+              size="sm"
+              disabled={busyId === c.id}
+              onClick={() => void run(c.id, 'resend')}
+            >
+              Resend
+            </Button>
+            <Button
+              type="button"
+              variant="textDanger"
+              size="sm"
+              disabled={busyId === c.id}
+              onClick={() => void run(c.id, 'cancel')}
+            >
+              Cancel
+            </Button>
           </li>
         ))}
       </ul>
@@ -138,12 +178,14 @@ export function TableInviteSheet({
   tableId,
   seatedUserIds,
   seatedCount,
+  inLobby = false,
 }: {
   open: boolean;
   onClose: () => void;
   tableId: string;
   seatedUserIds: string[];
   seatedCount: number;
+  inLobby?: boolean;
 }) {
   if (!open) return null;
   return (
@@ -166,8 +208,9 @@ export function TableInviteSheet({
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-3">
         <p className="text-xs text-muted">
-          Seats are added for invited friends (max {MAX_TABLE_SEATS}). During a hand, new seats
-          open when the hand ends.
+          {inLobby
+            ? `Invited friends get a reserved seat you can cancel (max ${MAX_TABLE_SEATS}).`
+            : `Seats are added for invited friends (max ${MAX_TABLE_SEATS}). During a hand, new seats open when the hand ends.`}
         </p>
         <PendingTableInvites tableId={tableId} />
         <TableInviteFriends

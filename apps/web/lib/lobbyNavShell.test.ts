@@ -5,6 +5,7 @@ import {
   isCourtPieceNavActive,
   isGamesNavActive,
   isGamesSectionPath,
+  isMobileMoreActive,
   isMobileNavActive,
   GAMES_NAV_ITEM,
   mobileOverflowNav,
@@ -17,7 +18,7 @@ describe('groupedLobbyNav', () => {
     expect(groups.map((g) => g.label)).toEqual(['Play', 'Compete', 'Social', 'Improve']);
     expect(groups[0].items.map((i) => i.id)).toEqual(['host', 'public', 'solo', 'games']);
     expect(groups[1].items.map((i) => i.id)).toEqual(['contests']);
-    expect(groups[2].items.map((i) => i.id)).toEqual(['friends', 'messages']);
+    expect(groups[2].items.map((i) => i.id)).toEqual(['friends', 'crew', 'messages']);
     expect(groups[3].items.map((i) => i.id)).toEqual(['analysis', 'learn']);
   });
 
@@ -61,6 +62,7 @@ describe('mobileTabBar / mobileOverflowNav', () => {
     expect(mobileOverflowNav(DEFAULT_LOBBY_NAV).map((i) => i.id)).toEqual([
       'play',
       'friends',
+      'crew',
       'offline',
       'games',
       'analysis',
@@ -84,6 +86,7 @@ describe('mobileTabBar / mobileOverflowNav', () => {
     expect(mobileOverflowNav(DEFAULT_LOBBY_NAV, ['friends', 'play', 'analysis']).map((i) => i.id)).toEqual([
       'public',
       'contests',
+      'crew',
       'messages',
       'offline',
       'games',
@@ -100,6 +103,18 @@ describe('mobileTabBar / mobileOverflowNav', () => {
     expect(mobileOverflowNav(DEFAULT_LOBBY_NAV, []).map((i) => i.id)).toContain('games');
   });
 
+  it('lights More on profile and overflow pages, not on tab-bar routes', () => {
+    expect(isMobileMoreActive('/profile', DEFAULT_LOBBY_NAV)).toBe(true);
+    expect(isMobileMoreActive('/profile/wallet', DEFAULT_LOBBY_NAV)).toBe(true);
+    expect(isMobileMoreActive('/solo', DEFAULT_LOBBY_NAV)).toBe(true);
+    expect(isMobileMoreActive('/learn', DEFAULT_LOBBY_NAV)).toBe(true);
+    expect(isMobileMoreActive('/', DEFAULT_LOBBY_NAV)).toBe(false);
+    expect(isMobileMoreActive('/contests', DEFAULT_LOBBY_NAV)).toBe(false);
+    expect(isMobileMoreActive('/messages', DEFAULT_LOBBY_NAV)).toBe(false);
+    expect(isMobileMoreActive('/games', DEFAULT_LOBBY_NAV)).toBe(true);
+    expect(isMobileMoreActive('/ludo/abc', DEFAULT_LOBBY_NAV)).toBe(true);
+  });
+
   it('never loses a visible item between the two lists', () => {
     const config: LobbyNavConfig = DEFAULT_LOBBY_NAV.map((c) => ({ ...c, visible: true }));
     const all = [...mobileTabBar(config), ...mobileOverflowNav(config)].map((i) => i.id).sort();
@@ -107,6 +122,7 @@ describe('mobileTabBar / mobileOverflowNav', () => {
       'analysis',
       'chat',
       'contests',
+      'crew',
       'friends',
       'games',
       'home',

@@ -165,6 +165,10 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     return this.manager?.locateSeated(userId) ?? null;
   }
 
+  listSeatedFor(userId: string) {
+    return this.manager?.listSeatedFor(userId) ?? [];
+  }
+
   setTournamentHook(hook: TournamentHandEndedHook | null): void {
     this.manager.setTournamentHook(hook);
   }
@@ -181,12 +185,25 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     tournament?: TournamentTableRules;
     playMoney?: boolean;
     lobby?: boolean;
+    crewGroupId?: string;
   }): TableMeta {
     return this.manager.create(opts);
   }
 
   get(tableId: string) {
     return this.manager.get(tableId);
+  }
+
+  findCrewTable(groupId: string) {
+    return this.manager.findCrewTable(groupId);
+  }
+
+  listCrewTables() {
+    return this.manager.listCrewTables();
+  }
+
+  destroy(tableId: string, message?: string) {
+    return this.manager.destroy(tableId, message);
   }
 
   getByInvite(code: string) {

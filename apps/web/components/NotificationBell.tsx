@@ -7,7 +7,7 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { PageSkeleton } from '@/components/skeleton';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button, CheckboxField } from '@/components/ui';
-import { respondFriendRequest } from '@/lib/api';
+import { respondCrewInvite, respondFriendRequest } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatRelativeTime, useNotifications } from '@/lib/notifications';
 import { BRAVE_PUSH_HINT, disablePush, enablePush, isBraveBrowser, readPushStatus } from '@/lib/push';
@@ -195,7 +195,7 @@ function inboxTime(iso: string): string {
 }
 
 function inboxActionLabel(n: NotificationDto): string | null {
-  if (n.type === 'friend_request') return 'Accept';
+  if (n.type === 'friend_request' || n.type === 'crew_invite') return 'Accept';
   if (!n.href) return null;
   if (n.type === 'table_invite' || n.type === 'challenge_invite') return 'Join';
   if (n.type === 'challenge_accepted') return 'Play';
@@ -225,6 +225,9 @@ function InboxNotificationCard({ n, sessionToken }: { n: NotificationDto; sessio
       if (n.type === 'friend_request' && typeof n.payload.requestId === 'string') {
         await respondFriendRequest(n.payload.requestId, true, { sessionToken, silent: true });
         toast.success('Friend added');
+      } else if (n.type === 'crew_invite' && typeof n.payload.inviteId === 'string') {
+        await respondCrewInvite(n.payload.inviteId, true, { sessionToken, silent: true });
+        toast.success('Joined crew');
       } else if (n.href) {
         router.push(n.href);
       }

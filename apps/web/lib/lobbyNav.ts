@@ -17,6 +17,7 @@ export type LobbyHref =
   | '/contests'
   | '/solo'
   | '/friends'
+  | '/crew'
   | '/messages'
   | '/chat'
   | '/analysis'
@@ -31,6 +32,7 @@ export const LOBBY_NAV_ITEMS: Record<LobbyNavId, LobbyNavEntry> = {
   public: { id: 'public', href: '/public', label: 'Public Tables' },
   contests: { id: 'contests', href: '/contests', label: 'Contests' },
   friends: { id: 'friends', href: '/friends', label: 'Friends' },
+  crew: { id: 'crew', href: '/crew', label: 'Crew' },
   messages: { id: 'messages', href: '/messages', label: 'Messages' },
   chat: { id: 'chat', href: '/chat', label: 'Chat' },
   solo: { id: 'solo', href: '/solo', label: 'Offline' },
@@ -56,6 +58,7 @@ export type MobileBottomIcon =
   | 'public'
   | 'contests'
   | 'friends'
+  | 'crew'
   | 'messages'
   | 'chat'
   | 'offline'
@@ -74,6 +77,7 @@ const MOBILE_SLOTS: Record<Exclude<LobbyNavId, 'host' | 'join'>, MobileBottomNav
   public: { id: 'public', href: '/public', label: 'Public tables', shortLabel: 'Tables', icon: 'public' },
   contests: { id: 'contests', href: '/contests', label: 'Contests', shortLabel: 'Contests', icon: 'contests' },
   friends: { id: 'friends', href: '/friends', label: 'Friends', shortLabel: 'Friends', icon: 'friends' },
+  crew: { id: 'crew', href: '/crew', label: 'Crew', shortLabel: 'Crew', icon: 'crew' },
   messages: {
     id: 'messages',
     href: '/messages',
@@ -144,6 +148,9 @@ export function isLobbyNavActive(
   if (href === '/') return pathname === '/';
   if (href === '/friends') {
     return pathname === '/friends' || pathname.startsWith('/friends/');
+  }
+  if (href === '/crew') {
+    return pathname === '/crew' || pathname.startsWith('/crew/');
   }
   if (href === '/messages') {
     return pathname === '/messages' || pathname.startsWith('/messages/');
@@ -216,6 +223,7 @@ const LOBBY_NAV_GROUP_OF: Record<LobbyNavId, LobbyNavGroupId> = {
   games: 'play',
   contests: 'compete',
   friends: 'social',
+  crew: 'social',
   messages: 'social',
   chat: 'social',
   analysis: 'improve',
@@ -312,13 +320,14 @@ export const MOBILE_TAB_CANDIDATES: readonly { id: MobileTabId; label: string; h
 ];
 
 function withChromeLabels(item: MobileBottomNavItem): MobileBottomNavItem {
+  if (item.id === 'crew') return item;
   const copy = mobileBarLabel(item.id);
   return { ...item, label: copy.label, shortLabel: copy.shortLabel };
 }
 
 /**
  * Mobile tab bar: Home, then the site-chrome shortcuts in their saved order.
- * Profile is appended by the tab bar itself. Picks whose sidebar item is
+ * More is appended by the tab bar itself. Picks whose sidebar item is
  * hidden are skipped — hidden pages 404, so they can't be tab destinations.
  */
 export function mobileTabBar(
@@ -343,4 +352,19 @@ export function mobileOverflowNav(
   return mobileBottomNav(config)
     .map(withChromeLabels)
     .filter((item) => !inBar.has(item.id));
+}
+
+/**
+ * More is current when the route is not on a tab-bar destination and is
+ * reachable from the More sheet (profile or overflow pages).
+ */
+export function isMobileMoreActive(
+  pathname: string,
+  config: LobbyNavConfig,
+  tabs: MobileTabBarConfig = DEFAULT_MOBILE_TAB_BAR,
+): boolean {
+  const bar = mobileTabBar(config, tabs);
+  if (bar.some((item) => isMobileNavActive(pathname, item))) return false;
+  if (pathname === '/profile' || pathname.startsWith('/profile/')) return true;
+  return mobileOverflowNav(config, tabs).some((item) => isMobileNavActive(pathname, item));
 }

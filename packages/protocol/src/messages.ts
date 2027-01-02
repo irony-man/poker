@@ -493,6 +493,8 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
     /** Outgoing game invites (viewer is challenger). Older servers omit. */
     outgoingChallenges: z.array(z.unknown()).optional(),
     groups: z.array(z.unknown()),
+    /** Incoming crew membership invites. Older servers omit. */
+    incomingCrewInvites: z.array(z.unknown()).optional(),
   }),
   NotificationCreatedMessageSchema,
   NotificationsSyncMessageSchema,
@@ -614,13 +616,18 @@ export const ChallengeFriendBodySchema = z.object({
 
 export const CreateFriendGroupBodySchema = z.object({
   name: z.string().min(1).max(40),
-  /** Friend user ids to include (owner is added separately). Max 8 members besides owner. */
+  /** Friend user ids to invite (owner is added separately). Invitees join after they accept. Max 8. */
   memberUserIds: z.array(z.string().min(1).max(128)).max(8).default([]),
 });
 
 export const UpdateFriendGroupBodySchema = z.object({
   name: z.string().min(1).max(40).optional(),
+  /** Remaining members. New people must be invited; this list can only keep or remove. */
   memberUserIds: z.array(z.string().min(1).max(128)).max(8).optional(),
+});
+
+export const InviteCrewMemberBodySchema = z.object({
+  targetUserId: z.string().min(1).max(128),
 });
 
 /** Quick-invite a whole group to a private cash table. */
@@ -642,6 +649,7 @@ export const InviteFriendsBodySchema = z.object({
 
 export type CreateFriendGroupBody = z.infer<typeof CreateFriendGroupBodySchema>;
 export type UpdateFriendGroupBody = z.infer<typeof UpdateFriendGroupBodySchema>;
+export type InviteCrewMemberBody = z.infer<typeof InviteCrewMemberBodySchema>;
 export type InviteFriendGroupBody = z.infer<typeof InviteFriendGroupBodySchema>;
 export type InviteFriendsBody = z.infer<typeof InviteFriendsBodySchema>;
 

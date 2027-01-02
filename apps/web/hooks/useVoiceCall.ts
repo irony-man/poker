@@ -8,6 +8,7 @@ import { VoiceCallSession, type VoiceCallSnapshot } from '@/lib/voiceCall';
 const IDLE: VoiceCallSnapshot = {
   state: 'idle',
   muted: true,
+  deafened: false,
   cameraOn: false,
   wantsVideo: false,
   peers: [],
@@ -107,6 +108,10 @@ export function useVoiceCall(
     sessionRef.current?.toggleMuted();
   }, []);
 
+  const toggleDeafen = useCallback(() => {
+    sessionRef.current?.toggleDeafened();
+  }, []);
+
   useEffect(() => {
     return () => {
       if (inVoiceRef.current) {
@@ -123,5 +128,6 @@ export function useVoiceCall(
     joinVoice,
     leaveVoice,
     toggleMute,
+    toggleDeafen,
   };
 }

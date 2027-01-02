@@ -261,7 +261,6 @@ function Finished({
             <div className="flex flex-col gap-4">
               <StandingsTable contest={contest} places={places} series={series} eliminations={eliminations} userId={userId} />
               <EliminationList contest={contest} eliminations={eliminations} hands={hands} onHand={openHand} />
-              <PrizeNote contest={contest} />
             </div>
           ) : null}
 
@@ -540,8 +539,7 @@ function KpiStrip({ contest }: { contest: ContestView }) {
   const blinds = `${contest.smallBlind}/${contest.bigBlind}`;
   const window = started && ended ? `${started} – ${ended}` : null;
   return (
-    <section className={`${PANEL} grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6`}>
-      <Kpi label="Podium" value="3 / 2 / 1" note="Whuffies" />
+    <section className={`${PANEL} grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5`}>
       <Kpi label="Hands" value={String(contest.handsPlayed)} note={contest.handsPlayed > 0 ? `Last #${contest.handsPlayed}` : 'None played'} />
       <Kpi label="Duration" value={duration ?? '—'} note={window} />
       <Kpi label="Buy-in" value={contest.entryFee > 0 ? formatMoneyLabel(contest.entryFee) : 'Free'} note="Play chips" />
@@ -734,49 +732,6 @@ function EliminationList({
           );
         })}
       </ol>
-    </section>
-  );
-}
-
-function PrizeNote({ contest }: { contest: ContestView }) {
-  return (
-    <section className={PANEL}>
-      <h2 className="font-display text-lg font-bold text-primary">Prizes</h2>
-      <p className="mt-1 text-sm text-muted">
-        Chips split 50% / 25% / 12.5% / remainder across 4th–10th. Whuffies 500 / 300 / 200 / 100 / 25.
-      </p>
-      <Table framed={false} className="mt-3">
-        <thead className="text-left text-[11px] font-bold uppercase tracking-wide text-muted">
-          <tr>
-            <th className="py-2">Place</th>
-            <th>
-              <span className="inline-flex items-center gap-1">
-                <ChipsImage className="!h-3.5" />
-                Chips
-              </span>
-            </th>
-            <th>
-              <span className="inline-flex items-center gap-1">
-                <CurrencyIcon size={13} />
-                Whuffies
-              </span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {(contest.payouts ?? []).map((row) => (
-            <tr key={`${row.placeFrom}-${row.placeTo}`} className="border-t border-line">
-              <td className="py-2 font-bold text-primary">
-                {row.placeFrom === row.placeTo
-                  ? `${row.placeFrom}`
-                  : `${row.placeFrom}–${row.placeTo}`}
-              </td>
-              <td className="text-primary">{row.chipsEach > 0 ? formatMoneyLabel(row.chipsEach) : '—'}</td>
-              <td className="text-brass">{row.whuffiesEach}</td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
     </section>
   );
 }
@@ -1111,7 +1066,6 @@ function Settings({ contest, blinds }: { contest: ContestView; blinds: string })
     ['Starting stack', formatMoneyLabel(contest.startingStack)],
     ['Blinds', `${blinds} · fixed`],
     ['Action timer', `${Math.round(contest.turnTimeMs / 1000)}s`],
-    ['Prizes', 'Chips 50/25/12.5/remainder · Whuffies 500/300/200/100/25'],
     ['Code', contest.inviteCode],
   ];
   return (
@@ -1137,7 +1091,7 @@ function Rules({ contest }: { contest: ContestView }) {
     contest.mode === 'rounds' && contest.entryFee === 0
       ? 'Broke stacks are rebought on this free rounds contest.'
       : 'Equal stacks, no top-ups.',
-    'Podium Whuffies are 3 / 2 / 1. Fourth place and below earn none. Cancelled contests pay nothing.',
+    'Cancelled contests pay nothing.',
     'Entry chips stay charged. Contests award no chip prizes.',
   ];
   return (

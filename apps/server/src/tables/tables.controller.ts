@@ -20,7 +20,6 @@ import { parseTogetherQuery } from '../history/tables-together.js';
 import { MAX_TABLE_SEATS } from '../rooms/room.js';
 import { AuthService } from '../auth/auth.service.js';
 import { RoomsService } from '../rooms/rooms.service.js';
-import { SiteConfigService } from '../site-config/site-config.service.js';
 import { publicErrorMessage } from '../common/public-error.js';
 
 @Controller('api/tables')
@@ -29,7 +28,6 @@ export class TablesController {
     private readonly rooms: RoomsService,
     private readonly friends: FriendsService,
     private readonly history: HistoryService,
-    private readonly site: SiteConfigService,
     private readonly auth: AuthService,
   ) {}
 
@@ -72,8 +70,7 @@ export class TablesController {
     }
     const room = this.rooms.get(meta.id)!;
     if (bots > 0) {
-      const seating = this.site.getBotSeatingConfig(d.botGroupId);
-      room.addBot(user.id, undefined, d.buyIn, bots, seating.names, seating, d.botGroupId);
+      room.addBot(user.id, undefined, d.buyIn, bots);
     }
 
     let inviteCount = 0;
@@ -135,9 +132,44 @@ export class TablesController {
       query: parseTogetherQuery({ limit: '6' }),
       headsUpTableIds: (ids, metas) => this.friends.headsUpTableIds(ids, metas),
     });
-    const tables = shared.tables.slice(0, 5).map((t) => {
+    const sharedById = new Map(shared.tables.map((t) => [t.tableId, t]));
+    const seen = new Set<string>();
+    const tables: Array<{
+      tableId: string;
+      name: string;
+      inviteCode: string | null;
+      isLive: boolean;
+      smallBlind: number | null;
+      bigBlind: number | null;
+      seatedCount: number;
+      maxSeats: number;
+      handsPlayed: number;
+      lastPlayedAt: number;
+      seated: boolean;
+    }> = [];
+
+    for (const room of this.rooms.listSeatedFor(user.id)) {
+      const history = sharedById.get(room.meta.id);
+      seen.add(room.meta.id);
+      tables.push({
+        tableId: room.meta.id,
+        name: room.meta.name,
+        inviteCode: room.meta.inviteCode,
+        isLive: true,
+        smallBlind: room.meta.config.smallBlind,
+        bigBlind: room.meta.config.bigBlind,
+        seatedCount: room.seatedCount(),
+        maxSeats: room.meta.config.maxSeats,
+        handsPlayed: history?.sharedHands ?? 0,
+        lastPlayedAt: history?.endedAt ?? Date.now(),
+        seated: true,
+      });
+    }
+
+    for (const t of shared.tables) {
+      if (seen.has(t.tableId)) continue;
       const liveRoom = this.rooms.get(t.tableId);
-      return {
+      tables.push({
         tableId: t.tableId,
         name: liveRoom?.meta.name ?? t.name ?? 'Poker table',
         inviteCode: liveRoom?.meta.inviteCode ?? null,
@@ -148,9 +180,11 @@ export class TablesController {
         maxSeats: liveRoom?.meta.config.maxSeats ?? 6,
         handsPlayed: t.sharedHands,
         lastPlayedAt: t.endedAt,
-      };
-    });
-    return { tables };
+        seated: liveRoom ? liveRoom.isSeated(user.id) : false,
+      });
+    }
+
+    return { tables: tables.slice(0, 8) };
   }
 
   @Get('invite/:code')

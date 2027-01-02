@@ -11,6 +11,8 @@ export type VoiceCallState = 'idle' | 'joining' | 'connected' | 'error';
 export interface VoiceCallSnapshot {
   state: VoiceCallState;
   muted: boolean;
+  /** Incoming call audio is silenced. */
+  deafened: boolean;
   /** Local camera track currently enabled (and present). */
   cameraOn: boolean;
   /** True when this session requested video on join or later acquired a camera track. */
@@ -34,6 +36,7 @@ export class VoiceCallSession {
   private roster = new Map<string, VoicePeer>();
   private state: VoiceCallState = 'idle';
   private muted = true;
+  private deafened = false;
   private cameraOn = false;
   private wantsVideo = false;
   private error: string | null = null;
@@ -54,6 +57,7 @@ export class VoiceCallSession {
     return {
       state: this.state,
       muted: this.muted,
+      deafened: this.deafened,
       cameraOn: this.cameraOn,
       wantsVideo: this.wantsVideo,
       peers: [...this.roster.values()].filter((p) => p.userId !== this.userId),
@@ -133,6 +137,7 @@ export class VoiceCallSession {
     this.state = 'idle';
     this.error = null;
     this.muted = true;
+    this.deafened = false;
     this.cameraOn = false;
     this.wantsVideo = false;
     this.emit();
@@ -150,6 +155,18 @@ export class VoiceCallSession {
 
   toggleMuted(): void {
     this.setMuted(!this.muted);
+  }
+
+  setDeafened(deafened: boolean): void {
+    this.deafened = deafened;
+    for (const audio of this.remoteAudio.values()) {
+      audio.muted = deafened;
+    }
+    this.emit();
+  }
+
+  toggleDeafened(): void {
+    this.setDeafened(!this.deafened);
   }
 
   async setCameraEnabled(enabled: boolean): Promise<void> {
@@ -313,6 +330,7 @@ export class VoiceCallSession {
         if (!audio) {
           audio = document.createElement('audio');
           audio.autoplay = true;
+          audio.muted = this.deafened;
           audio.setAttribute('playsinline', 'true');
           audio.style.display = 'none';
           document.body.appendChild(audio);

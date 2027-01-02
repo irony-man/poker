@@ -69,7 +69,12 @@ export {
   createFriendGroup,
   updateFriendGroup,
   deleteFriendGroup,
+  inviteCrewMember,
+  respondCrewInvite,
+  cancelCrewInvite,
+  leaveFriendGroup,
   inviteFriendGroup,
+  listActiveCrewTables,
   challengeFriend,
   joinFriendChallenge,
   declineFriendChallenge,
@@ -92,6 +97,9 @@ export {
   type PendingChallenge,
   type OutgoingChallenge,
   type FriendGroup,
+  type ActiveCrewTable,
+  type IncomingCrewInvite,
+  type CrewPendingInvite,
 } from './friends';
 export {
   createContest,

@@ -104,6 +104,7 @@ function usePagedTables(
       if (before === undefined) {
         setItems([]);
         setNextBefore(null);
+        setSummary(null);
       }
       const query: AnalysisHandsQuery = {
         before,
@@ -150,6 +151,22 @@ function usePagedTables(
       if (nextBefore !== null) void load(nextBefore);
     },
   };
+}
+
+/** Chip totals from the first-page summary (every matching table), not the loaded page. */
+function filterChipCount(
+  id: OpponentFilter,
+  active: OpponentFilter,
+  allSummary: AnalysisTablesSummary | null,
+  loaded: number,
+): number | null {
+  if (!allSummary) return active === id ? loaded : null;
+  if (active === 'all') {
+    if (id === 'bots') return allSummary.vsBots.tables;
+    if (id === 'players') return allSummary.vsPlayers.tables;
+    return allSummary.tables;
+  }
+  return active === id ? allSummary.tables : null;
 }
 
 function sessionTitle(table: AnalysisTableRow, named?: string | null): string {
@@ -581,16 +598,8 @@ export function AnalysisList({
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18.5rem]">
         <div>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="mb-3">
             <h2 className="font-display text-xl font-bold text-[#1E0536]">Your tables</h2>
-            <nav className="inline-flex rounded-full bg-white p-1 shadow-elev-sm" aria-label="Analysis games">
-              <Button variant="filterSelected" type="button" aria-current="page" disabled className="disabled:opacity-100">
-                Poker
-              </Button>
-              <Button href="/analysis/court-piece" variant="filter">
-                Court Piece
-              </Button>
-            </nav>
           </div>
 
           <div ref={menuRef} className="mb-3 flex flex-col gap-2">
@@ -601,19 +610,22 @@ export function AnalysisList({
                   ['bots', 'Vs bots', 'offline'],
                   ['players', 'Vs players', 'user'],
                 ] as const
-              ).map(([id, label, icon]) => (
-                <Button
-                  variant={filter === id ? 'filterSelected' : 'filter'}
-                  key={id}
-                  type="button"
-                  aria-pressed={filter === id}
-                  onClick={() => setFilter(id)}
-                >
-                  <ShellIcon name={icon} size={15} />
-                  {label}
-                  {filter === id && !error ? <span className="opacity-80">{visible.length}</span> : null}
-                </Button>
-              ))}
+              ).map(([id, label, icon]) => {
+                const count = error ? null : filterChipCount(id, filter, allSummary, visible.length);
+                return (
+                  <Button
+                    variant={filter === id ? 'filterSelected' : 'filter'}
+                    key={id}
+                    type="button"
+                    aria-pressed={filter === id}
+                    onClick={() => setFilter(id)}
+                  >
+                    <ShellIcon name={icon} size={15} />
+                    {label}
+                    {count != null ? <span className="opacity-80">{count}</span> : null}
+                  </Button>
+                );
+              })}
               {apiVs ? (
                 <Button variant="filterSelected" type="button" onClick={clearVs}>
                   Vs {vsLabel}
@@ -794,7 +806,9 @@ export function AnalysisList({
             {items.length > 0 ? (
               <p className="text-xs text-muted">
                 Showing {visible.length}
-                {nextBefore !== null ? ' loaded' : ''}
+                {allSummary && allSummary.tables !== visible.length
+                  ? ` of ${allSummary.tables}`
+                  : ''}
               </p>
             ) : null}
           </div>

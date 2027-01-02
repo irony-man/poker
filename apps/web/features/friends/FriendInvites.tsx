@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import type {
+  IncomingCrewInvite,
   OutgoingChallenge,
   OutgoingRequest,
   PendingChallenge,
@@ -38,11 +39,13 @@ function challengeJoinLabel(c: PendingChallenge): string {
 export function FriendInvites({
   incoming,
   challenges,
+  incomingCrewInvites = [],
   outgoing = [],
   outgoingChallenges = [],
   busy,
   disabled,
   onRespond,
+  onRespondCrewInvite,
   onJoinChallenge,
   onDeclineChallenge,
   onCancelRequest,
@@ -50,11 +53,13 @@ export function FriendInvites({
 }: {
   incoming: PendingRequest[];
   challenges: PendingChallenge[];
+  incomingCrewInvites?: IncomingCrewInvite[];
   outgoing?: OutgoingRequest[];
   outgoingChallenges?: OutgoingChallenge[];
   busy: string | null;
   disabled: boolean;
   onRespond: (requestId: string, accept: boolean) => void;
+  onRespondCrewInvite?: (inviteId: string, accept: boolean) => void;
   onJoinChallenge: (challenge: PendingChallenge) => void;
   onDeclineChallenge: (challengeId: string) => void;
   onCancelRequest?: (requestId: string) => void;
@@ -121,6 +126,58 @@ export function FriendInvites({
           </ul>
         )}
       </section>
+
+      {incomingCrewInvites.length > 0 ? (
+        <section>
+          <h2 className="hud-label">Crew invites</h2>
+          {incomingCrewInvites.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">No crew invites</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-line">
+              {incomingCrewInvites.map((invite) => {
+                const actionBusy = busy === `crew-invite-${invite.id}`;
+                return (
+                  <li
+                    key={invite.id}
+                    className="flex flex-wrap items-center gap-2 border-b border-line py-2.5"
+                  >
+                    <PlayerAvatar
+                      userId={invite.from.userId}
+                      avatarId={invite.from.avatarId}
+                      avatarUrl={invite.from.avatarUrl}
+                      size={28}
+                      title={invite.from.name}
+                    />
+                    <span className="min-w-0 flex-1 text-sm leading-snug text-primary">
+                      <span className="font-medium">{invite.groupName}</span>
+                      <span className="text-muted"> · {invite.from.name} invited you</span>
+                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="gold"
+                        size="sm"
+                        disabled={disabled || actionBusy}
+                        onClick={() => onRespondCrewInvite?.(invite.id, true)}
+                      >
+                        Accept
+                      </Button>
+                      <IconAction
+                        label="Decline crew invite"
+                        disabled={disabled || actionBusy}
+                        tone="ghost"
+                        onClick={() => onRespondCrewInvite?.(invite.id, false)}
+                      >
+                        <XIcon className="h-4 w-4" />
+                      </IconAction>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       <section>
         <h2 className="hud-label">Invites</h2>

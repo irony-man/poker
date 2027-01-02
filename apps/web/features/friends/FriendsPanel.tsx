@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
@@ -17,19 +18,16 @@ import {
   cancelFriendChallenge,
   cancelFriendRequest,
   challengeFriend,
-  createFriendGroup,
   declineFriendChallenge,
-  deleteFriendGroup,
   dismissFriendSuggestion,
   getFriendLink,
   inviteFriendGroup,
   joinFriendChallenge,
   registerContest,
   removeFriend,
+  respondCrewInvite,
   respondFriendRequest,
   sendFriendRequest,
-  updateFriendGroup,
-  type FriendGroup,
   type FriendProfile,
   type FriendSuggestion,
   type PendingChallenge,
@@ -38,7 +36,6 @@ import { useFriendSuggestions } from '@/hooks/useFriendSuggestions';
 import { useFriendsSocial } from '@/hooks/useFriendsSocial';
 import { useConfirm } from '@/components/ConfirmPopover';
 import { publicProfileHref } from '@/lib/publicProfile';
-import { FriendGroups } from './FriendGroups';
 import { FriendInvites } from './FriendInvites';
 import { EmailInviteDialog } from './EmailInviteDialog';
 import { FriendLinkDialog } from './FriendLinkDialog';
@@ -49,15 +46,16 @@ import { FriendSearchField } from './search';
 import { MemberAvatarStack } from './rows';
 import { AddFriendIcon, LinkIcon, MailIcon } from './icons';
 
-type SocialTab = 'pending' | 'friends' | 'groups' | 'suggestions';
+type SocialTab = 'pending' | 'friends' | 'suggestions';
 
-function parseSocialTab(raw: string | null | undefined): SocialTab | null {
+function parseSocialTab(raw: string | null | undefined): SocialTab | 'crew' | null {
   if (raw === 'pending' || raw === 'requests') return 'pending';
-  if (raw === 'friends' || raw === 'groups' || raw === 'suggestions') return raw;
+  if (raw === 'groups' || raw === 'crew') return 'crew';
+  if (raw === 'friends' || raw === 'suggestions') return raw;
   return null;
 }
 
-function tabFromLocation(): SocialTab | null {
+function tabFromLocation(): SocialTab | 'crew' | null {
   if (typeof window === 'undefined') return null;
   return parseSocialTab(new URLSearchParams(window.location.search).get('tab'));
 }
@@ -71,7 +69,7 @@ function displayFriendLink(url: string, code: string): string {
   }
 }
 
-/** Friends, groups, and challenges for the lobby and the profile tab. */
+/** Friends, requests, and challenges for the lobby and the profile tab. */
 export function FriendsPanel({
   disabled,
   onNavigateTable,
@@ -99,6 +97,7 @@ export function FriendsPanel({
   imageAlt?: string;
 }) {
   const confirm = useConfirm();
+  const router = useRouter();
   const pageHeading = usePageHeading('friends');
   const {
     userId,
@@ -106,6 +105,7 @@ export function FriendsPanel({
     refreshSocial,
     friends,
     groups,
+    incomingCrewInvites,
     incoming,
     outgoing,
     challenges,
@@ -136,19 +136,19 @@ export function FriendsPanel({
   useToastOnMessage(error ?? loadError);
 
   const incomingPendingCount = incoming.length + challenges.length;
-  const [socialTab, setSocialTab] = useState<SocialTab>(() => tabFromLocation() ?? 'friends');
+  const [socialTab, setSocialTab] = useState<SocialTab>(() => {
+    const fromUrl = tabFromLocation();
+    return fromUrl && fromUrl !== 'crew' ? fromUrl : 'friends';
+  });
 
   useEffect(() => {
     const fromUrl = tabFromLocation();
+    if (fromUrl === 'crew') {
+      router.replace('/crew');
+      return;
+    }
     if (fromUrl) setSocialTab(fromUrl);
-  }, []);
-
-  const [newGroupName, setNewGroupName] = useState('');
-  const [selectedMembers, setSelectedMembers] = useState<Set<string>>(new Set());
-  const [showCreateGroup, setShowCreateGroup] = useState(false);
-  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
-  const [editMembers, setEditMembers] = useState<Set<string>>(new Set());
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  }, [router]);
 
   useEffect(() => {
     if (!sessionToken || disabled) {
@@ -167,63 +167,6 @@ export function FriendsPanel({
       cancelled = true;
     };
   }, [sessionToken, disabled]);
-
-  function toggleMember(id: string) {
-    setSelectedMembers((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else if (next.size < 8) next.add(id);
-      return next;
-    });
-  }
-
-  function toggleEditMember(id: string) {
-    setEditMembers((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else if (next.size < 8) next.add(id);
-      return next;
-    });
-  }
-
-  function closeMemberEditor() {
-    setEditingGroupId(null);
-    setEditMembers(new Set());
-  }
-
-  function openManageMembers(group: FriendGroup) {
-    if (editingGroupId === group.id) {
-      closeMemberEditor();
-      return;
-    }
-    setShowCreateGroup(false);
-    setConfirmDeleteId(null);
-    setError(null);
-    setEditingGroupId(group.id);
-    setEditMembers(
-      new Set(
-        group.members
-          .filter((m) => m.userId !== group.ownerUserId && friendIds.has(m.userId))
-          .map((m) => m.userId),
-      ),
-    );
-  }
-
-  async function onSaveGroupMembers(groupId: string) {
-    setBusy(`edit-${groupId}`);
-    setError(null);
-    try {
-      const memberUserIds = [...editMembers].filter((id) => friendIds.has(id));
-      await updateFriendGroup(groupId, { memberUserIds }, auth());
-      closeMemberEditor();
-      flash('Group updated');
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update group');
-    } finally {
-      setBusy(null);
-    }
-  }
 
   async function onAddFriend(targetUserId: string) {
     setBusy(targetUserId);
@@ -265,6 +208,20 @@ export function FriendsPanel({
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onRespondCrewInvite(inviteId: string, accept: boolean) {
+    setBusy(`crew-invite-${inviteId}`);
+    setError(null);
+    try {
+      await respondCrewInvite(inviteId, accept, auth());
+      flash(accept ? 'Joined crew' : 'Invite declined');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not respond to invite');
     } finally {
       setBusy(null);
     }
@@ -395,31 +352,6 @@ export function FriendsPanel({
     }
   }
 
-  async function onCreateGroup(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newGroupName.trim()) {
-      setError('Give your group a name');
-      return;
-    }
-    setBusy('create-group');
-    setError(null);
-    try {
-      await createFriendGroup(
-        { name: newGroupName.trim(), memberUserIds: [...selectedMembers] },
-        auth(),
-      );
-      setNewGroupName('');
-      setSelectedMembers(new Set());
-      setShowCreateGroup(false);
-      flash('Group created');
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create group');
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function onInviteGroup(groupId: string) {
     setBusy(`invite-${groupId}`);
     setError(null);
@@ -430,25 +362,9 @@ export function FriendsPanel({
       const msg = err instanceof Error ? err.message : 'Could not start table';
       setError(
         /invite friends/i.test(msg)
-          ? 'Some people left your friends list. Open Manage and update the group.'
+          ? 'Some people left your friends list. Open the crew and invite them again.'
           : msg,
       );
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function onDeleteGroup(groupId: string) {
-    setBusy(`delete-${groupId}`);
-    setError(null);
-    try {
-      await deleteFriendGroup(groupId, auth());
-      setConfirmDeleteId(null);
-      if (editingGroupId === groupId) closeMemberEditor();
-      flash('Group deleted');
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete group');
     } finally {
       setBusy(null);
     }
@@ -511,7 +427,6 @@ export function FriendsPanel({
   const tabs: { id: SocialTab; label: string; count: number }[] = [
     { id: 'friends', label: 'Friends', count: friends.length },
     { id: 'pending', label: 'Requests', count: incomingPendingCount },
-    { id: 'groups', label: 'Groups', count: groups.length },
     { id: 'suggestions', label: 'Suggestions', count: suggestions.length },
   ];
 
@@ -604,13 +519,12 @@ export function FriendsPanel({
 
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-sidebar/10">
         <Tabs
-          label="Friends, requests, groups, and suggestions"
+          label="Friends, requests, and suggestions"
           variant="underline"
           idPrefix="social-tab"
           selected={socialTab}
           onSelect={(tab) => {
             setSocialTab(tab);
-            if (tab !== 'groups') setShowCreateGroup(false);
           }}
           disabled={disabled}
           className="-mb-px border-t-0"
@@ -624,6 +538,9 @@ export function FriendsPanel({
               ) : null,
           }))}
         />
+        <Button href="/crew" variant="text" className="mb-2">
+          Crew
+        </Button>
         {socialTab === 'friends' ? (
           <Button
             variant="row"
@@ -646,52 +563,19 @@ export function FriendsPanel({
           <FriendInvites
             incoming={incoming}
             challenges={challenges}
+            incomingCrewInvites={incomingCrewInvites}
             outgoing={outgoing}
             outgoingChallenges={outgoingChallenges}
             busy={busy}
             disabled={disabled}
             onRespond={(id, accept) => void onRespond(id, accept)}
+            onRespondCrewInvite={(id, accept) => void onRespondCrewInvite(id, accept)}
             onJoinChallenge={(c) => void onJoinChallenge(c)}
             onDeclineChallenge={(id) => void onDeclineChallenge(id)}
             onCancelRequest={(id) => void onCancelRequest(id)}
             onCancelChallenge={(id) => void onCancelChallenge(id)}
           />
         </div>
-      ) : null}
-
-      {socialTab === 'groups' ? (
-        <FriendGroups
-          groups={groups}
-          friends={friends}
-          friendIds={friendIds}
-          userId={userId}
-          busy={busy}
-          disabled={disabled}
-          showCreateGroup={showCreateGroup}
-          newGroupName={newGroupName}
-          selectedMembers={selectedMembers}
-          editingGroupId={editingGroupId}
-          editMembers={editMembers}
-          confirmDeleteId={confirmDeleteId}
-          onOpenCreate={() => {
-            closeMemberEditor();
-            setConfirmDeleteId(null);
-            setError(null);
-            setShowCreateGroup(true);
-          }}
-          onCloseCreate={() => setShowCreateGroup(false)}
-          onCreateGroup={(e) => void onCreateGroup(e)}
-          onNewGroupName={setNewGroupName}
-          onToggleMember={toggleMember}
-          onInviteGroup={(id) => void onInviteGroup(id)}
-          onOpenManage={openManageMembers}
-          onCloseEditor={closeMemberEditor}
-          onToggleEditMember={toggleEditMember}
-          onSaveMembers={(id) => void onSaveGroupMembers(id)}
-          onConfirmDelete={setConfirmDeleteId}
-          onCancelDelete={() => setConfirmDeleteId(null)}
-          onDeleteGroup={(id) => void onDeleteGroup(id)}
-        />
       ) : null}
 
       {socialTab === 'suggestions' ? (
@@ -735,10 +619,22 @@ export function FriendsPanel({
     <aside className="hidden w-full flex-col gap-4 lg:flex lg:w-[320px] lg:shrink-0">
       <section className="surface-card">
         <h2 className="font-display text-base font-bold text-primary">Requests</h2>
-        {incoming.length === 0 && challenges.length === 0 ? (
+        {incoming.length === 0 && challenges.length === 0 && incomingCrewInvites.length === 0 ? (
           <p className="py-3 text-xs text-muted">No pending friend requests.</p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
+            {incomingCrewInvites.map((invite) => (
+              <li key={invite.id} className="flex items-center gap-2.5 py-3">
+                <PlayerAvatar userId={invite.from.userId} avatarId={invite.from.avatarId} avatarUrl={invite.from.avatarUrl} size={36} title={invite.from.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-primary">{invite.groupName}</p>
+                  <p className="text-xs text-muted">{invite.from.name} invited you to a crew</p>
+                </div>
+                <Button href="/crew" variant="gold" size="sm">
+                  Review
+                </Button>
+              </li>
+            ))}
             {incoming.map((req) => (
               <li key={req.id} className="flex items-center gap-2.5 py-3">
                 <PlayerAvatar userId={req.from.userId} avatarId={req.from.avatarId} avatarUrl={req.from.avatarUrl} size={36} title={req.from.name} />
@@ -768,24 +664,16 @@ export function FriendsPanel({
       </section>
       <section className="surface-card">
         <div className="mb-2 flex items-center justify-between gap-2">
-          <h2 className="font-display text-base font-bold text-primary">Groups</h2>
-          <Button
-            variant="text"
-            type="button"
-            disabled={disabled || friends.length === 0}
-            onClick={() => {
-              closeMemberEditor();
-              setConfirmDeleteId(null);
-              setError(null);
-              setSocialTab('groups');
-              setShowCreateGroup(true);
-            }}
-          >
-            + New
+          <h2 className="font-display text-base font-bold text-primary">Crew</h2>
+          <Button href="/crew" variant="text">
+            Open
           </Button>
         </div>
         {groups.length === 0 ? (
-          <p className="py-2 text-xs text-muted">Create a group to invite your crew in one tap.</p>
+          <p className="py-2 text-xs text-muted">
+            Create a crew, invite friends, and start a table in one tap.{' '}
+            <Link href="/crew" className="font-semibold text-primary hover:underline">Open Crew</Link>
+          </p>
         ) : (
           <ul className="divide-y divide-line">
             {groups.map((group) => (

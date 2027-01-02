@@ -117,6 +117,8 @@ export interface TableMeta {
   playMoney?: boolean;
   /** Hosted pre-game lobby: nothing deals until the host starts the game. */
   lobby?: boolean;
+  /** Crew that started this table; members can join while anyone is still seated. */
+  crewGroupId?: string;
 }
 
 /** Largest table the engine and UI support. */
@@ -169,6 +171,8 @@ const DISCONNECT_GRACE_MS = 120_000;
 
 /** Close cash/public rooms with no humans after this long. Tournament tables are exempt. */
 export const ROOM_INACTIVITY_MS = 15 * 60 * 1000;
+/** After the last human leaves (and disconnect grace), crew tables close shortly after. */
+export const CREW_TABLE_EMPTY_CLOSE_MS = 60_000;
 /** How often RoomManager checks idle rooms. */
 export const ROOM_IDLE_SWEEP_MS = 30_000;
 /** Same lifetime as the `table:{id}` snapshot; refreshed on every persist. */
@@ -1202,10 +1206,11 @@ export class Room {
     if (this.isTournament()) return { ok: false, error: 'Tournament seats are assigned' };
     const reserved = this.invitedSeatByUser.get(userId);
     const reservedOpen =
-      reserved !== undefined && this.state.players[reserved]?.status === 'empty'
+      reserved !== undefined && this.isSeatOpenFor(userId, reserved)
         ? this.state.players[reserved]
         : null;
-    const empty = reservedOpen ?? this.state.players.find((p) => p.status === 'empty');
+    const empty =
+      reservedOpen ?? this.state.players.find((p) => this.isSeatOpenFor(userId, p.seat));
     if (!empty) return { ok: false, error: 'Table full' };
     return this.sitUnlocked(userId, name, empty.seat, this.config.buyIn);
   }
@@ -1241,6 +1246,26 @@ export class Room {
 
   reservedInviteSeat(userId: string): number | undefined {
     return this.invitedSeatByUser.get(userId);
+  }
+
+  /** Free a reserved invite seat after cancel, decline, or expiry. */
+  releaseInviteSeat(userId: string): void {
+    this.invitedSeatByUser.delete(userId);
+    this.invitedUserIds.delete(userId);
+  }
+
+  private reservedSeatOwner(seat: number): string | undefined {
+    for (const [id, reserved] of this.invitedSeatByUser) {
+      if (reserved === seat) return id;
+    }
+    return undefined;
+  }
+
+  private isSeatOpenFor(userId: string, seat: number): boolean {
+    const player = this.state.players[seat];
+    if (!player || player.status !== 'empty' || this.pendingSeats.has(seat)) return false;
+    const owner = this.reservedSeatOwner(seat);
+    return owner === undefined || owner === userId;
   }
 
   /**
@@ -1536,7 +1561,12 @@ export class Room {
 
     for (let i = 0; i < toAdd; i++) {
       const emptySeats = this.state.players
-        .filter((p) => p.status === 'empty' && !this.pendingSeats.has(p.seat))
+        .filter(
+          (p) =>
+            p.status === 'empty' &&
+            !this.pendingSeats.has(p.seat) &&
+            this.reservedSeatOwner(p.seat) === undefined,
+        )
         .map((p) => p.seat);
       if (emptySeats.length === 0) break;
 
@@ -2161,6 +2191,10 @@ export class Room {
     }
     if (targetSeat.status !== 'empty' || this.pendingSeats.has(seat)) {
       return { ok: false, error: 'Seat taken' };
+    }
+    const reservedFor = this.reservedSeatOwner(seat);
+    if (reservedFor && reservedFor !== userId) {
+      return { ok: false, error: 'Seat reserved' };
     }
     if (this.meta.isPrivate && this.seatGuard) {
       const blocked = this.seatGuard(userId);
@@ -2957,6 +2991,8 @@ export class RoomManager {
     playMoney?: boolean;
     /** Private hosted tables only: wait in a lobby until the host starts. */
     lobby?: boolean;
+    /** When set, this is a crew table that members can join mid-session. */
+    crewGroupId?: string;
   }): TableMeta {
     const inviteCode = opts.inviteCode ?? this.allocateInviteCode();
     if (this.byInvite.has(inviteCode)) {
@@ -2980,6 +3016,7 @@ export class RoomManager {
       playMoney: opts.playMoney || undefined,
       lobby:
         opts.lobby && opts.isPrivate && !opts.matchmade && !opts.tournament ? true : undefined,
+      crewGroupId: opts.crewGroupId || undefined,
     };
     if (meta.timings) {
       void this.kv
@@ -3042,6 +3079,20 @@ export class RoomManager {
     return id ? this.rooms.get(id) : undefined;
   }
 
+  /** Live crew table for a group, if one is still open. */
+  findCrewTable(groupId: string): Room | undefined {
+    return [...this.rooms.values()].find(
+      (room) => room.meta.crewGroupId === groupId && !room.isClosed(),
+    );
+  }
+
+  /** Every live crew table. */
+  listCrewTables(): Room[] {
+    return [...this.rooms.values()].filter(
+      (room) => Boolean(room.meta.crewGroupId) && !room.isClosed(),
+    );
+  }
+
   /** Live matchmade public tables, oldest first. */
   listMatchmade(): Room[] {
     return [...this.rooms.values()]
@@ -3075,6 +3126,7 @@ export class RoomManager {
   }
 
   private idleLimitMs(room: Room, inactivityMs: number): number {
+    if (room.meta.crewGroupId) return CREW_TABLE_EMPTY_CLOSE_MS;
     return room.meta.matchmade ? room.timings().idleCloseMs : inactivityMs;
   }
 
@@ -3143,6 +3195,11 @@ export class RoomManager {
       };
     }
     return null;
+  }
+
+  /** Every live room this player is seated at. */
+  listSeatedFor(userId: string): Room[] {
+    return [...this.rooms.values()].filter((room) => !room.isClosed() && room.isSeated(userId));
   }
 
   /** Every in-process room for admin (private, matchmade public, contest). */

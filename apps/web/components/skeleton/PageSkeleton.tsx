@@ -245,11 +245,6 @@ function HomeBones() {
             <Skeleton className="h-11 w-full sm:w-36" rounded="full" />
             <Skeleton className="h-11 w-full sm:w-36" rounded="full" />
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Skeleton className="h-8 w-28" rounded="full" />
-            <Skeleton className="h-8 w-32" rounded="full" />
-            <Skeleton className="h-8 w-36" rounded="full" />
-          </div>
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

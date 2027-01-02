@@ -34,6 +34,7 @@ import { sidebarLabel } from '@/lib/siteChrome';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { useDms } from '@/lib/dmsStore';
+import { useActiveCrewTables } from '@/lib/useActiveCrewTables';
 
 /** Sidebar copy + icon per lobby item (labels are sentence case in the redesign). */
 export const SIDEBAR_NAV_META: Record<LobbyNavId, { label: string; icon: ShellIconName }> = {
@@ -43,6 +44,7 @@ export const SIDEBAR_NAV_META: Record<LobbyNavId, { label: string; icon: ShellIc
   solo: { label: 'You vs bots', icon: 'offline' },
   contests: { label: 'Contests', icon: 'contests' },
   friends: { label: 'Friends', icon: 'friends' },
+  crew: { label: 'Crew', icon: 'crew' },
   messages: { label: 'Messages', icon: 'chat' },
   chat: { label: 'Chat', icon: 'chat' },
   games: { label: 'Games', icon: 'cards' },
@@ -141,6 +143,8 @@ export function LobbySidebar({
   const avatarUrl = useSession((s) => s.avatarUrl);
   // Friends badge = incoming friend requests only (real social data); hidden at 0.
   const { incomingCount } = useOnlineFriends();
+  const { tables: activeCrewTables } = useActiveCrewTables();
+  const crewLive = signedIn && activeCrewTables.length > 0;
   const unreadMessages = useDms((s) =>
     s.conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
   );
@@ -232,6 +236,7 @@ export function LobbySidebar({
                 const meta = SIDEBAR_NAV_META[t.id];
                 const active = isLobbyNavActive(pathname, t.href, search);
                 const isFriends = signedIn && t.id === 'friends';
+                const isCrew = signedIn && t.id === 'crew';
                 const isMessages = signedIn && t.id === 'messages';
 
                 if (t.id === 'solo' && hotOfflineGroups.length > 0) {
@@ -302,6 +307,13 @@ export function LobbySidebar({
                         >
                           {incomingCount > 99 ? '99+' : incomingCount}
                         </span>
+                      ) : null}
+                      {isCrew && crewLive ? (
+                        <span
+                          className="crew-live-dot"
+                          aria-label="Crew table live"
+                          title="Crew table live"
+                        />
                       ) : null}
                       {isMessages && unreadMessages > 0 ? (
                         <span

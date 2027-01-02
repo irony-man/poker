@@ -10,6 +10,8 @@ export type { NotificationCategory, NotificationPreferences };
 export type NotificationType =
   | 'friend_request'
   | 'friend_accepted'
+  | 'crew_invite'
+  | 'crew_accepted'
   | 'challenge_invite'
   | 'challenge_accepted'
   | 'dm_message'
@@ -32,6 +34,8 @@ export type NotificationType =
 export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategory> = {
   friend_request: 'social',
   friend_accepted: 'social',
+  crew_invite: 'social',
+  crew_accepted: 'social',
   challenge_invite: 'social',
   challenge_accepted: 'social',
   dm_message: 'social',

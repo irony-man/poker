@@ -27,6 +27,7 @@ import type {
   ContestView,
   FriendGroup,
   FriendProfile,
+  IncomingCrewInvite,
   OutgoingChallenge,
   OutgoingRequest,
   PendingChallenge,
@@ -121,6 +122,7 @@ export interface SocialSnapshot {
   pendingChallenges: PendingChallenge[];
   outgoingChallenges: OutgoingChallenge[];
   groups: FriendGroup[];
+  incomingCrewInvites: IncomingCrewInvite[];
 }
 
 interface SessionState {
@@ -699,6 +701,7 @@ export const useSession = create<SessionState>((set) => ({
         pendingChallenges: social.pendingChallenges ?? [],
         outgoingChallenges: social.outgoingChallenges ?? [],
         groups: social.groups ?? [],
+        incomingCrewInvites: social.incomingCrewInvites ?? [],
       },
       socialLoaded: true,
     }),

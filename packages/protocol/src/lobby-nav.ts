@@ -5,6 +5,7 @@ export type LobbyNavId =
   | 'public'
   | 'contests'
   | 'friends'
+  | 'crew'
   | 'messages'
   | 'chat'
   | 'solo'
@@ -27,6 +28,7 @@ export const LOBBY_NAV_IDS: readonly LobbyNavId[] = [
   'public',
   'contests',
   'friends',
+  'crew',
   'messages',
   'chat',
   'solo',
@@ -41,6 +43,7 @@ export const DEFAULT_LOBBY_NAV: LobbyNavConfig = [
   { id: 'public', visible: true },
   { id: 'contests', visible: true },
   { id: 'friends', visible: true },
+  { id: 'crew', visible: true },
   { id: 'messages', visible: true },
   { id: 'chat', visible: false },
   { id: 'solo', visible: true },
@@ -85,7 +88,7 @@ export function normalizeLobbyNavConfig(raw: unknown): LobbyNavConfig {
 
 /**
  * Lobby shortcuts that can sit in the mobile tab bar, between the fixed Home
- * (first) and Profile/Sign in (last) slots. `play` merges Host + Join and
+ * (first) and More (last) slots. `play` merges Host + Join and
  * `offline` is the `solo` sidebar item, matching the phone shell's slots.
  */
 export type MobileTabId =
@@ -113,7 +116,7 @@ export const MOBILE_TAB_IDS: readonly MobileTabId[] = [
   'learn',
 ] as const;
 
-/** Home + Profile/Sign in are fixed, so at most 3 shortcuts keep the bar at 5 slots. */
+/** Home + More are fixed, so at most 3 shortcuts keep the bar at 5 slots. */
 export const MAX_MOBILE_TABS = 3;
 
 /** Ordered shortcuts shown in the mobile tab bar (config/site-chrome.json). */
@@ -134,7 +137,7 @@ export function cloneMobileTabBarConfig(config: MobileTabBarConfig): MobileTabBa
 
 /**
  * Drops unknown ids and duplicates and caps the bar at MAX_MOBILE_TABS.
- * A saved empty array is honoured (Home + Profile only); anything that is
+ * A saved empty array is honoured (Home + More only); anything that is
  * not an array — e.g. snapshots saved before this field existed — falls back
  * to the default bar.
  */
@@ -175,6 +178,7 @@ export function lobbyNavIdForPath(pathname: string, search = ''): LobbyNavId | n
   }
   if (underPath(path, '/public')) return 'public';
   if (underPath(path, '/contests')) return 'contests';
+  if (underPath(path, '/crew')) return 'crew';
   if (underPath(path, '/friends')) return 'friends';
   if (underPath(path, '/messages')) return 'messages';
   if (underPath(path, '/chat')) return 'chat';

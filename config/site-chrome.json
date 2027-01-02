@@ -14,7 +14,7 @@
     },
     "contests": {
       "heading": "Play-money poker contests",
-      "subtitle": "Free play-money poker tournaments with chip buy-ins. Podium finishers earn 3 / 2 / 1 Whuffies."
+      "subtitle": "Free play-money poker tournaments with chip buy-ins."
     },
     "friends": {
       "heading": "Your table crew",
@@ -86,6 +86,7 @@
     { "id": "games", "label": "Games", "access": "hidden" },
     { "id": "contests", "label": "Contests", "access": "players" },
     { "id": "friends", "label": "Friends", "access": "players" },
+    { "id": "crew", "label": "Crew", "access": "players" },
     { "id": "messages", "label": "Messages", "access": "players" },
     { "id": "chat", "label": "Chat", "access": "hidden" },
     { "id": "analysis", "label": "Analysis", "access": "players" },
@@ -93,17 +94,17 @@
   ],
   "mobileBottomBar": [
     { "id": "home", "label": "Home", "shortLabel": "Home", "access": "players" },
-    { "id": "public", "label": "Public tables", "shortLabel": "Tables", "access": "players" },
+    { "id": "play", "label": "Private Tables", "shortLabel": "Tables", "access": "players" },
     { "id": "contests", "label": "Contests", "shortLabel": "Contests", "access": "players" },
     { "id": "friends", "label": "Friends", "shortLabel": "Friends", "access": "players" },
     { "id": "messages", "label": "Messages", "shortLabel": "Messages", "access": "hidden" },
-    { "id": "play", "label": "Host or join", "shortLabel": "Play", "access": "hidden" },
+    { "id": "public", "label": "Public Tables", "shortLabel": "Public", "access": "hidden" },
     { "id": "chat", "label": "Chat", "shortLabel": "Chat", "access": "hidden" },
     { "id": "offline", "label": "Offline", "shortLabel": "Offline", "access": "hidden" },
     { "id": "games", "label": "Games", "shortLabel": "Games", "access": "hidden" },
     { "id": "analysis", "label": "Hand analysis", "shortLabel": "Analysis", "access": "hidden" },
     { "id": "learn", "label": "Learn poker", "shortLabel": "Learn", "access": "hidden" },
-    { "id": "profile", "label": "Profile", "shortLabel": "Profile", "access": "players" }
+    { "id": "profile", "label": "More", "shortLabel": "More", "access": "players" }
   ],
   "games": [
     { "id": "ludo", "access": "hidden" },

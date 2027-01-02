@@ -662,6 +662,17 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
         });
         return;
       }
+      if (room.meta.crewGroupId) {
+        const member = await this.friends.isCrewMember(room.meta.crewGroupId, userId);
+        if (!member) {
+          send({
+            type: 'error',
+            message: 'This crew table is for crew members',
+            code: 'crew_only',
+          });
+          return;
+        }
+      }
       if (st.tableId) {
         this.rooms.get(st.tableId)?.detach(userId);
       }
@@ -766,28 +777,15 @@ export class PokerGateway implements OnGatewayConnection, OnGatewayDisconnect {
           send({ type: 'error', message: 'Cannot add bots mid-tournament' });
           break;
         }
-        // Prefer explicit group; else keep table pool from create; else site default.
-        let namePool: string[] | undefined;
-        let styles: ReturnType<SiteConfigService['getBotSeatingConfig']> | undefined;
-        if (msg.botGroupId) {
-          const seating = this.site.getBotSeatingConfig(msg.botGroupId);
-          namePool = seating.names;
-          styles = seating;
-        } else if (!r.getBotNamePool()) {
-          const seating = this.site.getBotSeatingConfig();
-          namePool = seating.names;
-          styles = seating;
-        } else if (!r.getBotStyles()) {
-          styles = this.site.getBotSeatingConfig();
-        }
+        // Hosted tables always seat named table bots; bot groups stay for You vs bots.
         const result = r.addBot(
           userId,
           msg.seat,
           msg.buyIn,
           msg.count ?? 1,
-          namePool,
-          styles,
-          msg.botGroupId ?? null,
+          undefined,
+          undefined,
+          null,
           msg.difficulty ?? null,
         );
         if (!result.ok) send({ type: 'error', message: result.error ?? 'Add bot failed' });

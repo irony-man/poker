@@ -16,6 +16,7 @@ describe('orderedLobbyNav', () => {
       'Public Tables',
       'Contests',
       'Friends',
+      'Crew',
       'Messages',
       'Offline',
       'Games',
@@ -37,6 +38,7 @@ describe('orderedLobbyNav', () => {
       '/join',
       '/public',
       '/friends',
+      '/crew',
       '/messages',
       '/games',
       '/analysis',
@@ -53,6 +55,7 @@ describe('mobileBottomNav', () => {
       'public',
       'contests',
       'friends',
+      'crew',
       'messages',
       'offline',
       'games',
@@ -75,6 +78,7 @@ describe('mobileBottomNav', () => {
       'chat',
       'public',
       'contests',
+      'crew',
       'messages',
       'offline',
       'games',
@@ -101,6 +105,13 @@ describe('lobbyNav', () => {
   it('marks /chat as active for the Bots item', () => {
     expect(isLobbyNavActive('/chat', '/chat')).toBe(true);
     expect(isLobbyNavActive('/friends', '/chat')).toBe(false);
+  });
+
+  it('keeps Crew and Friends on their own routes', () => {
+    expect(isLobbyNavActive('/crew', '/friends')).toBe(false);
+    expect(isLobbyNavActive('/crew', '/crew')).toBe(true);
+    expect(isLobbyNavActive('/friends', '/friends')).toBe(true);
+    expect(isLobbyNavActive('/friends', '/crew')).toBe(false);
   });
 
   it('keeps Private Tables active on host and join routes', () => {

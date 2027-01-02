@@ -5,6 +5,7 @@ import {
   searchUsers,
   type FriendGroup,
   type FriendProfile,
+  type IncomingCrewInvite,
   type OutgoingChallenge,
   type OutgoingRequest,
   type PendingChallenge,
@@ -36,6 +37,7 @@ export function useFriendsSocial({
 
   const friends = social?.friends ?? [];
   const groups = social?.groups ?? [];
+  const incomingCrewInvites = social?.incomingCrewInvites ?? [];
   const incoming = social?.incoming ?? [];
   const outgoing = social?.outgoing ?? [];
   const challenges = social?.pendingChallenges ?? [];
@@ -117,6 +119,7 @@ export function useFriendsSocial({
     refreshSocial,
     friends,
     groups: groups as FriendGroup[],
+    incomingCrewInvites: incomingCrewInvites as IncomingCrewInvite[],
     incoming: incoming as PendingRequest[],
     outgoing: outgoing as OutgoingRequest[],
     challenges: effectiveChallenges,

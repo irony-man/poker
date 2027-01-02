@@ -214,10 +214,6 @@ function ContestCard({
           </p>
         </div>
         <div>
-          <p className="text-xs text-muted">Podium</p>
-          <p className="font-semibold tabular-nums text-primary">3 / 2 / 1</p>
-        </div>
-        <div>
           <p className="text-xs text-muted">Players</p>
           <p className="font-semibold tabular-nums text-primary">
             {contest.entrants.length} / {contest.fieldSize}

@@ -77,10 +77,6 @@ export type ActionTableTools = {
   onFillBots?: () => void;
   canRemoveBots?: boolean;
   onRemoveBots?: () => void;
-  /** Bot display-name packs from site config. */
-  botGroups?: { id: string; name: string }[];
-  botGroupId?: string | null;
-  onBotGroupChange?: (id: string) => void;
 };
 
 function hasTableTools(t: ActionTableTools | undefined): boolean {

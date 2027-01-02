@@ -61,10 +61,11 @@ export async function fetchDailyBonus(sessionToken: string) {
   return authedFetch('/api/me/daily-bonus', { sessionToken, silent: true }) as Promise<DailyBonusStatus>;
 }
 
-export async function claimDailyBonus(sessionToken: string) {
+export async function claimDailyBonus(sessionToken: string, opts?: { silent?: boolean }) {
   return authedFetch('/api/me/daily-bonus', {
     sessionToken,
     method: 'POST',
+    silent: opts?.silent,
   }) as Promise<{ amount: number; balance: number; claimedOn: string }>;
 }
 

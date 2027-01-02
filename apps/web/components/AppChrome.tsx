@@ -15,6 +15,7 @@ import {
 } from '@/lib/session';
 import { useSession } from '@/lib/store';
 import { fetchMe, fetchPublicSite, logout as apiLogout } from '@/lib/api';
+import { autoClaimDailyBonus } from '@/lib/dailyBonus';
 import { saveAvatarId } from '@/lib/avatars';
 import { saveTableColorId } from '@/lib/tableColors';
 import { setSfxMuted } from '@/lib/audio';
@@ -201,6 +202,11 @@ export function AppChrome({ children }: { children: ReactNode }) {
         saveShowWinModal(me.showWinModal !== false);
         setStreamingMode(me.streamingMode === true);
         saveKeyboardShortcuts(me.keyboardShortcuts);
+        return autoClaimDailyBonus(sessionToken);
+      })
+      .then((claimedBalance) => {
+        if (cancelled || claimedBalance == null) return;
+        setChipBalance(claimedBalance);
       })
       .catch(() => {
         /* ignore — balance shown when available */

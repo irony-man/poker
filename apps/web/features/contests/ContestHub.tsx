@@ -1006,9 +1006,8 @@ function ContestCard({
           <p className="mt-0.5 truncate text-xs text-muted">{formatDetail(contest)}</p>
         </div>
       </div>
-      <dl className="grid grid-cols-3 gap-2">
+      <dl className="grid grid-cols-2 gap-2">
         <Stat label="Buy-in" value={<ChipAmount amount={contest.entryFee} />} />
-        <Stat label="Podium" value="3 / 2 / 1" />
         <Stat
           label={running ? 'Left' : 'Players'}
           value={running ? `${playersLeft(contest)}/${contest.entrants.length}` : `${contest.entrants.length}/${contest.fieldSize}`}
@@ -1167,14 +1166,10 @@ function FeaturedContest({
           <h2 className="ct-featured-title">
             <Link href={href}>{contest.name}</Link>
           </h2>
-          <p className="ct-featured-prize">
-            <span className="text-brass-dim">3 / 2 / 1</span>{' '}
-            podium Whuffies
-          </p>
           <div className="mt-6 flex flex-wrap gap-2.5">
             {cta}
             <Button href={`${href}?tab=rules`} variant="outline" className="h-11">
-              Rules & payouts
+              Rules
             </Button>
           </div>
           <div className="mt-6 flex items-center gap-3">
@@ -1265,7 +1260,7 @@ function RegisterDialog({
         </dl>
 
         <p className="mt-3 text-xs leading-5 text-muted">
-          The buy-in is taken when you register. Unregister before the contest starts to get it back. Finish awards podium Whuffies only.
+          The buy-in is taken when you register. Unregister before the contest starts to get it back.
         </p>
 
         <div className="mt-5 flex justify-end gap-2">
@@ -1385,7 +1380,7 @@ export function HostDialog({
             <ShellIcon name="close" size={18} />
           </Button>
         </div>
-        <p className="mt-1 text-sm text-muted">Knockout or Rounds. Each player pays the buy-in. Finish awards podium Whuffies only. A schedule and repeating contests are not available.</p>
+        <p className="mt-1 text-sm text-muted">Knockout or Rounds. Each player pays the buy-in. A schedule and repeating contests are not available.</p>
         <label className="mt-4 block text-xs font-bold uppercase tracking-wide text-caption">
           Name
           <TextField variant="unstyled" value={name} onChange={(event) => setName(event.target.value)} maxLength={64} className="mt-1 h-11 w-full rounded-xl border border-line-strong bg-panel px-3 text-sm text-primary" />

@@ -24,6 +24,7 @@ import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
 import { useGameCatalog, useLobbyNav, useMobileTabBar } from '@/lib/useLobbyNav';
 import { useUiTheme } from '@/lib/useUiTheme';
 import { useSession } from '@/lib/store';
+import { useMobileMore } from '@/lib/mobileMore';
 import { useSheetSwipe } from '@/lib/useSheetSwipe';
 import { cn } from '@/lib/cn';
 
@@ -34,7 +35,7 @@ function mobileAppBarTransparent(pathname: string): boolean {
   if (pathname === '/contests' || pathname.startsWith('/contest/')) return true;
   if (pathname === '/play' || pathname === '/host' || pathname === '/join' || pathname === '/solo') return true;
   if (pathname === '/analysis' || pathname.startsWith('/analysis/')) return true;
-  if (pathname === '/friends') return true;
+  if (pathname === '/friends' || pathname === '/crew') return true;
   if (pathname === '/messages') return true;
   if (pathname === '/chat') return true;
   if (pathname === '/learn' || pathname.startsWith('/learn/')) return true;
@@ -50,6 +51,7 @@ function mobileAppBarTransparent(pathname: string): boolean {
 const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; title: string; sub: string }>> = {
   play: { icon: 'play', title: "Host or join Hold'em", sub: 'Private tables with a room code' },
   public: { icon: 'public', title: 'Public tables', sub: 'Drop into an open table' },
+  crew: { icon: 'crew', title: 'Crew', sub: 'Start a table and join while it is live' },
   offline: { icon: 'offline', title: 'You vs Bots', sub: 'Practice against bots · no chips at risk' },
   analysis: { icon: 'analysis', title: 'Hand analysis', sub: 'Review your tables and hands' },
   messages: { icon: 'chat', title: 'Messages', sub: 'Private chats with friends' },
@@ -390,7 +392,7 @@ export function MobileAppBarSkeleton() {
   );
 }
 
-/** Mobile app bar: logo, wallet pill (or Sign in), More menu; online friends strip underneath. */
+/** Mobile app bar: logo, wallet pill (or Sign in); online friends strip underneath. */
 export function MobileAppBar({
   signedIn,
   displayName,
@@ -401,20 +403,21 @@ export function MobileAppBar({
   onLogout: () => void;
 }) {
   const pathname = usePathname();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const moreOpen = useMobileMore((s) => s.open);
+  const setMoreOpen = useMobileMore((s) => s.setOpen);
   const [howToOpen, setHowToOpen] = useState(false);
   const [howToLoaded, setHowToLoaded] = useState(false);
-  const closeMore = useCallback(() => setMoreOpen(false), []);
+  const closeMore = useCallback(() => setMoreOpen(false), [setMoreOpen]);
   const openHowToPlay = useCallback(() => {
     setMoreOpen(false);
     setHowToLoaded(true);
     setHowToOpen(true);
-  }, []);
+  }, [setMoreOpen]);
 
   useEffect(() => {
     setMoreOpen(false);
     setHowToOpen(false);
-  }, [pathname]);
+  }, [pathname, setMoreOpen]);
 
   const userId = useSession((s) => s.userId);
   const sessionAvatarId = useSession((s) => s.avatarId);
@@ -437,7 +440,7 @@ export function MobileAppBar({
         barTransparent && 'lobby-appbar--transparent',
       )}
     >
-      <div className="flex h-14 items-center gap-2 pl-4 pr-2.5">
+      <div className="flex h-14 items-center gap-2 pl-4 pr-4">
         <Link href="/" className="flex min-w-0 flex-1 items-center" aria-label="POKR home">
           <Image
             src={lightTransparentBar ? '/purple-logo.webp' : imageAssetUrl('pokr-logo.webp')}
@@ -481,17 +484,6 @@ export function MobileAppBar({
             </Button>
           </div>
         )}
-        <Button
-          variant="iconOnChrome"
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          className="relative h-11 w-11 shrink-0"
-          aria-label="More"
-          aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-        >
-          <ShellIcon name="more" size={22} strokeWidth={2.4} />
-        </Button>
       </div>
       {pathname === '/' ? (
         <OnlineFriendsStrip signedIn={signedIn} className="px-4 pb-2.5 pt-0.5" />

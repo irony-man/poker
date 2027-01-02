@@ -1,36 +1,96 @@
 'use client';
 
-import { Button, buttonClass } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { useToastOnMessage } from '@/lib/useToastOnMessage';
+
+function MicIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
+      <rect x="9" y="3.5" width="6" height="10" rx="3" stroke="currentColor" strokeWidth="1.8" />
+      <path
+        d="M6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      {muted ? (
+        <path d="M5 5.5 19 19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      ) : null}
+    </svg>
+  );
+}
+
+function SpeakerIcon({ muted }: { muted: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
+      <path
+        d="M4.5 9.5h3.2L12 6.2v11.6L7.7 14.5H4.5A1.5 1.5 0 0 1 3 13V11a1.5 1.5 0 0 1 1.5-1.5Z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      {muted ? (
+        <path
+          d="M15.2 9.2 20 14m0-4.8-4.8 4.8"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      ) : (
+        <path
+          d="M15.4 9.2a4.2 4.2 0 0 1 0 5.6M17.8 7a7.2 7.2 0 0 1 0 10"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      )}
+    </svg>
+  );
+}
 
 export function VoiceCallBar({
   inVoice,
   state,
   muted,
-  peers,
+  deafened,
   error,
   onJoinVoice,
-  onLeave,
   onToggleMute,
+  onToggleDeafen,
   compact = false,
 }: {
   inVoice: boolean;
   state: 'idle' | 'joining' | 'connected' | 'error';
   muted: boolean;
-  peers: { userId: string; name: string }[];
+  deafened: boolean;
+  peers?: { userId: string; name: string }[];
   error: string | null;
-  onJoinVoice: () => void;
-  onLeave: () => void;
+  onJoinVoice: () => void | Promise<void>;
+  onLeave?: () => void;
   onToggleMute: () => void;
+  onToggleDeafen: () => void;
   compact?: boolean;
 }) {
   useToastOnMessage(error);
-  const peerLabel =
-    peers.length === 0
-      ? 'No one else yet'
-      : peers.length === 1
-        ? peers[0]!.name
-        : `${peers.length} players`;
+  const joining = state === 'joining';
+  const micMuted = !inVoice || muted;
+  const callMuted = deafened;
+
+  async function handleMic() {
+    if (!inVoice) {
+      await onJoinVoice();
+      return;
+    }
+    onToggleMute();
+  }
+
+  async function handleSound() {
+    if (!inVoice) {
+      await onJoinVoice();
+      return;
+    }
+    onToggleDeafen();
+  }
 
   return (
     <div
@@ -38,56 +98,30 @@ export function VoiceCallBar({
         compact ? 'shrink-0 flex-nowrap' : 'min-w-0 flex-wrap'
       }`}
     >
-      {!inVoice ? (
-        <Button
-          type="button"
-          variant="chrome"
-          size={compact ? 'compact' : 'md'}
-          onClick={() => void onJoinVoice()}
-          disabled={state === 'joining'}
-          className={compact ? 'h-9 px-2.5 disabled:opacity-50' : 'disabled:opacity-50'}
-          title="Join table voice chat"
-        >
-          {state === 'joining' ? 'Connecting…' : 'Voice'}
-        </Button>
-      ) : (
-        <>
-          {!compact && (
-            <span
-              className={buttonClass(
-                'chrome',
-                'md',
-                'max-w-[11rem] cursor-default gap-1.5 border-positive/25 bg-positive/10 text-sidebar hover:border-positive/25 hover:bg-positive/10',
-              )}
-              title={`Voice · ${peerLabel}`}
-            >
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-positive animate-live-blink" />
-              <span className="truncate font-display text-[10px] font-semibold uppercase tracking-[0.08em]">
-                Voice · {peerLabel}
-              </span>
-            </span>
-          )}
-          <Button
-            type="button"
-            variant={muted ? 'chrome' : 'chromeActive'}
-            size={compact ? 'compact' : 'md'}
-            className={compact ? 'h-9 px-2.5' : undefined}
-            onClick={onToggleMute}
-            title={muted ? 'Unmute microphone' : 'Mute microphone'}
-          >
-            {muted ? 'Unmute' : compact ? 'Mic' : 'Mic on'}
-          </Button>
-          <Button
-            type="button"
-            variant="chromeDanger"
-            size={compact ? 'icon' : 'md'}
-            onClick={onLeave}
-            title="Leave voice call"
-          >
-            {compact ? '×' : 'Leave call'}
-          </Button>
-        </>
-      )}
+      <Button
+        type="button"
+        variant={micMuted ? 'chrome' : 'chromeActive'}
+        size="icon"
+        disabled={joining}
+        aria-pressed={!micMuted}
+        aria-label={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+        title={micMuted ? 'Unmute microphone' : 'Mute microphone'}
+        onClick={() => void handleMic()}
+      >
+        <MicIcon muted={micMuted} />
+      </Button>
+      <Button
+        type="button"
+        variant={callMuted ? 'chrome' : 'chromeActive'}
+        size="icon"
+        disabled={joining}
+        aria-pressed={!callMuted}
+        aria-label={callMuted ? 'Turn on call sound' : 'Mute call sound'}
+        title={callMuted ? 'Turn on call sound' : 'Mute call sound'}
+        onClick={() => void handleSound()}
+      >
+        <SpeakerIcon muted={callMuted} />
+      </Button>
     </div>
   );
 }

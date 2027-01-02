@@ -122,7 +122,7 @@ export function BotsSection({
   return (
     <Section
       title="Bot groups"
-      description="Name packs and playing styles hosts use when seating bots. Edit picker row labels and add, rename, or remove packs."
+      description="Name packs and playing styles for You vs bots. Edit picker row labels and add, rename, or remove packs."
       action={
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs tabular-nums text-muted">

@@ -18,7 +18,7 @@ describe('new feature badges', () => {
     expect(isFeatureNew('solo-bot-groups', storage)).toBe(true);
     markFeatureSeen('solo-bot-groups', storage);
     expect(isFeatureNew('solo-bot-groups', storage)).toBe(false);
-    expect(isFeatureNew('host-bot-groups', storage)).toBe(true);
+    expect(isFeatureNew('learn', storage)).toBe(true);
     expect(storage.data.get(newFeatureStorageKey('solo-bot-groups'))).toBe('1');
   });
 

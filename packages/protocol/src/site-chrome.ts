@@ -100,7 +100,7 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
     },
     contests: {
       heading: 'Play-money poker contests',
-      subtitle: 'Free play-money poker tournaments with chip buy-ins. Podium finishers earn 3 / 2 / 1 Whuffies.',
+      subtitle: 'Free play-money poker tournaments with chip buy-ins.',
     },
     friends: {
       heading: 'Your table crew',
@@ -179,6 +179,7 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
     { id: 'games', label: 'Games', access: 'players' },
     { id: 'contests', label: 'Contests', access: 'players' },
     { id: 'friends', label: 'Friends', access: 'players' },
+    { id: 'crew', label: 'Crew', access: 'players' },
     { id: 'messages', label: 'Messages', access: 'players' },
     { id: 'chat', label: 'Chat', access: 'hidden' },
     { id: 'analysis', label: 'Analysis', access: 'players' },
@@ -196,7 +197,7 @@ export const DEFAULT_SITE_CHROME: SiteChromeConfig = {
     { id: 'games', label: 'Games', shortLabel: 'Games', access: 'hidden' },
     { id: 'analysis', label: 'Hand analysis', shortLabel: 'Analysis', access: 'hidden' },
     { id: 'learn', label: 'Learn poker', shortLabel: 'Learn', access: 'hidden' },
-    { id: 'profile', label: 'Profile', shortLabel: 'Profile', access: 'players' },
+    { id: 'profile', label: 'More', shortLabel: 'More', access: 'players' },
   ],
   games: DEFAULT_GAME_CATALOG.map((game) => ({ id: game.id, access: 'players' as const })),
 };

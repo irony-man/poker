@@ -3,7 +3,6 @@
 export type NewFeatureId =
   | 'profile-theme'
   | 'solo-bot-groups'
-  | 'host-bot-groups'
   | 'friends-link-invite'
   | 'learn'
   | 'recap';

@@ -18,6 +18,7 @@ export function socialSnapshotFromList(data: {
   pendingChallenges: SocialSnapshot['pendingChallenges'];
   outgoingChallenges?: SocialSnapshot['outgoingChallenges'];
   groups?: SocialSnapshot['groups'];
+  incomingCrewInvites?: SocialSnapshot['incomingCrewInvites'];
 }): SocialSnapshot {
   return {
     friends: data.friends ?? [],
@@ -26,6 +27,7 @@ export function socialSnapshotFromList(data: {
     pendingChallenges: data.pendingChallenges ?? [],
     outgoingChallenges: data.outgoingChallenges ?? [],
     groups: data.groups ?? [],
+    incomingCrewInvites: data.incomingCrewInvites ?? [],
   };
 }
 

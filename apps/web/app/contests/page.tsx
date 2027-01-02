@@ -47,7 +47,7 @@ export default async function ContestsListPage() {
                 body: (
                   <p>
                     Contests on pokr.site are 100% free. Buy-ins come from your play-money chip balance and stay as the entry.
-                    Finish awards podium Whuffies only. No real money is ever staked, and chips and Whuffies have no cash value.
+                    No real money is ever staked, and chips and Whuffies have no cash value.
                   </p>
                 ),
               },
@@ -55,8 +55,7 @@ export default async function ContestsListPage() {
                 heading: 'Standings and results',
                 body: (
                   <p>
-                    Each contest page shows the field, the payouts and the final standings. Finishers earn Whuffies
-                    based on where they place, and your results feed your player rating. Open the Past tab to
+                    Each contest page shows the field and the final standings. Your results feed your player rating. Open the Past tab to
                     review finished contests, or host your own public or private event.
                   </p>
                 ),

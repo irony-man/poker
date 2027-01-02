@@ -142,9 +142,9 @@ export function getLobbySeatCoords(
   });
 }
 
-/** Nominal desktop felt stage from .tl-felt-stage (max-width × height). */
-const SEAT_STAGE_W = 920;
-const SEAT_STAGE_H = 410;
+/** Nominal desktop felt stage from .tl-felt-stage (typical width × height). */
+const SEAT_STAGE_W = 980;
+const SEAT_STAGE_H = 540;
 const SEAT_CX = 50;
 const SEAT_CY = 44;
 const SEAT_RX = 41.5;

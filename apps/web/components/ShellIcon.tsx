@@ -12,6 +12,7 @@ export type ShellIconName =
   | 'offline'
   | 'contests'
   | 'friends'
+  | 'crew'
   | 'chat'
   | 'analysis'
   | 'play'
@@ -133,6 +134,16 @@ const PATHS: Record<ShellIconName, ReactNode> = {
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
       <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  crew: (
+    <>
+      <circle cx="12" cy="8" r="3" />
+      <circle cx="5.5" cy="10" r="2.2" />
+      <circle cx="18.5" cy="10" r="2.2" />
+      <path d="M8.2 20v-1.4A3.8 3.8 0 0 1 12 14.8a3.8 3.8 0 0 1 3.8 3.8V20" />
+      <path d="M2.8 20v-1.1A3 3 0 0 1 5.6 16" />
+      <path d="M21.2 20v-1.1A3 3 0 0 0 18.4 16" />
     </>
   ),
   chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,

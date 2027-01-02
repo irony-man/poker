@@ -23,9 +23,7 @@ import {
   ContestDetailHero,
   ContestLastWeekWinners,
   ContestMobileAbout,
-  ContestPrizeTable,
   ContestWhoIsIn,
-  PAYOUT_LADDER_COPY,
   contestDefaultTab,
   useContestTabFromSearch,
   useNow,
@@ -345,13 +343,11 @@ export default function ContestPage() {
       {panel === 'overview' ? (
         <div className="mt-4 flex flex-col gap-4">
           <ContestMobileAbout contest={contest} />
-          <div className="hidden gap-4 md:grid md:grid-cols-2 lg:grid-cols-3">
+          <div className="hidden gap-4 md:grid md:grid-cols-2">
             <ContestAboutCard contest={contest} hostName={hostName} />
-            <ContestPrizeTable contest={contest} />
             <ContestWhoIsIn contest={contest} userId={userId} />
           </div>
           <div className="flex flex-col gap-4 md:hidden">
-            <ContestPrizeTable contest={contest} />
             <ContestWhoIsIn contest={contest} userId={userId} />
           </div>
           <ContestLastWeekWinners winners={lastWeek} />
@@ -393,7 +389,6 @@ export default function ContestPage() {
             <li>{modeDescription(contest)}</li>
             <li>Action time is {Math.round(contest.turnTimeMs / 1000)} seconds.</li>
             <li>{paid ? 'Unregister before the host starts and the buy-in is refunded.' : 'No chip entry on this contest.'}</li>
-            <li>{PAYOUT_LADDER_COPY}</li>
             <li>Cancelled contests pay nothing.</li>
           </ul>
         </section>
@@ -463,8 +458,8 @@ export default function ContestPage() {
             <h2 id="register-title" className="font-display text-xl font-bold text-[#1E0536]">Register for {contest.name}</h2>
             <p className="mt-2 text-sm text-muted">
               {paid
-                ? `${formatMoneyLabel(contest.entryFee)} chips are taken when you register. Unregister before the host starts and the entry is refunded. Leaving after start does not refund. ${PAYOUT_LADDER_COPY}`
-                : `No chip entry on this contest. ${PAYOUT_LADDER_COPY}`}
+                ? `${formatMoneyLabel(contest.entryFee)} chips are taken when you register. Unregister before the host starts and the entry is refunded. Leaving after start does not refund.`
+                : 'No chip entry on this contest.'}
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setRegisterOpen(false)}>Not now</Button>

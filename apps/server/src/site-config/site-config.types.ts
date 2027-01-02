@@ -521,7 +521,7 @@ export interface SiteConfigPayload {
   legal: LegalDocs;
   /** Lobby sidebar order + visibility; hidden items' pages 404 for players. Admins can still open them. */
   lobbyNav: LobbyNavConfig;
-  /** Shortcuts in the mobile tab bar, between fixed Home and Profile slots. */
+  /** Shortcuts in the mobile tab bar, between fixed Home and More slots. */
   mobileTabBar: MobileTabBarConfig;
   /** Games catalog visibility. Hidden games leave /games and their routes 404 for players. */
   gameCatalog: GameCatalogConfig;
@@ -718,7 +718,7 @@ export const DEFAULT_PAGES_COPY: PagesCopy = {
   friends: {
     title: 'Community and Social',
     subtitle:
-      'Find people by username, build groups for the tables you play together, invite a group to sit down, or challenge a friend to heads-up.',
+      'Find people by username, save a crew for the tables you play together, invite a crew to sit down, or challenge a friend to heads-up.',
     image: '/home-host.webp',
     imageAlt: 'Invite friends to your table',
   },

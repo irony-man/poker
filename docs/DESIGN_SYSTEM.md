@@ -41,7 +41,7 @@ the page ground and surfaces change per look.
 | `--bg-page` | `#E8DAD8` rose-200 | `#FFD23F` | `#2B0B4A` + radial wash (`--glass-wash-top` `#4F2283` → `--glass-wash-bottom` `#160428`) | `bg-page` | Page ground |
 | `--bg-chrome` / `--sidebar` | `#1E0536` | `#1E0536` | `#1E0536` | `bg-chrome` | Sidebar + app bar |
 | `--chrome-top` / `--chrome-bottom` | `#22063D` / `#170329` | same | same | — | Sidebar / app bar gradient |
-| Lobby `--bg-panel` | `#FBF7F4` cream-50 | `#FFFFFF` | frost (unchanged) | `bg-panel` | Cards |
+| Lobby `--bg-panel` | `#FBF7F4` cream-50 | `#FFF59D` | frost (unchanged) | `bg-panel` | Cards |
 | Lobby `--bg-raised` | `#F2E9E7` rose-100 | `#FFF59D` | frost (unchanged) | `bg-raised` | Nested cards |
 | `--text-primary` | `#1E0536` ink-900 | `#1E0536` | white on dusk | `text-primary` | Body / titles |
 | `--text-muted` | `#4E3D5A` ink-700 | `#3D2A45` | `#D6CCE8` | `text-muted` | Secondary copy |
@@ -64,8 +64,9 @@ Shell classes (globals.css): `.lobby-sidebar` / `.lobby-appbar` (purple chrome),
 `.badge-notify`, `.badge-new`.
 
 Sidebar groups lobby items into Play / Compete / Social / Improve (`groupedLobbyNav`), keeping the
-Admin → Sidebar order and visibility inside each group. The mobile tab bar is Home · Play · Contests ·
-Friends · Profile (`mobileTabBar`); other visible items go to the More sheet (`mobileOverflowNav`).
+`config/site-chrome.json` order and access inside each group. The mobile tab bar is Home, then the
+shortcuts marked `players` in that file, then Profile (`mobileTabBar`); other visible items go to the
+More sheet (`mobileOverflowNav`).
 
 ## Color (brand / domain)
 
@@ -102,7 +103,7 @@ Selected on Profile → Theme. Does **not** change felt presets, playing cards, 
 | --- | --- | --- | --- |
 | `--bg-page` | `#E6D9D7` | `#FDE93D` (24px grid overlay) | dusk purple `#2A1848` |
 | `--bg-chrome` / sidebar | `#1D0432` | `#5B21B6` | frost purple |
-| Lobby `--bg-panel` | `#FFFCFA` | `#FFFFFF` | frost fill |
+| Lobby `--bg-panel` | `#FFFCFA` | `#FFF59D` | frost fill |
 | Lobby `--bg-raised` | `#EDE4E2` | `#FFF59D` | `#F4F0FA` |
 | Page `--text-primary` | `#1D0432` | `#1A1028` | light on dusk; dark on frost panels |
 | `--on-chrome` | `#E6D9D7` | `#FFFFFF` | `#FFFFFF` |
@@ -165,6 +166,7 @@ Numbers are money: use tabular figures (web `.tabular` / `tabular-nums`).
 
 - `.btn-primary`: gold (`--brass`) fill, `--accent-ink` label, sentence case, 10px radius, `gap-2` for a leading icon. Glass uses the same gold. Arcade keeps a dark aubergine fill with a white label and ink outline, because gold on the sunflower ground fails contrast.
 - `.btn-ghost` / `.btn-secondary`: outline (`--line-strong`) with a transparent fill and a leading icon. No uppercase or letter-spacing on any button primitive.
+- Use `Button` `variant` (`gold`, `ghost`, `ink`, `choice` / `choiceSelected`, `choiceCard` / `choiceCardSelected` / `choiceCardCorrect` / `choiceCardWrong`, `stakeCard` / `stakeCardSelected`, `filter` / `filterSelected`, `chip` / `chipSelected`, `segment` / `segmentSelected`, `choiceOnChrome` / `choiceOnChromeSelected`, `ghostOnChrome`, `iconGhost`, `iconOnChrome`, `text` / `textBrass` / `textDanger` / `textOnChrome`, `menu` / `menuDanger`, `row` / `rowSelected`, `close`, `overlay`, `sheet` / `sheetDanger` / `sheetRow`, `underline` / `underlineSelected`) instead of restyling with `btn-*` classes or ad-hoc Tailwind. Keep `variant="unstyled"` for board tiles, felt seats, and CSS-module table chrome. Extra `className` is for layout only (`w-full`, `min-w-10`).
 - Shell badges: NEW only on "Host a table". Friends shows the incoming friend-request count (hidden at 0). The mobile tab bar shows no other dots.
 - Chips in Glass: `--brand-soft` is a dark wash so light chip text stays readable on dusk; `StatusChip` tones (via `data-tone`) and tinted `bg-<hue>/… text-<hue>` chips lift their ink to the bright tint of the same hue. Play-HUD chips keep their light fills. State hues (`--danger` / `--positive` / brass) are not remapped.
 - Wallet: compact amounts (`formatCompactAmount`: 12.3K, 1.2M) with the full value in `title`.

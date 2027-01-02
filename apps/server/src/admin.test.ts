@@ -400,6 +400,21 @@ describe('site config + runtime economy', () => {
       { id: 'movies', name: 'Cinema' },
     ]);
   });
+
+  it('defaults and persists named table bots', async () => {
+    expect(site.getBotPersonas().some((p) => p.name === 'Ayush')).toBe(true);
+    await site.setBotPersonas([
+      { id: 'nina', name: 'Nina', personality: 'tight', enabled: true },
+      { id: 'omar', name: 'Omar', personality: 'lag', enabled: false },
+    ]);
+    expect(site.getBotPersonas()).toEqual([
+      { id: 'nina', name: 'Nina', personality: 'tight', enabled: true },
+      { id: 'omar', name: 'Omar', personality: 'lag', enabled: false },
+    ]);
+    const reloaded = new SiteConfigStore(dir);
+    await reloaded.init();
+    expect(reloaded.getBotPersonas().map((p) => p.id)).toEqual(['nina', 'omar']);
+  });
 });
 
 describe('AdminController userTrail', () => {
@@ -411,6 +426,7 @@ describe('AdminController userTrail', () => {
       none,
       auth as never,
       wallet as never,
+      none,
       none,
       none,
       none,

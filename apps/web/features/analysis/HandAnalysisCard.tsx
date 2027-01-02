@@ -1,6 +1,8 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { ShellIcon } from '@/components/ShellIcon';
 import { formatHandWhen } from '@/features/progress/playedHand';
 import { handEnding, viewerMoney, type AnalysisHandRow } from './analysisHand';
@@ -31,14 +33,15 @@ export function HandAnalysisCard({
 
   return (
     <li className="border-b border-line last:border-b-0">
-      <button
+      <Button variant="menu"
         type="button"
         onClick={onOpen}
-        className="flex w-full items-start gap-3 px-3 py-3 text-left transition hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar/40 sm:px-4"
+        className="w-full items-start gap-3 px-3 py-3"
       >
         <div className="flex shrink-0 gap-0.5 pt-0.5">
-          <PlayingCard code={played.holeCards?.[0]} faceDown={!played.holeCards} size="xs" dealDelay={0} />
-          <PlayingCard code={played.holeCards?.[1]} faceDown={!played.holeCards} size="xs" dealDelay={0} />
+          {(played.holeCards ? sortCards(played.holeCards) : [undefined, undefined]).map((code, i) => (
+            <PlayingCard key={i} code={code} faceDown={!played.holeCards} size="xs" dealDelay={0} />
+          ))}
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-primary">
@@ -55,7 +58,7 @@ export function HandAnalysisCard({
         </div>
         {money ? <SignedChips amount={money.net} className="shrink-0 pt-0.5 text-sm" /> : null}
         <ShellIcon name="chevron-right" size={16} className="mt-1 shrink-0 text-muted" />
-      </button>
+      </Button>
     </li>
   );
 }

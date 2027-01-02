@@ -85,8 +85,7 @@ fun TableScreen(
     val canSitOut = !state.spectating && myPlayer != null && betweenHands &&
         myPlayer.status != "empty" && myPlayer.status != "sittingOut"
     val canSitIn = !state.spectating && myPlayer?.status == "sittingOut" && betweenHands
-    val canTopUp = !state.spectating && myPlayer != null &&
-        table?.tournament?.noTopUp != true && myPlayer.stack == 0 && betweenHands
+    val canTopUp = false
     val emptySeats = table?.players?.count { it.status == "empty" } ?: 0
     val isHost = state.userId != null && table?.hostUserId == state.userId
     val isTournament = table?.tournament != null
@@ -467,11 +466,7 @@ private fun rememberTableActionTools(
             myPlayer.status != "empty" &&
             myPlayer.status != "sittingOut"
     val canSitIn = !spectating && myPlayer?.status == "sittingOut" && betweenHands
-    val canTopUp = !spectating &&
-        myPlayer != null &&
-        table.tournament?.noTopUp != true &&
-        myPlayer.stack == 0 &&
-        betweenHands
+    val canTopUp = false
     val isTournament = table.tournament != null
     val contestOver = table.tournament?.frozen == true
     val canStart = !spectating &&

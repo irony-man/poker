@@ -109,54 +109,64 @@ export function TurnTimerBar({
   );
 }
 
+/** Countdown ring drawn around a seat avatar. `size` is the avatar diameter in px. */
 export function SeatTurnRing({
   endsAt,
   totalMs,
   active,
   size = 56,
+  showSeconds = true,
 }: {
   endsAt: number | null | undefined;
   totalMs: number;
   active: boolean;
-  /** Outer box size in px (avatar + ring padding). */
   size?: number;
+  showSeconds?: boolean;
 }) {
   const remaining = useTurnRemainingMs(active ? endsAt : null);
   if (!active || !endsAt || remaining <= 0 || totalMs <= 0) return null;
   const pct = Math.min(1, Math.max(0, remaining / totalMs));
-  const urgent = remaining <= 5000;
-  const r = 22;
+  const urgent = remaining <= Math.min(5000, totalMs * 0.25);
+  const stroke = size >= 56 ? 4 : 3;
+  const gap = 2;
+  const box = size + (stroke + gap) * 2;
+  const mid = box / 2;
+  const r = size / 2 + gap + stroke / 2;
   const c = 2 * Math.PI * r;
   const dash = c * pct;
+  const color = urgent ? '#f87171' : 'rgb(var(--brass, 232 193 90))';
 
   return (
-    <svg
-      className="pointer-events-none absolute inset-0"
-      width={size}
-      height={size}
-      viewBox="0 0 56 56"
+    <div
+      className="pointer-events-none absolute left-1/2 top-1/2 z-[2] -translate-x-1/2 -translate-y-1/2"
+      style={{ width: box, height: box }}
+      data-seat-timer=""
       aria-hidden
     >
-      <circle
-        cx="28"
-        cy="28"
-        r={r}
-        fill="none"
-        stroke="rgba(255,255,255,0.12)"
-        strokeWidth="3.5"
-      />
-      <circle
-        cx="28"
-        cy="28"
-        r={r}
-        fill="none"
-        stroke={urgent ? '#f87171' : 'rgb(var(--table-focus-ring))'}
-        strokeWidth="3.5"
-        strokeLinecap="round"
-        strokeDasharray={`${dash} ${c}`}
-        transform="rotate(-90 28 28)"
-        className="transition-[stroke-dasharray] duration-100 ease-linear"
-      />
-    </svg>
+      <svg width={box} height={box} viewBox={`0 0 ${box} ${box}`} className="block overflow-visible">
+        <circle cx={mid} cy={mid} r={r} fill="none" stroke="rgba(0,0,0,0.45)" strokeWidth={stroke + 2} />
+        <circle cx={mid} cy={mid} r={r} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth={stroke} />
+        <circle
+          cx={mid}
+          cy={mid}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${dash} ${c}`}
+          transform={`rotate(-90 ${mid} ${mid})`}
+          className="transition-[stroke-dasharray] duration-100 ease-linear"
+        />
+      </svg>
+      {showSeconds ? (
+        <span
+          className="absolute -bottom-0.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-black/85 px-1 text-[10px] font-bold leading-none tabular-nums"
+          style={{ color, boxShadow: `0 0 0 1.5px ${color}` }}
+        >
+          {formatTurnSeconds(remaining)}
+        </span>
+      ) : null}
+    </div>
   );
 }

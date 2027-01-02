@@ -1,16 +1,17 @@
 'use client';
 
-import Link from 'next/link';
 import { useMemo } from 'react';
-import { PlayingCard } from '@/components/PlayingCard';
 import { ShellIcon } from '@/components/ShellIcon';
 import { LearnFrame } from '@/components/learn/LearnFrame';
 import { useLearn } from '@/components/learn/LearnProgress';
-import { buttonClass } from '@/components/ui/Button';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
+import { Button } from '@/components/ui/Button';
+import { Typography } from '@/components/ui/Typography';
 import { authHref } from '@/lib/authRedirect';
 import { LEARN_MODULES, type ModuleId } from '@/lib/learn/catalog';
 import { cn } from '@/lib/cn';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { usePageHeading } from '@/lib/usePageHeading';
 
 function doneCount(modules: Record<ModuleId, { status: string }>): number {
   return LEARN_MODULES.filter((mod) => modules[mod.id].status === 'done').length;
@@ -18,6 +19,7 @@ function doneCount(modules: Record<ModuleId, { status: string }>): number {
 
 export function LearnHub() {
   const { signedIn } = useLobbySession();
+  const pageHeading = usePageHeading('learn');
   const { state } = useLearn();
   const finished = doneCount(state.modules);
   const minutesLeft = LEARN_MODULES.filter((mod) => state.modules[mod.id].status !== 'done').reduce(
@@ -33,181 +35,151 @@ export function LearnHub() {
     );
   }, [state]);
   const started = finished > 0 || LEARN_MODULES.some((mod) => state.modules[mod.id].status === 'progress');
-  const primaryLabel = started ? `Continue: ${next.title}` : 'Start with hand rankings';
+  const primaryLabel = started ? `Continue · ${next.title}` : 'Start with hand rankings';
+  const quizHref = signedIn ? '/learn/quiz?q=1' : authHref('sign-in', '/learn');
 
   return (
-    <LearnFrame
-      title="Learn"
-      subtitle="Poker basics for new players — No-Limit Hold'em."
-    >
-      <div className="flex flex-col gap-4">
-        <div className="flex justify-end">
-          <Link href="/learn/rankings" className={buttonClass('ghost', 'sm')}>
-            <ShellIcon name="cards" size={16} />
-            Hand rankings
-          </Link>
-        </div>
-
-        <section className="learn-hero rounded-xl bg-chrome p-5 text-cream shadow-elev-md sm:p-6">
-          <p className="inline-flex items-center gap-1.5 rounded-full bg-cream/10 px-3 py-1 text-xs font-semibold text-brass">
-            <ShellIcon name="cards" size={14} />
-            No-Limit Hold&apos;em · for beginners
-          </p>
-          <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_16rem] lg:items-center">
-            <div>
-              <h2 className="font-heading text-3xl font-bold leading-tight text-cream sm:text-4xl">
-                Learn poker in about 10 minutes.
-              </h2>
-              <p className="mt-3 max-w-xl text-sm leading-6 text-cream-muted sm:text-base">
-                Six short modules, a quiz and one coached practice hand. Play money only. Nothing to lose.
-              </p>
-              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-                <Link href={next.href} className={buttonClass('primary')}>
-                  <ShellIcon name="play" size={16} />
-                  {primaryLabel}
-                </Link>
-                {signedIn ? (
-                  <Link href="/learn/quiz?q=1" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-cream/40 px-4 text-sm font-semibold text-cream hover:bg-cream/10">
-                    <ShellIcon name="help" size={16} />
-                    Take the quiz
-                  </Link>
-                ) : (
-                  <Link
-                    href={authHref('sign-in', '/learn')}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border border-cream/40 px-4 text-sm font-semibold text-cream hover:bg-cream/10"
-                  >
-                    <ShellIcon name="login" size={16} />
-                    Sign in
-                  </Link>
-                )}
-              </div>
-            </div>
-            <div className="rounded-xl border border-cream/20 bg-cream/10 p-4">
-              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-brass">
-                <span>This tab</span>
-                <span>
-                  {finished} / {LEARN_MODULES.length}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-cream/20" aria-hidden>
-                <div
-                  className="h-full rounded-full bg-brass motion-safe:transition-[width] motion-safe:duration-500"
-                  style={{ width: `${Math.round((finished / LEARN_MODULES.length) * 100)}%` }}
-                />
-              </div>
-              <p className="mt-2 text-sm text-cream-muted">
-                {finished === 0
-                  ? 'Nothing finished in this tab yet.'
-                  : `${finished} ${finished === 1 ? 'module' : 'modules'} done · about ${minutesLeft} min left`}
-              </p>
-              <p className="mt-1 text-xs text-cream-muted">
-                Kept in this browser tab only. It is not saved to an account.
-              </p>
-              <div className="mt-3 flex gap-1">
-                <PlayingCard code="As" size="xs" />
-                <PlayingCard code="Kh" size="xs" />
-              </div>
-            </div>
+    <LearnFrame title="" subtitle="">
+      <LobbyFeatured
+        heading={pageHeading.heading}
+        subtitle={pageHeading.subtitle}
+        artSrc="/art/art-learn.webp"
+        artAlt="Meera teaching poker basics"
+      >
+        <div className="max-w-md">
+          <Typography
+            as="div"
+            variant="caption"
+            color="muted"
+            className="flex items-center justify-between font-semibold"
+          >
+            <span>
+              {finished} of {LEARN_MODULES.length} lessons
+            </span>
+            <span>{finished === LEARN_MODULES.length ? 'Done' : `~${minutesLeft} min left`}</span>
+          </Typography>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white" aria-hidden>
+            <div
+              className="h-full rounded-full bg-[#E8C15A]"
+              style={{ width: `${Math.round((finished / LEARN_MODULES.length) * 100)}%` }}
+            />
           </div>
-        </section>
+        </div>
+        <div className="mt-5 hidden flex-col gap-2 sm:flex-row md:flex">
+          <Button href={next.href} variant="gold" className="min-h-11 px-5">
+            {primaryLabel}
+          </Button>
+          <Button href={quizHref} variant="ghost" className="min-h-11 px-5">
+            Take the quiz
+          </Button>
+        </div>
+      </LobbyFeatured>
 
+      <div className="mt-6 flex flex-col gap-4">
         {!signedIn ? (
-          <div className="flex flex-col gap-3 rounded-xl border border-brass/50 bg-brass/15 p-4 sm:flex-row sm:items-center">
-            <ShellIcon name="sparkles" className="shrink-0 text-chrome" />
-            <p className="min-w-0 flex-1 text-sm">
-              <span className="font-semibold">You can learn without an account.</span>{' '}
-              <span className="text-muted">
+          <div className="flex flex-col gap-3 rounded-[18px] border border-[#E8C15A]/50 bg-[#E8C15A]/15 p-4 sm:flex-row sm:items-center">
+            <ShellIcon name="sparkles" className="shrink-0 text-[#1E0536]" />
+            <Typography as="p" variant="body" className="min-w-0 flex-1">
+              <Typography as="span" variant="body" className="font-semibold">
+                You can learn without an account.
+              </Typography>{' '}
+              <Typography as="span" variant="body" color="muted">
                 Signing in does not store this lesson yet, and it does not earn a profile badge.
-              </span>
-            </p>
+              </Typography>
+            </Typography>
             <div className="flex gap-2">
-              <Link href={authHref('sign-up', '/learn')} className={buttonClass('primary', 'sm')}>
+              <Button href={authHref('sign-up', '/learn')} variant="gold" size="sm">
                 Create free account
-              </Link>
-              <Link href={authHref('sign-in', '/learn')} className={buttonClass('ghost', 'sm')}>
+              </Button>
+              <Button href={authHref('sign-in', '/learn')} variant="ghost" size="sm">
                 Sign in
-              </Link>
+              </Button>
             </div>
           </div>
         ) : null}
 
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {LEARN_MODULES.map((mod) => {
+        <div className="flex items-end justify-between gap-3">
+          <Typography as="h2" variant="heading" color="primary">
+            The path
+          </Typography>
+          <Typography as="p" variant="caption" color="muted" className="hidden sm:block">
+            Finish all six to practice the whole path in the Bots arena
+          </Typography>
+        </div>
+
+        <ul className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+          {LEARN_MODULES.map((mod, index) => {
             const row = state.modules[mod.id];
             const locked = mod.id === 'practice' && !state.quizFinished;
             const href = locked ? '/learn/quiz?q=1' : mod.href;
+            const upNext = !locked && next.id === mod.id && row.status !== 'done';
             return (
               <li key={mod.id}>
-                <Link
+                <Button
                   href={href}
+                  variant={upNext ? 'choiceCardSelected' : 'choiceCard'}
                   className={cn(
-                    'flex h-full flex-col rounded-xl border bg-panel p-4 shadow-elev-sm transition hover:-translate-y-0.5 hover:shadow-elev-md',
-                    row.status === 'progress' && !locked ? 'border-2 border-brass' : 'border-line',
+                    'flex h-full min-h-[7.5rem] w-full flex-col items-stretch p-3 text-left rounded-[18px]',
                     locked && 'opacity-70',
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-raised text-primary">
-                      <ShellIcon name={row.status === 'done' ? 'check' : mod.icon} />
+                    <span
+                      className={cn(
+                        'flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold',
+                        row.status === 'done'
+                          ? 'bg-positive text-white'
+                          : upNext
+                            ? 'bg-brass text-[rgb(var(--accent-ink))]'
+                            : 'bg-[#EFE6F6] text-[#1E0536]',
+                      )}
+                    >
+                      {row.status === 'done' ? <ShellIcon name="check" size={14} /> : index + 1}
                     </span>
                     {locked ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-raised px-2 py-1 text-xs font-semibold text-muted">
-                        <ShellIcon name="lock" size={12} />
-                        After quiz
-                      </span>
+                      <span className="rounded-full bg-raised px-2 py-0.5 text-[10px] font-semibold text-muted">After quiz</span>
                     ) : row.status === 'done' ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-positive">
-                        <ShellIcon name="check" size={14} />
-                        Done
-                      </span>
-                    ) : row.status === 'progress' ? (
-                      <span className="rounded-full bg-brass px-2 py-1 text-xs font-bold text-chrome">
-                        {row.pct}%
-                      </span>
+                      <span className="rounded-full bg-positive/15 px-2 py-0.5 text-[10px] font-bold text-positive">Done</span>
+                    ) : upNext ? (
+                      <span className="rounded-full bg-[#E8C15A]/25 px-2 py-0.5 text-[10px] font-bold text-[#1E0536]">Up next</span>
                     ) : (
-                      <span className="rounded-full bg-raised px-2 py-1 text-xs font-semibold text-muted">
-                        Start
+                      <span className="rounded-full bg-[#EFE6F6] px-2 py-0.5 text-[10px] font-semibold text-muted">
+                        ~{mod.minutes} min
                       </span>
                     )}
                   </div>
-                  <h3 className="mt-3 font-heading text-lg font-bold">{mod.title}</h3>
-                  <p className="mt-1 text-sm text-muted">{mod.description}</p>
-                  <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden>
-                    <div
-                      className={cn('h-full rounded-full', row.status === 'done' ? 'bg-positive' : 'bg-brass')}
-                      style={{ width: `${locked ? 0 : row.pct}%` }}
-                    />
-                  </div>
-                  <div className="mt-3 flex items-center justify-between text-sm">
-                    <span className="inline-flex items-center gap-1 text-muted">
-                      <ShellIcon name="help" size={14} />
-                      {mod.minutes} min
-                    </span>
-                    <span className="font-semibold text-primary">
-                      {locked ? 'Locked' : row.status === 'done' ? 'Review' : row.status === 'progress' ? 'Continue' : 'Start'}
-                    </span>
-                  </div>
-                </Link>
+                  <Typography as="h3" variant="title" color="primary" className="mt-3 text-sm leading-snug">
+                    {mod.title}
+                  </Typography>
+                  <Typography as="p" variant="caption" color="muted" className="mt-1 hidden md:block">
+                    {mod.description}
+                  </Typography>
+                </Button>
               </li>
             );
           })}
         </ul>
 
-        <section className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-4 shadow-elev-sm sm:flex-row sm:items-center">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brass/20 text-chrome">
+        <Button href={next.href} variant="gold" className="min-h-12 w-full md:hidden">
+          {primaryLabel}
+        </Button>
+
+        <section className="flex flex-col gap-3 rounded-[18px] border border-line bg-white p-4 shadow-elev-sm sm:flex-row sm:items-center">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E8C15A]/20 text-[#1E0536]">
             <ShellIcon name="trophy" />
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="font-heading text-base font-bold">Finish all six to practise the whole path</h2>
-            <p className="text-sm text-muted">
-              A Rookie badge is not saved on your profile. Then try the Offline arena or a Micro stakes table.
-              Play money only.
-            </p>
+            <Typography as="h2" variant="title" color="primary">
+              Finish all six to practice the whole path
+            </Typography>
+            <Typography as="p" variant="body" color="muted">
+              Then try the You vs Bots or a Micro stakes table. Play money only.
+            </Typography>
           </div>
-          <Link href="/solo" className={buttonClass('ghost', 'sm')}>
+          <Button href="/solo" variant="ghost" size="sm">
             <ShellIcon name="offline" size={16} />
-            Offline arena
-          </Link>
+            You vs Bots
+          </Button>
         </section>
       </div>
     </LearnFrame>

@@ -307,10 +307,6 @@ class AdminViewModel @Inject constructor(
                         val economy = api.getAdminEconomy()
                         _uiState.update { it.copy(economy = economy) }
                     }
-                    "pages" -> {
-                        val pages = api.getAdminPages()
-                        _uiState.update { it.copy(pages = pages.pages) }
-                    }
                     "home" -> {
                         val home = api.getAdminHomeFeatures()
                         _uiState.update { it.copy(homeFeatures = home.features) }

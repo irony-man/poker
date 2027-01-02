@@ -1,4 +1,5 @@
 "use client";
+import { Button } from '@/components/ui';
 
 import { TextField } from "@/components/ui/TextField";
 import type { FriendProfile } from "@/lib/api";
@@ -67,16 +68,16 @@ export function FriendSearchField({
         className="!mt-0 pl-9 pr-9 [&::-webkit-search-cancel-button]:appearance-none"
       />
       {value ? (
-        <button
+        <Button variant="iconGhost"
           type="button"
           onClick={() => onChange("")}
           disabled={disabled}
           aria-label="Clear search"
           title="Clear search"
-          className="absolute right-1.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition hover:bg-sidebar/[0.06] hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar/40 disabled:pointer-events-none disabled:opacity-50"
+          className="absolute right-1.5 top-1/2 h-7 w-7 -translate-y-1/2"
         >
           <XIcon className="h-3.5 w-3.5" />
-        </button>
+        </Button>
       ) : null}
     </div>
   );
@@ -96,13 +97,13 @@ export function NoFriendMatches({
       <p className="min-w-0 truncate">
         No {noun} match &ldquo;{query.trim()}&rdquo;
       </p>
-      <button
+      <Button variant="text"
         type="button"
         onClick={onClear}
-        className="shrink-0 rounded-md px-2 py-1 font-semibold text-sidebar transition hover:bg-sidebar/[0.06]"
+        className="shrink-0"
       >
         Clear
-      </button>
+      </Button>
     </div>
   );
 }

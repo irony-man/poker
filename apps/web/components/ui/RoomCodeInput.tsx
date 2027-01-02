@@ -11,12 +11,10 @@ export function roomCodeDigits(raw: string, maxLength = DEFAULT_MAX): string {
   return raw.replace(/\D/g, '').slice(0, maxLength);
 }
 
-/** Six boxes until the code is full, then one more so a 7th or 8th digit has a place to land. */
+/** Fixed `boxes` count for standard codes; only expands to fit a longer custom code without adding a trailing empty box. */
 export function roomCodeBoxCount(length: number, boxes = DEFAULT_BOXES, maxLength = DEFAULT_MAX): number {
   const len = Math.min(Math.max(0, length), maxLength);
-  if (len >= maxLength) return maxLength;
-  if (len >= boxes) return len + 1;
-  return boxes;
+  return Math.max(boxes, len);
 }
 
 export function RoomCodeInput({
@@ -142,12 +140,17 @@ export function RoomCodeInput({
 
   const boxClass =
     size === 'hero'
-      ? 'h-[72px] w-12 rounded-[14px] text-3xl sm:w-14'
+      ? 'h-[54px] w-[42px] rounded-[12px] text-2xl sm:h-[52px] sm:w-[46px] sm:rounded-[14px]'
       : 'h-[46px] w-9 rounded-[10px] text-xl sm:w-11';
 
   const field = (
     <div
-      className={cn('flex flex-wrap gap-2', align === 'center' && 'justify-center', disabled && 'opacity-50')}
+      className={cn(
+        'flex gap-1.5 sm:gap-2',
+        boxCount <= 6 ? 'flex-nowrap' : 'flex-wrap',
+        align === 'center' && 'justify-center',
+        disabled && 'opacity-50',
+      )}
       role="group"
       aria-label={label ? undefined : ariaLabel}
       aria-labelledby={label ? labelId : undefined}
@@ -182,7 +185,7 @@ export function RoomCodeInput({
   );
 
   return (
-    <div className={cn('block w-full', className)}>
+    <div className={cn('block', className)}>
       {label ? (
         <span id={labelId} className={variant === 'hud' ? 'hud-label' : FORM_LABEL_CLASS}>
           {label}

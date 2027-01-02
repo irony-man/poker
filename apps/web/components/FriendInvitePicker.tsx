@@ -1,9 +1,9 @@
 "use client";
+import { Button } from '@/components/ui';
 
 import { useEffect, useMemo, useState } from "react";
-import { LoadingScreen } from "@/components/LoadingScreen";
+import { PageSkeleton } from "@/components/skeleton";
 import { useOnlineFriends } from "@/components/OnlineFriends";
-import { choiceOptionClass } from "@/components/ui/choiceStyles";
 import { FriendToggleRow } from "@/features/friends/rows";
 import {
   FriendSearchField,
@@ -176,13 +176,13 @@ export function FriendInvitePicker({
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
+        <Button
+          variant={onlineOnly ? "chipSelected" : "chip"}
           type="button"
           role="switch"
           aria-checked={onlineOnly}
           disabled={disabled}
           onClick={() => setOnlineOnly((v) => !v)}
-          className={choiceOptionClass("chip", onlineOnly)}
         >
           Online only
           {onlineFriends.length > 0 ? (
@@ -190,45 +190,45 @@ export function FriendInvitePicker({
               · {onlineFriends.length}
             </span>
           ) : null}
-        </button>
+        </Button>
         {showSelectOnline && onlineFriends.length > 0 ? (
-          <button
+          <Button
+            variant="chip"
             type="button"
             disabled={disabled || selectedIds.length >= maxSelect}
             onClick={selectOnline}
-            className={choiceOptionClass("chip", false)}
           >
             Select online
-          </button>
+          </Button>
         ) : null}
       </div>
 
       {groups.length > 0 && !onlineOnly && (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {groups.map((g) => (
-            <button
+            <Button
+              variant="chip"
               key={g.id}
               type="button"
               disabled={disabled}
               onClick={() => selectGroup(g)}
-              className={choiceOptionClass("chip", false)}
               title={`Select friends in ${g.name}`}
             >
               {g.name}
-            </button>
+            </Button>
           ))}
         </div>
       )}
 
       {loading && friends.length === 0 ? (
-        <LoadingScreen compact label="Loading friends…" className="!py-3" />
+        <PageSkeleton variant="compact" label="Loading friends…" className="!py-3" />
       ) : loadTimedOut && !socialLoaded && friends.length === 0 ? (
         <div className="surface-empty mt-2.5 space-y-2 text-xs text-muted">
           <p>Couldn’t load friends. Check your connection and try again.</p>
-          <button
+          <Button
+            variant="chip"
             type="button"
             disabled={disabled || retrying}
-            className={choiceOptionClass("chip", false)}
             onClick={() => {
               setRetrying(true);
               setLoadAttempt((n) => n + 1);
@@ -236,7 +236,7 @@ export function FriendInvitePicker({
             }}
           >
             {retrying ? "Retrying…" : "Retry"}
-          </button>
+          </Button>
         </div>
       ) : visibleFriends.length === 0 && q && availableFriends.length > 0 ? (
         <div className="mt-2.5">
@@ -280,13 +280,12 @@ export function FriendInvitePicker({
           })}
         </ul>
         {previewLimit && !listExpanded && visibleFriends.length > previewLimit ? (
-          <button
+          <Button variant="text"
             type="button"
-            className="tl-invite-see-all"
             onClick={() => setListExpanded(true)}
           >
             See all · {visibleFriends.length - previewLimit} more
-          </button>
+          </Button>
         ) : null}
         </>
       )}

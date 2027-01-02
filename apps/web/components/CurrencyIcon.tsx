@@ -1,12 +1,11 @@
 'use client';
 
+import { ArtImage } from '@/components/ArtImage';
 import { coerceMoney, formatMoneyAmount, formatMoneyLabel } from '@/lib/currency';
 
-const CURRENCY_ASPECT = 1674 / 1392;
-
 /**
- * Whuffies mark (public/currency.svg). Follows `currentColor` so it matches
- * surrounding text on light profile surfaces and the dark sidebar.
+ * Whuffies mark (`currency.svg`). Uses the artwork itself so amounts read as
+ * Whuffies on both paper cards and dark chrome.
  */
 export function CurrencyIcon({
   size = 14,
@@ -19,53 +18,37 @@ export function CurrencyIcon({
   title?: string;
 }) {
   const useEm = size === 'em';
-  const width = useEm ? undefined : size;
-  const height = useEm ? undefined : Math.round((size as number) / CURRENCY_ASPECT);
+  const onChrome = /\btext-on-chrome\b/.test(className);
 
   return (
-    <span
-      role={title ? 'img' : undefined}
-      aria-label={title}
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/currency.svg"
+      alt={title ?? ''}
       title={title}
       aria-hidden={title ? undefined : true}
-      className={`inline-block shrink-0 bg-current ${
-        useEm ? 'h-[0.85em] w-[1.02em] translate-y-px' : ''
-      } ${className}`.trim()}
-      style={{
-        width: useEm ? undefined : width,
-        height: useEm ? undefined : height || width,
-        WebkitMaskImage: 'url(/currency.svg)',
-        maskImage: 'url(/currency.svg)',
-        WebkitMaskSize: 'contain',
-        maskSize: 'contain',
-        WebkitMaskRepeat: 'no-repeat',
-        maskRepeat: 'no-repeat',
-        WebkitMaskPosition: 'center',
-        maskPosition: 'center',
-        maskMode: 'alpha',
-      }}
+      className={`inline-block shrink-0 object-contain ${
+        useEm ? 'h-[0.95em] w-auto translate-y-px' : ''
+      } ${onChrome ? 'brightness-0 invert' : ''} ${className}`.trim()}
+      style={useEm ? undefined : { height: size, width: 'auto' }}
     />
   );
 }
 
-/** Chip stack mark shown before bankroll amounts (public/chips-stack.webp). */
+/** Stacked poker-chip artwork shown with chip amounts. */
 export function ChipsImage({ className = '' }: { className?: string }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- static public asset
-    <img
-      src="/chips-stack.webp"
+    <ArtImage
+      src="/chips-stack-icon.webp"
       alt=""
-      width={64}
-      height={43}
-      className={`h-8 w-auto shrink-0 object-contain sm:h-9 ${className}`.trim()}
-      aria-hidden
-      draggable={false}
+      sizes="48px"
+      className={`h-5 w-auto shrink-0 object-contain ${className}`.trim()}
     />
   );
 }
 
 /**
- * Amount layout: [chips image?] [prefix][number] [currency.svg when Whuffies]
+ * Amount layout: [chips image?] [prefix][number] [Whuffie mark]
  */
 export function MoneyAmount({
   amount,
@@ -80,13 +63,13 @@ export function MoneyAmount({
   /** Accepts null/undefined from incomplete API payloads. */
   amount: number | null | undefined;
   className?: string;
-  /** Classes on the trailing currency.svg (unit mark). */
+  /** Classes on the trailing Whuffie mark. */
   iconClassName?: string;
   /** e.g. "+" for prizes / wins */
   prefix?: string;
   /** Compact table-style numbers (10k, 1.2M) */
   compact?: boolean;
-  /** Poker-chip sticker before the amount (profile / bankroll). */
+  /** Chip-stack image before the amount (profile / bankroll). */
   showChips?: boolean;
   showWhuffies?: boolean;
   chipsClassName?: string;

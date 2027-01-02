@@ -1,4 +1,7 @@
 'use client';
+import { Button } from '@/components/ui/Button';
+import { HowToPlayHelp } from '@/components/HowToPlayHelp';
+import { NotificationBell } from '@/components/NotificationBell';
 
 import Image from 'next/image';
 import Link from 'next/link';
@@ -10,25 +13,46 @@ import { OnlineFriendsStrip } from '@/components/OnlineFriends';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { NewBadge } from '@/components/NewBadge';
 import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
-import { HowToPlayHelp } from '@/components/HowToPlayHelp';
 import { imageAssetUrl } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
 import { loadSavedAvatarId } from '@/lib/avatars';
 import { isGameVisible } from '@poker/protocol';
-import { adminTestingLinks } from '@/lib/adminTestingNav';
+import { adminTestingLinks, canShowTestingPages } from '@/lib/adminTestingNav';
 import { mobileOverflowNav, type MobileBottomIcon } from '@/lib/lobbyNav';
 import { useNewFeature } from '@/lib/useNewFeature';
 import { formatCompactAmount, formatMoneyLabel } from '@/lib/currency';
-import { useGameCatalog, useLobbyNav, useLobbyShellReady, useMobileTabBar } from '@/lib/useLobbyNav';
+import { useGameCatalog, useLobbyNav, useMobileTabBar } from '@/lib/useLobbyNav';
+import { useUiTheme } from '@/lib/useUiTheme';
 import { useSession } from '@/lib/store';
+import { useMobileMore } from '@/lib/mobileMore';
 import { useSheetSwipe } from '@/lib/useSheetSwipe';
-import { NotificationBell } from '@/components/NotificationBell';
+import { cn } from '@/lib/cn';
+
+/** Routes where the first viewport uses a dark art hero under the mobile bar. */
+function mobileAppBarTransparent(pathname: string): boolean {
+  if (pathname === '/') return true;
+  if (pathname === '/public' || pathname.startsWith('/public/')) return true;
+  if (pathname === '/contests' || pathname.startsWith('/contest/')) return true;
+  if (pathname === '/play' || pathname === '/host' || pathname === '/join' || pathname === '/solo') return true;
+  if (pathname === '/analysis' || pathname.startsWith('/analysis/')) return true;
+  if (pathname === '/friends' || pathname === '/crew') return true;
+  if (pathname === '/messages') return true;
+  if (pathname === '/chat') return true;
+  if (pathname === '/learn' || pathname.startsWith('/learn/')) return true;
+  if (pathname === '/profile') return true;
+  if (pathname === '/games' || pathname === '/arcade') return true;
+  if (pathname.startsWith('/u/')) return true;
+  if (pathname.startsWith('/f/')) return true;
+  if (pathname.startsWith('/recap/')) return true;
+  return false;
+}
 
 /** More-sheet rows for lobby items that don't fit the tab bar (descriptions are generic, not data). */
 const OVERFLOW_META: Partial<Record<MobileBottomIcon, { icon: ShellIconName; title: string; sub: string }>> = {
   play: { icon: 'play', title: "Host or join Hold'em", sub: 'Private tables with a room code' },
   public: { icon: 'public', title: 'Public tables', sub: 'Drop into an open table' },
-  offline: { icon: 'offline', title: 'Offline arena', sub: 'Practise against bots · no chips at risk' },
+  crew: { icon: 'crew', title: 'Crew', sub: 'Start a table and join while it is live' },
+  offline: { icon: 'offline', title: 'You vs Bots', sub: 'Practice against bots · no chips at risk' },
   analysis: { icon: 'analysis', title: 'Hand analysis', sub: 'Review your tables and hands' },
   messages: { icon: 'chat', title: 'Messages', sub: 'Private chats with friends' },
   chat: { icon: 'chat', title: 'Chat', sub: 'Ask the Pokr assistant' },
@@ -69,15 +93,17 @@ function SheetRow({
   title,
   sub,
   badge,
+  prefetch,
 }: {
   href: string;
   icon: ShellIconName;
   title: string;
   sub: string;
   badge?: ReactNode;
+  prefetch?: boolean;
 }) {
   return (
-    <Link href={href} className="sheet-row">
+    <Button href={href} prefetch={prefetch} variant="sheetRow">
       <span className="sheet-icon-tile">
         <ShellIcon name={icon} size={22} />
       </span>
@@ -89,7 +115,7 @@ function SheetRow({
         <span className="mt-0.5 block truncate text-[13px] leading-[18px] text-muted">{sub}</span>
       </span>
       <ShellIcon name="chevron-right" size={18} className="shrink-0 text-muted" />
-    </Link>
+    </Button>
   );
 }
 
@@ -144,13 +170,12 @@ function MoreSheet({
   if (!open) return null;
 
   const overflow = mobileOverflowNav(lobbyNav, mobileTabs);
-  const testingLinks = isSuperAdmin ? adminTestingLinks(lobbyNav, gameCatalog) : [];
+  const testingLinks = canShowTestingPages(isSuperAdmin) ? adminTestingLinks(lobbyNav, gameCatalog) : [];
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end md:hidden">
-      <button
+      <Button variant="overlay"
         type="button"
-        className="absolute inset-0 bg-overlay/60"
         aria-label="Close menu"
         tabIndex={-1}
         onClick={onClose}
@@ -174,15 +199,15 @@ function MoreSheet({
           <h2 id="more-sheet-title" className="font-display text-xl font-bold">
             More
           </h2>
-          <button
+          <Button variant="iconGhost"
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-raised text-primary transition hover:bg-brand-soft"
+            className="h-11 w-11"
             aria-label="Close"
           >
             <ShellIcon name="close" size={20} />
-          </button>
+          </Button>
         </div>
 
         {signedIn ? (
@@ -204,28 +229,53 @@ function MoreSheet({
                 </span>
               </span>
             </span>
-            <Link href="/profile" className="text-[15px] font-semibold text-primary underline underline-offset-2">
+            <Button href="/profile" variant="text" className="text-[15px] underline underline-offset-2">
               View profile
-            </Link>
+            </Button>
           </div>
         ) : (
-          <div className="sheet-card mb-3 flex flex-col gap-3 p-4">
-            <p className="text-base font-bold">Play free with friends</p>
-            <p className="text-sm text-muted">
-              Save chips, add friends and earn Whuffies with a free account.
-            </p>
+          <div className="mb-3 flex flex-col gap-3 rounded-2xl bg-gradient-to-br from-[#34105A] to-[#1E0536] p-4 text-on-chrome shadow-sm">
+            <div>
+              <p className="font-display text-base font-bold text-on-chrome">Play free with friends</p>
+              <p className="mt-1 text-sm text-on-chrome/75">
+                Save chips, add friends and earn Whuffies with a free account.
+              </p>
+            </div>
             <div className="flex gap-2">
-              <Link href={authHref('sign-up', pathname)} className="btn-accent flex-1">
-                Create account
-              </Link>
-              <Link href={authHref('sign-in', pathname)} className="btn-sheet">
+              <Button
+                href={authHref('sign-up', pathname)}
+                variant="gold"
+                className="min-h-11 flex-1 px-3"
+              >
+                Join free
+              </Button>
+              <Button href={authHref('sign-in', pathname)} variant="ghostOnChrome" className="min-h-11 px-4">
                 Sign in
-              </Link>
+              </Button>
             </div>
           </div>
         )}
 
         <div className="sheet-card mb-3 overflow-hidden">
+          {isGameVisible(gameCatalog, 'teen-patti') ? (
+            <SheetRow
+              href="/teen-patti"
+              prefetch={false}
+              icon="cards"
+              title="Teen Patti"
+              sub="3-card classic with friends"
+              badge={<NewBadge tone="light" />}
+            />
+          ) : null}
+          {courtPieceVisible ? (
+            <SheetRow
+              href="/court-piece"
+              prefetch={false}
+              icon="cards"
+              title="Court Piece"
+              sub="4-player team trick-taking · Rang"
+            />
+          ) : null}
           {overflow.map((item) => {
             const meta = OVERFLOW_META[item.id];
             if (!meta) return null;
@@ -234,20 +284,20 @@ function MoreSheet({
                 key={item.id}
                 href={item.href}
                 icon={meta.icon}
-                title={meta.title}
+                title={item.label || meta.title}
                 sub={meta.sub}
-                badge={item.id === 'learn' && learnNew ? <NewBadge tone="light" /> : null}
+                badge={
+                  item.id === 'analysis' && !signedIn ? (
+                    <span className="inline-flex items-center rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold text-muted">
+                      Lock
+                    </span>
+                  ) : item.id === 'learn' && learnNew ? (
+                    <NewBadge tone="light" />
+                  ) : null
+                }
               />
             );
           })}
-          {courtPieceVisible ? (
-            <SheetRow
-              href="/court-piece"
-              icon="cards"
-              title="Court Piece"
-              sub="4-player team trick-taking · Rang"
-            />
-          ) : null}
           {signedIn ? (
             <SheetRow
               href="/profile?tab=theme"
@@ -274,7 +324,7 @@ function MoreSheet({
         ) : null}
 
         <div className="sheet-card mb-3 overflow-hidden">
-          <button type="button" className="sheet-row w-full text-left" onClick={onHowToPlay}>
+          <Button variant="sheetRow" type="button" className="w-full" onClick={onHowToPlay}>
             <span className="sheet-icon-tile">
               <ShellIcon name="help" size={22} />
             </span>
@@ -285,38 +335,38 @@ function MoreSheet({
               </span>
             </span>
             <ShellIcon name="chevron-right" size={18} className="shrink-0 text-muted" />
-          </button>
+          </Button>
         </div>
 
         <div className="mb-3 flex gap-3">
-          <Link href={LEGAL_DOC_PATHS.privacy} className="btn-sheet">
+          <Button href={LEGAL_DOC_PATHS.privacy} variant="sheet">
             <ShellIcon name="shield" size={18} />
             Privacy
-          </Link>
-          <Link href={LEGAL_DOC_PATHS.terms} className="btn-sheet">
+          </Button>
+          <Button href={LEGAL_DOC_PATHS.terms} variant="sheet">
             <ShellIcon name="file" size={18} />
             Terms
-          </Link>
+          </Button>
         </div>
         {signedIn ? (
-          <button
+          <Button variant="sheetDanger"
             type="button"
             onClick={() => {
               onClose();
               onLogout();
             }}
-            className="btn-sheet btn-sheet-danger w-full flex-none"
+            className="w-full flex-none"
           >
             <ShellIcon name="logout" size={18} />
             Sign out
-          </button>
+          </Button>
         ) : null}
       </div>
     </div>
   );
 }
 
-/** Placeholder while Admin → Sidebar config loads — keeps the chrome height. */
+/** Placeholder while the mobile app bar hydrates — keeps the chrome height. */
 export function MobileAppBarSkeleton() {
   return (
     <header
@@ -332,7 +382,7 @@ export function MobileAppBarSkeleton() {
             width={120}
             height={36}
             className="h-7 w-auto object-contain"
-            priority
+            loading="eager"
           />
         </Link>
         <span className="sidebar-skel h-9 w-24 rounded-full" />
@@ -342,7 +392,7 @@ export function MobileAppBarSkeleton() {
   );
 }
 
-/** Mobile app bar: logo, wallet pill (or Sign in), More menu; online friends strip underneath. */
+/** Mobile app bar: logo, wallet pill (or Sign in); online friends strip underneath. */
 export function MobileAppBar({
   signedIn,
   displayName,
@@ -353,58 +403,87 @@ export function MobileAppBar({
   onLogout: () => void;
 }) {
   const pathname = usePathname();
-  const shellReady = useLobbyShellReady();
-  const [moreOpen, setMoreOpen] = useState(false);
+  const moreOpen = useMobileMore((s) => s.open);
+  const setMoreOpen = useMobileMore((s) => s.setOpen);
   const [howToOpen, setHowToOpen] = useState(false);
-  const closeMore = useCallback(() => setMoreOpen(false), []);
+  const [howToLoaded, setHowToLoaded] = useState(false);
+  const closeMore = useCallback(() => setMoreOpen(false), [setMoreOpen]);
   const openHowToPlay = useCallback(() => {
     setMoreOpen(false);
+    setHowToLoaded(true);
     setHowToOpen(true);
-  }, []);
+  }, [setMoreOpen]);
 
   useEffect(() => {
     setMoreOpen(false);
     setHowToOpen(false);
-  }, [pathname]);
+  }, [pathname, setMoreOpen]);
 
-  if (!shellReady) {
-    return <MobileAppBarSkeleton />;
-  }
+  const userId = useSession((s) => s.userId);
+  const sessionAvatarId = useSession((s) => s.avatarId);
+  const avatarUrl = useSession((s) => s.avatarUrl);
+  const [savedAvatarId, setSavedAvatarId] = useState(0);
+  const avatarId = sessionAvatarId ?? savedAvatarId;
+  const barTransparent = mobileAppBarTransparent(pathname);
+  const theme = useUiTheme();
+  const lightTransparentBar = barTransparent && theme !== 'v3';
+
+  useEffect(() => {
+    if (!signedIn) return;
+    setSavedAvatarId(loadSavedAvatarId());
+  }, [signedIn, userId, sessionAvatarId]);
 
   return (
-    <header className="lobby-appbar relative z-30 flex shrink-0 flex-col md:hidden">
-      <div className="flex h-14 items-center gap-2 pl-4 pr-2.5">
+    <header
+      className={cn(
+        'lobby-appbar relative z-30 flex shrink-0 flex-col md:hidden',
+        barTransparent && 'lobby-appbar--transparent',
+      )}
+    >
+      <div className="flex h-14 items-center gap-2 pl-4 pr-4">
         <Link href="/" className="flex min-w-0 flex-1 items-center" aria-label="POKR home">
           <Image
-            src={imageAssetUrl('pokr-logo.webp')}
+            src={lightTransparentBar ? '/purple-logo.webp' : imageAssetUrl('pokr-logo.webp')}
             alt="POKR"
             width={120}
             height={36}
             className="h-7 w-auto object-contain"
-            priority
+            loading="eager"
           />
         </Link>
         {signedIn ? (
           <>
             <NotificationBell />
             <WalletPill />
+            <Link href="/profile" className="shrink-0" aria-label="Profile">
+              <PlayerAvatar
+                avatarId={avatarId}
+                avatarUrl={avatarUrl}
+                userId={userId}
+                size={40}
+                ring="gold"
+                title="Your profile"
+              />
+            </Link>
           </>
         ) : (
-          <Link href={authHref('sign-in', pathname)} className="wallet-pill">
-            <ShellIcon name="login" size={16} />
-            Sign in
-          </Link>
+          <div className="flex items-center gap-2">
+            <Button
+              href={authHref('sign-in', pathname)}
+              variant="textOnChrome"
+              className="px-2 py-1.5 text-[13px]"
+            >
+              Sign in
+            </Button>
+            <Button
+              href={authHref('sign-up', pathname)}
+              variant="gold"
+              className="h-8 min-h-8 px-3 text-[13px]"
+            >
+              Join free
+            </Button>
+          </div>
         )}
-        <button
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-on-chrome transition hover:bg-on-chrome/10"
-          aria-label="More"
-          aria-haspopup="dialog"
-          aria-expanded={moreOpen}
-        >
-          <ShellIcon name="more" size={22} strokeWidth={2.4} />
-        </button>
       </div>
       {pathname === '/' ? (
         <OnlineFriendsStrip signedIn={signedIn} className="px-4 pb-2.5 pt-0.5" />
@@ -421,11 +500,13 @@ export function MobileAppBar({
         Existing HowToPlayHelp popover, opened from More → How to play. Its own "?" trigger is kept
         invisible (not focusable) at the app bar's bottom edge so the panel anchors under the bar.
       */}
-      <HowToPlayHelp
-        open={howToOpen}
-        onOpenChange={setHowToOpen}
-        className="invisible pointer-events-none !absolute bottom-0 right-3 h-0 w-0 overflow-hidden"
-      />
+      {howToLoaded ? (
+        <HowToPlayHelp
+          open={howToOpen}
+          onOpenChange={setHowToOpen}
+          className="invisible pointer-events-none !absolute bottom-0 right-3 h-0 w-0 overflow-hidden"
+        />
+      ) : null}
     </header>
   );
 }

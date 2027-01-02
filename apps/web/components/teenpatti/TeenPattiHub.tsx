@@ -1,15 +1,20 @@
 'use client';
+import { Button } from '@/components/ui';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { chaalLimitFor } from '@poker/teenpatti-engine';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
+import { Skeleton } from '@/components/skeleton';
 import { RoomCodeInput } from '@/components/ui/RoomCodeInput';
 import { createTeenpatti, resolveTeenpattiInvite } from '@/lib/api/teenpatti';
 import { authHref, currentPathWithQuery } from '@/lib/authRedirect';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
+import { usePageHeading } from '@/lib/usePageHeading';
 
 const BOOTS = [
   { name: 'Starter', boot: 10 },
@@ -50,9 +55,11 @@ function roomName(name: string): string {
 
 export function TeenPattiHub() {
   const router = useRouter();
+  const pageHeading = usePageHeading('teenpatti');
   const { authReady, signedIn, ensureSession } = useLobbySession();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [code, setCode] = useState('');
 
   async function openRoom(boot: HubBoot) {
@@ -109,17 +116,11 @@ export function TeenPattiHub() {
 
   return (
     <div className="flex w-full flex-col gap-6 pb-8">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl font-bold text-primary">Teen Patti</h1>
-          <p className="mt-1 max-w-xl text-sm text-muted">
-            3 cards, 3–6 players, play blind or seen. Play money only. Practice chips stay on the table.
-          </p>
-        </div>
-        <Link href="/teen-patti/how-to-play" className="text-sm font-semibold text-brass">
+      <LobbyFeatured heading={pageHeading.heading} subtitle={pageHeading.subtitle} artSrc="/home-host.webp" artAlt="Teen Patti table">
+        <Button href="/teen-patti/how-to-play" variant="ghost">
           How to play
-        </Link>
-      </header>
+        </Button>
+      </LobbyFeatured>
 
       <section className="rounded-[28px] bg-chrome p-5 text-on-chrome [--on-chrome:255_255_255] sm:p-6">
         <p className="text-xs font-bold uppercase tracking-wide text-brass">No chips at risk</p>
@@ -131,32 +132,24 @@ export function TeenPattiHub() {
         </p>
         <div className="mt-4">
           {!authReady ? (
-            <p className="text-sm text-on-chrome/70">Loading…</p>
+            <Skeleton className="h-11 w-28 bg-on-chrome/15" rounded="xl" />
           ) : signedIn ? (
-            <button
+            <Button
+              variant="gold"
               type="button"
               disabled={Boolean(busy)}
               onClick={() => void openRoom(50)}
-              className="inline-flex min-h-11 items-center rounded-xl bg-brass px-5 text-sm font-bold text-sidebar disabled:opacity-60"
+              className="min-h-11 px-5"
             >
               {busy === 'boot-50' ? 'Opening…' : 'Play now'}
-            </button>
+            </Button>
           ) : (
-            <Link
-              href="/teen-patti/play?boot=50"
-              className="inline-flex min-h-11 items-center rounded-xl bg-brass px-5 text-sm font-bold text-sidebar"
-            >
+            <Button href="/teen-patti/play?boot=50" variant="gold" className="min-h-11 px-5">
               Play now
-            </Link>
+            </Button>
           )}
         </div>
       </section>
-
-      {error ? (
-        <p className="rounded-2xl border border-danger/40 bg-page px-4 py-3 text-sm text-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
 
       <section>
         <h2 className="font-display text-xl font-bold text-primary">Pick a boot</h2>
@@ -179,23 +172,20 @@ export function TeenPattiHub() {
               <p className="mt-2 font-display text-3xl font-bold text-primary">{chips(row.boot)}</p>
               <p className="text-xs text-muted">Boot · chaal limit {chips(chaalLimitFor(row.boot))}</p>
               {!authReady ? (
-                <p className="mt-3 text-sm text-muted">Loading…</p>
+                <Skeleton className="mt-3 h-10 w-28" rounded="xl" />
               ) : signedIn ? (
-                <button
+                <Button variant="textBrass"
                   type="button"
                   disabled={Boolean(busy)}
                   onClick={() => void openRoom(row.boot)}
-                  className="mt-3 inline-flex min-h-10 items-center text-sm font-bold text-brass disabled:opacity-60"
+                  className="mt-3"
                 >
                   {busy === `boot-${row.boot}` ? 'Opening…' : `Play ${chips(row.boot)}`}
-                </button>
+                </Button>
               ) : (
-                <Link
-                  href={`/teen-patti/play?boot=${row.boot}`}
-                  className="mt-3 inline-flex min-h-10 items-center text-sm font-bold text-brass"
-                >
+                <Button href={`/teen-patti/play?boot=${row.boot}`} variant="textBrass" className="mt-3">
                   Play {chips(row.boot)}
-                </Link>
+                </Button>
               )}
             </li>
           ))}
@@ -213,25 +203,26 @@ export function TeenPattiHub() {
               disabled={Boolean(busy)}
               help="4–8 digits from the host"
             />
-            <button
+            <Button
+              variant="gold"
               type="submit"
               disabled={Boolean(busy) || !/^\d{4,8}$/.test(code)}
-              className="inline-flex min-h-11 w-fit items-center justify-center rounded-xl bg-brass px-5 text-sm font-bold text-sidebar disabled:opacity-60"
+              className="min-h-11 w-fit px-5"
             >
               {busy === 'join' ? 'Joining…' : 'Join table'}
-            </button>
+            </Button>
           </form>
         ) : (
           <p className="mt-2 text-sm text-muted">
             {authReady ? (
               <>
                 Sign in to join a table with a room code. Practice on this device stays local.{' '}
-                <Link href={authHref('sign-in', currentPathWithQuery())} className="font-semibold text-brass">
+                <Button href={authHref('sign-in', currentPathWithQuery())} variant="textBrass">
                   Sign in
-                </Link>
+                </Button>
               </>
             ) : (
-              'Loading…'
+              <Skeleton className="h-4 w-48" rounded="full" />
             )}
           </p>
         )}
@@ -240,9 +231,9 @@ export function TeenPattiHub() {
       <section className="rounded-[28px] border border-line bg-page p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-xl font-bold text-primary">How a hand works</h2>
-          <Link href="/teen-patti/how-to-play" className="text-sm font-semibold text-brass">
+          <Button href="/teen-patti/how-to-play" variant="textBrass">
             Full rules and rankings
-          </Link>
+          </Button>
         </div>
         <ol className="mt-4 grid gap-3 sm:grid-cols-2">
           {STEPS.map((step, index) => (
@@ -265,7 +256,7 @@ export function TeenPattiHub() {
                 {index + 1}
               </span>
               <span className="flex gap-1" aria-hidden>
-                {rank.cards.map((card) => (
+                {sortCards(rank.cards).map((card) => (
                   <PlayingCard key={card} code={card} size="xs" />
                 ))}
               </span>

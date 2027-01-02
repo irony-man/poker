@@ -1,9 +1,11 @@
 'use client';
+import { Button } from '@/components/ui';
 
-import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useHydratedSearchParams } from '@/lib/useHydratedSearchParams';
 import { useEffect, useId, useState } from 'react';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { LearnFrame } from '@/components/learn/LearnFrame';
 import { useLearn } from '@/components/learn/LearnProgress';
 import { PRACTICE_STEPS, PRACTICE_STREETS } from '@/lib/learn/catalog';
@@ -11,7 +13,7 @@ import { cn } from '@/lib/cn';
 
 export function PracticeView() {
   const router = useRouter();
-  const params = useSearchParams();
+  const params = useHydratedSearchParams();
   const coachId = useId();
   const raw = Math.round(Number(params.get('step') ?? '1')) || 1;
   const step = Math.min(3, Math.max(1, raw)) as 1 | 2 | 3;
@@ -100,7 +102,7 @@ export function PracticeView() {
           </div>
           <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1">
             <div className="flex gap-1">
-              {script.hero.map((code) => (
+              {sortCards(script.hero).map((code) => (
                 <PlayingCard key={code} code={code} size="sm" />
               ))}
             </div>
@@ -121,28 +123,23 @@ export function PracticeView() {
 
         <div className="mx-auto mt-4 flex max-w-lg flex-col gap-2 sm:flex-row">
           {script.actions.map((action) => (
-            <button
+            <Button
+              variant={action.highlighted ? 'gold' : action.danger ? 'dangerQuiet' : 'ghost'}
               key={action.label}
               type="button"
               disabled={!action.highlighted || thinking}
               aria-describedby={action.highlighted ? coachId : undefined}
               onClick={play}
-              className={cn(
-                'min-h-12 flex-1 rounded-[10px] px-3 text-sm font-semibold',
-                action.highlighted
-                  ? 'bg-brass text-chrome ring-2 ring-cream motion-safe:animate-pulse'
-                  : 'cursor-not-allowed bg-raised/80 text-chrome/70 opacity-75',
-                action.danger && !action.highlighted && 'border border-danger text-danger',
-              )}
+              className="min-h-12 flex-1"
             >
               {action.label}
-            </button>
+            </Button>
           ))}
         </div>
         <p className="mt-3 text-center text-xs text-cream-muted">
-          <Link href="/learn" className="underline">
+          <Button href="/learn" variant="text" className="underline">
             Leave without saving
-          </Link>
+          </Button>
           . This hand does not change your chip balance.
         </p>
       </div>

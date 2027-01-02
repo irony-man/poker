@@ -11,6 +11,8 @@ export const SFX_MUTE_STORAGE_KEY = 'poker:sfxMuted';
 export const SFX_MUTE_EVENT = 'poker:sfxMuted';
 
 const MUTE_KEY = SFX_MUTE_STORAGE_KEY;
+const VOLUME_KEY = 'poker:sfxVolume';
+const VOLUME_EVENT = 'poker:sfxVolume';
 
 type SoundConfig = {
   enabled: boolean;
@@ -151,15 +153,58 @@ export function subscribeSfxMuted(listener: (muted: boolean) => void): () => voi
   };
 }
 
+function clampVolume(value: number): number {
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+}
+
+/** Table SFX volume from 0 to 1. */
+export function loadSfxVolume(): number {
+  if (typeof window === 'undefined') return 1;
+  try {
+    const raw = window.localStorage.getItem(VOLUME_KEY);
+    return raw == null ? 1 : clampVolume(Number(raw));
+  } catch {
+    return 1;
+  }
+}
+
+export function saveSfxVolume(volume: number): void {
+  if (typeof window === 'undefined') return;
+  const next = clampVolume(volume);
+  try {
+    window.localStorage.setItem(VOLUME_KEY, String(next));
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new CustomEvent(VOLUME_EVENT, { detail: next }));
+}
+
+export function subscribeSfxVolume(listener: (volume: number) => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  const onCustom = (event: Event) => listener(clampVolume((event as CustomEvent<number>).detail));
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === VOLUME_KEY) listener(loadSfxVolume());
+  };
+  window.addEventListener(VOLUME_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(VOLUME_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
 /** Play a table SFX sample. Soft-fails on autoplay / missing files. */
 export function playSound(kind: TableSoundKind): void {
   if (typeof window === 'undefined') return;
   if (!config.enabled || isSfxMuted()) return;
+  const volume = loadSfxVolume();
+  if (volume <= 0) return;
   const url = config.urls[kind];
   if (!url) return;
   try {
     const el = getOrCreateAudio(kind, url);
     if (!el) return;
+    el.volume = volume;
     playElement(el);
   } catch {
     /* ignore */

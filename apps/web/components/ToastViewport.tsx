@@ -1,6 +1,8 @@
 'use client';
+import { Button } from '@/components/ui/Button';
 
 import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
 import { useToasts, type ToastItem, type ToastKind } from '@/lib/toast';
 
 const KIND_STYLES: Record<
@@ -52,14 +54,14 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
             {item.message}
           </p>
         </div>
-        <button
+        <Button variant="iconGhost"
           type="button"
           onClick={onDismiss}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-base leading-none text-muted transition hover:bg-white/70 hover:text-sidebar"
+          className="shrink-0"
           aria-label="Dismiss notification"
         >
           ×
-        </button>
+        </Button>
       </div>
       <div className="h-0.5 w-full bg-sidebar/10">
         <div
@@ -76,8 +78,13 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: () => void
 export function ToastViewport() {
   const items = useToasts((s) => s.items);
   const dismiss = useToasts((s) => s.dismiss);
+  const [mounted, setMounted] = useState(false);
 
-  if (items.length === 0 || typeof document === 'undefined') return null;
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted || items.length === 0) return null;
 
   // Portal to <body>: `body > *` gets z-index 1 in globals.css, which would
   // otherwise keep toasts under body-level modals like the friend invite dialogs.

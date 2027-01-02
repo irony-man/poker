@@ -50,7 +50,7 @@ private val TIPS = listOf(
     ),
     HowToTip(
         "Table tools",
-        "Between hands: Ready starts the next deal. Sit out skips hands; sit in when you want the next hand. Mid-hand you can request “Sit out next hand” and still finish this one. Chat sits in the toolbar. Broke stacks can Top up between hands from your bankroll.",
+        "Between hands: Ready starts the next deal. Sit out skips hands; sit in when you want the next hand. Mid-hand you can request “Sit out next hand” and still finish this one. Chat sits in the toolbar. Sitting takes the table buy-in from your wallet. Busting is rebought automatically when the wallet covers it.",
     ),
 )
 

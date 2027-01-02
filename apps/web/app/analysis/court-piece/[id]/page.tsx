@@ -3,7 +3,7 @@
 import { useParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { CourtPieceReplay } from '@/components/courtpiece/CourtPieceAnalysis';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 
 function ReplayInner() {
   const params = useParams<{ id: string }>();
@@ -13,7 +13,7 @@ function ReplayInner() {
 /** /analysis/court-piece/<matchId> — trick-by-trick replay (design frame 29b). */
 export default function CourtPieceReplayPage() {
   return (
-    <Suspense fallback={<LoadingScreen label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="list" label="Loading…" />}>
       <ReplayInner />
     </Suspense>
   );

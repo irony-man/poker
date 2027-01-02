@@ -1,9 +1,9 @@
 'use client';
 
 import { createDeal, type BotLevel } from '@poker/gadha-engine';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
 import { isGameVisible } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
@@ -16,6 +16,8 @@ import { gadhaLadanGame } from '@/lib/gadhaLadan/descriptor';
 import { newLocalId, saveGadhaGame } from '@/lib/gadhaLadan/localGame';
 import { readGadhaStats, type GadhaStats } from '@/lib/gadhaLadan/stats';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
+import { usePageHeading } from '@/lib/usePageHeading';
 
 const LEVELS: { id: BotLevel; label: string; hint: string }[] = [
   { id: 'easy', label: 'Easy', hint: 'Plays a legal card at random.' },
@@ -28,13 +30,15 @@ const BOT_COUNTS = [0, 1, 2, 3] as const;
 
 export function GadhaHub() {
   const router = useRouter();
+  const pageHeading = usePageHeading('gadha');
   const courtPieceVisible = isGameVisible(useGameCatalog(), 'court-piece');
-  const { authReady, signedIn, ensureSession } = useLobbySession();
+  const { signedIn, ensureSession } = useLobbySession();
   const [level, setLevel] = useState<BotLevel>('mixed');
   const [botCount, setBotCount] = useState(0);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'open' | 'join' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [stats, setStats] = useState<GadhaStats | null>(null);
 
@@ -98,28 +102,31 @@ export function GadhaHub() {
   const chosen = LEVELS.find((item) => item.id === level) ?? LEVELS[3]!;
 
   return (
-    <LobbyPageShell
-      title="Gadha Ladan"
-      subtitle="Bhabhi / Thulla. The ace of spades leads. The last player holding cards is the Gadha."
-      requireAuth={false}
-      signedIn={signedIn}
-    >
+    <LobbyPageShell requireAuth={false} signedIn={signedIn}>
+      <div className="mb-5">
+        <LobbyFeatured
+          heading={pageHeading.heading}
+          subtitle={pageHeading.subtitle}
+          artSrc="/home-host.webp"
+          artAlt="Gadha Ladan table"
+        />
+      </div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="inline-flex max-w-full flex-wrap rounded-full bg-brand-soft p-1" role="group" aria-label="Game">
-          <Link href="/" className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold text-primary">
+          <Button href="/" variant="segment" className="gap-2">
             <ShellIcon name="cards" size={16} />
             Hold&apos;em
-          </Link>
+          </Button>
           {courtPieceVisible ? (
-            <Link href="/court-piece" className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold text-primary">
+            <Button href="/court-piece" variant="segment" className="gap-2">
               <ShellIcon name="cards" size={16} />
               Court Piece
-            </Link>
+            </Button>
           ) : null}
-          <span className="inline-flex items-center gap-2 rounded-full bg-sidebar px-3.5 py-2 text-sm font-semibold text-on-chrome">
+          <Button variant="segmentSelected" type="button" className="gap-2" aria-pressed="true">
             <ShellIcon name="cards" size={16} />
             Gadha Ladan
-          </span>
+          </Button>
         </div>
       </div>
 
@@ -129,58 +136,47 @@ export function GadhaHub() {
       >
         <p className="text-xs font-semibold uppercase tracking-wide text-brass">Free play</p>
         <h2 className="mt-1 text-2xl font-semibold">
-          {!authReady ? 'Gadha Ladan' : signedIn ? 'Sit with friends' : 'You and three bots'}
+          {signedIn ? 'Sit with friends' : 'You and three bots'}
         </h2>
         <p className="mt-2 max-w-xl text-sm text-on-chrome/80">
-          {!authReady
-            ? 'Loading…'
-            : signedIn
-              ? 'Open a table and share the room code. No chips are spent. Signed-out practice still stays in this browser.'
-              : 'The deal stays in this browser. There is no room code and no wallet. Sign in when you want friends to sit with you.'}
+          {signedIn
+            ? 'Open a table and share the room code. No chips are spent. Signed-out practice still stays in this browser.'
+            : 'The deal stays in this browser. There is no room code and no wallet. Sign in when you want friends to sit with you.'}
         </p>
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Bot level">
           {LEVELS.map((item) => (
-            <button
+            <Button
+              variant={level === item.id ? 'choiceOnChromeSelected' : 'choiceOnChrome'}
               key={item.id}
               type="button"
               aria-pressed={level === item.id}
-              className={
-                level === item.id
-                  ? 'rounded-full bg-brass px-3.5 py-2 text-sm font-semibold text-[rgb(var(--accent-ink))]'
-                  : 'rounded-full bg-white/10 px-3.5 py-2 text-sm font-semibold text-on-chrome'
-              }
               onClick={() => setLevel(item.id)}
             >
               {item.label}
-            </button>
+            </Button>
           ))}
         </div>
         <p className="mt-3 text-sm text-on-chrome/80">{chosen.hint}</p>
-        {authReady && signedIn ? (
+        {signedIn ? (
           <div className="mt-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-on-chrome/70">Bots</p>
             <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Bot count">
               {BOT_COUNTS.map((count) => (
-                <button
+                <Button
+                  variant={botCount === count ? 'choiceOnChromeSelected' : 'choiceOnChrome'}
                   key={count}
                   type="button"
                   aria-pressed={botCount === count}
-                  className={
-                    botCount === count
-                      ? 'rounded-full bg-brass px-3.5 py-2 text-sm font-semibold text-[rgb(var(--accent-ink))]'
-                      : 'rounded-full bg-white/10 px-3.5 py-2 text-sm font-semibold text-on-chrome'
-                  }
                   onClick={() => setBotCount(count)}
                 >
                   {count === 0 ? 'None' : count}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
         ) : null}
-        {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
         <div className="mt-5 flex flex-wrap gap-2">
-          {!authReady ? null : signedIn ? (
+          {signedIn ? (
             <Button onClick={() => void openTable()} disabled={busy !== null}>
               {busy === 'open' ? 'Opening…' : 'Open a table'}
             </Button>
@@ -194,7 +190,7 @@ export function GadhaHub() {
           </Button>
         </div>
       </section>
-      {authReady && signedIn ? (
+      {signedIn ? (
         <form className="mt-4 max-w-md rounded-2xl border border-line bg-panel p-4" onSubmit={(event) => void joinWithCode(event)}>
           <RoomCodeInput
             label="Room code"

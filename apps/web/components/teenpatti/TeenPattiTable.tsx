@@ -1,7 +1,7 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   applyAction,
@@ -16,6 +16,7 @@ import {
   type Seat,
 } from '@poker/teenpatti-engine';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { Modal } from '@/components/ui/Modal';
 import { readStoredSession } from '@/lib/session';
 
@@ -137,10 +138,13 @@ export function TeenPattiTable() {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-page text-primary">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 bg-chrome px-4 py-3 text-on-chrome [--on-chrome:255_255_255]">
-        <Link href="/teen-patti" className="text-sm font-semibold text-brass">
+      <header
+        className="app-edge-top flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 bg-chrome px-4 py-3 text-on-chrome [--on-chrome:255_255_255]"
+        style={{ ['--app-edge-pad-top' as string]: '0.75rem' }}
+      >
+        <Button href="/teen-patti" variant="textBrass">
           Leave
-        </Link>
+        </Button>
         <p className="font-display text-sm font-bold">Teen Patti · Practice</p>
         <p className="text-xs text-on-chrome/80">Boot {chips(state.config.boot)}</p>
         <p className="text-xs text-on-chrome/80">Hand #{state.handNumber}</p>
@@ -192,9 +196,9 @@ export function TeenPattiTable() {
               </div>
               <div className="flex gap-1">
                 {human.cards.length === 3
-                  ? human.cards.map((card, index) =>
+                  ? sortCards(human.cards.map(cardToString)).map((code, index) =>
                       human.seen || state.showdown?.hands.some((hand) => hand.seatId === human.id) ? (
-                        <PlayingCard key={`${cardToString(card)}-${index}`} code={cardToString(card)} size="hand" />
+                        <PlayingCard key={`${code}-${index}`} code={code} size="hand" />
                       ) : (
                         <PlayingCard key={`back-${index}`} faceDown size="hand" />
                       ),
@@ -377,16 +381,17 @@ export function TeenPattiTable() {
               Your net {chips((state.showdown.winnerId === 'human' ? state.showdown.potWon : 0) - human.putIn)} practice chips
             </p>
             <div className="mt-4 flex gap-2">
-              <Link href="/teen-patti" className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold">
+              <Button href="/teen-patti" variant="ghost" className="min-h-11 px-4">
                 Leave
-              </Link>
-              <button
+              </Button>
+              <Button
+                variant="gold"
                 type="button"
-                className="inline-flex min-h-11 items-center rounded-xl bg-brass px-4 text-sm font-bold text-sidebar"
+                className="min-h-11 px-4"
                 onClick={() => act({ type: 'next' })}
               >
                 Next hand
-              </button>
+              </Button>
             </div>
         </Modal>
       ) : null}
@@ -429,8 +434,8 @@ function SeatPlaque({
       </div>
       {revealed ? (
         <div className="mt-1 flex justify-center gap-0.5">
-          {revealed.cards.map((card, index) => (
-            <PlayingCard key={`${card.rank}${card.suit}-${index}`} code={cardToString(card)} size="xs" />
+          {sortCards(revealed.cards.map(cardToString)).map((code, index) => (
+            <PlayingCard key={`${code}-${index}`} code={code} size="xs" />
           ))}
         </div>
       ) : null}
@@ -452,17 +457,15 @@ function ActionButton({
   tone?: 'default' | 'danger';
 }) {
   return (
-    <button
+    <Button variant={tone === 'danger' ? 'dangerQuiet' : 'choiceCard'}
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`min-h-14 rounded-2xl border px-3 py-2 text-left disabled:opacity-40 ${
-        tone === 'danger' ? 'border-danger/40 text-danger' : 'border-line text-primary'
-      } bg-page`}
+      className="min-h-14 px-3 py-2 text-left"
     >
       <span className="block text-sm font-bold">{label}</span>
       <span className="block text-[11px] text-muted">{hint}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -479,7 +482,7 @@ function CardRow({ codes }: { codes: string[] }) {
   if (codes.length === 0) return null;
   return (
     <div className="flex gap-1">
-      {codes.map((code) => (
+      {sortCards(codes).map((code) => (
         <PlayingCard key={code} code={code} size="sm" />
       ))}
     </div>
@@ -502,7 +505,7 @@ function HandColumn({
   return (
     <div>
       <div className="flex gap-1">
-        {codes.map((code) => (
+        {sortCards(codes).map((code) => (
           <PlayingCard key={code} code={code} size="sm" />
         ))}
       </div>

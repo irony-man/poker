@@ -1,9 +1,18 @@
+'use client';
+
 import Link from 'next/link';
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import {
+  forwardRef,
+  type AnchorHTMLAttributes,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from 'react';
 import { cn } from '@/lib/cn';
 
 const variants = {
   primary: 'btn-primary',
+  /** Gold CTA with pressed shadow; hover via shared `.btn-accent` / `.btn-accent-hover`. */
+  gold: 'btn-accent',
   /** Dark ink row action (e.g. Live now "Sit down"); quieter than the gold primary. */
   ink: 'btn-ink',
   ghost: 'btn-ghost',
@@ -12,11 +21,73 @@ const variants = {
   dangerQuiet: 'btn-danger-quiet',
   soft: 'btn-soft',
   pill: 'btn-pill',
+  pillSelected: 'btn-pill btn-pill-selected',
+  /** White outline used on contest hub rows and dialogs. */
+  outline: 'ct-btn-outline',
   chrome: 'play-chrome-control',
   chromeActive: 'play-chrome-control play-chrome-control-active',
   chromeDanger:
     'play-chrome-control border-danger/25 text-danger hover:border-danger/40 hover:bg-danger/10',
   chromeLeave: 'play-chrome-leave',
+  /** Gold radio chips (host seats, solo table size). */
+  choice: 'btn-choice',
+  choiceSelected: 'btn-choice btn-choice-selected',
+  /** Selectable lineup / option cards with a gold ring. */
+  choiceCard: 'btn-choice-card',
+  choiceCardSelected: 'btn-choice-card btn-choice-card-selected',
+  choiceCardCorrect: 'btn-choice-card btn-choice-card-correct',
+  choiceCardWrong: 'btn-choice-card btn-choice-card-wrong',
+  /** Host / challenge stake preset cards. */
+  stakeCard: 'btn-stake-card',
+  stakeCardSelected: 'btn-stake-card btn-stake-card-selected',
+  /** Compact lobby choice chips (`choice-chip`). */
+  chip: 'choice-chip',
+  chipSelected: 'choice-chip choice-chip-selected',
+  /** Pill filters (analysis, contest create, challenge). */
+  filter: 'btn-filter',
+  filterSelected: 'btn-filter btn-filter-selected',
+  /** Compact track chips (sort, winner, wallet view). */
+  segment: 'btn-segmented',
+  segmentSelected: 'btn-segmented btn-segmented-selected',
+  /** Gold chips on dark chrome surfaces. */
+  choiceOnChrome: 'btn-choice-on-chrome',
+  choiceOnChromeSelected: 'btn-choice-on-chrome btn-choice-on-chrome-selected',
+  /** Outline action on dark chrome surfaces. */
+  ghostOnChrome: 'btn-ghost-on-chrome',
+  /** Compact icon controls. Pair with `size="icon"` when the default 36px tile fits. */
+  iconGhost: 'btn-icon-ghost',
+  iconOnChrome: 'btn-icon-on-chrome',
+  /** Text / link-style actions. */
+  text: 'btn-text',
+  textBrass: 'btn-text btn-text-brass',
+  textDanger: 'btn-text btn-text-danger',
+  textOnChrome: 'btn-text-on-chrome',
+  /** Menu and list rows. */
+  menu: 'btn-menu',
+  menuDanger: 'btn-menu btn-menu-danger',
+  row: 'btn-row',
+  rowSelected: 'btn-row btn-row-selected',
+  close: 'btn-close',
+  overlay: 'btn-overlay',
+  /** Underline tabs. */
+  underline: 'btn-underline',
+  underlineSelected: 'btn-underline btn-underline-selected',
+  underlineChrome: 'btn-underline-chrome',
+  underlineChromeSelected: 'btn-underline-chrome btn-underline-chrome-selected',
+  /** Privacy / theme setting rows. */
+  settingRow: 'btn-setting-row',
+  /** Toggle switches. */
+  switch: 'btn-switch',
+  switchOn: 'btn-switch btn-switch-on',
+  /** Select / combobox trigger, matching form fields. */
+  field: 'btn-field',
+  /** Mobile more-sheet actions. */
+  sheet: 'btn-sheet',
+  sheetDanger: 'btn-sheet btn-sheet-danger',
+  /** Full-width more-sheet nav rows. */
+  sheetRow: 'sheet-row',
+  /** Unstyled semantic button for custom interactive elements (tiles, rows, board controls). */
+  unstyled: '',
 } as const;
 
 const sizes = {
@@ -52,11 +123,12 @@ type ButtonAsButton = ButtonBase &
     href?: undefined;
   };
 
-type ButtonAsLink = ButtonBase & {
-  href: string;
-  disabled?: boolean;
-  title?: string;
-};
+type ButtonAsLink = ButtonBase &
+  Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'className' | 'children' | 'href'> & {
+    href: string;
+    disabled?: boolean;
+    prefetch?: boolean;
+  };
 
 export type ButtonProps = ButtonAsButton | ButtonAsLink;
 
@@ -66,7 +138,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   const cls = buttonClass(variant, size, className);
   if (href) {
-    const { disabled, title } = props as ButtonAsLink;
+    const { disabled, title, onClick, href: _href, ...linkProps } = props as ButtonAsLink;
     return (
       <Link
         href={href}
@@ -74,7 +146,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         title={title}
         aria-disabled={disabled || undefined}
         tabIndex={disabled ? -1 : undefined}
-        onClick={disabled ? (e) => e.preventDefault() : undefined}
+        onClick={(event) => {
+          if (disabled) {
+            event.preventDefault();
+            return;
+          }
+          onClick?.(event);
+        }}
+        {...linkProps}
       >
         {children}
       </Link>

@@ -3,10 +3,10 @@
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { TableView } from '@/components/TableView';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { Button } from '@/components/ui/Button';
-import { StatusChip } from '@/components/ui/StatusChip';
 import { authHref } from '@/lib/authRedirect';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { ensurePlaySession, wipePlaySession } from '@/lib/ensurePlaySession';
 import { readStoredSession } from '@/lib/session';
 import { useSession } from '@/lib/store';
@@ -24,6 +24,7 @@ function TablePageInner() {
   const [needsAuth, setNeedsAuth] = useState<boolean | null>(null);
   const [booting, setBooting] = useState(false);
   const bootedFor = useRef<string | null>(null);
+  useToastOnMessage(error);
 
   useEffect(() => {
     clearTable();
@@ -74,7 +75,7 @@ function TablePageInner() {
   }, [tableId, needsAuth]);
 
   if (needsAuth === null) {
-    return <LoadingScreen label="Loading…" compact />;
+    return <PageSkeleton variant="compact" label="Loading…" />;
   }
 
   if (needsAuth) {
@@ -85,11 +86,6 @@ function TablePageInner() {
       <div className="hud-panel mx-auto max-w-md space-y-4 p-6">
         <h2 className="font-display text-xl uppercase tracking-wider text-on-chrome">Sign in to join</h2>
         <p className="text-sm text-on-chrome/70">You need an account to enter this table.</p>
-        {error && (
-          <StatusChip tone="danger" role="alert" className="text-xs">
-            {error}
-          </StatusChip>
-        )}
         <div className="flex flex-col gap-2">
           <Button href={authHref('sign-in', returnTo)} className="min-h-11 text-center">
             Sign in
@@ -104,8 +100,8 @@ function TablePageInner() {
 
   if (!ready) {
     return (
-      <LoadingScreen
-        compact
+      <PageSkeleton
+        variant="compact"
         label={booting ? 'Connecting…' : 'Loading table…'}
       />
     );
@@ -116,7 +112,7 @@ function TablePageInner() {
 
 export default function TablePage() {
   return (
-    <Suspense fallback={<LoadingScreen compact label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="compact" label="Loading…" />}>
       <TablePageInner />
     </Suspense>
   );

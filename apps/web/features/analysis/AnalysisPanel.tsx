@@ -1,11 +1,13 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { StatusChip } from '@/components/ui/StatusChip';
 import { ChallengeDialog } from '@/features/profile/ChallengeDialog';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { fetchAnalysisHands, listFriends } from '@/lib/api';
 import { formatHandWhen } from '@/features/progress/playedHand';
+import { isDevEnvironment } from '@/lib/site';
 import { toast } from '@/lib/toast';
 import { AnalyseConfirm } from './AnalyseConfirm';
 import { AnalysisList } from './AnalysisList';
@@ -13,15 +15,17 @@ import {
   ANALYSIS_PANEL,
   collectOpponents,
   formatTableWhen,
+  handEnding,
   handHasOpponent,
   playersHeading,
   tableLabel,
   toAnalysisRow,
+  viewerMoney,
   type AnalysisHandRow,
 } from './analysisHand';
 import { HandDetail } from './HandDetail';
 import { TableOverview } from './TableOverview';
-import { useTableCoach } from './TableCoach';
+import { requestTableCoachOnce, useTableCoach } from './TableCoach';
 
 const HANDS_PAGE_SIZE = 40;
 
@@ -44,12 +48,16 @@ function useHands(sessionToken: string, userId: string, tableId: string, since?:
         seen.current = new Set();
       }
       try {
-        const res = await fetchAnalysisHands(sessionToken, {
-          tableId,
-          since,
-          before,
-          limit: HANDS_PAGE_SIZE,
-        });
+        const res = await fetchAnalysisHands(
+          sessionToken,
+          {
+            tableId,
+            since,
+            before,
+            limit: HANDS_PAGE_SIZE,
+          },
+          { silent: true },
+        );
         if (id !== requestId.current) return;
         const rows = res.hands.map((row) => toAnalysisRow(row, userId));
         setItems((prev) => (before === undefined ? rows : [...prev, ...rows]));
@@ -112,7 +120,7 @@ export function AnalysisPanel({
   vs?: string;
   onTrail?: (trail: { table: string | null; hand: string | null }) => void;
 }) {
-  if (!tableId) return <AnalysisList sessionToken={sessionToken} vs={vs} />;
+  if (!tableId) return <AnalysisList sessionToken={sessionToken} userId={userId} vs={vs} />;
   return (
     <TableAnalysis
       sessionToken={sessionToken}
@@ -150,11 +158,32 @@ function TableAnalysis({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { items, nextBefore, loading, error } = useHands(sessionToken, userId, tableId, since);
+  useToastOnMessage(error);
   const coach = useTableCoach(sessionToken, tableId);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [rerunning, setRerunning] = useState(false);
   const [rematchOpen, setRematchOpen] = useState(false);
   const [friendIds, setFriendIds] = useState<Set<string> | null>(null);
   const dismissedCoach = useRef(false);
+  const canRerun = isDevEnvironment();
+
+  const rerunCoach = async () => {
+    if (!canRerun || rerunning || coach.pending) return;
+    setRerunning(true);
+    try {
+      const result = await requestTableCoachOnce(sessionToken, tableId, { rerun: true });
+      if (result.queued) {
+        coach.markPending();
+        toast.success('Re-running analysis. We will notify you when it is ready.');
+      } else {
+        coach.reload();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not rerun analysis');
+    } finally {
+      setRerunning(false);
+    }
+  };
 
   const ordered = [...items].sort((a, b) => a.played.startedAt - b.played.startedAt);
   const selectedIndex = handId
@@ -182,7 +211,7 @@ function TableAnalysis({
   useEffect(() => {
     if (!rematchId) return;
     let cancelled = false;
-    void listFriends({ sessionToken })
+    void listFriends({ sessionToken, silent: true })
       .then((res) => {
         if (!cancelled) setFriendIds(new Set(res.friends.map((f) => f.userId)));
       })
@@ -240,11 +269,6 @@ function TableAnalysis({
 
   return (
     <div>
-      {error ? (
-        <StatusChip tone="danger" role="alert" className="mb-3 text-xs normal-case tracking-normal">
-          {error}
-        </StatusChip>
-      ) : null}
       {!loading && ordered.length === 0 && !error ? (
         <div className={`${ANALYSIS_PANEL} p-8 text-center`}>
           <p className="font-semibold text-primary">No hands at this table can be analysed</p>
@@ -257,9 +281,9 @@ function TableAnalysis({
       {handId && !selected && !loading && nextBefore === null && ordered.length > 0 ? (
         <div className={`${ANALYSIS_PANEL} mb-4 p-6 text-center`}>
           <p className="font-semibold text-primary">That hand is not in this table</p>
-          <button
+          <Button variant="textBrass"
             type="button"
-            className="mt-3 text-sm font-semibold text-brass"
+            className="mt-3"
             onClick={() =>
               replaceParams((params) => {
                 params.delete('hand');
@@ -267,7 +291,7 @@ function TableAnalysis({
             }
           >
             Back to the table
-          </button>
+          </Button>
         </div>
       ) : null}
       {selected ? (
@@ -279,7 +303,16 @@ function TableAnalysis({
           review={coach.reviews[selected.row.handId]}
           coached={coach.coached}
           pending={coach.pending}
+          sessionHands={ordered.map((hand, index) => ({
+            handId: hand.row.handId,
+            number: index + 1,
+            net: viewerMoney(hand.result, userId)?.net ?? null,
+            note: handEnding(hand.result, userId).note,
+            title: tableTitle(ordered, userId) ?? 'This table',
+          }))}
+          tableTitle={title}
           onAnalyse={() => setConfirmOpen(true)}
+          onOpenHand={openHand}
           onPrev={
             selectedIndex > 0 ? () => openHand(ordered[selectedIndex - 1]!.row.handId) : null
           }
@@ -303,6 +336,8 @@ function TableAnalysis({
           coachReady={coach.ready}
           coachError={coach.error}
           onAnalyse={() => setConfirmOpen(true)}
+          onRerun={canRerun ? () => void rerunCoach() : null}
+          rerunning={rerunning}
           onOpenHand={openHand}
           onRematch={rematch ? () => setRematchOpen(true) : null}
           rematchName={rematch?.name ?? null}
@@ -329,8 +364,9 @@ function TableAnalysis({
           if (result.queued) {
             coach.markPending();
             toast.success('Analysis started. We will notify you when it is ready.');
+          } else {
+            coach.reload();
           }
-          coach.reload();
         }}
       />
       {rematch ? (

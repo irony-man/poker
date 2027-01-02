@@ -18,3 +18,17 @@ export async function fetchPublicSiteServer(
     return {};
   }
 }
+
+/** Server-side GET of a public API route for ISR snapshots; null on failure. */
+export async function fetchPublicApiServer<T>(path: string, revalidateSeconds: number): Promise<T | null> {
+  try {
+    const res = await fetch(`${serverApiBase()}${path}`, {
+      next: { revalidate: revalidateSeconds },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}

@@ -5,10 +5,21 @@ import { DataSource } from 'typeorm';
 import { dataSourceAsQueryable } from '../database/queryable.js';
 import type { EconomySnapshot } from '../wallet/wallet.constants.js';
 import { SiteConfigStore } from './site-config.store.js';
+import {
+  chromeGameCatalog,
+  chromeLobbyNav,
+  chromeMobileTabBar,
+  loadSiteChrome,
+} from './site-chrome.js';
+import {
+  isLobbyNavVisible,
+  type SiteChromeConfig,
+} from '@poker/protocol';
 import { publicTableTimingsToMs } from './site-config.types.js';
 import type {
   BotGroup,
   BotGroupLabels,
+  BotPersona,
   BotSeatingConfig,
   CopyTheme,
   HomeFeaturesByTheme,
@@ -28,6 +39,7 @@ import type {
   SiteAnnouncement,
   SiteConfigPayload,
   TableSoundsConfig,
+  TrophyDefinition,
   UiLooksConfig,
 } from './site-config.types.js';
 
@@ -73,12 +85,20 @@ export class SiteConfigService implements OnModuleInit {
     return this.store.getHomeFeaturesByTheme();
   }
 
+  getSiteChrome(): SiteChromeConfig {
+    return loadSiteChrome();
+  }
+
   getPages(theme?: CopyTheme): PagesCopy {
-    return this.store.getPages(theme);
+    return overlayPageHeadings(this.store.getPages(theme));
   }
 
   getPagesByTheme(): PagesByTheme {
-    return this.store.getPagesByTheme();
+    const pages = this.store.getPagesByTheme();
+    return {
+      v1: overlayPageHeadings(pages.v1),
+      v2: overlayPageHeadings(pages.v2),
+    };
   }
 
   getRoomSettings(): RoomSettings {
@@ -87,6 +107,10 @@ export class SiteConfigService implements OnModuleInit {
 
   getBotGroups(): BotGroup[] {
     return this.store.getBotGroups();
+  }
+
+  getBotPersonas(): BotPersona[] {
+    return this.store.getBotPersonas();
   }
 
   getBotGroupLabels(): BotGroupLabels {
@@ -107,6 +131,10 @@ export class SiteConfigService implements OnModuleInit {
 
   getBotChatStarters(): string[] {
     return this.store.getBotChatStarters();
+  }
+
+  getTableChatPresets(): string[] {
+    return this.store.getTableChatPresets();
   }
 
   getBotNamePool(groupId?: string | null): string[] {
@@ -157,6 +185,10 @@ export class SiteConfigService implements OnModuleInit {
     return this.store.setBotGroups(groups, labels);
   }
 
+  setBotPersonas(personas: BotPersona[]): Promise<BotPersona[]> {
+    return this.store.setBotPersonas(personas);
+  }
+
   setSounds(next: TableSoundsConfig): Promise<TableSoundsConfig> {
     return this.store.setSounds(next);
   }
@@ -173,6 +205,10 @@ export class SiteConfigService implements OnModuleInit {
     return this.store.setBotChatStarters(starters);
   }
 
+  setTableChatPresets(presets: string[]): Promise<string[]> {
+    return this.store.setTableChatPresets(presets);
+  }
+
   getLegal(): LegalDocs {
     return this.store.getLegal();
   }
@@ -182,11 +218,11 @@ export class SiteConfigService implements OnModuleInit {
   }
 
   getLobbyNav(): LobbyNavConfig {
-    return this.store.getLobbyNav();
+    return chromeLobbyNav();
   }
 
   isLobbyNavVisible(id: LobbyNavId): boolean {
-    return this.store.isLobbyNavVisible(id);
+    return isLobbyNavVisible(chromeLobbyNav(), id);
   }
 
   setLobbyNav(next: LobbyNavConfig): Promise<LobbyNavConfig> {
@@ -194,7 +230,7 @@ export class SiteConfigService implements OnModuleInit {
   }
 
   getMobileTabBar(): MobileTabBarConfig {
-    return this.store.getMobileTabBar();
+    return chromeMobileTabBar();
   }
 
   setMobileTabBar(next: MobileTabBarConfig): Promise<MobileTabBarConfig> {
@@ -202,7 +238,7 @@ export class SiteConfigService implements OnModuleInit {
   }
 
   getGameCatalog(): GameCatalogConfig {
-    return this.store.getGameCatalog();
+    return chromeGameCatalog();
   }
 
   setGameCatalog(next: GameCatalogConfig): Promise<GameCatalogConfig> {
@@ -216,4 +252,48 @@ export class SiteConfigService implements OnModuleInit {
   setUiLooks(next: UiLooksConfig): Promise<UiLooksConfig> {
     return this.store.setUiLooks(next);
   }
+
+  getTrophies(): TrophyDefinition[] {
+    return this.store.getTrophies();
+  }
+
+  setTrophies(next: TrophyDefinition[]): Promise<TrophyDefinition[]> {
+    return this.store.setTrophies(next);
+  }
+}
+
+const PAGE_COPY_FROM_CHROME: Partial<Record<keyof PagesCopy, keyof SiteChromeConfig['pages']>> = {
+  host: 'host',
+  join: 'join',
+  public: 'public',
+  contests: 'contests',
+  friends: 'friends',
+  solo: 'solo',
+  chat: 'chat',
+  arcade: 'games',
+  ludo: 'ludo',
+  snakes: 'snakes',
+  memory: 'memory',
+  courtpiece: 'courtpiece',
+  signIn: 'signIn',
+  signUp: 'signUp',
+};
+
+function overlayPageHeadings(pages: PagesCopy): PagesCopy {
+  const chrome = loadSiteChrome();
+  const next = { ...pages };
+  for (const [copyKey, chromeKey] of Object.entries(PAGE_COPY_FROM_CHROME) as [
+    keyof PagesCopy,
+    keyof SiteChromeConfig['pages'],
+  ][]) {
+    const heading = chrome.pages[chromeKey];
+    const current = next[copyKey];
+    if (!heading || !current) continue;
+    next[copyKey] = {
+      ...current,
+      title: heading.heading.replace(/\n/g, ' '),
+      subtitle: heading.subtitle,
+    };
+  }
+  return next;
 }

@@ -12,6 +12,7 @@ export type ShellIconName =
   | 'offline'
   | 'contests'
   | 'friends'
+  | 'crew'
   | 'chat'
   | 'analysis'
   | 'play'
@@ -45,7 +46,11 @@ export type ShellIconName =
   | 'filter'
   | 'bell'
   | 'download'
-  | 'refresh';
+  | 'refresh'
+  | 'sliders'
+  | 'plus'
+  | 'search'
+  | 'clock';
 
 const PATHS: Record<ShellIconName, ReactNode> = {
   sparkles: (
@@ -129,6 +134,16 @@ const PATHS: Record<ShellIconName, ReactNode> = {
       <circle cx="9" cy="7" r="4" />
       <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
       <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+    </>
+  ),
+  crew: (
+    <>
+      <circle cx="12" cy="8" r="3" />
+      <circle cx="5.5" cy="10" r="2.2" />
+      <circle cx="18.5" cy="10" r="2.2" />
+      <path d="M8.2 20v-1.4A3.8 3.8 0 0 1 12 14.8a3.8 3.8 0 0 1 3.8 3.8V20" />
+      <path d="M2.8 20v-1.1A3 3 0 0 1 5.6 16" />
+      <path d="M21.2 20v-1.1A3 3 0 0 0 18.4 16" />
     </>
   ),
   chat: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />,
@@ -283,6 +298,25 @@ const PATHS: Record<ShellIconName, ReactNode> = {
       <path d="M3 3v5h5" />
       <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
       <path d="M16 16h5v5" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3" />
+      <path d="M14 2v4M8 10v4M16 18v4" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 6v6l4 2" />
     </>
   ),
 };

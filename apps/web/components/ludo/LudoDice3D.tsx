@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -297,7 +298,7 @@ export function LudoDice3D({
 
   if (compact) {
     return (
-      <button
+      <Button variant="unstyled"
         type="button"
         disabled={!canClick}
         onClick={() => {
@@ -317,13 +318,13 @@ export function LudoDice3D({
         } disabled:opacity-100 ${className}`.trim()}
       >
         <FlatDieFace value={rolling ? null : value} rolling={rolling} />
-      </button>
+      </Button>
     );
   }
 
   return (
     <div className={`flex flex-col items-center gap-2 ${className}`.trim()}>
-      <button
+      <Button variant="unstyled"
         type="button"
         disabled={!canClick}
         onClick={() => {
@@ -369,7 +370,7 @@ export function LudoDice3D({
             {isSix ? 'Six!' : value}
           </span>
         ) : null}
-      </button>
+      </Button>
       {label ? (
         <div className="text-center text-[11px] font-display font-semibold uppercase tracking-[0.14em] text-primary">
           {label}

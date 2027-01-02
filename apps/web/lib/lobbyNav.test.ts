@@ -16,6 +16,7 @@ describe('orderedLobbyNav', () => {
       'Public Tables',
       'Contests',
       'Friends',
+      'Crew',
       'Messages',
       'Offline',
       'Games',
@@ -33,10 +34,11 @@ describe('orderedLobbyNav', () => {
     expect(orderedLobbyNav(config).map((i) => i.href)).toEqual([
       '/chat',
       '/solo',
-      '/play',
-      '/play?mode=join',
+      '/host',
+      '/join',
       '/public',
       '/friends',
+      '/crew',
       '/messages',
       '/games',
       '/analysis',
@@ -53,6 +55,7 @@ describe('mobileBottomNav', () => {
       'public',
       'contests',
       'friends',
+      'crew',
       'messages',
       'offline',
       'games',
@@ -75,6 +78,7 @@ describe('mobileBottomNav', () => {
       'chat',
       'public',
       'contests',
+      'crew',
       'messages',
       'offline',
       'games',
@@ -86,7 +90,7 @@ describe('mobileBottomNav', () => {
   it('points Play at join when Host is hidden, and drops it when both are hidden', () => {
     const joinOnly = normalizeLobbyNavConfig([{ id: 'host', visible: false }]);
     const play = mobileBottomNav(joinOnly).find((i) => i.id === 'play');
-    expect(play?.href).toBe('/play?mode=join');
+    expect(play?.href).toBe('/join');
     expect(play?.label).toBe('Join');
 
     const neither = normalizeLobbyNavConfig([
@@ -101,6 +105,21 @@ describe('lobbyNav', () => {
   it('marks /chat as active for the Bots item', () => {
     expect(isLobbyNavActive('/chat', '/chat')).toBe(true);
     expect(isLobbyNavActive('/friends', '/chat')).toBe(false);
+  });
+
+  it('keeps Crew and Friends on their own routes', () => {
+    expect(isLobbyNavActive('/crew', '/friends')).toBe(false);
+    expect(isLobbyNavActive('/crew', '/crew')).toBe(true);
+    expect(isLobbyNavActive('/friends', '/friends')).toBe(true);
+    expect(isLobbyNavActive('/friends', '/crew')).toBe(false);
+  });
+
+  it('keeps Private Tables active on host and join routes', () => {
+    expect(isLobbyNavActive('/host', '/host')).toBe(true);
+    expect(isLobbyNavActive('/join', '/host')).toBe(true);
+    expect(isLobbyNavActive('/play', '/host', 'mode=join')).toBe(true);
+    expect(isLobbyNavActive('/join', '/join')).toBe(true);
+    expect(isLobbyNavActive('/host', '/join')).toBe(true);
   });
 
   it('Offline nav is inactive when a botGroup query is set', () => {

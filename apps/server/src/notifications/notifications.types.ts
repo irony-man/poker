@@ -10,6 +10,8 @@ export type { NotificationCategory, NotificationPreferences };
 export type NotificationType =
   | 'friend_request'
   | 'friend_accepted'
+  | 'crew_invite'
+  | 'crew_accepted'
   | 'challenge_invite'
   | 'challenge_accepted'
   | 'dm_message'
@@ -21,6 +23,7 @@ export type NotificationType =
   | 'table_invite'
   | 'your_turn'
   | 'wallet_credit'
+  | 'whuffie_gift'
   | 'analysis_ready'
   | 'analysis_failed'
   | 'announcement'
@@ -31,6 +34,8 @@ export type NotificationType =
 export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategory> = {
   friend_request: 'social',
   friend_accepted: 'social',
+  crew_invite: 'social',
+  crew_accepted: 'social',
   challenge_invite: 'social',
   challenge_accepted: 'social',
   dm_message: 'social',
@@ -42,6 +47,7 @@ export const NOTIFICATION_CATEGORY: Record<NotificationType, NotificationCategor
   table_invite: 'social',
   your_turn: 'game',
   wallet_credit: 'game',
+  whuffie_gift: 'social',
   analysis_ready: 'game',
   analysis_failed: 'game',
   announcement: 'system',

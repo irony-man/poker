@@ -5,17 +5,19 @@ import {
   type MobileTabBarConfig,
   type MobileTabId,
 } from '@poker/protocol';
+import { mobileBarLabel } from '@/lib/siteChrome';
 
 /** Lobby routes shown in the sidebar. Offline play starts at /solo; /offline is the game. */
 
 export type LobbyHref =
   | '/'
-  | '/play'
-  | '/play?mode=join'
+  | '/host'
+  | '/join'
   | '/public'
   | '/contests'
   | '/solo'
   | '/friends'
+  | '/crew'
   | '/messages'
   | '/chat'
   | '/analysis'
@@ -25,11 +27,12 @@ export type LobbyHref =
 export type LobbyNavEntry = { id: LobbyNavId; href: LobbyHref; label: string };
 
 export const LOBBY_NAV_ITEMS: Record<LobbyNavId, LobbyNavEntry> = {
-  host: { id: 'host', href: '/play', label: 'Host' },
-  join: { id: 'join', href: '/play?mode=join', label: 'Join' },
+  host: { id: 'host', href: '/host', label: 'Host' },
+  join: { id: 'join', href: '/join', label: 'Join' },
   public: { id: 'public', href: '/public', label: 'Public Tables' },
   contests: { id: 'contests', href: '/contests', label: 'Contests' },
   friends: { id: 'friends', href: '/friends', label: 'Friends' },
+  crew: { id: 'crew', href: '/crew', label: 'Crew' },
   messages: { id: 'messages', href: '/messages', label: 'Messages' },
   chat: { id: 'chat', href: '/chat', label: 'Chat' },
   solo: { id: 'solo', href: '/solo', label: 'Offline' },
@@ -38,9 +41,14 @@ export const LOBBY_NAV_ITEMS: Record<LobbyNavId, LobbyNavEntry> = {
   learn: { id: 'learn', href: '/learn', label: 'Learn' },
 };
 
-/** Visible sidebar items in admin order (Admin → Sidebar). */
+/** Visible sidebar items in site-chrome order. */
 export function orderedLobbyNav(config: LobbyNavConfig): LobbyNavEntry[] {
-  return config.filter((c) => c.visible).map((c) => LOBBY_NAV_ITEMS[c.id]);
+  return config
+    .filter((c) => c.visible)
+    .map((c) => ({
+      ...LOBBY_NAV_ITEMS[c.id],
+      label: c.label?.trim() || LOBBY_NAV_ITEMS[c.id].label,
+    }));
 }
 
 export type MobileBottomIcon =
@@ -50,6 +58,7 @@ export type MobileBottomIcon =
   | 'public'
   | 'contests'
   | 'friends'
+  | 'crew'
   | 'messages'
   | 'chat'
   | 'offline'
@@ -65,9 +74,10 @@ export type MobileBottomNavItem = {
 };
 
 const MOBILE_SLOTS: Record<Exclude<LobbyNavId, 'host' | 'join'>, MobileBottomNavItem> = {
-  public: { id: 'public', href: '/public', label: 'Public table', shortLabel: 'Public', icon: 'public' },
+  public: { id: 'public', href: '/public', label: 'Public tables', shortLabel: 'Tables', icon: 'public' },
   contests: { id: 'contests', href: '/contests', label: 'Contests', shortLabel: 'Contests', icon: 'contests' },
   friends: { id: 'friends', href: '/friends', label: 'Friends', shortLabel: 'Friends', icon: 'friends' },
+  crew: { id: 'crew', href: '/crew', label: 'Crew', shortLabel: 'Crew', icon: 'crew' },
   messages: {
     id: 'messages',
     href: '/messages',
@@ -90,8 +100,9 @@ const MOBILE_SLOTS: Record<Exclude<LobbyNavId, 'host' | 'join'>, MobileBottomNav
 
 /** Home, then visible items in admin order; Host and Join share one Play slot. */
 export function mobileBottomNav(config: LobbyNavConfig): MobileBottomNavItem[] {
+  const homeCopy = mobileBarLabel('home');
   const out: MobileBottomNavItem[] = [
-    { id: 'home', href: '/', label: 'Home', shortLabel: 'Home', icon: 'home' },
+    { id: 'home', href: '/', label: homeCopy.label, shortLabel: homeCopy.shortLabel, icon: 'home' },
   ];
   const hostVisible = config.some((c) => c.id === 'host' && c.visible);
   const joinVisible = config.some((c) => c.id === 'join' && c.visible);
@@ -101,11 +112,14 @@ export function mobileBottomNav(config: LobbyNavConfig): MobileBottomNavItem[] {
     if (c.id === 'host' || c.id === 'join') {
       if (playAdded) continue;
       playAdded = true;
+      const playCopy = mobileBarLabel('play');
+      const contextual =
+        hostVisible && joinVisible ? playCopy.label : hostVisible ? 'Host' : 'Join';
       out.push({
         id: 'play',
-        href: hostVisible ? '/play' : '/play?mode=join',
-        label: hostVisible && joinVisible ? 'Host or join' : hostVisible ? 'Host' : 'Join',
-        shortLabel: 'Play',
+        href: hostVisible ? '/host' : '/join',
+        label: contextual,
+        shortLabel: playCopy.shortLabel,
         icon: 'play',
       });
       continue;
@@ -126,14 +140,6 @@ function isPlayPath(pathname: string): boolean {
   );
 }
 
-function playModeFromSearch(search?: string | null): 'host' | 'join' {
-  if (!search) return 'host';
-  const params = new URLSearchParams(
-    search.startsWith('?') ? search.slice(1) : search,
-  );
-  return params.get('mode') === 'join' ? 'join' : 'host';
-}
-
 export function isLobbyNavActive(
   pathname: string,
   href: LobbyHref,
@@ -143,16 +149,17 @@ export function isLobbyNavActive(
   if (href === '/friends') {
     return pathname === '/friends' || pathname.startsWith('/friends/');
   }
+  if (href === '/crew') {
+    return pathname === '/crew' || pathname.startsWith('/crew/');
+  }
   if (href === '/messages') {
     return pathname === '/messages' || pathname.startsWith('/messages/');
   }
   if (href === '/chat') {
     return pathname === '/chat' || pathname.startsWith('/chat/');
   }
-  if (href === '/play' || href === '/play?mode=join') {
-    if (!isPlayPath(pathname)) return false;
-    const mode = playModeFromSearch(search);
-    return href === '/play?mode=join' ? mode === 'join' : mode === 'host';
+  if (href === '/host' || href === '/join') {
+    return isPlayPath(pathname);
   }
   if (href === '/solo') {
     if (pathname !== '/solo' && !pathname.startsWith('/solo/')) {
@@ -197,6 +204,8 @@ export function isMobileNavActive(pathname: string, item: MobileBottomNavItem): 
 
 /* —— Redesign shell (2026): grouped sidebar + 5-slot mobile tab bar —— */
 
+const SIDEBAR_PRIVATE_TABLES_LABEL = 'Private Tables';
+
 export type LobbyNavGroupId = 'play' | 'compete' | 'social' | 'improve';
 
 export const LOBBY_NAV_GROUP_LABELS: Record<LobbyNavGroupId, string> = {
@@ -214,6 +223,7 @@ const LOBBY_NAV_GROUP_OF: Record<LobbyNavId, LobbyNavGroupId> = {
   games: 'play',
   contests: 'compete',
   friends: 'social',
+  crew: 'social',
   messages: 'social',
   chat: 'social',
   analysis: 'improve',
@@ -230,7 +240,7 @@ export type LobbyNavGroup = {
 
 /**
  * Sidebar sections: Play / Compete / Social / Improve.
- * Admin order and visibility (Admin → Sidebar) are kept inside each section.
+ * Site-chrome order and access are kept inside each section.
  * Play is always returned (the shell prepends Home); other empty sections are dropped.
  */
 export function groupedLobbyNav(config: LobbyNavConfig): LobbyNavGroup[] {
@@ -239,16 +249,30 @@ export function groupedLobbyNav(config: LobbyNavConfig): LobbyNavGroup[] {
     label: LOBBY_NAV_GROUP_LABELS[id],
     items: [],
   }));
-  for (const entry of orderedLobbyNav(config)) {
+  const visible = orderedLobbyNav(config);
+  const hostVisible = visible.some((entry) => entry.id === 'host');
+  const joinEntry = visible.find((entry) => entry.id === 'join');
+  for (const entry of visible) {
+    if (entry.id === 'join') continue;
     const group = groups.find((g) => g.id === LOBBY_NAV_GROUP_OF[entry.id]);
     group?.items.push(entry);
+  }
+  // Join lives on the Private Tables page; keep a sidebar entry if only Join is on.
+  if (!hostVisible && joinEntry) {
+    const play = groups.find((g) => g.id === 'play');
+    const hostConfig = config.find((item) => item.id === 'host');
+    play?.items.unshift({
+      ...LOBBY_NAV_ITEMS.host,
+      href: '/join',
+      label: hostConfig?.label?.trim() || SIDEBAR_PRIVATE_TABLES_LABEL,
+    });
   }
   return groups.filter((g) => g.id === 'play' || g.items.length > 0);
 }
 
 /* —— Games section (formerly "Arcade") —— */
 
-/** Games tab. Shown only when Admin → Sidebar leaves the Games item visible. */
+/** Games tab. Shown only when site chrome leaves the Games item visible. */
 export const GAMES_NAV_ITEM: MobileBottomNavItem = {
   id: 'games',
   href: '/games',
@@ -269,7 +293,7 @@ export function isGamesNavActive(pathname: string): boolean {
   return pathname === '/games' || pathname.startsWith('/games/');
 }
 
-/** Learn lives under Improve and follows Admin → Sidebar visibility. */
+/** Learn lives under Improve and follows site-chrome visibility. */
 export const LEARN_HREF = '/learn' as const;
 
 export function isLearnNavActive(pathname: string): boolean {
@@ -281,9 +305,9 @@ export function isCourtPieceNavActive(pathname: string): boolean {
   return ['/court-piece', '/courtpiece'].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** Every shortcut an admin can put in the mobile tab bar (Admin → Sidebar). */
+/** Every shortcut that can sit in the mobile tab bar. */
 export const MOBILE_TAB_CANDIDATES: readonly { id: MobileTabId; label: string; href: LobbyHref }[] = [
-  { id: 'play', label: 'Host or join', href: '/play' },
+  { id: 'play', label: 'Host or join', href: '/host' },
   { id: 'public', label: MOBILE_SLOTS.public.label, href: MOBILE_SLOTS.public.href },
   { id: 'contests', label: MOBILE_SLOTS.contests.label, href: MOBILE_SLOTS.contests.href },
   { id: 'friends', label: MOBILE_SLOTS.friends.label, href: MOBILE_SLOTS.friends.href },
@@ -295,17 +319,22 @@ export const MOBILE_TAB_CANDIDATES: readonly { id: MobileTabId; label: string; h
   { id: 'learn', label: MOBILE_SLOTS.learn.label, href: MOBILE_SLOTS.learn.href },
 ];
 
+function withChromeLabels(item: MobileBottomNavItem): MobileBottomNavItem {
+  if (item.id === 'crew') return item;
+  const copy = mobileBarLabel(item.id);
+  return { ...item, label: copy.label, shortLabel: copy.shortLabel };
+}
+
 /**
- * Mobile tab bar: Home, then the admin-picked shortcuts (Admin → Sidebar →
- * Mobile bottom bar) in their saved order; Profile is appended by the tab
- * bar itself. Picks whose sidebar item is hidden are skipped — hidden pages
- * 404, so they can't be tab destinations.
+ * Mobile tab bar: Home, then the site-chrome shortcuts in their saved order.
+ * More is appended by the tab bar itself. Picks whose sidebar item is
+ * hidden are skipped — hidden pages 404, so they can't be tab destinations.
  */
 export function mobileTabBar(
   config: LobbyNavConfig,
   tabs: MobileTabBarConfig = DEFAULT_MOBILE_TAB_BAR,
 ): MobileBottomNavItem[] {
-  const all = mobileBottomNav(config);
+  const all = mobileBottomNav(config).map(withChromeLabels);
   const home = all.filter((item) => item.id === 'home');
   const byId = new Map(all.map((item) => [item.id, item]));
   const picked = tabs
@@ -320,5 +349,22 @@ export function mobileOverflowNav(
   tabs: MobileTabBarConfig = DEFAULT_MOBILE_TAB_BAR,
 ): MobileBottomNavItem[] {
   const inBar = new Set<MobileBottomIcon>(['home', ...tabs]);
-  return mobileBottomNav(config).filter((item) => !inBar.has(item.id));
+  return mobileBottomNav(config)
+    .map(withChromeLabels)
+    .filter((item) => !inBar.has(item.id));
+}
+
+/**
+ * More is current when the route is not on a tab-bar destination and is
+ * reachable from the More sheet (profile or overflow pages).
+ */
+export function isMobileMoreActive(
+  pathname: string,
+  config: LobbyNavConfig,
+  tabs: MobileTabBarConfig = DEFAULT_MOBILE_TAB_BAR,
+): boolean {
+  const bar = mobileTabBar(config, tabs);
+  if (bar.some((item) => isMobileNavActive(pathname, item))) return false;
+  if (pathname === '/profile' || pathname.startsWith('/profile/')) return true;
+  return mobileOverflowNav(config, tabs).some((item) => isMobileNavActive(pathname, item));
 }

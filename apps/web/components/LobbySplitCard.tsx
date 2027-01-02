@@ -48,7 +48,7 @@ export function LobbySplitCard({
             unoptimized={imageSrc.endsWith('.svg')}
             className="object-contain object-center"
             sizes="(max-width: 1024px) 90vw, 48vw"
-            priority
+            loading="eager"
           />
         </div>
       </div>

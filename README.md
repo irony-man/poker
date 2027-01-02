@@ -31,6 +31,17 @@ npm run dev:web
 
 Open http://localhost:3000 — sign up or sign in with a username and password, create a table, share the invite code.
 
+### Page headings, sidebar, and mobile bar
+
+Edit [`config/site-chrome.json`](config/site-chrome.json). Array order is display order.
+
+- `pages.*.heading` / `subtitle` — lobby page titles
+- `sidebar` — label, `access` (`players` or `hidden`), and order. `hidden` removes the link and 404s the page for players. Home stays available.
+- `mobileBottomBar` — label, short label, access, and order. Home stays first and Profile stays last. At most 3 shortcuts between them are shown; the rest stay in More.
+- `games` — `access` for each game
+
+The web app, middleware, and page headings read this file from the client bundle. Restart the Next.js dev server (or rebuild) after editing so the new copy is picked up.
+
 ### Bot chat / table banter LLM (optional)
 
 Lobby **Bots** (`/chat`) and seated-bot table banter use OpenAI-compatible chat completions. You can point **lobby chat** and **table banter** at different hosts (e.g. Cohere for `/chat`, OpenAI for table lines). When unset, table bots use phrase templates and `/chat` returns unavailable.
@@ -125,7 +136,8 @@ For a public URL (Vercel/Railway/Fly), you’ll need accounts + `NEXT_PUBLIC_API
 | `DATABASE_URL` | unset → file stores | **Postgres** for users, social, hand history (and sessions when Redis is unset) |
 | `REDIS_URL` | unset | Optional Redis: auth sessions, WS tickets and email tokens (native key TTL), table snapshots, pub/sub. Local: `npm run redis:up` → `redis://127.0.0.1:6379`; prod: managed `rediss://` URL. Needs persistence — a flush signs everyone out |
 | `DATA_DIR` | `./data` | File fallback when Postgres is unset; also schema.sql dump |
-| `NEXT_PUBLIC_SITE_URL` | `https://pokr.site` | Canonical site URL (metadata, sitemap, OG) |
+| `NEXT_PUBLIC_SITE_URL` | `https://pokr.site` (Docker) | Canonical site URL (metadata, sitemap, OG, JSON-LD). Required for `next build` |
+| `SITE_ENV` | `production` for builds, `staging` for `next dev` | `production` is indexable; `staging` sends `X-Robots-Tag: noindex, nofollow`. Production builds ignore `SITE_ENV` and `NEXT_PUBLIC_SITE_URL` in the repo-root `.env`; pass them in the shell or as Docker build args |
 | `NEXT_PUBLIC_API_URL` | `http://localhost:4000` | Absolute API host (SSR + rewrite target fallback) |
 | `API_REWRITE_TARGET` | same as `NEXT_PUBLIC_API_URL` | Next.js `/api` proxy upstream (Docker: `http://server:4000`) |
 | `NEXT_PUBLIC_WS_URL` | `ws://localhost:4000/ws` | Browser → WebSocket |

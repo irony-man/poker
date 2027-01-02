@@ -5,8 +5,8 @@ import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
 import { StatusChip } from '@/components/ui/StatusChip';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { formatHandWhen } from '@/features/progress/playedHand';
-import { cn } from '@/lib/cn';
 import { shareOrCopy } from '@/lib/share';
 import { AnalyseButton } from './AnalyseButton';
 import {
@@ -86,6 +86,8 @@ export function TableOverview({
   coachReady,
   coachError,
   onAnalyse,
+  onRerun,
+  rerunning = false,
   onOpenHand,
   onRematch,
   rematchName,
@@ -103,12 +105,15 @@ export function TableOverview({
   coachReady: boolean;
   coachError: string | null;
   onAnalyse: () => void;
+  onRerun?: (() => void) | null;
+  rerunning?: boolean;
   onOpenHand: (handId: string) => void;
   onRematch: (() => void) | null;
   rematchName: string | null;
 }) {
   const [filter, setFilter] = useState<HandListFilter>('all');
   const [copied, setCopied] = useState(false);
+  useToastOnMessage(coachError);
   const opponents = collectOpponents(hands, userId);
   const names = opponents.map((p) => p.name);
   const title = names.length ? playersHeading(names, 4) : 'This table';
@@ -222,17 +227,34 @@ export function TableOverview({
             </div>
           </div>
           {coached ? (
-            <StatusChip tone="positive">
-              <ShellIcon name="check" size={12} />
-              Analyzed
-            </StatusChip>
+            <div className="flex items-center gap-2">
+              {onRerun ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={pending || rerunning}
+                  onClick={onRerun}
+                >
+                  <ShellIcon name="sparkles" size={14} />
+                  {pending || rerunning ? 'Rerunning…' : 'Rerun analysis'}
+                </Button>
+              ) : null}
+              <StatusChip tone="positive">
+                <ShellIcon name="check" size={12} />
+                Analyzed
+              </StatusChip>
+            </div>
           ) : null}
         </div>
         {!coachReady ? <p className="mt-3 text-sm text-muted">Checking the saved review…</p> : null}
-        {coachError ? (
-          <StatusChip tone="danger" role="alert" className="mt-3 text-xs normal-case tracking-normal">
-            {coachError}
-          </StatusChip>
+        {coachReady && pending && coached ? (
+          <div className="mt-3 rounded-2xl border border-dashed border-line bg-raised p-4">
+            <p className="font-semibold text-primary">Coach is re-reviewing this table</p>
+            <p className="mt-1 text-sm text-muted">
+              This page updates when the new notes are ready. You&apos;ll also get a notification if you leave.
+            </p>
+          </div>
         ) : null}
         {coachReady && summary ? <p className="mt-3 text-sm leading-relaxed text-primary">{summary}</p> : null}
         {coachReady && pending && !coached ? (
@@ -268,19 +290,17 @@ export function TableOverview({
                 ['allin', 'All-in'],
               ] as const
             ).map(([id, label]) => (
-              <button
+              <Button
+                variant={filter === id ? 'filterSelected' : 'filter'}
                 key={id}
                 type="button"
                 aria-pressed={filter === id}
                 onClick={() => setFilter(id)}
-                className={cn(
-                  'inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold',
-                  filter === id ? 'bg-sidebar text-on-chrome' : 'bg-raised text-primary',
-                )}
+                className="h-9 shrink-0 px-3 text-xs"
               >
                 {label}
                 <span className={filter === id ? 'text-on-chrome/80' : 'text-muted'}>{counts[id]}</span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>

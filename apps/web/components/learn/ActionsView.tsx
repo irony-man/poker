@@ -1,12 +1,11 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect } from 'react';
 import { MiniTable } from '@/components/learn/MiniTable';
 import { LearnFrame } from '@/components/learn/LearnFrame';
 import { useLearn } from '@/components/learn/LearnProgress';
 import { BETTING_ACTIONS, MICRO_BLINDS } from '@/lib/learn/catalog';
-import { cn } from '@/lib/cn';
-
 export function ActionsView() {
   const { ready, state, openModule, completeModule, viewAction } = useLearn();
 
@@ -37,13 +36,11 @@ export function ActionsView() {
           const open = state.actionsViewed.includes(action.key);
           return (
             <li key={action.key}>
-              <button
+              <Button
+                variant={open ? 'choiceCardSelected' : 'choiceCard'}
                 type="button"
                 onClick={() => viewAction(action.key)}
-                className={cn(
-                  'flex h-full w-full flex-col rounded-xl border bg-panel p-3 text-left shadow-elev-sm transition hover:-translate-y-0.5 hover:shadow-elev-md',
-                  open ? 'border-brass' : 'border-line',
-                )}
+                className="h-full w-full flex-col items-start p-3 text-left"
               >
                 <MiniTable board={action.board} pot={60} tag={action.tag} tagTone={action.tone} compact />
                 <div className="mt-3 flex items-baseline justify-between gap-2">
@@ -51,7 +48,7 @@ export function ActionsView() {
                   <span className="text-xs text-muted">{action.example}</span>
                 </div>
                 <p className="mt-1 text-sm leading-6 text-muted">{action.body}</p>
-              </button>
+              </Button>
             </li>
           );
         })}
@@ -65,13 +62,14 @@ export function ActionsView() {
                 : ' Blinds are posted before the cards are dealt.'}
             </p>
           </div>
-          <button
+          <Button
+            variant="gold"
             type="button"
             onClick={() => completeModule('bet')}
-            className="mt-4 inline-flex min-h-11 items-center justify-center rounded-[10px] bg-brass px-4 text-sm font-semibold text-chrome"
+            className="mt-4 min-h-11"
           >
             Mark as read
-          </button>
+          </Button>
         </li>
       </ul>
     </LearnFrame>

@@ -19,7 +19,11 @@ export function resolvePublicImage(path: string): string {
   const normalized = path.startsWith('/') ? path.slice(1) : path;
   const base = process.env.NEXT_PUBLIC_ASSETS_URL?.replace(/\/$/, '');
   if (!base) return `/${normalized}`;
-  if (normalized.startsWith('sounds/') || normalized.startsWith('avatars/')) {
+  if (
+    normalized.startsWith('sounds/') ||
+    normalized.startsWith('avatars/') ||
+    normalized.startsWith('art/')
+  ) {
     return assetUrl(`/${normalized}`);
   }
   if (normalized.startsWith('images/')) return `${base}/static/${normalized}`;
@@ -27,4 +31,12 @@ export function resolvePublicImage(path: string): string {
     return imageAssetUrl(normalized);
   }
   return assetUrl(`/${normalized}`);
+}
+
+/** Trophy badges under `/art` and `/trophies` ship with the web app; uploads use the public resolver. */
+export function trophyBadgeSrc(path: string): string {
+  const value = path.trim() || '/art/art-trophy.webp';
+  if (value.startsWith('/art/') || value.startsWith('/trophies/')) return value;
+  if (value.startsWith('art/') || value.startsWith('trophies/')) return `/${value}`;
+  return resolvePublicImage(value);
 }

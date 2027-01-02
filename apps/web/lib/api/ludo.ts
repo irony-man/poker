@@ -50,6 +50,7 @@ export async function createLudo(input: CreateLudoBody, sessionToken: string) {
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(input),
+    silent: true,
   });
   if (!res.ok) {
     throw new Error(await parseError(res, 'Failed to create Ludo board'));
@@ -67,7 +68,7 @@ export async function createLudo(input: CreateLudoBody, sessionToken: string) {
 }
 
 export async function resolveLudoInvite(code: string) {
-  const res = await apiFetch(`${apiBase()}/api/ludo/invite/${encodeURIComponent(code)}`);
+  const res = await apiFetch(`${apiBase()}/api/ludo/invite/${encodeURIComponent(code)}`, { silent: true });
   if (!res.ok) throw new Error('Invite not found');
   const raw = asRecord(await res.json()) ?? {};
   const ludoId = pickLudoId(raw);

@@ -13,7 +13,6 @@ import {
   type Suit,
   type TrickPlay,
 } from '@poker/gadha-engine';
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { PlayingCard } from '@/components/PlayingCard';
 import { Button } from '@/components/ui/Button';
@@ -22,6 +21,7 @@ import { Modal } from '@/components/ui/Modal';
 import { loadGadhaGame, saveGadhaGame } from '@/lib/gadhaLadan/localGame';
 import { readGadhaStats, recordGadhaFinish, type GadhaStats } from '@/lib/gadhaLadan/stats';
 import { cn } from '@/lib/cn';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 const SUIT_ORDER: Record<Suit, number> = { s: 0, h: 1, d: 2, c: 3 };
 
@@ -45,6 +45,7 @@ export function GadhaTable({ id }: { id: string }) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [logOpen, setLogOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [stats, setStats] = useState<GadhaStats | null>(null);
   const recorded = useRef(false);
   const holdTimer = useRef<number | null>(null);
@@ -158,8 +159,8 @@ export function GadhaTable({ id }: { id: string }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-page text-primary">
       <header
-        className="flex shrink-0 flex-wrap items-center gap-2 bg-chrome px-3 py-2 text-on-chrome"
-        style={{ ['--on-chrome' as string]: '255 255 255' }}
+        className="app-edge-top flex shrink-0 flex-wrap items-center gap-2 bg-chrome px-3 py-2 text-on-chrome"
+        style={{ ['--on-chrome' as string]: '255 255 255', ['--app-edge-pad-top' as string]: '0.5rem' }}
       >
         <Button href="/gadha-ladan" variant="chrome" size="sm">
           Leave
@@ -168,9 +169,9 @@ export function GadhaTable({ id }: { id: string }) {
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">Round {state.round}</span>
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">4 players</span>
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs capitalize">{botLevel} bots</span>
-        <button type="button" className="ml-auto text-sm font-semibold text-brass" onClick={() => setRulesOpen(true)}>
+        <Button variant="textBrass" type="button" className="ml-auto" onClick={() => setRulesOpen(true)}>
           Rules
-        </button>
+        </Button>
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -215,12 +216,11 @@ export function GadhaTable({ id }: { id: string }) {
                     : 'Waiting for the bots'}
               </p>
             </div>
-            {error ? <p className="mb-2 text-sm text-danger">{error}</p> : null}
             <div className="flex justify-center gap-1 overflow-x-auto overflow-y-hidden pb-1">
               {sortHand(human.hand).map((card) => {
                 const can = legal.has(card);
                 return (
-                  <button
+                  <Button variant="unstyled"
                     key={card}
                     type="button"
                     disabled={!can}
@@ -229,14 +229,14 @@ export function GadhaTable({ id }: { id: string }) {
                     aria-label={`Play ${card}`}
                   >
                     <PlayingCard code={card} size="hand" highlight={can} dimmed={!can && state.turn === 0 && !human.safe} />
-                  </button>
+                  </Button>
                 );
               })}
               {human.hand.length === 0 ? <p className="py-6 text-sm text-muted">Your hand is empty.</p> : null}
             </div>
-            <button type="button" className="mt-1 text-xs font-semibold text-muted md:hidden" onClick={() => setLogOpen((open) => !open)}>
+            <Button variant="text" size="sm" type="button" className="mt-1 md:hidden" onClick={() => setLogOpen((open) => !open)}>
               {logOpen ? 'Hide game log' : 'Game log'}
-            </button>
+            </Button>
           </section>
         </div>
 
@@ -332,10 +332,10 @@ export function GadhaTable({ id }: { id: string }) {
       ) : null}
       <GadhaRules open={rulesOpen} onClose={() => setRulesOpen(false)} botLevel={botLevel} />
       {logOpen ? (
-        <button type="button" className="fixed inset-0 z-20 bg-overlay/40 md:hidden" aria-label="Close game log" onClick={() => setLogOpen(false)} />
+        <Button variant="overlay" type="button" className="fixed z-20 md:hidden" aria-label="Close game log" onClick={() => setLogOpen(false)} />
       ) : null}
       <span className="sr-only">
-        <Link href="/gadha-ladan">Lobby</Link>
+        <Button href="/gadha-ladan" variant="text">Lobby</Button>
       </span>
     </div>
   );

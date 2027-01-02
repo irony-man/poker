@@ -63,8 +63,8 @@ export function LegalToc({
                     onClick={() => setActiveId(item.id)}
                     className={
                       active
-                        ? 'block rounded-r-xl border-l-[3px] border-[#2A0440] bg-[#EDE2F8] px-3 py-2 text-xs font-semibold text-[#2A0440] transition'
-                        : 'block rounded-xl border-l-[3px] border-transparent px-3 py-2 text-xs font-medium text-muted transition hover:bg-white/50 hover:text-[#2A0440]'
+                        ? 'block rounded-r-xl border-l-[3px] border-primary bg-brand-soft px-3 py-2 text-xs font-semibold text-primary transition'
+                        : 'block rounded-xl border-l-[3px] border-transparent px-3 py-2 text-xs font-medium text-muted transition hover:bg-lobby-card hover:text-primary'
                     }
                   >
                     {item.label}
@@ -76,12 +76,12 @@ export function LegalToc({
         </nav>
       ) : null}
 
-      <div className="rounded-2xl border border-black/5 bg-[#FCF9F8] p-4 shadow-[0_1px_6px_rgba(42,4,64,0.03)]">
-        <p className="text-xs font-bold text-[#2A0440]">Questions?</p>
+      <div className="surface-card p-4">
+        <p className="text-xs font-bold text-primary">Questions?</p>
         {isEmail ? (
           <a
             href={`mailto:${contactEmail}`}
-            className="mt-1 block break-all text-xs text-muted transition hover:text-[#6D28D9] hover:underline"
+            className="mt-1 block break-all text-xs text-muted transition hover:text-primary hover:underline"
           >
             {contactEmail}
           </a>

@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { PlayingCard } from '@/components/PlayingCard';
+import { TextField } from '@/components/ui';
 import { GadhaRules } from '@/components/gadha/GadhaRules';
 import { MoveTimerStrip } from '@/components/TurnTimer';
 import { Button } from '@/components/ui/Button';
@@ -22,6 +23,7 @@ import { cn } from '@/lib/cn';
 import { subscribeSocketMessages } from '@/lib/socketMessages';
 import { useSession } from '@/lib/store';
 import { sessionSocketSend } from '@/lib/ws';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 const SUIT_ORDER: Record<string, number> = { s: 0, h: 1, d: 2, c: 3 };
 
@@ -38,6 +40,7 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
   const [draft, setDraft] = useState('');
   const [copied, setCopied] = useState(false);
   const pendingCard = useRef<string | null>(null);
+  useToastOnMessage(room.view ? room.error : null);
 
   useEffect(() => {
     pendingCard.current = null;
@@ -133,8 +136,8 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
   return (
     <div className="flex h-full min-h-0 flex-col bg-page text-primary">
       <header
-        className="flex shrink-0 flex-wrap items-center gap-2 bg-chrome px-3 py-2 text-on-chrome"
-        style={{ ['--on-chrome' as string]: '255 255 255' }}
+        className="app-edge-top flex shrink-0 flex-wrap items-center gap-2 bg-chrome px-3 py-2 text-on-chrome"
+        style={{ ['--on-chrome' as string]: '255 255 255', ['--app-edge-pad-top' as string]: '0.5rem' }}
       >
         <Button
           variant="chrome"
@@ -150,13 +153,13 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs">Round {view.round}</span>
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs capitalize">{view.phase}</span>
         {displayCode ? (
-          <button type="button" className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold" onClick={copyCode}>
+          <Button variant="choiceOnChrome" type="button" onClick={copyCode}>
             {copied ? 'Copied' : `Code ${displayCode}`}
-          </button>
+          </Button>
         ) : null}
-        <button type="button" className="ml-auto text-sm font-semibold text-brass" onClick={() => setRulesOpen(true)}>
+        <Button variant="textBrass" type="button" className="ml-auto" onClick={() => setRulesOpen(true)}>
           Rules
-        </button>
+        </Button>
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -232,13 +235,12 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
             {view.lastRound && view.pile.length === 0 && view.phase === 'playing' ? (
               <p className="mb-2 text-sm text-primary">{view.lastRound.summary}</p>
             ) : null}
-            {room.error ? <p className="mb-2 text-sm text-danger">{room.error}</p> : null}
             {view.phase === 'playing' ? (
               <div className="flex justify-center gap-1 overflow-x-auto overflow-y-hidden pb-1">
                 {hand.map((card) => {
                   const can = legal.has(card);
                   return (
-                    <button
+                    <Button variant="unstyled"
                       key={card}
                       type="button"
                       disabled={!can}
@@ -247,7 +249,7 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
                       aria-label={`Play ${card}`}
                     >
                       <PlayingCard code={card} size="hand" highlight={can} dimmed={!can && view.toAct === me && !mine?.safe} />
-                    </button>
+                    </Button>
                   );
                 })}
                 {hand.length === 0 ? <p className="py-6 text-sm text-muted">{mine?.safe ? 'You are safe.' : 'Your hand is empty.'}</p> : null}
@@ -305,9 +307,9 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
                 {view.paused ? 'Resume' : 'Pause'}
               </Button>
             ) : null}
-            <button type="button" className="mt-1 text-xs font-semibold text-muted md:hidden" onClick={() => setLogOpen((open) => !open)}>
+            <Button variant="text" size="sm" type="button" className="mt-1 md:hidden" onClick={() => setLogOpen((open) => !open)}>
               {logOpen ? 'Hide table' : 'Chat and log'}
-            </button>
+            </Button>
           </section>
         </div>
 
@@ -355,7 +357,8 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
               <label className="sr-only" htmlFor="gadha-chat">
                 Message
               </label>
-              <input
+              <TextField
+                variant="unstyled"
                 id="gadha-chat"
                 value={draft}
                 maxLength={280}
@@ -363,9 +366,9 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
                 className="min-w-0 flex-1 rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-sm text-on-chrome outline-none"
                 placeholder="Say something"
               />
-              <button type="submit" className="text-sm font-semibold text-brass">
+              <Button variant="textBrass" type="submit">
                 Send
-              </button>
+              </Button>
             </form>
             <p className="mt-4 text-xs font-semibold tracking-wide text-on-chrome/70">GAME LOG</p>
             <ul className="mt-2 space-y-1.5 text-sm">
@@ -445,7 +448,7 @@ export function GadhaRoom({ id, inviteHint }: { id: string; inviteHint?: string 
       ) : null}
       <GadhaRules open={rulesOpen} onClose={() => setRulesOpen(false)} botLevel={view.botLevel} />
       {logOpen ? (
-        <button type="button" className="fixed inset-0 z-20 bg-overlay/40 md:hidden" aria-label="Close chat and log" onClick={() => setLogOpen(false)} />
+        <Button variant="overlay" type="button" className="fixed z-20 md:hidden" aria-label="Close chat and log" onClick={() => setLogOpen(false)} />
       ) : null}
     </div>
   );
@@ -582,18 +585,18 @@ function FeltSeat({
 }) {
   if (!player.userId && !player.isBot) {
     return (
-      <button
+      <Button variant="choiceOnChrome"
         type="button"
         disabled={!canSit}
         onClick={onSit}
         className={cn(
-          'rounded-full bg-chrome px-3 py-1 text-xs font-semibold text-on-chrome disabled:opacity-60',
+          'px-3 py-1 text-xs',
           className,
         )}
         style={{ ['--on-chrome' as string]: '255 255 255' }}
       >
         {canSit ? `Sit ${label === 'Open' ? player.seat + 1 : label}` : 'Open'}
-      </button>
+      </Button>
     );
   }
   const fan = Math.min(3, player.cardCount);

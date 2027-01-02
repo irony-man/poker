@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { NotificationList, NotificationSettings } from '@/components/NotificationBell';
 import { Button } from '@/components/ui/Button';
 import { useNotifications } from '@/lib/notifications';
@@ -17,29 +18,51 @@ export default function NotificationsPage() {
   }, [sessionToken, fetchInitial]);
 
   return (
-    <div className="mx-auto w-full max-w-2xl">
-      <div className="flex items-center gap-3">
-        <h1 className="flex-1 font-display text-2xl font-bold text-primary">Notifications</h1>
-        {sessionToken && unreadCount > 0 ? (
-          <Button variant="ghost" size="sm" onClick={() => void markAllRead(sessionToken)}>
+    <div className="flex flex-col gap-6">
+      <LobbyFeatured
+        heading="Notifications"
+        subtitle={unreadCount > 0 ? `${unreadCount} new` : 'You are caught up'}
+        artSrc="/art/art-settings.webp"
+        artAlt="Notification settings"
+      >
+        {sessionToken ? (
+          <Button
+            variant="ghost"
+            onClick={() => void markAllRead(sessionToken)}
+            disabled={unreadCount === 0}
+            className="h-11 px-4"
+          >
             Mark all read
           </Button>
         ) : null}
-      </div>
-      <p className="mt-1 text-sm text-muted">
-        Friend invites, contest updates, wallet credits and account security — newest first.
-      </p>
-
-      <section className="glass-sheet mt-5 overflow-hidden rounded-2xl" aria-label="Notification history">
-        <NotificationList />
-      </section>
-
-      {sessionToken ? (
-        <section className="glass-sheet mt-5 rounded-2xl py-2" aria-label="Notification settings">
-          <h2 className="px-3 pt-2 font-display text-base font-bold text-primary">Settings</h2>
-          <NotificationSettings />
+      </LobbyFeatured>
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)] lg:items-start">
+      <div className="min-w-0">
+        <section aria-label="Notification history">
+          <NotificationList layout="page" />
         </section>
-      ) : null}
+
+        {sessionToken ? (
+          <section className="mt-8 rounded-[20px] border border-line bg-white p-5 shadow-soft lg:hidden" aria-label="Notification settings">
+            <h2 className="font-display text-lg font-bold text-primary">Notify me about</h2>
+            <div className="mt-1 divide-y divide-line">
+              <NotificationSettings variant="inbox" />
+            </div>
+          </section>
+        ) : null}
+      </div>
+
+      <aside className="hidden flex-col gap-4 lg:flex">
+        {sessionToken ? (
+          <section className="rounded-[20px] border border-line bg-white p-5 shadow-soft" aria-label="Notification settings">
+            <h2 className="font-display text-lg font-bold text-primary">Notify me about</h2>
+            <div className="mt-1 divide-y divide-line">
+              <NotificationSettings variant="inbox" />
+            </div>
+          </section>
+        ) : null}
+      </aside>
+    </div>
     </div>
   );
 }

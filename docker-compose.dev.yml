@@ -77,6 +77,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         NEXT_PUBLIC_SITE_URL: https://dev.pokr.site
+        SITE_ENV: staging
         NEXT_PUBLIC_ADMIN_URL: https://admin.dev.pokr.site
         NEXT_PUBLIC_TASK_TRACKER_URL: ${NEXT_PUBLIC_TASK_TRACKER_URL:-}
         NEXT_PUBLIC_API_URL: https://dev.pokr.site
@@ -91,6 +92,7 @@ services:
         NEXT_PUBLIC_LEGAL_JURISDICTION: ${NEXT_PUBLIC_LEGAL_JURISDICTION:-}
     environment:
       PORT: "3000"
+      SITE_ENV: staging
       API_REWRITE_TARGET: http://server:4000
     ports:
       - "127.0.0.1:3001:3000"

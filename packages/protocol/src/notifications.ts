@@ -6,6 +6,8 @@ export type NotificationCategory = z.infer<typeof NotificationCategorySchema>;
 export const NotificationTypeSchema = z.enum([
   'friend_request',
   'friend_accepted',
+  'crew_invite',
+  'crew_accepted',
   'challenge_invite',
   'challenge_accepted',
   'dm_message',
@@ -17,6 +19,7 @@ export const NotificationTypeSchema = z.enum([
   'table_invite',
   'your_turn',
   'wallet_credit',
+  'whuffie_gift',
   'analysis_ready',
   'analysis_failed',
   'announcement',

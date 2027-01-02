@@ -1,30 +1,24 @@
 import type { MetadataRoute } from 'next';
-import { SITE_HOST, SITE_URL } from '@/lib/site';
+import { absoluteUrl, ROBOTS_DISALLOW, SITE_HOST, SITE_INDEXABLE } from '@/lib/site';
 
 export default function robots(): MetadataRoute.Robots {
+  if (!SITE_INDEXABLE) {
+    // Crawling stays allowed so bots can read the `noindex` header and meta tag.
+    return {
+      rules: {
+        userAgent: '*',
+        allow: '/',
+      },
+    };
+  }
+
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
-      disallow: [
-        '/table/',
-        '/ludo/',
-        '/snakes/',
-        '/memory/',
-        '/courtpiece/',
-        '/court-piece/',
-        '/contest/',
-        '/offline',
-        '/sign-in',
-        '/sign-up',
-        '/friends',
-        '/chat',
-        '/admin',
-        '/profile',
-        '/u/',
-      ],
+      allow: ['/', '/teen-patti', '/teen-patti/how-to-play'],
+      disallow: [...ROBOTS_DISALLOW],
     },
-    sitemap: `${SITE_URL}/sitemap.xml`,
+    sitemap: absoluteUrl('/sitemap.xml'),
     host: SITE_HOST,
   };
 }

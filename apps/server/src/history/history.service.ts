@@ -62,6 +62,7 @@ import {
 } from './history.store.js';
 import {
   COACH_CHUNK_HANDS,
+  COACH_HAND_CAP,
   COACH_LLM_TIMEOUT_MS,
   buildCoachPrompt,
   buildTableSummaryPrompt,
@@ -304,6 +305,65 @@ export function summarizeHand(row: HandHistoryRow): HandHistorySummary {
     playerNames,
     winners,
   };
+}
+
+/** Profile Hands tab stats for the viewer, all-time within the scan budget. */
+export interface HandStatsView {
+  handsPlayed: number;
+  handsWon: number;
+  /** Hands the viewer stayed in until the cards were turned over. */
+  showdownsPlayed: number;
+  showdownsWon: number;
+  /** Viewer's best made hand so far; `at` is the end time of the session it was made in. */
+  bestHand: { handName: string; at: number } | null;
+  favouriteTable: { name: string; hands: number } | null;
+  bestHands: { handName: string; net: number; at: number; tableName: string | null }[];
+  byPosition: { position: string; hands: number; won: number; winRate: number }[];
+}
+
+function positionFor(result: HandResultPayload, userId: string): string | null {
+  const seat = result.players?.find((p) => p?.userId === userId)?.seat;
+  if (typeof seat !== 'number') return null;
+  const blinds = (result.actions ?? []).find((action) => action?.type === 'blinds_posted');
+  const sb = typeof blinds?.sbSeat === 'number' ? blinds.sbSeat : null;
+  const bb = typeof blinds?.bbSeat === 'number' ? blinds.bbSeat : null;
+  if (sb == null || bb == null) return null;
+  const seats = (result.players ?? [])
+    .map((p) => p?.seat)
+    .filter((value): value is number => typeof value === 'number')
+    .sort((a, b) => a - b);
+  if (seats.length < 2) return null;
+  if (seat === sb) return seats.length === 2 ? 'BTN' : 'SB';
+  if (seat === bb) return 'BB';
+  const button = seats.length === 2 ? sb : (sb - 1 + Math.max(...seats) + 1) % (Math.max(...seats) + 1);
+  if (seat === button) return 'BTN';
+  const order = seats.filter((s) => s !== sb && s !== bb);
+  const fromButton = order.sort((a, b) => {
+    const da = (a - button + seats.length) % seats.length;
+    const db = (b - button + seats.length) % seats.length;
+    return da - db;
+  });
+  const idx = fromButton.indexOf(seat);
+  if (idx < 0) return 'MP';
+  if (idx === fromButton.length - 1) return 'CO';
+  if (idx === 0) return 'UTG';
+  return 'MP';
+}
+
+/** True when the viewer is still live at the end and at least two seats reached the end, so the hand went to showdown. */
+function liveAtShowdown(result: HandResultPayload, seat: number): boolean {
+  const folded = new Set<number>();
+  for (const a of result.actions ?? []) {
+    const foldSeat = a?.seat;
+    if (a?.type === 'action' && a.action === 'fold' && typeof foldSeat === 'number') {
+      folded.add(foldSeat);
+    }
+  }
+  if (folded.has(seat)) return false;
+  const live = (result.players ?? []).filter(
+    (p) => typeof p?.seat === 'number' && !folded.has(p.seat),
+  );
+  return live.length >= 2;
 }
 
 @Injectable()
@@ -585,6 +645,112 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     return this.store.listHandsForUsers(userIdA, userIdB, limit);
   }
 
+  /**
+   * Profile Hands tab: all-time stats from the viewer's own hand history.
+   * Scans the most recent HAND_SCAN_CAP hands, the same budget the recap uses.
+   */
+  async handStatsForUser(userId: string): Promise<HandStatsView> {
+    const rows: HandHistoryRow[] = [];
+    let before: number | undefined;
+    while (rows.length < HAND_SCAN_CAP) {
+      const batch = await this.listHandsForUserPage({
+        userId,
+        before,
+        limit: Math.min(200, HAND_SCAN_CAP - rows.length),
+      });
+      if (batch.length === 0) break;
+      rows.push(...batch);
+      if (batch.length < 200) break;
+      before = new Date(batch[batch.length - 1]!.startedAt).getTime();
+    }
+
+    const hands = togetherHandsFromRows(rows);
+    const sessions = buildTableSessions({
+      viewerId: userId,
+      otherId: null,
+      hands,
+      tables: await this.tableMetaByIds(hands.map((hand) => hand.tableId)),
+      headsUpTableIds: new Set(),
+    });
+
+    let handsPlayed = 0;
+    let handsWon = 0;
+    let bestHand: HandStatsView['bestHand'] = null;
+    let bestRank = -1;
+    let favourite: (typeof sessions)[number] | null = null;
+    for (const session of sessions) {
+      handsPlayed += session.sharedHands;
+      handsWon += session.viewerHandsWon;
+      if (
+        session.bestHandOwner === 'you' &&
+        session.bestHandName &&
+        session.bestHandRank > bestRank
+      ) {
+        bestRank = session.bestHandRank;
+        bestHand = { handName: session.bestHandName, at: session.endedAt };
+      }
+      if (!favourite || session.sharedHands > favourite.sharedHands) favourite = session;
+    }
+
+    let showdownsPlayed = 0;
+    let showdownsWon = 0;
+    for (const row of rows) {
+      const result = parseResult(row.resultJson) as HandResultPayload | null;
+      if (!result) continue;
+      const seat = result.players?.find((p) => p?.userId === userId)?.seat;
+      if (typeof seat !== 'number' || !liveAtShowdown(result, seat)) continue;
+      showdownsPlayed += 1;
+      if (viewerWon(result, userId)) showdownsWon += 1;
+    }
+
+    const bestHands: HandStatsView['bestHands'] = [];
+    const positionStats = new Map<string, { hands: number; won: number }>();
+    for (const session of sessions) {
+      if (session.bestHandOwner === 'you' && session.bestHandName) {
+        bestHands.push({
+          handName: session.bestHandName,
+          net: session.viewerNet,
+          at: session.endedAt,
+          tableName: session.name,
+        });
+      }
+    }
+    bestHands.sort((a, b) => b.net - a.net);
+    for (const row of rows) {
+      const result = parseResult(row.resultJson) as HandResultPayload | null;
+      if (!result) continue;
+      const position = positionFor(result, userId);
+      if (!position) continue;
+      const slot = positionStats.get(position) ?? { hands: 0, won: 0 };
+      slot.hands += 1;
+      if (viewerWon(result, userId)) slot.won += 1;
+      positionStats.set(position, slot);
+    }
+    const order = ['SB', 'BB', 'UTG', 'MP', 'CO', 'BTN'];
+    const byPosition = order
+      .filter((position) => positionStats.has(position))
+      .map((position) => {
+        const slot = positionStats.get(position)!;
+        return {
+          position,
+          hands: slot.hands,
+          won: slot.won,
+          winRate: slot.hands ? slot.won / slot.hands : 0,
+        };
+      });
+
+    return {
+      handsPlayed,
+      handsWon,
+      showdownsPlayed,
+      showdownsWon,
+      bestHand,
+      favouriteTable: favourite ? { name: favourite.name, hands: favourite.sharedHands } : null,
+      bestHands: bestHands.slice(0, 5),
+      byPosition,
+    };
+  }
+
   async presentSharedTables(opts: {
     viewerId: string;
     otherId: string | null;
@@ -851,6 +1017,51 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     }
   }
 
+  /** Private tables this user hosted. */
+  async countPrivateTablesHosted(userId: string): Promise<number> {
+    if (!userId || typeof this.dataSource?.query !== 'function') return 0;
+    try {
+      const res = await this.dataSource.query(
+        `SELECT COUNT(*)::int AS n FROM tables WHERE host_user_id = $1 AND is_private = true`,
+        [userId],
+      );
+      const rows = Array.isArray(res) ? (res as { n?: unknown }[]) : [];
+      const n = Number(rows[0]?.n);
+      return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    } catch (err) {
+      console.error('[history] hosted table count failed', err);
+      return 0;
+    }
+  }
+
+  /** Challenge tables in the same recent-hand window the tables list uses. */
+  async countHeadsUpTables(
+    userId: string,
+    headsUpTableIds: (
+      tableIds: string[],
+      metas: Map<string, TogetherTableMeta>,
+    ) => Promise<Set<string>>,
+  ): Promise<number> {
+    const rows = await this.listHandsForUser(userId, HAND_SCAN_CAP);
+    const hands = rows.flatMap((row) => {
+      const hand = toTogetherHand(row);
+      return hand ? [hand] : [];
+    });
+    const metas = await this.tableMetaByIds(hands.map((hand) => hand.tableId));
+    const headsUp = await headsUpTableIds(
+      [...metas.keys(), ...hands.map((h) => h.tableId)],
+      metas,
+    );
+    const sessions = buildTableSessions({
+      viewerId: userId,
+      otherId: null,
+      hands,
+      tables: metas,
+      headsUpTableIds: headsUp,
+    });
+    return sessions.filter((session) => session.kind === 'challenge').length;
+  }
+
   /** Names and stakes for tables that already have recorded hands. */
   async tableMetaByIds(ids: string[]): Promise<Map<string, TogetherTableMeta>> {
     const unique = [...new Set(ids.filter(Boolean))];
@@ -1000,7 +1211,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
       reviewParts.push(parsed);
     }
     const reviews = mergeCoachReviews(reviewParts);
-    const summaryPrompt = buildTableSummaryPrompt(handIds, reviews);
+    const summaryPrompt = buildTableSummaryPrompt(handIds, reviews, input.truncated);
     const summaryResult = await this.chat.completeCustom({
       system: summaryPrompt.system,
       user: summaryPrompt.user,
@@ -1019,14 +1230,16 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     tableId: string,
     day: string,
     key: string,
+    rerun = false,
   ): Promise<void> {
     if (!this.notifications) return;
+    const suffix = rerun ? `:${Date.now()}` : '';
     await this.notifications.notify(userId, {
       type: 'analysis_failed',
       title: 'Analysis could not finish',
       body: 'The coach hit a snag on this table. Open it and try again.',
       href: `/analysis/${encodeURIComponent(tableId)}`,
-      dedupeKey: `analysis_failed:${tableId}:${day}:${key}`,
+      dedupeKey: `analysis_failed:${tableId}:${day}:${key}${suffix}`,
     });
   }
 
@@ -1038,6 +1251,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     key: string;
     hands: HandHistoryRow[];
     truncated: boolean;
+    rerun?: boolean;
   }): Promise<void> {
     try {
       const chunked = await this.runCoachChunks({
@@ -1047,7 +1261,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         systemPrompt: this.analysisCoachPrompt(),
       });
       if (!chunked) {
-        await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key);
+        await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key, input.rerun);
         return;
       }
       const review = JSON.stringify({
@@ -1066,18 +1280,19 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         input.limit,
       );
       if (this.notifications) {
+        const suffix = input.rerun ? `:${Date.now()}` : '';
         await this.notifications.notify(input.userId, {
           type: 'analysis_ready',
           title: 'Analysis is ready',
           body: 'Your table coach review is done. Tap to open it.',
           href: `/analysis/${encodeURIComponent(input.tableId)}`,
-          dedupeKey: `analysis_ready:${input.tableId}:${input.day}:${input.key}`,
+          dedupeKey: `analysis_ready:${input.tableId}:${input.day}:${input.key}${suffix}`,
         });
       }
     } catch (err) {
       if (err instanceof CoachSlotDenied) throw err;
       console.error('[history] queued coach failed', err);
-      await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key);
+      await this.notifyCoachFailed(input.userId, input.tableId, input.day, input.key, input.rerun);
     }
   }
 
@@ -1085,18 +1300,19 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     userId: string,
     tableId: string,
     now = new Date(),
+    opts?: { rerun?: boolean },
   ): Promise<CoachQueueOutcome> {
     const day = utcCoachDay(now);
     const limit = this.analysisDailyLimit();
     const rows = await this.listCoachReviews(userId, day);
     const quota = () => coachQuota(rows, limit);
-    const page = await this.listAnalysisHands(userId, { tableId, limit: 30 });
+    const page = await this.listAnalysisHands(userId, { tableId, limit: COACH_HAND_CAP });
     if (page.hands.length === 0) {
       const q = quota();
       return { ok: false, code: 'empty', message: 'No hands at this table can be coached.', ...q };
     }
     const key = coachPromptKey(page.hands);
-    const decision = decideCoach(rows, tableId, key, limit);
+    const decision = decideCoach(rows, tableId, key, limit, { force: opts?.rerun });
     if (decision.kind === 'blocked') {
       const q = quota();
       return {
@@ -1132,6 +1348,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
         key,
         hands: page.hands,
         truncated: page.nextBefore !== null,
+        rerun: opts?.rerun,
       }).finally(() => {
         this.coachJobs.delete(jobKey);
       });
@@ -1144,7 +1361,7 @@ export class HistoryService implements HandHistoryStore, OnModuleInit {
     const day = utcCoachDay(now);
     const limit = this.analysisDailyLimit();
     const rows = await this.listCoachReviews(userId, day);
-    const page = await this.listAnalysisHands(userId, { tableId, limit: 30 });
+    const page = await this.listAnalysisHands(userId, { tableId, limit: COACH_HAND_CAP });
     const handCount = page.hands.length;
     try {
       return await runTableCoach({

@@ -15,20 +15,21 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
-  GAME_CATALOG_IDS,
   LEGAL_DATE_RE,
-  LOBBY_NAV_IDS,
   MAX_LEGAL_BODY_CHARS,
   MAX_LEGAL_TITLE_CHARS,
-  MAX_MOBILE_TABS,
-  MOBILE_TAB_IDS,
   SoundUploadUrlBodySchema,
   SiteImageUploadUrlBodySchema,
   UI_LOOK_IDS,
   UiThemeSchema,
-  type GameCatalogId,
-  type LobbyNavId,
-  type MobileTabId,
+  MAX_TROPHIES,
+  MAX_TROPHY_ALT_CHARS,
+  MAX_TROPHY_CRITERIA_CHARS,
+  MAX_TROPHY_ID_CHARS,
+  MAX_TROPHY_IMAGE_CHARS,
+  MAX_TROPHY_THRESHOLD,
+  MAX_TROPHY_TITLE_CHARS,
+  MAX_TROPHY_METRIC_CHARS,
 } from '@poker/protocol';
 import { z } from 'zod';
 import { AuthService } from '../auth/auth.service.js';
@@ -51,6 +52,10 @@ import {
 } from '../storage/storage.constants.js';
 import { StorageService } from '../storage/storage.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { TrophyService } from '../trophies/trophy.service.js';
+import { RatingService } from '../ratings/rating.service.js';
+import { BotPersonaService } from '../bot/bot-persona.service.js';
+import { normalizeBotPersonas } from '../bot/bot-personas.js';
 import { MAX_TABLE_GAME_MIN_HANDS, WalletError } from '../wallet/wallet.constants.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { listTrailFromQuery } from '../wallet/wallet-trail.query.js';
@@ -64,6 +69,10 @@ const BotChatStartersBody = z.object({
   starters: z.array(z.string().max(500)).min(1).max(20),
 });
 
+const TableChatPresetsBody = z.object({
+  presets: z.array(z.string().max(60)).min(1).max(12),
+});
+
 const LegalDocBody = z.object({
   title: z.string().trim().min(1).max(MAX_LEGAL_TITLE_CHARS),
   lastUpdated: z.string().trim().regex(LEGAL_DATE_RE, 'Use YYYY-MM-DD'),
@@ -73,39 +82,6 @@ const LegalDocBody = z.object({
 const LegalBody = z.object({
   privacy: LegalDocBody,
   terms: LegalDocBody,
-});
-
-const LobbyNavBody = z.object({
-  items: z
-    .array(
-      z.object({
-        id: z.enum(LOBBY_NAV_IDS as unknown as [LobbyNavId, ...LobbyNavId[]]),
-        visible: z.boolean(),
-      }),
-    )
-    .max(LOBBY_NAV_IDS.length)
-    .refine((items) => new Set(items.map((i) => i.id)).size === items.length, {
-      message: 'Duplicate sidebar item',
-    }),
-  games: z
-    .array(
-      z.object({
-        id: z.enum(GAME_CATALOG_IDS as unknown as [GameCatalogId, ...GameCatalogId[]]),
-        visible: z.boolean(),
-      }),
-    )
-    .max(GAME_CATALOG_IDS.length)
-    .refine((items) => new Set(items.map((i) => i.id)).size === items.length, {
-      message: 'Duplicate game',
-    })
-    .optional(),
-  mobileTabBar: z
-    .array(z.enum(MOBILE_TAB_IDS as unknown as [MobileTabId, ...MobileTabId[]]))
-    .max(MAX_MOBILE_TABS)
-    .refine((tabs) => new Set(tabs).size === tabs.length, {
-      message: 'Duplicate mobile tab',
-    })
-    .optional(),
 });
 
 const UiLooksBody = z
@@ -162,34 +138,6 @@ const HomeFeaturesBody = z.object({
   theme: CopyThemeBody.optional(),
 });
 
-const PageCopyBody = z.object({
-  title: z.string().min(1).max(200),
-  subtitle: z.string().min(1).max(2000),
-  image: z.string().max(500).optional(),
-  imageAlt: z.string().max(200).optional(),
-});
-
-const PagesBody = z.object({
-  pages: z.object({
-    host: PageCopyBody,
-    join: PageCopyBody,
-    public: PageCopyBody,
-    contests: PageCopyBody,
-    friends: PageCopyBody,
-    solo: PageCopyBody,
-    chat: PageCopyBody,
-    arcade: PageCopyBody,
-    ludo: PageCopyBody,
-    snakes: PageCopyBody,
-    memory: PageCopyBody,
-    courtpiece: PageCopyBody,
-    signIn: PageCopyBody,
-    signUp: PageCopyBody,
-    homeAuthFooter: PageCopyBody,
-  }),
-  theme: CopyThemeBody.optional(),
-});
-
 const BotPersonalityIdSchema = z.enum([
   'balanced',
   'tight',
@@ -222,6 +170,17 @@ const BotGroupBody = z.object({
 const BotGroupLabelBody = z.object({
   id: z.string().min(1).max(32),
   name: z.string().min(1).max(32),
+});
+
+const BotPersonaBody = z.object({
+  id: z.string().min(1).max(32).optional(),
+  name: z.string().min(1).max(24),
+  personality: BotPersonalityIdSchema,
+  enabled: z.boolean().optional(),
+});
+
+const BotPersonasBody = z.object({
+  personas: z.array(BotPersonaBody).max(80),
 });
 
 const BotGroupsBody = z.object({
@@ -328,6 +287,22 @@ const CardThemesBody = z.object({
   themes: z.array(CardThemeBody).min(1).max(12),
 });
 
+const TrophyBody = z.object({
+  id: z.string().max(MAX_TROPHY_ID_CHARS).optional(),
+  title: z.string().trim().min(1).max(MAX_TROPHY_TITLE_CHARS),
+  criteria: z.string().trim().max(MAX_TROPHY_CRITERIA_CHARS).optional(),
+  metric: z.string().trim().min(1).max(MAX_TROPHY_METRIC_CHARS),
+  threshold: z.number().int().min(1).max(MAX_TROPHY_THRESHOLD),
+  badgeImage: z.string().max(MAX_TROPHY_IMAGE_CHARS).optional(),
+  badgeAlt: z.string().max(MAX_TROPHY_ALT_CHARS).optional(),
+  enabled: z.boolean().optional(),
+  sort: z.number().int().optional(),
+});
+
+const TrophiesBody = z.object({
+  trophies: z.array(TrophyBody).max(MAX_TROPHIES),
+});
+
 @Controller('api/admin')
 @UseGuards(SessionAuthGuard, AdminGuard)
 export class AdminController {
@@ -343,7 +318,10 @@ export class AdminController {
     private readonly presence: PresenceService,
     private readonly realtime: RealtimeService,
     private readonly storage: StorageService,
+    private readonly trophies: TrophyService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly ratings?: RatingService,
+    @Optional() private readonly botPersonas?: BotPersonaService,
   ) {}
 
   @Get('overview')
@@ -406,6 +384,21 @@ export class AdminController {
     return { starters };
   }
 
+  @Get('table-chat-presets')
+  getTableChatPresets() {
+    return { presets: this.site.getTableChatPresets() };
+  }
+
+  @Patch('table-chat-presets')
+  async patchTableChatPresets(@Body() body: unknown) {
+    const parsed = TableChatPresetsBody.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ error: parsed.error.message });
+    }
+    const presets = await this.site.setTableChatPresets(parsed.data.presets);
+    return { presets };
+  }
+
   @Get('legal')
   getLegal() {
     return this.site.getLegal();
@@ -434,30 +427,6 @@ export class AdminController {
     return this.site.setUiLooks(parsed.data);
   }
 
-  @Get('lobby-nav')
-  getLobbyNav() {
-    return {
-      items: this.site.getLobbyNav(),
-      games: this.site.getGameCatalog(),
-      mobileTabBar: this.site.getMobileTabBar(),
-    };
-  }
-
-  @Patch('lobby-nav')
-  async patchLobbyNav(@Body() body: unknown) {
-    const parsed = LobbyNavBody.safeParse(body);
-    if (!parsed.success) {
-      throw new BadRequestException({ error: parsed.error.message });
-    }
-    const items = await this.site.setLobbyNav(parsed.data.items);
-    const games = parsed.data.games
-      ? await this.site.setGameCatalog(parsed.data.games)
-      : this.site.getGameCatalog();
-    const mobileTabBar = parsed.data.mobileTabBar
-      ? await this.site.setMobileTabBar(parsed.data.mobileTabBar)
-      : this.site.getMobileTabBar();
-    return { items, games, mobileTabBar };
-  }
 
   @Get('economy')
   getEconomy() {
@@ -516,24 +485,6 @@ export class AdminController {
     return { features, theme, featuresByTheme: this.site.getHomeFeaturesByTheme() };
   }
 
-  @Get('pages')
-  getPages() {
-    return {
-      pages: this.site.getPages(),
-      pagesByTheme: this.site.getPagesByTheme(),
-    };
-  }
-
-  @Patch('pages')
-  async patchPages(@Body() body: unknown) {
-    const parsed = PagesBody.safeParse(body);
-    if (!parsed.success) {
-      throw new BadRequestException({ error: parsed.error.message });
-    }
-    const theme = parsed.data.theme ?? 'v1';
-    const pages = await this.site.setPages(parsed.data.pages, theme);
-    return { pages, theme, pagesByTheme: this.site.getPagesByTheme() };
-  }
 
   @Get('bot-groups')
   getBotGroups() {
@@ -558,6 +509,29 @@ export class AdminController {
       groups,
       parsed.data.labels ? normalizeBotGroupLabels(parsed.data.labels) : null,
     );
+  }
+
+  @Get('bot-personas')
+  getBotPersonas() {
+    return { personas: this.site.getBotPersonas() };
+  }
+
+  @Patch('bot-personas')
+  async patchBotPersonas(@Body() body: unknown) {
+    const parsed = BotPersonasBody.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ error: parsed.error.message });
+    }
+    const personas = await this.site.setBotPersonas(normalizeBotPersonas(parsed.data.personas));
+    return { personas };
+  }
+
+  @Get('bot-persona-analytics')
+  async botPersonaAnalytics() {
+    if (!this.botPersonas) {
+      return { personalities: [], personas: [] };
+    }
+    return this.botPersonas.analytics();
   }
 
   @Get('sounds')
@@ -589,6 +563,33 @@ export class AdminController {
       throw new BadRequestException({ error: parsed.error.message });
     }
     return this.site.setAvatarPresets({ urls: parsed.data.urls });
+  }
+
+  @Get('trophies')
+  getTrophies() {
+    return { trophies: this.site.getTrophies() };
+  }
+
+  @Patch('trophies')
+  async patchTrophies(@Body() body: unknown) {
+    const parsed = TrophiesBody.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException({ error: parsed.error.message });
+    }
+    const trophies = await this.site.setTrophies(
+      parsed.data.trophies.map((trophy, index) => ({
+        id: trophy.id ?? '',
+        title: trophy.title,
+        criteria: trophy.criteria ?? '',
+        metric: trophy.metric,
+        threshold: trophy.threshold,
+        badgeImage: trophy.badgeImage ?? '',
+        badgeAlt: trophy.badgeAlt ?? '',
+        enabled: trophy.enabled !== false,
+        sort: trophy.sort ?? index,
+      })),
+    );
+    return { trophies };
   }
 
   @Get('card-themes')
@@ -828,6 +829,8 @@ export class AdminController {
     this.ludo.leaveUser(userId);
     await this.contests.removeUser(userId);
     await this.friends.purgeUser(userId);
+    await this.trophies.purgeUser(userId);
+    await this.ratings?.purgeUser(userId);
     this.presence.clear(userId);
     const deleted = await this.auth.deleteUser(userId);
     if (!deleted) {

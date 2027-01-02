@@ -18,6 +18,7 @@ import {
   isLobbyNavVisible,
   normalizeBotGroupLabels,
   normalizeBotGroups,
+  normalizeBotPersonas,
   normalizeHomeFeatures,
   normalizeLegalDocs,
   normalizeGameCatalog,
@@ -28,12 +29,16 @@ import {
   normalizeAvatarPresets,
   normalizeSiteConfig,
   normalizeBotChatStarters,
+  normalizeTableChatPresets,
   normalizeTableSounds,
+  cloneTrophies,
+  normalizeTrophies,
   normalizeUiLooks,
   resolveBotNamePool,
   resolveBotSeatingConfig,
   type BotGroup,
   type BotGroupLabels,
+  type BotPersona,
   type BotSeatingConfig,
   type CopyTheme,
   type HomeFeaturesByTheme,
@@ -51,6 +56,7 @@ import {
   type SiteAnnouncement,
   type SiteConfigPayload,
   type TableSoundsConfig,
+  type TrophyDefinition,
   type UiLooksConfig,
 } from './site-config.types.js';
 
@@ -156,6 +162,7 @@ export class SiteConfigStore {
         winWhuffies: g.winWhuffies,
         hotOfflineNav: g.hotOfflineNav,
       })),
+      botPersonas: (this.cache.botPersonas ?? []).map((p) => ({ ...p })),
       botGroupLabels: this.cache.botGroupLabels.map((l) => ({ ...l })),
       sounds: {
         enabled: this.cache.sounds.enabled,
@@ -175,11 +182,13 @@ export class SiteConfigStore {
         },
       })),
       botChatStarters: [...this.cache.botChatStarters],
+      tableChatPresets: [...this.cache.tableChatPresets],
       legal: cloneLegalDocs(this.cache.legal),
       lobbyNav: cloneLobbyNavConfig(this.cache.lobbyNav),
       mobileTabBar: cloneMobileTabBarConfig(this.cache.mobileTabBar),
       gameCatalog: cloneGameCatalog(this.cache.gameCatalog),
       uiLooks: cloneUiLooks(this.cache.uiLooks),
+      trophies: cloneTrophies(this.cache.trophies ?? []),
     };
   }
 
@@ -225,6 +234,10 @@ export class SiteConfigStore {
 
   getRoomSettings(): RoomSettings {
     return { ...this.cache.rooms, publicTable: { ...this.cache.rooms.publicTable } };
+  }
+
+  getBotPersonas(): BotPersona[] {
+    return (this.cache.botPersonas ?? []).map((p) => ({ ...p }));
   }
 
   getBotGroups(): BotGroup[] {
@@ -276,6 +289,10 @@ export class SiteConfigStore {
     return [...this.cache.botChatStarters];
   }
 
+  getTableChatPresets(): string[] {
+    return [...this.cache.tableChatPresets];
+  }
+
   getLegal(): LegalDocs {
     return cloneLegalDocs(this.cache.legal);
   }
@@ -302,6 +319,10 @@ export class SiteConfigStore {
 
   getUiLooks(): UiLooksConfig {
     return cloneUiLooks(this.cache.uiLooks);
+  }
+
+  getTrophies(): TrophyDefinition[] {
+    return cloneTrophies(this.cache.trophies ?? []);
   }
 
   /** Display-name pool for seating; uses default group when id is missing. */
@@ -399,6 +420,16 @@ export class SiteConfigStore {
     return { groups: this.getBotGroups(), labels: this.getBotGroupLabels() };
   }
 
+  async setBotPersonas(personas: BotPersona[]): Promise<BotPersona[]> {
+    await this.ensureLoaded();
+    this.cache = {
+      ...this.cache,
+      botPersonas: normalizeBotPersonas(personas),
+    };
+    await this.serialized(() => this.persist());
+    return this.getBotPersonas();
+  }
+
   async setSounds(next: TableSoundsConfig): Promise<TableSoundsConfig> {
     await this.ensureLoaded();
     this.cache = {
@@ -437,6 +468,16 @@ export class SiteConfigStore {
     };
     await this.serialized(() => this.persist());
     return this.getBotChatStarters();
+  }
+
+  async setTableChatPresets(presets: string[]): Promise<string[]> {
+    await this.ensureLoaded();
+    this.cache = {
+      ...this.cache,
+      tableChatPresets: normalizeTableChatPresets(presets),
+    };
+    await this.serialized(() => this.persist());
+    return this.getTableChatPresets();
   }
 
   async setLegal(next: LegalDocs): Promise<LegalDocs> {
@@ -487,5 +528,15 @@ export class SiteConfigStore {
     };
     await this.serialized(() => this.persist());
     return this.getGameCatalog();
+  }
+
+  async setTrophies(next: TrophyDefinition[]): Promise<TrophyDefinition[]> {
+    await this.ensureLoaded();
+    this.cache = {
+      ...this.cache,
+      trophies: normalizeTrophies(next),
+    };
+    await this.serialized(() => this.persist());
+    return this.getTrophies();
   }
 }

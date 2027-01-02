@@ -22,6 +22,7 @@ export function FeltTopBar({
   handLabel,
   badge,
   onLeave,
+  onChat,
   trailing,
 }: {
   mode: string;
@@ -29,14 +30,17 @@ export function FeltTopBar({
   handLabel?: string | null;
   badge?: string | null;
   onLeave: () => void;
+  onChat?: () => void;
   trailing: ReactNode;
 }) {
   const narrow = useIsNarrow();
-  const detail = [blinds, handLabel].filter(Boolean).join(' · ');
 
   if (narrow) {
     return (
-      <header className={`${styles.bar} relative z-40 flex shrink-0 items-center gap-1 px-1.5 py-1.5`}>
+      <header
+        className={`${styles.bar} app-edge-top relative z-40 flex shrink-0 items-center gap-1 px-1.5 py-1.5`}
+        style={{ ['--app-edge-pad-top' as string]: '0.375rem' }}
+      >
         <Button
           type="button"
           variant="chrome"
@@ -48,48 +52,80 @@ export function FeltTopBar({
           <LeaveIcon />
         </Button>
         <div className="min-w-0 flex-1 px-1">
-          <p className="truncate font-display text-base font-bold leading-5 text-on-chrome">{mode}</p>
-          <p className="truncate text-xs font-medium text-white/75">{detail}</p>
+          <p className="truncate font-display text-sm font-bold leading-5 text-on-chrome">{mode}</p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1">
+            <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-brass/15 px-2 py-0.5 text-[11px] font-semibold text-brass">
+              {blinds}
+            </span>
+            {handLabel ? (
+              <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-white/90">
+                {handLabel}
+              </span>
+            ) : null}
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-1">{trailing}</div>
+        <div className="flex shrink-0 items-center gap-1">
+          {onChat ? (
+            <Button type="button" variant="chrome" size="icon" onClick={onChat} aria-label="Open chat">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <path
+                  d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </Button>
+          ) : null}
+          {trailing}
+        </div>
       </header>
     );
   }
 
   return (
-    <header className={`${styles.bar} relative z-40 flex shrink-0 items-center justify-between gap-3 px-4 py-2.5`}>
-      <div className="flex min-w-0 items-center gap-3">
-        <Button type="button" variant="chrome" size="sm" onClick={onLeave}>
-          <LeaveIcon />
-          Leave table
-        </Button>
-        <span className="hidden h-7 w-px shrink-0 bg-white/15 sm:block" aria-hidden />
+    <header
+      className={`${styles.bar} app-edge-top relative z-40 flex shrink-0 items-center justify-between gap-3 px-4 py-2.5`}
+      style={{ ['--app-edge-pad-top' as string]: '0.625rem' }}
+    >
+      <div className="flex min-w-0 items-center gap-2">
         <Image
           src={imageAssetUrl('pokr-logo.webp')}
           alt="Pokr"
           width={74}
           height={23}
-          className={`${styles.brand} h-[23px] w-auto shrink-0`}
+          className={`${styles.brand} mr-2 h-[23px] w-auto shrink-0`}
           priority
         />
-        <span className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-3 text-xs font-semibold text-on-chrome">
-          {mode}
-        </span>
-        <span className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-brass/15 px-3 text-xs font-semibold text-brass">
-          {blinds}
+        <span className="inline-flex h-9 min-w-0 items-center gap-2 truncate rounded-full bg-white/10 px-3 text-sm font-semibold text-on-chrome ring-1 ring-white/15">
+          <span className="truncate">{mode}</span>
+          <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-brass px-2 text-[11px] font-bold text-[rgb(var(--accent-ink))]">
+            {blinds.replace(/^Blinds\s+/i, '')}
+          </span>
         </span>
         {handLabel ? (
-          <span className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-white/10 px-3 text-xs font-semibold text-on-chrome">
+          <span className="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-white/10 px-3 text-xs font-semibold text-on-chrome ring-1 ring-white/15">
             {handLabel}
           </span>
         ) : null}
         {badge ? (
-          <span className="inline-flex h-8 items-center rounded-full bg-white/10 px-3 text-[10px] font-bold uppercase tracking-wider text-brass">
+          <span className="inline-flex h-8 items-center rounded-full bg-brass/15 px-3 text-[10px] font-bold uppercase tracking-wider text-brass">
             {badge}
           </span>
         ) : null}
       </div>
-      <div className="flex shrink-0 items-center gap-1.5">{trailing}</div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {trailing}
+        {onChat ? (
+          <Button type="button" variant="chrome" onClick={onChat}>
+            Chat
+          </Button>
+        ) : null}
+        <Button type="button" variant="chrome" onClick={onLeave}>
+          Leave
+        </Button>
+      </div>
     </header>
   );
 }

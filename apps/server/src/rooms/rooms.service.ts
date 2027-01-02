@@ -8,7 +8,9 @@ import {
 } from '@nestjs/common';
 import type { TableConfig } from '@poker/engine';
 import { AuthService } from '../auth/auth.service.js';
+import { PrivacyService } from '../account/privacy.service.js';
 import { BotBanterLlmService } from '../bot/bot-banter-llm.service.js';
+import { BotPersonaService } from '../bot/bot-persona.service.js';
 import { PlayerExploitLlmService } from '../bot/player-exploit-llm.service.js';
 import { HistoryService } from '../history/history.service.js';
 import { KvService } from '../kv/kv.service.js';
@@ -22,6 +24,7 @@ import { recoverTableStakes } from '../table-chips/table-stakes.store.js';
 import { tableGameRules } from '../wallet/wallet.constants.js';
 import { WalletService } from '../wallet/wallet.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { RatingService } from '../ratings/rating.service.js';
 import {
   ROOM_IDLE_SWEEP_MS,
   RoomManager,
@@ -51,6 +54,9 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     @Optional() private readonly banterLlm?: BotBanterLlmService,
     @Optional() private readonly exploitLlm?: PlayerExploitLlmService,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly privacy?: PrivacyService,
+    @Optional() private readonly ratings?: RatingService,
+    @Optional() private readonly botPersonas?: BotPersonaService,
   ) {}
 
   onModuleInit(): void {
@@ -65,7 +71,36 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     if (this.banterLlm) this.manager.setBanterLlm(this.banterLlm);
     if (this.exploitLlm) this.manager.setExploitLlm(this.exploitLlm);
     this.manager.setStreamingEnabled((userId) => this.auth.isStreamingMode(userId));
+    if (this.privacy) {
+      const privacy = this.privacy;
+      this.manager.setSeatGuard((hostUserId, seatedUserIds, userId) => {
+        if (hostUserId && privacy.isBlockedEitherWay(userId, hostUserId)) {
+          return 'This table is closed to you';
+        }
+        if (seatedUserIds.some((id) => id !== userId && privacy.isBlockedEitherWay(userId, id))) {
+          return 'This table is closed to you';
+        }
+        return null;
+      });
+    }
     this.manager.setPublicLobbyChangeHandler(() => this.pushPublicTables());
+    if (this.ratings) {
+      const ratings = this.ratings;
+      this.manager.setHandRatingHook((hand) => {
+        void ratings.recordHand(hand).catch((err) => {
+          this.logger.error(`Hand rating failed: ${errorText(err)}`);
+        });
+      });
+    }
+    this.manager.setBotPersonaSource(() => this.siteConfig.getBotPersonas());
+    if (this.botPersonas) {
+      const botPersonas = this.botPersonas;
+      this.manager.setBotHandHook((hand) => {
+        void botPersonas.recordHand(hand).catch((err) => {
+          this.logger.error(`Bot persona ledger failed: ${errorText(err)}`);
+        });
+      });
+    }
     if (this.notifications) {
       const notifications = this.notifications;
       this.manager.setTurnHook(({ userId, tableId, handId, tableName }) => {
@@ -130,6 +165,10 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     return this.manager?.locateSeated(userId) ?? null;
   }
 
+  listSeatedFor(userId: string) {
+    return this.manager?.listSeatedFor(userId) ?? [];
+  }
+
   setTournamentHook(hook: TournamentHandEndedHook | null): void {
     this.manager.setTournamentHook(hook);
   }
@@ -146,12 +185,25 @@ export class RoomsService implements OnModuleInit, OnApplicationBootstrap, OnMod
     tournament?: TournamentTableRules;
     playMoney?: boolean;
     lobby?: boolean;
+    crewGroupId?: string;
   }): TableMeta {
     return this.manager.create(opts);
   }
 
   get(tableId: string) {
     return this.manager.get(tableId);
+  }
+
+  findCrewTable(groupId: string) {
+    return this.manager.findCrewTable(groupId);
+  }
+
+  listCrewTables() {
+    return this.manager.listCrewTables();
+  }
+
+  destroy(tableId: string, message?: string) {
+    return this.manager.destroy(tableId, message);
   }
 
   getByInvite(code: string) {

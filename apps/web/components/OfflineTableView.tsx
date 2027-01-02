@@ -42,6 +42,7 @@ import { ActionControls } from './ActionControls';
 import { CommunityBoard } from './CommunityBoard';
 import { DealerPotZone } from './DealerPotZone';
 import { SeatView } from './SeatView';
+import { ShuffleDeckOverlay } from './ShuffleDeckOverlay';
 import { HowToPlayHelp } from './HowToPlayHelp';
 import { StreamingModeButton } from './StreamingModeButton';
 import { TableSoundMuteButton } from './TableSoundMuteButton';
@@ -52,17 +53,21 @@ import { TableShell } from './TableShell';
 import { FeltTopBar, streetCaption } from '@/features/table/FeltTopBar';
 import { Button } from '@/components/ui/Button';
 import { WinHandModal } from './WinHandModal';
+import { useShowWinModal } from '@/lib/winModalPref';
 import { avatarIdFromUserId, loadSavedAvatarId } from '@/lib/avatars';
-import { loadSavedTableColorId } from '@/lib/tableColors';
+import { useTableColorId } from '@/lib/useTableColorId';
 import { coerceMoney, formatMoneyAmount } from '@/lib/currency';
 import { isOfflineGameComplete } from '@/lib/offlineGameComplete';
-import { useHandPresentation } from '@/hooks/useHandPresentation';
+import { useHandPresentation, useHandSummaryChat } from '@/hooks/useHandPresentation';
 import { useRevealedWinPct } from '@/hooks/useRevealedWinPct';
 import { useTableSounds } from '@/hooks/useTableSounds';
 import { useSession, type ChatMessage, type PrivateView, type PublicTable } from '@/lib/store';
 import { seatAnglesForHero, useIsLandscapePhone, useIsNarrow } from '@/lib/tableLayout';
 import { useTableLayout } from '@/lib/useTableLayout';
+import { useTablePerspective } from '@/lib/useTablePerspective';
 import { StackedTableLayout } from '@/components/table-v2/StackedTableLayout';
+import { Table3dStage } from '@/components/Table3dFelt';
+import { TableSettingsButton } from '@/components/TableSettings';
 import {
   buildOfflineHandResult,
   flushOfflineHandQueue,
@@ -241,12 +246,15 @@ export function OfflineTableView({
   const narrow = useIsNarrow();
   const landscape = useIsLandscapePhone();
   const tableLayout = useTableLayout();
+  const tablePerspective = useTablePerspective();
   const stacked = tableLayout === 'v2' && narrow && !landscape;
 
   const [state, setState] = useState<HandState>(() => createEmptyTable(config));
   const [bootstrapped, setBootstrapped] = useState(false);
   const [turnEndsAt, setTurnEndsAt] = useState<number | null>(null);
+  const [turnTotalMs, setTurnTotalMs] = useState<number>(config.turnTimeMs);
   const [dismissedWinHandId, setDismissedWinHandId] = useState<string | null>(null);
+  const winModalEnabled = useShowWinModal();
   const [dismissedGameWonModal, setDismissedGameWonModal] = useState(false);
   const [whuffiesAwardedForGame, setWhuffiesAwardedForGame] = useState<number | null>(
     null,
@@ -256,11 +264,7 @@ export function OfflineTableView({
   const [helpOpen, setHelpOpen] = useState(false);
   const playHotkeysRef = useRef<PlayHotkeyHandlers | null>(null);
   const { muted: sfxMuted, setMuted: setSfxMutedPref } = useSfxMuted();
-  const [tableColorId, setTableColorId] = useState(0);
-
-  useEffect(() => {
-    setTableColorId(loadSavedTableColorId());
-  }, []);
+  const tableColorId = useTableColorId();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const botReadyTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const botReadyIdsRef = useRef<Set<string>>(new Set());
@@ -633,6 +637,7 @@ export function OfflineTableView({
 
       if (isBotUserId(actor.userId)) {
         const delay = botThinkDelayMs(s, s.toAct, config);
+        setTurnTotalMs(delay);
         setTurnEndsAt(Date.now() + delay);
         const seat = s.toAct;
         const userId = actor.userId!;
@@ -689,6 +694,7 @@ export function OfflineTableView({
       }
 
       // Human turn — timeout: check if free, else fold
+      setTurnTotalMs(config.turnTimeMs);
       setTurnEndsAt(Date.now() + config.turnTimeMs);
       timerRef.current = setTimeout(() => {
         setState((curr) => {
@@ -890,6 +896,13 @@ export function OfflineTableView({
       sitIn: () => {
         if (canSitIn && !offlineGameComplete) doSitIn();
       },
+      emote: () => {
+        const at = Date.now();
+        setEmoji({ emoji: '👏', name: playerName, at });
+        window.setTimeout(() => setEmoji(null), 1800);
+      },
+      niceHand: () => recordChat({ userId: HUMAN_ID, name: playerName, text: 'Nice hand', at: Date.now() }),
+      leave: () => leaveOfflineTable(),
     },
   });
 
@@ -906,8 +919,9 @@ export function OfflineTableView({
     showWinModal,
     youWon,
   } = useHandPresentation(publicTable, HUMAN_ID, dismissedWinHandId, priv?.holeCards);
+  useHandSummaryChat(publicTable, winLines);
   const signedIn = !!readStoredSession()?.sessionToken;
-  const showHandWinModal = showWinModal;
+  const showHandWinModal = winModalEnabled && showWinModal;
   const showGameWonModal =
     offlineGameComplete && !dismissedGameWonModal && !showHandWinModal;
   const openWinModal = showHandWinModal || showGameWonModal;
@@ -1068,6 +1082,7 @@ export function OfflineTableView({
 
   return (
     <TableShell
+      feltChrome
       tableColorId={tableColorId}
       onSend={(text) => {
         const trimmed = text.trim();
@@ -1098,14 +1113,28 @@ export function OfflineTableView({
       <div className="flex min-h-0 flex-1 flex-col">
         <TableLiveAnnouncer table={publicTable} userId={HUMAN_ID} />
         <FeltTopBar
-          mode="Offline"
+          mode={
+            botGroupId
+              ? `Offline · ${botGroupId.charAt(0).toUpperCase()}${botGroupId.slice(1).replace(/-/g, ' ')}`
+              : 'Offline · Medium'
+          }
           blinds={`Blinds ${config.smallBlind} / ${config.bigBlind}`}
+          handLabel={
+            recordedHandsRef.current.size > 0 || publicTable.street !== 'waiting'
+              ? `Hand #${recordedHandsRef.current.size + (publicTable.street !== 'waiting' ? 1 : 0)}`
+              : null
+          }
           onLeave={leaveOfflineTable}
+          onChat={() => {
+            setChatOpen(true);
+            setChatFocusRequestId((n) => n + 1);
+          }}
           trailing={
             narrow ? (
               <>
                 <StreamingModeButton applies />
                 <TableSoundMuteButton />
+                <TableSettingsButton />
                 <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                 <TableOverflowMenu items={offlineOverflow} />
               </>
@@ -1113,6 +1142,7 @@ export function OfflineTableView({
               <>
                 <StreamingModeButton applies />
                 <TableSoundMuteButton />
+                <TableSettingsButton />
                 <HowToPlayHelp open={helpOpen} onOpenChange={setHelpOpen} />
                 <Button type="button" variant="chrome" onClick={startNewGame}>
                   New game
@@ -1124,13 +1154,7 @@ export function OfflineTableView({
 
         <div className="play-table-stage">
           <div className="relative min-h-0 flex-1">
-          <div
-            className={
-              narrow
-                ? 'absolute inset-0 overflow-hidden felt-surface'
-                : 'absolute inset-0 overflow-hidden felt-surface table-rim shadow-felt rounded-[42%] border-[12px]'
-            }
-          >
+          <Table3dStage perspective={tablePerspective} stacked={stacked} narrow={narrow}>
           {stacked ? (
             <StackedTableLayout
               table={publicTable}
@@ -1141,16 +1165,16 @@ export function OfflineTableView({
               highlightMode={highlightMode}
               winningCards={winningCards}
               winPctBySeat={winPctBySeat}
+              perspective={tablePerspective}
+              turnTotalMs={turnTotalMs}
             />
           ) : (
             <>
-          {!narrow ? (
-            <div className="play-table-oval-ring" />
-          ) : null}
+          <ShuffleDeckOverlay handId={publicTable.handId} street={publicTable.street} />
 
           <div
-            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 ${
-              landscape ? 'top-[40%]' : narrow ? 'top-[36%]' : 'top-[42%]'
+            className={`absolute left-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 ${
+              landscape ? 'top-[40%]' : narrow ? 'top-[40%]' : 'top-[44%]'
             }`}
           >
             <DealerPotZone
@@ -1160,7 +1184,7 @@ export function OfflineTableView({
             <CommunityBoard
               cards={publicTable.community}
               handId={publicTable.handId}
-              cardSize={narrow ? 'sm' : 'md'}
+              cardSize="sm"
               compact={narrow}
               landscape={landscape}
               highlightMode={highlightMode}
@@ -1194,7 +1218,7 @@ export function OfflineTableView({
                 myCards={p.seat === mySeat ? priv?.holeCards ?? null : null}
                 winningCards={highlightMode ? winningCards : null}
                 turnEndsAt={publicTable.toAct === p.seat ? turnEndsAt : null}
-                turnTotalMs={config.turnTimeMs}
+                turnTotalMs={turnTotalMs}
                 canManageBots={false}
                 compact={narrow}
                 landscape={landscape}
@@ -1208,7 +1232,7 @@ export function OfflineTableView({
           })}
             </>
           )}
-          </div>
+          </Table3dStage>
           </div>
         </div>
 

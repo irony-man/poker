@@ -1,3 +1,4 @@
+import { DEFAULT_CARD_THEME_ID } from '@/lib/cardThemePref';
 import { DEFAULT_LAYER_SVG, sanitizeCardFaceSvg } from '@/lib/cardFaceSvg';
 
 export type CardFaceLayerKind = 'rank' | 'suit' | 'svg';
@@ -59,7 +60,7 @@ export interface CardFaceTheme {
 
 export const MAX_CARD_FACE_THEMES = 12;
 export const MAX_CARD_FACE_LAYERS = 24;
-export const DEFAULT_CARD_THEME_ID = 'classic';
+export { DEFAULT_CARD_THEME_ID };
 
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 

@@ -6,6 +6,7 @@ import { AuthService } from '../auth/auth.service.js';
 import { dataSourceAsQueryable } from '../database/queryable.js';
 import { SiteConfigService } from '../site-config/site-config.service.js';
 import {
+  WalletError,
   type WalletMutationResult,
   type WalletReason,
   type WalletStore,
@@ -71,7 +72,10 @@ export class WalletService implements WalletStore, OnModuleInit {
     const result = await this.store.credit(userId, amount, reason, tableId);
     if (
       this.notifications &&
-      (reason === 'contest_payout' || reason === 'admin_credit' || reason === 'free_refill')
+      (reason === 'contest_payout' ||
+        reason === 'admin_credit' ||
+        reason === 'free_refill' ||
+        reason === 'daily_bonus')
     ) {
       await this.notifications.notify(userId, {
         type: 'wallet_credit',
@@ -112,6 +116,22 @@ export class WalletService implements WalletStore, OnModuleInit {
     return this.store.debitWhuffies(userId, amount, reason, tableId);
   }
 
+  async transferWhuffies(
+    fromUserId: string,
+    toUserId: string,
+    amount: number,
+  ): Promise<{ ok: true; fromBalance: number; toBalance: number }> {
+    const from = this.auth.getUser(fromUserId);
+    const to = this.auth.getUser(toUserId);
+    if (!from || !to) {
+      throw new WalletError('unknown_user', 'Unknown user');
+    }
+    return this.store.transferWhuffies(fromUserId, toUserId, amount, {
+      fromUsername: from.username,
+      toUsername: to.username,
+    });
+  }
+
   async claimRefill(userId: string): Promise<WalletMutationResult> {
     const result = await this.store.claimRefill(userId);
     if (this.notifications) {
@@ -137,5 +157,9 @@ export class WalletService implements WalletStore, OnModuleInit {
   ): Promise<WalletTrailPage> {
     await this.store.ensureOpeningEntry(userId, currency);
     return this.store.listTrail(userId, currency, opts);
+  }
+
+  chipNetSince(sinceMs: number): Promise<Map<string, number>> {
+    return this.store.chipNetSince(sinceMs);
   }
 }

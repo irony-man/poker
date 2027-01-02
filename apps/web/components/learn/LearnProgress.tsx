@@ -3,9 +3,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { markFeatureSeen } from '@/lib/newFeatures';
 import type { ActionKey, ModuleId } from '@/lib/learn/catalog';
+import { fetchLearnProgress, saveLearnProgress } from '@/lib/api';
+import { readStoredSession } from '@/lib/session';
 import {
   emptyLearn,
   loadLearn,
+  parseLearnSnapshot,
   saveLearn,
   type LearnSnapshot,
   type QuizAnswer,
@@ -38,6 +41,14 @@ export function LearnProgressProvider({ children }: { children: ReactNode }) {
     ref.current = next;
     saveLearn(next);
     setState(next);
+    const stored = readStoredSession();
+    if (stored?.sessionToken) {
+      void saveLearnProgress(stored.sessionToken, next as unknown as Record<string, unknown>).catch(
+        () => {
+          /* non-critical */
+        },
+      );
+    }
   }, []);
 
   useEffect(() => {
@@ -47,6 +58,24 @@ export function LearnProgressProvider({ children }: { children: ReactNode }) {
     setState(loaded);
     setReady(true);
     markFeatureSeen('learn');
+
+    const stored = readStoredSession();
+    if (!stored?.sessionToken) return;
+    let cancelled = false;
+    void fetchLearnProgress(stored.sessionToken)
+      .then((res) => {
+        if (cancelled || !res.progress || Object.keys(res.progress).length === 0) return;
+        const remote = parseLearnSnapshot(res.progress);
+        ref.current = remote;
+        saveLearn(remote);
+        setState(remote);
+      })
+      .catch(() => {
+        /* non-critical */
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const openModule = useCallback(

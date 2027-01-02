@@ -219,7 +219,7 @@ val Tips = listOf(
     Tip(5, "Mind the pot size", "Size bets relative to the pot. Half to three-quarters of the pot is a good default."),
     Tip(6, "Fold when beaten", "A good fold saves more chips than a lucky call wins. It is fine to let a hand go."),
     Tip(7, "Take your time", "Use your timer. Rushed decisions are the most common beginner leak."),
-    Tip(8, "Play-money first", "Practise with play chips and bots before bigger tables. Chips and Whuffies have no cash value."),
+    Tip(8, "Play-money first", "Practice with play chips and bots before bigger tables. Chips and Whuffies have no cash value."),
 )
 
 data class PracticeAction(val label: String, val highlighted: Boolean, val danger: Boolean = false)

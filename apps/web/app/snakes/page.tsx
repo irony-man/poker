@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ChoiceRow } from '@/components/ChoiceRow';
 import { FriendInvitePicker } from '@/components/FriendInvitePicker';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { LobbyPageShell } from '@/components/LobbyPageShell';
-import { LoadingScreen } from '@/components/LoadingScreen';
 import { LobbySplitCard } from '@/components/LobbySplitCard';
 import { resolvePublicImage } from '@/lib/assets';
 import { Button } from '@/components/ui/Button';
@@ -15,13 +15,15 @@ import { createSnakes } from '@/lib/api';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
 import { useLobbySession } from '@/lib/useLobbySession';
 import { usePageCopy } from '@/lib/usePageCopy';
+import { usePageHeading } from '@/lib/usePageHeading';
 
 const SEAT_OPTIONS = [2, 3, 4] as const;
 
 export default function SnakesHostPage() {
   const router = useRouter();
-  const { authReady, signedIn, sessionToken, ensureSession } = useLobbySession();
+  const { signedIn, sessionToken, ensureSession } = useLobbySession();
   const pageCopy = usePageCopy('snakes');
+  const pageHeading = usePageHeading('snakes');
   const [maxSeats, setMaxSeats] = useState(4);
   const [botCount, setBotCount] = useState(0);
   const [customRoomCode, setCustomRoomCode] = useState('');
@@ -77,17 +79,15 @@ export default function SnakesHostPage() {
     }
   }
 
-  if (!authReady) {
-    return <LoadingScreen label="Loading…" />;
-  }
-
   return (
-    <LobbyPageShell
-      title={pageCopy.title}
-      subtitle={pageCopy.subtitle}
-      signedIn={signedIn}
-      error={error}
-    >
+    <LobbyPageShell signedIn={signedIn} error={error}>
+      <div className="flex flex-col gap-5">
+      <LobbyFeatured
+        heading={pageHeading.heading}
+        subtitle={pageHeading.subtitle}
+        artSrc={resolvePublicImage(pageCopy.image ?? '/home-offline.webp')}
+        artAlt={pageCopy.imageAlt ?? 'Host Snakes & Ladders with no stakes'}
+      />
       <form onSubmit={onCreate}>
         <LobbySplitCard
           imageSrc={resolvePublicImage(pageCopy.image ?? '/home-offline.webp')}
@@ -142,6 +142,7 @@ export default function SnakesHostPage() {
           </Button>
         </LobbySplitCard>
       </form>
+      </div>
     </LobbyPageShell>
   );
 }

@@ -47,6 +47,7 @@ export function FloatingActionDock({
   expanded,
   label = 'Actions',
   onHeightChange,
+  feltChrome = false,
 }: {
   children: ReactNode;
   /** When true, it's your turn (or a between-hand decision is pending). */
@@ -54,10 +55,11 @@ export function FloatingActionDock({
   label?: string;
   /**
    * Reports the dock's rendered height so the shell can reserve exactly
-   * that much safe area under the felt (idle, sizing and roster states
-   * are all different heights).
+   * that much safe area under the felt.
    */
   onHeightChange?: (height: number) => void;
+  /** Keep the dark chrome dock on desktop. */
+  feltChrome?: boolean;
 }) {
   const narrow = useIsNarrow();
   const landscape = useIsLandscapePhone();
@@ -74,11 +76,16 @@ export function FloatingActionDock({
     return () => ro.disconnect();
   }, [onHeightChange, landscape, narrow]);
 
-  const shell = `${styles.dock} play-action-dock bg-chrome/90 text-on-chrome backdrop-blur-xl [--on-chrome:255_255_255] ${
-    expanded
-      ? 'border-brass/50 shadow-[0_20px_48px_rgb(0_0_0/0.5),0_0_0_1px_rgb(var(--brass)/0.25),inset_0_1px_0_rgb(255_255_255/0.12)]'
-      : 'border-white/15 shadow-[0_16px_40px_rgb(0_0_0/0.42),inset_0_1px_0_rgb(255_255_255/0.09)]'
-  }`;
+  const paper = !narrow && !feltChrome;
+  const shell = paper
+    ? `${styles.dock} play-action-dock bg-white text-primary shadow-[0_16px_36px_rgb(30_5_54/0.12)] ring-1 ring-[#E2D3D0] ${
+        expanded ? 'ring-[#E8C15A]' : ''
+      }`
+    : `${styles.dock} play-action-dock bg-chrome/90 text-on-chrome backdrop-blur-xl [--on-chrome:255_255_255] ${
+        expanded
+          ? 'border-brass/50 shadow-[0_20px_48px_rgb(0_0_0/0.5),0_0_0_1px_rgb(var(--brass)/0.25),inset_0_1px_0_rgb(255_255_255/0.12)]'
+          : 'border-white/15 shadow-[0_16px_40px_rgb(0_0_0/0.42),inset_0_1px_0_rgb(255_255_255/0.09)]'
+      }`;
 
   /* Phone landscape: floating card in the right-hand action column. */
   if (narrow && landscape) {
@@ -90,7 +97,7 @@ export function FloatingActionDock({
         aria-label={label}
         className={`${shell} my-2 mr-2 flex w-[14rem] shrink-0 flex-col overflow-hidden rounded-[20px] border`}
       >
-        <ActionDockBody tone="chrome" fillMinHeight={false} maxHeightClass="max-h-full min-h-0 flex-1">
+        <ActionDockBody tone={paper ? 'paper' : 'chrome'} fillMinHeight={false} maxHeightClass="max-h-full min-h-0 flex-1">
           {children}
         </ActionDockBody>
       </aside>
@@ -107,13 +114,13 @@ export function FloatingActionDock({
         aria-label={label}
         role="region"
         className={`${shell} pointer-events-auto w-full overflow-hidden rounded-[20px] border ${
-          narrow ? 'max-w-[34rem]' : 'max-w-[56rem]'
+          narrow ? 'max-w-[34rem]' : 'max-w-[68rem]'
         }`}
       >
         <ActionDockBody
-          tone="chrome"
+          tone={paper ? 'paper' : 'chrome'}
           fillMinHeight={false}
-          maxHeightClass={narrow ? 'max-h-[min(46dvh,20rem)]' : 'max-h-[min(36dvh,15rem)]'}
+          maxHeightClass={narrow ? 'max-h-[min(50dvh,22rem)]' : 'max-h-[min(42dvh,18rem)]'}
         >
           {children}
         </ActionDockBody>

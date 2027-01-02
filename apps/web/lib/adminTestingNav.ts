@@ -2,22 +2,29 @@ import { isGameVisible, type GameCatalogConfig, type GameCatalogId, type LobbyNa
 import type { ShellIconName } from '@/components/ShellIcon';
 import { GAMES } from '@/lib/gamesCatalog';
 import { isCourtPieceNavActive, isLobbyNavActive, LOBBY_NAV_ITEMS, type LobbyHref } from '@/lib/lobbyNav';
+import { isDevEnvironment } from '@/lib/site';
+
+/** Testing pages (hidden sidebar links & games) are only shown to superadmins on dev. */
+export function canShowTestingPages(isSuperAdmin: boolean, isDev: boolean = isDevEnvironment()): boolean {
+  return isSuperAdmin && isDev;
+}
 
 const NAV_PRESENTATION: Record<LobbyNavId, { label: string; icon: ShellIconName; hint: string }> = {
-  host: { label: 'Host a table', icon: 'host', hint: '/play' },
-  join: { label: 'Join with code', icon: 'join', hint: '/play?mode=join' },
+  host: { label: 'Private Tables', icon: 'host', hint: '/host' },
+  join: { label: 'Join with code', icon: 'join', hint: '/join' },
   public: { label: 'Public tables', icon: 'public', hint: '/public' },
   contests: { label: 'Contests', icon: 'contests', hint: '/contests' },
   friends: { label: 'Friends', icon: 'friends', hint: '/friends' },
+  crew: { label: 'Crew', icon: 'crew', hint: '/crew' },
   messages: { label: 'Messages', icon: 'chat', hint: '/messages' },
   chat: { label: 'Chat', icon: 'chat', hint: '/chat' },
-  solo: { label: 'Offline arena', icon: 'offline', hint: '/solo' },
+  solo: { label: 'You vs Bots', icon: 'offline', hint: '/solo' },
   games: { label: 'Games', icon: 'cards', hint: '/games' },
   analysis: { label: 'Analysis', icon: 'analysis', hint: '/analysis' },
   learn: { label: 'Learn', icon: 'help', hint: '/learn' },
 };
 
-/** A lobby page or game that Admin → Sidebar hides from players. */
+/** A lobby page or game that site chrome hides from players. */
 export type AdminTestingLink = {
   id: string;
   href: string;

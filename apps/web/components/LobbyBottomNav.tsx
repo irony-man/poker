@@ -2,14 +2,19 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { useOnlineFriends } from '@/components/OnlineFriends';
-import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon, type ShellIconName } from '@/components/ShellIcon';
-import { authHref } from '@/lib/authRedirect';
-import { loadSavedAvatarId } from '@/lib/avatars';
-import { isMobileNavActive, mobileTabBar, type MobileBottomIcon } from '@/lib/lobbyNav';
-import { useLobbyNav, useLobbyShellReady, useMobileTabBar } from '@/lib/useLobbyNav';
+import { Button } from '@/components/ui/Button';
+import {
+  isMobileMoreActive,
+  isMobileNavActive,
+  mobileTabBar,
+  type MobileBottomIcon,
+} from '@/lib/lobbyNav';
+import { useLobbyNav, useMobileTabBar } from '@/lib/useLobbyNav';
+import { mobileBarLabel } from '@/lib/siteChrome';
+import { useDms } from '@/lib/dmsStore';
+import { useMobileMore } from '@/lib/mobileMore';
 import { useSession } from '@/lib/store';
 import { cn } from '@/lib/cn';
 import { GamepadIcon } from '@/components/games/GamepadIcon';
@@ -27,10 +32,10 @@ const TAB_ICON: Partial<Record<MobileBottomIcon, ShellIconName>> = {
   learn: 'help',
 };
 
-/** Home + up to 3 admin shortcuts + Profile — matches the default bar slot count. */
+/** Home + up to 3 admin shortcuts + More — matches the default bar slot count. */
 const TABBAR_SKELETON_SLOTS = 5;
 
-/** Placeholder while Admin → Sidebar / mobile tab config loads. */
+/** Placeholder while the mobile tab bar hydrates. */
 export function LobbyBottomNavSkeleton() {
   return (
     <nav
@@ -55,30 +60,23 @@ export function LobbyBottomNavSkeleton() {
   );
 }
 
-/** Mobile tab bar: Home · admin-picked shortcuts (Admin → Sidebar) · Profile. The rest lives in More. */
+/** Mobile tab bar: Home · admin-picked shortcuts (Admin → Sidebar) · More. The rest lives in the More sheet. */
 export function LobbyBottomNav() {
   const pathname = usePathname();
   const signedIn = !!useSession((s) => s.sessionToken);
-  const userId = useSession((s) => s.userId);
-  const sessionAvatarId = useSession((s) => s.avatarId);
-  const avatarUrl = useSession((s) => s.avatarUrl);
-  // Only Friends carries a badge on the tab bar: the real incoming-request count, hidden at 0.
+  // Friends badge = incoming requests; Messages badge = conversation unread totals. Hidden at 0.
   const { incomingCount } = useOnlineFriends();
-  const shellReady = useLobbyShellReady();
+  const unreadMessages = useDms((s) =>
+    s.conversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+  );
   const lobbyNav = useLobbyNav();
   const mobileTabs = useMobileTabBar();
-  const [savedAvatarId, setSavedAvatarId] = useState(0);
-  const avatarId = sessionAvatarId ?? savedAvatarId;
-  const profileActive = pathname === '/profile' || pathname.startsWith('/profile/');
-
-  useEffect(() => {
-    if (!signedIn) return;
-    setSavedAvatarId(loadSavedAvatarId());
-  }, [signedIn, userId, pathname, sessionAvatarId]);
-
-  if (!shellReady) {
-    return <LobbyBottomNavSkeleton />;
-  }
+  const moreOpen = useMobileMore((s) => s.open);
+  const setMoreOpen = useMobileMore((s) => s.setOpen);
+  const moreCopy = mobileBarLabel('profile');
+  const tabItems = mobileTabBar(lobbyNav, mobileTabs);
+  const tabActive = tabItems.some((item) => isMobileNavActive(pathname, item));
+  const moreActive = moreOpen || (!tabActive && isMobileMoreActive(pathname, lobbyNav, mobileTabs));
 
   return (
     <nav
@@ -87,9 +85,14 @@ export function LobbyBottomNav() {
       style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }}
     >
       <ul className="flex items-stretch px-1.5 pt-1.5">
-        {mobileTabBar(lobbyNav, mobileTabs).map((item) => {
-          const active = isMobileNavActive(pathname, item);
+        {tabItems.map((item) => {
+          const active = !moreOpen && isMobileNavActive(pathname, item);
           const isFriends = signedIn && item.id === 'friends';
+          const isMessages = signedIn && item.id === 'messages';
+          const badgeCount = isFriends ? incomingCount : isMessages ? unreadMessages : 0;
+          const badgeLabel = isFriends
+            ? `${incomingCount} pending friend request${incomingCount === 1 ? '' : 's'}`
+            : `${unreadMessages} unread message${unreadMessages === 1 ? '' : 's'}`;
           return (
             <li key={item.id} className="flex flex-1">
               <Link
@@ -104,12 +107,12 @@ export function LobbyBottomNav() {
                   ) : (
                     <ShellIcon name={TAB_ICON[item.icon] ?? 'home'} size={22} strokeWidth={active ? 2.2 : 2} />
                   )}
-                  {isFriends && incomingCount > 0 ? (
+                  {badgeCount > 0 ? (
                     <span
-                      className="badge-notify absolute right-1 -top-1 ring-2 ring-white"
-                      aria-label={`${incomingCount} pending friend request${incomingCount === 1 ? '' : 's'}`}
+                      className="badge-notify absolute right-1 -top-1 ring-2 ring-[rgb(var(--bg-chrome))]"
+                      aria-label={badgeLabel}
                     >
-                      {incomingCount > 9 ? '9+' : incomingCount}
+                      {badgeCount > 9 ? '9+' : badgeCount}
                     </span>
                   ) : null}
                 </span>
@@ -119,32 +122,21 @@ export function LobbyBottomNav() {
           );
         })}
         <li className="flex flex-1">
-          {signedIn ? (
-            <Link
-              href="/profile"
-              className={cn('tabbar-item', profileActive && 'tabbar-item-active')}
-              aria-label="Profile"
-              aria-current={profileActive ? 'page' : undefined}
-            >
-              <span className="tabbar-icon">
-                <PlayerAvatar
-                  avatarId={avatarId}
-                  avatarUrl={avatarUrl}
-                  userId={userId}
-                  size={26}
-                  title="Profile"
-                />
-              </span>
-              <span>Profile</span>
-            </Link>
-          ) : (
-            <Link href={authHref('sign-in', pathname)} className="tabbar-item" aria-label="Sign in">
-              <span className="tabbar-icon">
-                <ShellIcon name="user" size={22} />
-              </span>
-              <span>Sign in</span>
-            </Link>
-          )}
+          <Button
+            variant="unstyled"
+            type="button"
+            className={cn('tabbar-item w-full', moreActive && 'tabbar-item-active')}
+            aria-label={moreCopy.label}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            aria-current={moreActive && !moreOpen ? 'page' : undefined}
+            onClick={() => setMoreOpen(true)}
+          >
+            <span className="tabbar-icon">
+              <ShellIcon name="more" size={22} strokeWidth={moreActive ? 2.4 : 2} />
+            </span>
+            <span>{moreCopy.shortLabel}</span>
+          </Button>
         </li>
       </ul>
     </nav>

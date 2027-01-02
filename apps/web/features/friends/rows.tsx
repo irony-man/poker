@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import type { FriendProfile } from '@/lib/api';
 import { CheckIcon } from './icons';
@@ -54,17 +55,14 @@ export function FriendToggleRow({
   const name = [friend.name, status, selected ? 'selected' : null].filter(Boolean).join(', ');
 
   return (
-    <button
+    <Button
+      variant={selected ? 'choiceCardSelected' : 'choiceCard'}
       type="button"
       disabled={disabled}
       onClick={onToggle}
       aria-pressed={selected}
       aria-label={name}
-      className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-primary outline-none transition focus-visible:ring-2 focus-visible:ring-sidebar/40 disabled:cursor-not-allowed disabled:opacity-45 ${
-        selected
-          ? 'border-sidebar/45 bg-sidebar/[0.08]'
-          : 'border-sidebar/10 bg-raised/60 hover:border-sidebar/25 hover:bg-raised'
-      }`}
+      className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-primary"
     >
       {showCheck ? (
         <span
@@ -102,6 +100,6 @@ export function FriendToggleRow({
           Online
         </span>
       ) : null}
-    </button>
+    </Button>
   );
 }

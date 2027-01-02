@@ -2,9 +2,12 @@
 
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { StatusChip } from '@/components/ui/StatusChip';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortCards } from '@/lib/sortCards';
 import { fetchAdminHand, fetchAdminHands, type AdminHandSummary } from '@/lib/api';
 import { formatMoneyAmount } from '@/lib/currency';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import {
   ADMIN_CELL_MONO,
   ADMIN_CELL_PRIMARY,
@@ -184,7 +187,7 @@ function ActionLog({ actions, players }: { actions: HandAction[]; players: HandP
     <ul className="max-h-64 space-y-1 overflow-y-auto text-xs text-primary">
       {groups.map((group) => (
         <Fragment key={group.street}>
-          <li className="pt-1.5 text-[10px] font-display font-semibold uppercase tracking-[0.14em] text-muted first:pt-0">
+          <li className="font-kicker-xs pt-1.5 first:pt-0">
             {group.street}
           </li>
           {group.lines.map((line, i) => (
@@ -198,13 +201,21 @@ function ActionLog({ actions, players }: { actions: HandAction[]; players: HandP
   );
 }
 
-function CardRow({ codes, highlight }: { codes: string[]; highlight?: boolean }) {
+function CardRow({
+  codes,
+  highlight,
+  keepOrder = false,
+}: {
+  codes: string[];
+  highlight?: boolean;
+  keepOrder?: boolean;
+}) {
   if (codes.length === 0) {
     return <span className="text-xs text-muted">—</span>;
   }
   return (
     <div className="flex items-center gap-1">
-      {codes.map((code, i) => (
+      {(keepOrder ? codes : sortCards(codes)).map((code, i) => (
         <PlayingCard key={`${code}-${i}`} code={code} size="xs" highlight={highlight} dealDelay={0} />
       ))}
     </div>
@@ -218,6 +229,7 @@ export function HandsSection({ token }: { token: string }) {
   const [items, setItems] = useState<AdminHandSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<HandDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -313,13 +325,12 @@ export function HandsSection({ token }: { token: string }) {
           variant="ghost"
           disabled={loading}
           onClick={() => void load(page)}
-          className="min-h-9 px-4 text-xs"
+          size="sm"
         >
           {loading ? '…' : 'Refresh'}
         </Button>
       }
     >
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
       <DataTable
         minWidth="44rem"
         empty={items.length === 0 && !loading ? <EmptyState>No hands recorded yet.</EmptyState> : null}
@@ -358,7 +369,7 @@ export function HandsSection({ token }: { token: string }) {
                       <div className="space-y-4">
                         <div>
                           <Subhead>Board</Subhead>
-                          <CardRow codes={detail.community} />
+                          <CardRow codes={detail.community} keepOrder />
                         </div>
                         <div>
                           <Subhead>Hands</Subhead>
@@ -375,9 +386,9 @@ export function HandsSection({ token }: { token: string }) {
                                       <p className="truncate text-sm font-medium text-primary">
                                         {p.name}
                                         {won ? (
-                                          <span className="ml-1.5 text-[10px] font-display font-semibold uppercase tracking-[0.12em] text-sidebar">
+                                          <StatusChip tone="positive" className="ml-1.5">
                                             Win
-                                          </span>
+                                          </StatusChip>
                                         ) : null}
                                       </p>
                                       <p className="text-[10px] text-muted">Seat {p.seat}</p>
@@ -411,7 +422,7 @@ export function HandsSection({ token }: { token: string }) {
       >
         <Button
           variant="ghost"
-          className="min-h-9 px-3 text-xs"
+          size="sm"
           disabled={loading || page <= 1}
           onClick={() => setPage((p) => Math.max(1, p - 1))}
         >
@@ -419,7 +430,7 @@ export function HandsSection({ token }: { token: string }) {
         </Button>
         <Button
           variant="ghost"
-          className="min-h-9 px-3 text-xs"
+          size="sm"
           disabled={loading || page >= pageCount}
           onClick={() => setPage((p) => p + 1)}
         >

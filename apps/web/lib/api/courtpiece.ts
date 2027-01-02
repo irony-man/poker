@@ -73,6 +73,7 @@ export async function createCourtpiece(
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(input),
+    silent: true,
   });
   if (!res.ok) {
     throw new Error(await parseError(res, 'Failed to create Court Piece board'));
@@ -91,7 +92,7 @@ export async function createCourtpiece(
 }
 
 export async function resolveCourtpieceInvite(code: string) {
-  const res = await apiFetch(`${apiBase()}/api/courtpiece/invite/${encodeURIComponent(code)}`);
+  const res = await apiFetch(`${apiBase()}/api/courtpiece/invite/${encodeURIComponent(code)}`, { silent: true });
   if (!res.ok) throw new Error('Invite not found');
   const raw = asRecord(await res.json()) ?? {};
   const courtpieceId = pickId(raw);

@@ -2,10 +2,12 @@
 
 import { MoneyAmount } from '@/components/CurrencyIcon';
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortHoleCards } from '@/lib/sortCards';
 import { StatusChip } from '@/components/ui/StatusChip';
 import { formatHandWhen, type PlayedHandLevel } from '@/features/progress/playedHand';
 
-function HoleThumb({ cards }: { cards: [string, string] | null }) {
+function HoleThumb({ cards: dealt }: { cards: [string, string] | null }) {
+  const cards = sortHoleCards(dealt);
   return (
     <div className="flex shrink-0 items-end">
       <div className="-mr-2 origin-bottom -rotate-[6deg] sm:-mr-2.5">

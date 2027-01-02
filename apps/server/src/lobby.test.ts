@@ -9,7 +9,6 @@ import type { HistoryService } from './history/history.service.js';
 import { MemoryKv } from './kv/kv.store.js';
 import { MAX_TABLE_SEATS, Room, RoomManager } from './rooms/room.js';
 import type { RoomsService } from './rooms/rooms.service.js';
-import type { SiteConfigService } from './site-config/site-config.service.js';
 import { TablesController } from './tables/tables.controller.js';
 
 const BUY_IN = 1000;
@@ -259,6 +258,25 @@ describe('Seat growth for invites', () => {
     expect(room.state.players.map((p) => p.seat)).toEqual([0, 1, 2, 3]);
   });
 
+  it('reserves invite seats, blocks bots and other sitters, and frees them on release', async () => {
+    const rooms = await setup();
+    const room = createTable(rooms, { maxSeats: 4, lobby: true });
+    await room.sit('host', 'Host', 0, BUY_IN);
+
+    expect(room.assignInviteSeats(['f1'])).toEqual({ f1: 1 });
+    expect(room.reservedInviteSeat('f1')).toBe(1);
+    expect(room.addBot('host', 1).ok).toBe(false);
+    expect(await room.sit('u2', 'Guest', 1, BUY_IN)).toEqual({
+      ok: false,
+      error: 'Seat reserved',
+    });
+
+    room.releaseInviteSeat('f1');
+    expect(room.reservedInviteSeat('f1')).toBeUndefined();
+    expect(room.addBot('host', 1).ok).toBe(true);
+    expect(room.state.players[1]?.userId).toBeTruthy();
+  });
+
   it('auto-seats an invited friend who is already watching', async () => {
     const rooms = await setup();
     const room = createTable(rooms, { lobby: false });
@@ -282,7 +300,7 @@ describe('TablesController invite-friends', () => {
       roomsService(rooms),
       { createFriendInvites, setChallengeSeats: vi.fn(async () => undefined) } as unknown as FriendsService,
       {} as HistoryService,
-      {} as SiteConfigService,
+      {} as AuthService,
     );
     return { ctrl, createFriendInvites };
   }
@@ -346,5 +364,63 @@ describe('FriendsController challenge lobby flag', () => {
   it('keeps the old behaviour without the flag', async () => {
     const room = await challenge({});
     expect(room.isLobby()).toBe(false);
+  });
+});
+
+describe('TablesController recent tables', () => {
+  it('lists a seated live table even before the first hand', async () => {
+    const rooms = await setup();
+    const room = createTable(rooms);
+    await room.sit('host', 'Host', 0, BUY_IN);
+    const ctrl = new TablesController(
+      {
+        get: (id: string) => rooms.get(id),
+        listSeatedFor: (userId: string) => rooms.listSeatedFor(userId),
+      } as unknown as RoomsService,
+      { headsUpTableIds: async () => new Set() } as unknown as FriendsService,
+      { presentSharedTables: async () => ({ tables: [] }) } as unknown as HistoryService,
+      {} as AuthService,
+    );
+
+    const res = await ctrl.listRecent({ id: 'host' } as User);
+    expect(res.tables).toHaveLength(1);
+    expect(res.tables[0]).toMatchObject({
+      tableId: room.meta.id,
+      isLive: true,
+      seated: true,
+      handsPlayed: 0,
+    });
+  });
+
+  it('keeps finished recent tables after live seats', async () => {
+    const rooms = await setup();
+    const room = createTable(rooms);
+    await room.sit('host', 'Host', 0, BUY_IN);
+    const ctrl = new TablesController(
+      {
+        get: (id: string) => rooms.get(id),
+        listSeatedFor: (userId: string) => rooms.listSeatedFor(userId),
+      } as unknown as RoomsService,
+      { headsUpTableIds: async () => new Set() } as unknown as FriendsService,
+      {
+        presentSharedTables: async () => ({
+          tables: [
+            {
+              tableId: 'old-table',
+              name: 'Last night',
+              smallBlind: 5,
+              bigBlind: 10,
+              sharedHands: 12,
+              endedAt: 1_700_000_000_000,
+            },
+          ],
+        }),
+      } as unknown as HistoryService,
+      {} as AuthService,
+    );
+
+    const res = await ctrl.listRecent({ id: 'host' } as User);
+    expect(res.tables.map((t) => t.tableId)).toEqual([room.meta.id, 'old-table']);
+    expect(res.tables[1]).toMatchObject({ isLive: false, seated: false, handsPlayed: 12 });
   });
 });

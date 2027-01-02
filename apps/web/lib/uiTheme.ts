@@ -60,9 +60,25 @@ export function subscribeUiLooks(listener: (config: UiLooksConfig) => void): () 
   return () => window.removeEventListener(UI_LOOKS_EVENT, onCustom);
 }
 
+export function isTablePlayPath(pathname: string): boolean {
+  return (
+    pathname.startsWith('/table/') ||
+    pathname === '/offline' ||
+    (pathname.startsWith('/ludo/') && pathname !== '/ludo') ||
+    (pathname.startsWith('/snakes/') && pathname !== '/snakes') ||
+    (pathname.startsWith('/memory/') && pathname !== '/memory') ||
+    (pathname.startsWith('/courtpiece/') && pathname !== '/courtpiece') ||
+    (pathname.startsWith('/court-piece/') && pathname !== '/court-piece') ||
+    (pathname.startsWith('/gadha-ladan/') && pathname !== '/gadha-ladan') ||
+    pathname.startsWith('/teen-patti/play')
+  );
+}
+
 export function applyUiTheme(theme: UiTheme): void {
   if (typeof document === 'undefined') return;
-  const next = clampUiTheme(theme);
+  const onTable =
+    typeof window !== 'undefined' && isTablePlayPath(window.location.pathname);
+  const next = onTable ? 'v1' : clampUiTheme(theme);
   if (next === 'v1') {
     document.documentElement.removeAttribute('data-ui-theme');
   } else {

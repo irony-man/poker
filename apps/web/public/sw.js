@@ -19,12 +19,8 @@ self.addEventListener('push', (event) => {
       const title = data.title || 'Pokr';
       const href = typeof data.href === 'string' && data.href.startsWith('/') ? data.href : '/notifications';
 
-      // Suppress the OS notification when a Pokr tab is already visible/focused —
-      // the in-app bell + panel already shows it live over the socket.
-      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-      const visible = windows.some((c) => c.visibilityState === 'visible' || c.focused);
-      if (visible) return;
-
+      // Safari/iOS revoke the subscription if a push is handled without a visible
+      // notification. Always show one, including when a Pokr tab is already open.
       await self.registration.showNotification(title, {
         body: data.body || '',
         icon: '/icon-192.png',
@@ -32,7 +28,15 @@ self.addEventListener('push', (event) => {
         tag: data.notificationId || data.type || 'pokr',
         data: { href, notificationId: data.notificationId || null },
       });
-    })(),
+    })().catch(async () => {
+      await self.registration.showNotification('Pokr', {
+        body: 'You have a new notification.',
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        tag: 'pokr',
+        data: { href: '/notifications', notificationId: null },
+      });
+    }),
   );
 });
 
@@ -46,7 +50,7 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of windows) {
         try {
           await client.focus();
-          if ('navigate' in client) await client.navigate(href);
+          if (typeof client.navigate === 'function') await client.navigate(href);
           return;
         } catch {
           /* try next client */

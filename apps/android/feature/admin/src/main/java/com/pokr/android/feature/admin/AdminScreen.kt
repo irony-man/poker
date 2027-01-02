@@ -51,7 +51,6 @@ private val ADMIN_TABS = listOf(
     "bots" to "Bots",
     "economy" to "Economy",
     "home" to "Home",
-    "pages" to "Pages",
     "sounds" to "Sounds",
 )
 
@@ -135,7 +134,6 @@ fun AdminScreen(
                         "bots" -> BotsPane(state, viewModel)
                         "economy" -> EconomyPane(state, viewModel)
                         "home" -> HomePane(state, viewModel)
-                        "pages" -> PagesPane(state, viewModel)
                         "sounds" -> SoundsPane(state, viewModel)
                     }
                 }
@@ -323,30 +321,6 @@ private fun HomePane(state: AdminUiState, viewModel: AdminViewModel) {
         }
     }
     PokrPrimaryButton(text = "Save home", onClick = viewModel::saveHome, modifier = Modifier.fillMaxWidth())
-}
-
-@Composable
-private fun PagesPane(state: AdminUiState, viewModel: AdminViewModel) {
-    state.pages.pageEntries().forEach { (key, page) ->
-        HudPanel(modifier = Modifier.fillMaxWidth(), chrome = PokrChrome.Lobby) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(key, fontWeight = FontWeight.Bold, color = PokrColors.Sidebar)
-                OutlinedTextField(
-                    value = page.title,
-                    onValueChange = { viewModel.onPageTitle(key, it) },
-                    label = { Text("Title") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = page.subtitle,
-                    onValueChange = { viewModel.onPageSubtitle(key, it) },
-                    label = { Text("Subtitle") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-    }
-    PokrPrimaryButton(text = "Save pages", onClick = viewModel::savePages, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable

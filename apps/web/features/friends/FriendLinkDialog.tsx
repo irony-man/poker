@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button } from '@/components/ui/Button';
+import { Button, TextField } from '@/components/ui';
 import { getFriendLink } from '@/lib/api';
 import { canNativeShare, shareOrCopy } from '@/lib/share';
 import { useSession } from '@/lib/store';
 import { toast } from '@/lib/toast';
 import { useIsNarrow } from '@/lib/tableLayout';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { InviteDialog } from './InviteDialog';
 import {
   CheckIcon,
@@ -51,6 +52,7 @@ export function FriendLinkDialog({ open, onClose }: { open: boolean; onClose: ()
   const narrow = useIsNarrow();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [nativeShare, setNativeShare] = useState(false);
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<number | null>(null);
@@ -115,7 +117,8 @@ export function FriendLinkDialog({ open, onClose }: { open: boolean; onClose: ()
     >
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2 rounded-xl border border-sidebar/15 bg-raised/60 py-1.5 pl-3 pr-1.5">
-          <input
+          <TextField
+            variant="unstyled"
             readOnly
             value={url ?? (error ? '' : 'Loading…')}
             aria-label="Your friend link"
@@ -137,11 +140,6 @@ export function FriendLinkDialog({ open, onClose }: { open: boolean; onClose: ()
             )}
           </Button>
         </div>
-        {error ? (
-          <p role="alert" className="text-xs font-semibold text-danger">
-            {error}
-          </p>
-        ) : null}
         {useDeviceShare ? (
           <div className="mt-5">
             <ShareButton

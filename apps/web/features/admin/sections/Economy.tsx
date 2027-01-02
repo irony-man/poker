@@ -113,7 +113,7 @@ export function EconomySection({
           value={economy.tableGameWhuffies}
           onChange={(e) => onEconomy({ tableGameWhuffies: Number(e.target.value) })}
           className="tabular-nums"
-          help="Awarded when a player busts or is the last with chips on a hosted or public table. 0 disables."
+          help="Awarded when a player busts or is the last with chips on a hosted table, including tables with bots. Public matchmade tables award none. 0 disables."
         />
         <TextField
           label="Minimum hands per game"

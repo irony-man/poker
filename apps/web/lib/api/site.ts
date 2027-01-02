@@ -61,8 +61,11 @@ export type PublicSitePayload = {
   cardThemes?: import('@/lib/cardFaceTheme').CardFaceTheme[];
   lobbyNav?: import('@poker/protocol').LobbyNavConfig;
   mobileTabBar?: import('@poker/protocol').MobileTabBarConfig;
+  siteChrome?: import('@poker/protocol').SiteChromeConfig;
+  startingChipGrant?: number;
   gameCatalog?: import('@poker/protocol').GameCatalogConfig;
   uiLooks?: import('@poker/protocol').UiLooksConfig;
+  tableChatPresets?: string[];
 };
 
 export { DEFAULT_AVATAR_PRESET_URLS } from '@/lib/avatars';
@@ -114,7 +117,7 @@ export async function fetchPublicBotGroupsWithLabels(): Promise<PublicBotGroupsR
   }
 }
 
-function coercePublicBotGroupLabels(raw: unknown): BotGroupLabels {
+export function coercePublicBotGroupLabels(raw: unknown): BotGroupLabels {
   if (Array.isArray(raw) && raw.length > 0) {
     return raw.map((l, i) => {
       const o = l && typeof l === 'object' ? (l as Record<string, unknown>) : {};

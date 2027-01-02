@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import {
   useEffect,
@@ -23,18 +24,19 @@ const MIN_MARKER_GAP = 6;
 const TIP_W = 196;
 const PILL_H = 18;
 
-function useElementWidth(fallback: number) {
+function useElementWidth() {
   const [el, setEl] = useState<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(fallback);
+  const [width, setWidth] = useState(0);
   useEffect(() => {
     if (!el) return;
-    setWidth(el.clientWidth || fallback);
+    const measure = () => setWidth(el.clientWidth);
+    measure();
     const ro = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width || fallback);
+      if (entry) setWidth(entry.contentRect.width);
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [el, fallback]);
+  }, [el]);
   return [setEl, width] as const;
 }
 
@@ -135,8 +137,8 @@ function pillWidth(text: string): number {
 type Span = { a: number; b: number };
 
 /**
- * Balance line for the selected range. Hover or tap to inspect a change, drag across the
- * chart (or Shift+arrows) to compare two moments.
+ * Balance line for the selected range. Hover, tap, or swipe to inspect a change.
+ * Shift+arrows still compare two moments.
  */
 export function WalletTrailChart({
   summary,
@@ -149,7 +151,7 @@ export function WalletTrailChart({
   rangeLabel: string;
   className?: string;
 }) {
-  const [wrapRef, width] = useElementWidth(600);
+  const [wrapRef, width] = useElementWidth();
   const [active, setActive] = useState<number | null>(null);
   const [span, setSpan] = useState<Span | null>(null);
   const [focused, setFocused] = useState(false);
@@ -239,6 +241,7 @@ export function WalletTrailChart({
       moved: false,
       pointerId: e.pointerId,
     };
+    setSpan(null);
     setActive(i);
   };
 
@@ -251,7 +254,6 @@ export function WalletTrailChart({
         setDragging(true);
         e.currentTarget.setPointerCapture(e.pointerId);
       }
-      if (d.moved) setSpan({ a: d.anchor, b: i });
     }
     setActive(i);
   };
@@ -261,11 +263,7 @@ export function WalletTrailChart({
     drag.current = null;
     setDragging(false);
     if (!d || d.pointerId !== e.pointerId) return;
-    if (d.moved) {
-      setSpan((s) => (s && s.a === s.b ? null : s));
-      return;
-    }
-    if (span) setSpan(null);
+    setActive(nearest(e.clientX, e.currentTarget.getBoundingClientRect()));
   };
 
   const onKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
@@ -351,7 +349,7 @@ export function WalletTrailChart({
   const tipTop = Math.min(Math.max(ay - 44, 0), HEIGHT - 112);
 
   return (
-    <section className={cn('flex flex-col gap-3', className)} aria-label={`${currencyName} balance`}>
+    <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={`${currencyName} balance`}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <p className="flex items-center gap-2.5 font-display text-3xl font-bold tabular-nums tracking-tight text-primary">
@@ -385,27 +383,30 @@ export function WalletTrailChart({
           </p>
         </div>
         {sel ? (
-          <button
+          <Button
+            variant="filter"
             type="button"
             onClick={() => setSpan(null)}
-            className="rounded-full border border-sidebar/20 px-3 py-1 text-[11px] font-semibold text-primary transition hover:border-sidebar/40 hover:bg-sidebar/[0.06]"
+            className="h-auto px-3 py-1 text-[11px]"
           >
             Clear comparison
-          </button>
+          </Button>
         ) : (
           <p className="hidden text-[11px] text-muted sm:block">
-            Drag across the chart to compare
+            Swipe or hover to inspect
           </p>
         )}
       </div>
 
-      <div ref={wrapRef} className="relative w-full select-none">
+      <div ref={wrapRef} className="relative w-full min-w-0 overflow-hidden select-none" style={{ minHeight: HEIGHT }}>
+        {width > 0 ? (
+        <>
         <svg
           width={width}
           height={HEIGHT}
           viewBox={`0 0 ${width} ${HEIGHT}`}
           className={cn(
-            'block touch-pan-y overflow-visible rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar/30',
+            'block max-w-full touch-pan-y overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sidebar/30',
             'cursor-crosshair',
           )}
           tabIndex={n > 0 ? 0 : -1}
@@ -432,7 +433,7 @@ export function WalletTrailChart({
           onKeyDown={onKeyDown}
         >
           <title id={titleId}>
-            {`${currencyName} balance over ${rangeLabel}: from ${summary.startBalance.toLocaleString()} to ${summary.endBalance.toLocaleString()}. Arrow keys move between changes, Shift+arrows compare two moments.`}
+            {`${currencyName} balance over ${rangeLabel}: from ${summary.startBalance.toLocaleString()} to ${summary.endBalance.toLocaleString()}. Swipe or arrow keys move between changes, Shift+arrows compare two moments.`}
           </title>
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -669,6 +670,8 @@ export function WalletTrailChart({
               : ''}
             {` ${headline.balance.toLocaleString()}, ${signed(headline.change)}, ${headline.caption}.`}
           </p>
+        ) : null}
+        </>
         ) : null}
       </div>
     </section>

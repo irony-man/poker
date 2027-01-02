@@ -1,4 +1,5 @@
-import type { AuthSession, GoogleNeedsUsername, InstagramNeedsUsername } from '@poker/protocol';
+import type { AuthSession, GoogleNeedsUsername, InstagramNeedsUsername, PlayerRating } from '@poker/protocol';
+import { normalizeFeaturedTrophyIds } from '@poker/protocol';
 import { coerceMoney } from '@/lib/currency';
 import { clampTableColorId } from '@/lib/tableColors';
 import { clampTableLayout, type TableLayout } from '@/lib/tableLayoutPref';
@@ -20,6 +21,8 @@ export interface MeProfile {
   uiTheme: UiTheme;
   tableLayout: TableLayout;
   sfxMuted: boolean;
+  /** Show the hand-result modal after each poker hand. */
+  showWinModal?: boolean;
   /** Present only on the account that can turn streaming mode on. */
   streamingMode?: boolean;
   keyboardShortcuts: KeyboardShortcuts;
@@ -36,7 +39,13 @@ export interface MeProfile {
   createdAt: number;
   chipBalance: number;
   whuffieBalance: number;
+  rating?: PlayerRating;
   handsPlayed: number;
+  city?: string | null;
+  bio?: string | null;
+  tableNickname?: string | null;
+  equippedBadgeId?: string | null;
+  featuredTrophyIds?: string[] | null;
   friendCount: number;
   role?: 'player' | 'admin' | 'superadmin';
   isAdmin?: boolean;
@@ -73,6 +82,7 @@ function normalizeMe(data: MeProfile): MeProfile {
     uiTheme: clampUiTheme(data.uiTheme),
     tableLayout: clampTableLayout(data.tableLayout),
     sfxMuted: data.sfxMuted === true,
+    showWinModal: data.showWinModal !== false,
     ...(typeof data.streamingMode === 'boolean' ? { streamingMode: data.streamingMode } : {}),
     keyboardShortcuts: clampKeyboardShortcuts(data.keyboardShortcuts ?? {}),
     email: typeof data.email === 'string' && data.email ? data.email : null,
@@ -85,6 +95,7 @@ function normalizeMe(data: MeProfile): MeProfile {
         ? data.instagramUsername
         : null,
     hasPassword: data.hasPassword !== false,
+    featuredTrophyIds: normalizeFeaturedTrophyIds(data.featuredTrophyIds),
   };
 }
 
@@ -102,6 +113,7 @@ export async function googleAuth(
     method: 'POST',
     headers: sessionHeaders(),
     body: JSON.stringify({ idToken, ...opts }),
+    silent: true,
   });
   if (!res.ok) throw new Error(await parseError(res, 'Google sign-in failed'));
   return res.json() as Promise<GoogleAuthResult>;
@@ -154,6 +166,7 @@ export async function instagramAuth(
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(body),
+    silent: true,
   });
   if (!res.ok) throw new Error(await parseError(res, 'Instagram sign-in failed'));
   return res.json() as Promise<InstagramAuthResult>;
@@ -163,6 +176,7 @@ export async function unlinkInstagram(sessionToken: string): Promise<MeProfile> 
   const res = await apiFetch(`${apiBase()}/api/me/instagram`, {
     method: 'DELETE',
     headers: sessionHeaders(sessionToken),
+    silent: true,
   });
   if (!res.ok) await failFromResponse(res, 'Could not disconnect Instagram');
   return normalizeMe((await res.json()) as MeProfile);
@@ -173,6 +187,7 @@ export async function forgotPassword(identifier: string): Promise<void> {
     method: 'POST',
     headers: sessionHeaders(),
     body: JSON.stringify({ identifier }),
+    silent: true,
   });
   if (!res.ok) throw new Error(await parseError(res, 'Could not send reset email'));
 }
@@ -183,6 +198,7 @@ export async function checkResetToken(token: string): Promise<boolean> {
     method: 'POST',
     headers: sessionHeaders(),
     body: JSON.stringify({ token }),
+    silent: true,
   });
   if (!res.ok) throw new Error(await parseError(res, 'Could not check reset link'));
   const data = (await res.json()) as { valid?: boolean };
@@ -197,6 +213,7 @@ export async function resetPassword(
     method: 'POST',
     headers: sessionHeaders(),
     body: JSON.stringify({ token, password }),
+    silent: true,
   });
   if (!res.ok) throw new Error(await parseError(res, 'Could not reset password'));
   return res.json() as Promise<{ username: string }>;
@@ -233,6 +250,7 @@ export async function setRecoveryEmail(sessionToken: string, email: string): Pro
     method: 'PUT',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify({ email }),
+    silent: true,
   });
   if (!res.ok) await failFromResponse(res, 'Could not save email');
   return normalizeMe((await res.json()) as MeProfile);
@@ -242,6 +260,7 @@ export async function resendVerificationEmail(sessionToken: string): Promise<MeP
   const res = await apiFetch(`${apiBase()}/api/me/email/resend`, {
     method: 'POST',
     headers: sessionHeaders(sessionToken),
+    silent: true,
   });
   if (!res.ok) await failFromResponse(res, 'Could not resend email');
   return normalizeMe((await res.json()) as MeProfile);
@@ -252,6 +271,7 @@ export async function linkGoogle(sessionToken: string, idToken: string): Promise
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify({ idToken }),
+    silent: true,
   });
   // A rejected Google token is also a 401; don't treat it as an expired Pokr session.
   if (!res.ok) throw new Error(await parseError(res, 'Could not connect Google'));
@@ -262,6 +282,7 @@ export async function unlinkGoogle(sessionToken: string): Promise<MeProfile> {
   const res = await apiFetch(`${apiBase()}/api/me/google`, {
     method: 'DELETE',
     headers: sessionHeaders(sessionToken),
+    silent: true,
   });
   if (!res.ok) await failFromResponse(res, 'Could not disconnect Google');
   return normalizeMe((await res.json()) as MeProfile);
@@ -277,6 +298,7 @@ export async function signup(
     method: 'POST',
     headers: sessionHeaders(),
     body: JSON.stringify({ username, password, avatarId, email: email?.trim() || undefined }),
+    silent: true,
   });
   if (!res.ok) throw new Error(await parseError(res, 'Signup failed'));
   return res.json() as Promise<AuthSession>;
@@ -287,6 +309,7 @@ export async function login(username: string, password: string): Promise<AuthSes
     method: 'POST',
     headers: sessionHeaders(),
     body: JSON.stringify({ username, password }),
+    silent: true,
   });
   if (!res.ok) throw new Error(await parseError(res, 'Login failed'));
   return res.json() as Promise<AuthSession>;
@@ -297,6 +320,15 @@ export async function logout(sessionToken: string): Promise<void> {
     method: 'POST',
     headers: sessionHeaders(sessionToken),
   });
+}
+
+export async function logoutAll(sessionToken: string): Promise<void> {
+  const res = await apiFetch(`${apiBase()}/api/logout-all`, {
+    method: 'POST',
+    headers: sessionHeaders(sessionToken),
+    silent: true,
+  });
+  if (!res.ok) throw new Error(await parseError(res, 'Could not sign out everywhere'));
 }
 
 export async function refreshTicket(sessionToken: string): Promise<{
@@ -330,6 +362,29 @@ export async function fetchMe(
   return normalizeMe((await res.json()) as MeProfile);
 }
 
+export async function fetchLearnProgress(sessionToken: string) {
+  const res = await apiFetch(`${apiBase()}/api/me/learn`, {
+    headers: sessionHeaders(sessionToken),
+    silent: true,
+  });
+  if (!res.ok) throw new Error('Failed to load learn progress');
+  return res.json() as Promise<{ progress: Record<string, unknown> }>;
+}
+
+export async function saveLearnProgress(
+  sessionToken: string,
+  progress: Record<string, unknown>,
+) {
+  const res = await apiFetch(`${apiBase()}/api/me/learn`, {
+    method: 'PUT',
+    headers: sessionHeaders(sessionToken),
+    body: JSON.stringify({ progress }),
+    silent: true,
+  });
+  if (!res.ok) throw new Error('Failed to save learn progress');
+  return res.json() as Promise<{ progress: Record<string, unknown> }>;
+}
+
 export async function updateMe(
   sessionToken: string,
   body: {
@@ -340,14 +395,24 @@ export async function updateMe(
     uiTheme?: UiTheme;
     tableLayout?: TableLayout;
     sfxMuted?: boolean;
+    showWinModal?: boolean;
     streamingMode?: boolean;
     keyboardShortcuts?: KeyboardShortcuts;
+    equippedBadgeId?: string | null;
+    featuredTrophyIds?: string[] | null;
+    displayName?: string;
+    username?: string;
+    city?: string | null;
+    bio?: string | null;
+    tableNickname?: string | null;
   },
+  options?: { silent?: boolean },
 ): Promise<MeProfile> {
   const res = await apiFetch(`${apiBase()}/api/me`, {
     method: 'PATCH',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(body),
+    silent: options?.silent,
   });
   if (!res.ok) await failFromResponse(res, 'Could not update profile');
   return normalizeMe((await res.json()) as MeProfile);
@@ -356,11 +421,13 @@ export async function updateMe(
 export async function requestAvatarUploadUrl(
   sessionToken: string,
   body: { contentType: 'image/jpeg' | 'image/png' | 'image/webp'; contentLength: number },
+  options?: { silent?: boolean },
 ): Promise<{ uploadUrl: string; publicUrl: string; expiresIn: number }> {
   const res = await apiFetch(`${apiBase()}/api/me/avatar/upload-url`, {
     method: 'POST',
     headers: sessionHeaders(sessionToken),
     body: JSON.stringify(body),
+    silent: options?.silent,
   });
   if (!res.ok) await failFromResponse(res, 'Could not start avatar upload');
   return res.json() as Promise<{ uploadUrl: string; publicUrl: string; expiresIn: number }>;

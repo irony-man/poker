@@ -3,7 +3,7 @@ import { pageJsonLd, publicPageMetadata } from '@/lib/site';
 
 const title = 'Games';
 const description =
-  'Free casual games on POKR — Ludo, Snakes & Ladders, Memory Match and Court Piece. Play vs bots or with friends. Play money only.';
+  'Free casual games on POKR — Ludo, Snakes & Ladders, Memory Match, Court Piece, Teen Patti and Gadha Ladan. Play vs bots or with friends. Play money only.';
 const path = '/games';
 
 export const metadata: Metadata = publicPageMetadata({ title, description, path });

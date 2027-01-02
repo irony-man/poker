@@ -1,12 +1,8 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
-import { cn } from '@/lib/cn';
-import {
-  type ChoiceStyle,
-  choiceOptionClass,
-  choiceTrackClass,
-} from './choiceStyles';
+import { Button, type ButtonVariant } from './Button';
+import { type ChoiceStyle, choiceTrackClass } from './choiceStyles';
 
 /** Segmented choice chips — matches Android `FeltChoiceChip` / `ChoiceRow`. */
 export function ChoiceRow<T extends string | number>({
@@ -47,26 +43,31 @@ export function ChoiceRow<T extends string | number>({
           const isSelected = option === selected;
           const id = `${groupName}-${String(option)}`;
           return (
-            <label
+            <Button
               key={String(option)}
-              htmlFor={id}
-              className={cn(choiceOptionClass(variant, isSelected), optionClassName)}
+              id={id}
+              name={groupName}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              disabled={disabled}
+              variant={choiceVariant(variant, isSelected)}
+              className={optionClassName}
+              onClick={() => onSelect(option)}
             >
-              <input
-                id={id}
-                type="radio"
-                name={groupName}
-                value={String(option)}
-                checked={isSelected}
-                disabled={disabled}
-                onChange={() => onSelect(option)}
-                className="sr-only"
-              />
               {format ? format(option) : String(option)}
-            </label>
+            </Button>
           );
         })}
       </div>
     </fieldset>
   );
+}
+
+function choiceVariant(style: ChoiceStyle, selected: boolean): ButtonVariant {
+  if (style === 'chip') return selected ? 'chipSelected' : 'chip';
+  if (style === 'segmented') return selected ? 'segmentSelected' : 'segment';
+  if (style === 'pill') return selected ? 'pillSelected' : 'pill';
+  if (style === 'underlineChrome') return selected ? 'underlineChromeSelected' : 'underlineChrome';
+  return selected ? 'underlineSelected' : 'underline';
 }

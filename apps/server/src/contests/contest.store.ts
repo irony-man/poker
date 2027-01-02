@@ -36,6 +36,7 @@ export interface PersistedContest {
   createdAt: number;
   startedAt: number | null;
   completedAt: number | null;
+  startsAt?: number | null;
   activeTableByUser: [string, string][];
   tableIds: string[];
   entryPaid: string[];

@@ -4,6 +4,7 @@ import { FriendsModule } from '../friends/friends.module.js';
 import { HistoryModule } from '../history/history.module.js';
 import { RoomsModule } from '../rooms/rooms.module.js';
 import { WalletModule } from '../wallet/wallet.module.js';
+import { RatingsModule } from '../ratings/ratings.module.js';
 import { ContestsController } from './contests.controller.js';
 import { ContestsService } from './contests.service.js';
 
@@ -11,6 +12,7 @@ import { ContestsService } from './contests.service.js';
   imports: [
     RoomsModule,
     HistoryModule,
+    RatingsModule,
     forwardRef(() => WalletModule),
     forwardRef(() => AuthModule),
     forwardRef(() => FriendsModule),

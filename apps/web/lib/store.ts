@@ -27,6 +27,7 @@ import type {
   ContestView,
   FriendGroup,
   FriendProfile,
+  IncomingCrewInvite,
   OutgoingChallenge,
   OutgoingRequest,
   PendingChallenge,
@@ -72,7 +73,7 @@ export type PublicTable = Omit<PublicTableView, 'players' | 'showdownHands'> & {
   lobby?: boolean;
   /** Epoch ms when the lobby 3-2-1 countdown ends (null if idle). */
   startCountdownEndsAt?: number | null;
-  /** Free practice chips (private host + bots). */
+  /** Legacy flag from free practice tables. New cash tables debit the wallet. */
   playMoney?: boolean;
   /** Table display name. */
   name?: string;
@@ -92,11 +93,26 @@ export type PublicTable = Omit<PublicTableView, 'players' | 'showdownHands'> & {
 
 export type PrivateView = EnginePrivateView;
 
+export interface ChatHandSummaryLine {
+  seat: number;
+  name: string;
+  amount: number;
+  handName?: string;
+  cards?: string[];
+  holeCards?: string[] | null;
+  isSelf?: boolean;
+  isWinner?: boolean;
+}
+
 export interface ChatMessage {
   userId: string;
   name: string;
   text: string;
   at: number;
+  handSummary?: {
+    handId: string;
+    lines: ChatHandSummaryLine[];
+  };
 }
 
 export interface SocialSnapshot {
@@ -106,6 +122,7 @@ export interface SocialSnapshot {
   pendingChallenges: PendingChallenge[];
   outgoingChallenges: OutgoingChallenge[];
   groups: FriendGroup[];
+  incomingCrewInvites: IncomingCrewInvite[];
 }
 
 interface SessionState {
@@ -684,6 +701,7 @@ export const useSession = create<SessionState>((set) => ({
         pendingChallenges: social.pendingChallenges ?? [],
         outgoingChallenges: social.outgoingChallenges ?? [],
         groups: social.groups ?? [],
+        incomingCrewInvites: social.incomingCrewInvites ?? [],
       },
       socialLoaded: true,
     }),

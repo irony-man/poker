@@ -13,7 +13,6 @@ import type { ContestsService } from './contests/contests.service.js';
 import type { FriendsService } from './friends/friends.service.js';
 import type { HistoryService } from './history/history.service.js';
 import type { RoomsService } from './rooms/rooms.service.js';
-import type { SiteConfigService } from './site-config/site-config.service.js';
 import { TablesController } from './tables/tables.controller.js';
 
 describe('validateStakes', () => {
@@ -63,7 +62,7 @@ describe('TablesController stake limits', () => {
       { create } as unknown as RoomsService,
       {} as FriendsService,
       {} as HistoryService,
-      {} as SiteConfigService,
+      {} as AuthService,
     );
     await expect(
       ctrl.create(host, { smallBlind: 5, bigBlind: 10, buyIn: 50, isPrivate: true }),

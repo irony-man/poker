@@ -95,6 +95,10 @@ export class UserEntity {
   @Column({ name: 'sfx_muted', type: 'boolean', default: false })
   sfxMuted!: boolean;
 
+  /** Show the hand-result modal after each poker hand. */
+  @Column({ name: 'show_win_modal', type: 'boolean', default: true })
+  showWinModal!: boolean;
+
   /** Livelier private-table deals for an allowlisted account. */
   @Column({ name: 'streaming_mode', type: 'boolean', default: false })
   streamingMode!: boolean;
@@ -102,6 +106,10 @@ export class UserEntity {
   /** Remappable table keyboard shortcuts (partial overrides; empty = defaults). */
   @Column({ name: 'keyboard_shortcuts', type: 'jsonb', default: () => "'{}'::jsonb" })
   keyboardShortcuts!: Record<string, string>;
+
+  /** Account-synced Learn hub progress snapshot. */
+  @Column({ name: 'learn_progress', type: 'jsonb', default: () => "'{}'::jsonb" })
+  learnProgress!: Record<string, unknown>;
 
   @Column({ name: 'chip_balance', type: 'int', default: 10_000 })
   chipBalance!: number;
@@ -113,6 +121,22 @@ export class UserEntity {
   /** Completed online hands this user was dealt into. */
   @Column({ name: 'hands_played', type: 'int', default: 0 })
   handsPlayed!: number;
+
+  @Column({ type: 'text', nullable: true })
+  city!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  bio!: string | null;
+
+  @Column({ name: 'table_nickname', type: 'text', nullable: true })
+  tableNickname!: string | null;
+
+  @Column({ type: 'jsonb', default: () => "'{}'::jsonb" })
+  privacy!: Record<string, unknown>;
+
+  /** IST calendar day of the last daily bonus claim, `YYYY-MM-DD`. */
+  @Column({ name: 'daily_bonus_on', type: 'text', nullable: true })
+  dailyBonusOn!: string | null;
 
   /** Grants access to /admin and the admin API. */
   @Column({ name: 'is_admin', type: 'boolean', default: false })
@@ -142,6 +166,18 @@ export class AuthSessionEntity {
 
   @Column({ name: 'expires_at', type: 'timestamptz' })
   expiresAt!: Date;
+
+  @Column({ name: 'created_at', type: 'timestamptz', nullable: true })
+  createdAt!: Date | null;
+
+  @Column({ name: 'last_seen_at', type: 'timestamptz', nullable: true })
+  lastSeenAt!: Date | null;
+
+  @Column({ name: 'user_agent', type: 'text', nullable: true })
+  userAgent!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  ip!: string | null;
 }
 
 @Entity({ name: 'auth_tickets' })
@@ -351,7 +387,9 @@ export type WhuffieLedgerReason =
   | 'table_game'
   | 'admin_credit'
   | 'admin_reset'
-  | 'opening_balance';
+  | 'opening_balance'
+  | 'gift_sent'
+  | 'gift_received';
 
 @Entity({ name: 'whuffie_ledger' })
 @Index('whuffie_ledger_user_created_idx', ['userId', 'createdAt'])
@@ -651,6 +689,26 @@ export class DmConversationEntity {
   createdAt!: Date;
 }
 
+@Entity({ name: 'user_blocks' })
+@Index('user_blocks_pair_uidx', ['blockerId', 'blockedId'], { unique: true })
+@Index('user_blocks_blocked_idx', ['blockedId'])
+export class UserBlockEntity {
+  @PrimaryColumn({ type: 'text' })
+  id!: string;
+
+  @Column({ name: 'blocker_id', type: 'text' })
+  blockerId!: string;
+
+  @Column({ name: 'blocked_id', type: 'text' })
+  blockedId!: string;
+
+  @Column({ type: 'text', nullable: true })
+  reason!: string | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  createdAt!: Date;
+}
+
 @Entity({ name: 'dm_messages' })
 @Index('dm_messages_conversation_at_idx', ['conversationId', 'createdAt'])
 export class DmMessageEntity {
@@ -695,6 +753,7 @@ export const ALL_ENTITIES = [
   NotificationEntity,
   PushSubscriptionEntity,
   NotificationPreferenceEntity,
+  UserBlockEntity,
   DmConversationEntity,
   DmMessageEntity,
 ] as const;

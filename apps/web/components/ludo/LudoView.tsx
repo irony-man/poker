@@ -336,11 +336,6 @@ export function LudoView({
         endsAt={playing ? ludo.turnEndsAt : null}
         totalMs={ludo.turnTimeMs ?? 20_000}
       />
-      {lastError ? (
-        <p className="text-center text-[11px] text-danger" role="alert">
-          {lastError}
-        </p>
-      ) : null}
       {playing && needRoll ? (
         <p className="text-center text-[11px] font-display font-semibold uppercase tracking-wider text-primary">
           Tap your dice
@@ -513,11 +508,11 @@ export function LudoView({
               return (
                 <li key={p.seat}>
                   {empty ? (
-                    <button
+                    <Button variant="choiceOnChrome"
                       type="button"
                       disabled={mySeat !== null && !isSpectating}
                       onClick={() => sitAt(p.seat)}
-                      className="flex items-center gap-1.5 rounded-full border border-on-chrome/20 bg-raised px-2.5 py-1 text-[11px] text-on-chrome/80 hover:border-on-chrome/40 disabled:opacity-50"
+                      className="gap-1.5 px-2.5 py-1 text-[11px]"
                     >
                       <span
                         className="h-2.5 w-2.5 rounded-full"
@@ -525,7 +520,7 @@ export function LudoView({
                         aria-hidden
                       />
                       Sit {color}
-                    </button>
+                    </Button>
                   ) : (
                     <div
                       className={`flex items-center gap-1.5 rounded-full border px-2 py-1 ${

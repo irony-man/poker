@@ -1,17 +1,20 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { partitionBotGroupsByLabel } from '@poker/engine';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { Button } from '@/components/ui/Button';
-import { ChoiceRow } from '@/components/ui/ChoiceRow';
-import { choiceSoftCardClass } from '@/components/ui/choiceStyles';
+import { TextField } from '@/components/ui/TextField';
 import { authHref } from '@/lib/authRedirect';
 import type { BotGroupLabels, PublicBotGroup } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { formatMoneyLabel } from '@/lib/currency';
 import type { OfflineSessionSnapshot } from '@/lib/offlineSession';
+import { tableColorPreset } from '@/lib/tableColors';
+import { useTableColorId } from '@/lib/useTableColorId';
+import { usePageHeading } from '@/lib/usePageHeading';
 
 /** Seats the offline table already accepts. */
 const SEAT_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -33,6 +36,8 @@ export function OfflineArena({
   savedSession,
   onStart,
   onResume,
+  onNameChange,
+  children,
 }: {
   signedIn: boolean;
   displayName: string;
@@ -47,7 +52,16 @@ export function OfflineArena({
   savedSession: OfflineSessionSnapshot | null;
   onStart: () => void;
   onResume: () => void;
+  onNameChange?: (name: string) => void;
+  /** Content placed above the sticky start dock. */
+  children?: ReactNode;
 }) {
+  const pageHeading = usePageHeading('solo');
+  const [playerName, setPlayerName] = useState(displayName);
+  useEffect(() => {
+    setPlayerName(displayName);
+  }, [displayName]);
+
   const rows = useMemo(
     () => partitionBotGroupsByLabel(groups, labels).filter((row) => row.groups.length > 0),
     [groups, labels],
@@ -73,6 +87,7 @@ export function OfflineArena({
       ? 'No lineup published'
       : 'Loading lineups';
   const canDeal = groupsReady;
+  const heroName = playerName.trim() || displayName;
 
   function chooseGroup(id: string) {
     onSelectGroup(id);
@@ -87,15 +102,21 @@ export function OfflineArena({
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="offline-arena flex flex-col gap-5">
       {!signedIn ? <GuestBanner /> : null}
 
-      <header>
-        <h1 className="font-title-page">Offline arena</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted sm:text-base">
-          Play bots anytime. Practice chips only. Your wallet is never touched.
-        </p>
-      </header>
+      <LobbyFeatured
+        heading={pageHeading.heading}
+        subtitle={pageHeading.subtitle}
+        artSrc="/art/art-solo-bots.webp"
+        artAlt="Poker bots seated around a practice table"
+      >
+        {!signedIn ? (
+          <span className="offline-arena-pill inline-flex rounded-full bg-brass/30 px-3 py-1.5 text-[12px] font-semibold text-[rgb(var(--accent-ink))]">
+            No signup · works offline
+          </span>
+        ) : null}
+      </LobbyFeatured>
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,20rem)]">
         <form
@@ -107,12 +128,16 @@ export function OfflineArena({
             <>
               <section className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-                  <h2 className="font-display text-base font-bold text-primary">
+                  <h2 className="font-display text-[15px] font-bold text-primary">
                     {pickStep} · Pick a table
                   </h2>
                   <p className="text-xs text-muted">Choosing one selects that lineup.</p>
                 </div>
-                <div className="flex gap-3 overflow-x-auto overflow-y-hidden pb-1 lg:overflow-visible">
+                <div
+                  role="radiogroup"
+                  aria-label="Featured tables"
+                  className="flex gap-3 overflow-x-auto overflow-y-hidden pb-1 lg:overflow-visible"
+                >
                   {featured.map((group) => (
                     <FeaturedLineup
                       key={group.id}
@@ -130,22 +155,31 @@ export function OfflineArena({
 
           <section className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <h2 className="font-display text-base font-bold text-primary">
+              <h2 className="font-display text-[15px] font-bold text-primary">
                 {sizeStep > 0 ? `${sizeStep} · Table size` : 'Table size'}
               </h2>
               <p className="text-xs text-muted">
                 {seats === 2 ? 'Heads-up. You and 1 bot.' : `${seats}-handed. You and ${seats - 1} bots.`}
               </p>
             </div>
-            <ChoiceRow
-              name="offline-seats"
-              selected={seats}
-              options={SEAT_OPTIONS}
-              onSelect={onSeats}
-              variant="segmented"
-              trackClassName="w-full lg:w-auto"
-              optionClassName="min-h-10 min-w-9 px-2 font-display text-base normal-case tracking-normal"
-            />
+            <div className="flex w-full flex-wrap gap-2 lg:w-auto" role="radiogroup" aria-label="Table size">
+              {SEAT_OPTIONS.map((n) => {
+                const on = seats === n;
+                return (
+                  <Button
+                    key={n}
+                    variant={on ? 'choiceSelected' : 'choice'}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => onSeats(n)}
+                    className="min-w-10"
+                  >
+                    {n}
+                  </Button>
+                );
+              })}
+            </div>
           </section>
 
           <div className="border-t border-line" />
@@ -153,23 +187,35 @@ export function OfflineArena({
           <section className="flex flex-col gap-3">
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               <div className="flex min-w-0 flex-col gap-2">
-                <h2 className="font-display text-base font-bold text-primary">
+                <h2 className="font-display text-[15px] font-bold text-primary">
                   {opponentStep > 0 ? `${opponentStep} · Opponents` : 'Opponents'}
                 </h2>
                 {rows.length > 1 && activeRow ? (
-                  <ChoiceRow
-                    name="offline-lineup-type"
-                    selected={activeRow.label.id}
-                    options={rows.map((row) => row.label.id)}
-                    onSelect={setLabelId}
-                    format={(id) => {
-                      const row = rows.find((item) => item.label.id === id);
-                      return row ? `${row.label.name} · ${row.groups.length}` : id;
-                    }}
-                    variant="segmented"
-                    trackClassName="w-full max-w-full overflow-x-auto overflow-y-hidden"
-                    optionClassName="min-h-10 shrink-0 px-3 font-display text-sm normal-case tracking-normal"
-                  />
+                  <div
+                    className="flex w-full max-w-full flex-wrap gap-2"
+                    role="radiogroup"
+                    aria-label="Lineup type"
+                  >
+                    {rows.map((row) => {
+                      const on = activeRow.label.id === row.label.id;
+                      return (
+                        <Button
+                          key={row.label.id}
+                          variant={on ? 'choiceSelected' : 'choice'}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => setLabelId(row.label.id)}
+                          className="min-h-12 shrink-0 flex-col rounded-[14px] px-4 text-sm"
+                        >
+                          <span>{row.label.name}</span>
+                          <span className={cn('text-[11px] font-semibold', on ? 'text-[rgb(var(--accent-ink)/0.8)]' : 'text-muted')}>
+                            {row.groups.length}
+                          </span>
+                        </Button>
+                      );
+                    })}
+                  </div>
                 ) : null}
               </div>
               {rows.length > 1 ? (
@@ -185,7 +231,7 @@ export function OfflineArena({
               <div
                 role="radiogroup"
                 aria-label={activeRow.label.name}
-                className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+                className="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
               >
                 {activeRow.groups.map((group) => (
                   <LineupCard
@@ -211,15 +257,25 @@ export function OfflineArena({
               seats={seats}
               names={botNames(selected)}
               heroUserId={heroUserId}
-              heroName={displayName}
+              heroName={heroName}
             />
             <div className="flex flex-col gap-2">
               <SummaryRow label="Table" value={sizeLabel} />
               <SummaryRow label="Bots" value={botsLabel} />
               <SummaryRow label="Stakes" value="Practice chips" />
             </div>
-            <Button type="submit" form="offline-arena" disabled={!canDeal} className="min-h-12 w-full">
-              <PlayIcon />
+            {signedIn ? <></>:<TextField
+              variant="form"
+              label="Your name"
+              value={playerName}
+              onChange={(e) => {
+                const next = e.target.value.slice(0, 32);
+                setPlayerName(next);
+                onNameChange?.(next);
+              }}
+              autoComplete="nickname"
+            />}
+            <Button type="submit" form="offline-arena" variant="gold" disabled={!canDeal} className="min-h-12 w-full">
               {startLabel(seats)}
             </Button>
           </section>
@@ -235,15 +291,16 @@ export function OfflineArena({
         </aside>
       </div>
 
-      <div className="sticky bottom-[-5rem] z-10 -mx-4 border-t border-line bg-page px-4 py-3 sm:bottom-[-6rem] md:-mx-10 md:px-10 xl:hidden">
+      {children}
+
+      <div className="offline-arena-dock sticky bottom-0 z-10 -mx-4 border-t border-line bg-page px-4 py-3 md:-mx-10 md:px-10 xl:hidden">
         <div className="mb-2 flex items-baseline justify-between gap-3 text-xs text-muted">
           <span className="min-w-0 truncate">
             {selected ? `${selected.name} · ${sizeLabel}` : sizeLabel}
           </span>
           <span className="shrink-0">Practice chips</span>
         </div>
-        <Button type="submit" form="offline-arena" disabled={!canDeal} className="min-h-12 w-full">
-          <PlayIcon />
+        <Button type="submit" form="offline-arena" variant="gold" disabled={!canDeal} className="min-h-12 w-full">
           {startLabel(seats)}
         </Button>
       </div>
@@ -265,29 +322,27 @@ function FeaturedLineup({
   const description = group.description?.trim() ?? '';
   const names = botNames(group);
   return (
-    <button
+    <Button
+      variant={selected ? 'choiceCardSelected' : 'choiceCard'}
       type="button"
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
-      className={choiceSoftCardClass(
-        selected,
-        cn(
-          'flex shrink-0 flex-col overflow-hidden rounded-2xl border text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar',
-          wide ? 'w-52 lg:w-auto lg:min-w-0 lg:flex-1' : 'w-full max-w-sm',
-        ),
+      className={cn(
+        'flex shrink-0 flex-col overflow-hidden rounded-2xl text-left',
+        wide ? 'w-52 lg:w-auto lg:min-w-0 lg:flex-1' : 'w-full max-w-sm',
       )}
     >
-      <div className="flex h-24 items-center justify-center bg-chrome [--on-chrome:255_255_255]">
+      <div className="offline-arena-faces relative flex h-24 items-center justify-center bg-chrome [--on-chrome:255_255_255]">
         <FaceRow names={names} size={40} />
       </div>
       <span className="flex flex-col gap-1 px-4 py-3.5">
         <span className="flex items-start justify-between gap-2">
-          <span className={cn('text-base font-bold leading-5', selected ? 'text-sidebar' : 'text-primary')}>
+          <span className="text-base font-bold leading-5 text-primary">
             {group.name}
           </span>
           {selected ? (
-            <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-sidebar text-on-chrome">
+            <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-brass text-[rgb(var(--accent-ink))]">
               <ShellIcon name="check" size={12} />
             </span>
           ) : null}
@@ -296,7 +351,7 @@ function FeaturedLineup({
           <span className="text-[13px] leading-5 text-muted">{description}</span>
         ) : null}
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -311,22 +366,20 @@ function LineupCard({
 }) {
   const description = group.description?.trim() ?? '';
   return (
-    <button
+    <Button
+      variant={selected ? 'choiceCardSelected' : 'choiceCard'}
       type="button"
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
-      className={choiceSoftCardClass(
-        selected,
-        'min-h-[4.25rem] rounded-2xl border px-3.5 py-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar',
-      )}
+      className="min-h-[4.25rem] rounded-2xl px-3.5 py-3 text-left"
     >
       <span className="flex items-start justify-between gap-2">
-        <span className={cn('block truncate text-sm font-bold', selected ? 'text-sidebar' : 'text-primary')}>
+        <span className="min-w-0 text-sm font-bold leading-5 text-primary">
           {group.name}
         </span>
         {selected ? (
-          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-sidebar text-on-chrome">
+          <span className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full bg-brass text-[rgb(var(--accent-ink))]">
             <ShellIcon name="check" size={12} />
           </span>
         ) : null}
@@ -334,7 +387,7 @@ function LineupCard({
       {description ? (
         <span className="mt-0.5 block text-xs leading-4 text-muted">{description}</span>
       ) : null}
-    </button>
+    </Button>
   );
 }
 
@@ -349,13 +402,15 @@ function FeltPreview({
   heroUserId: string | null;
   heroName: string;
 }) {
+  const tableColorId = useTableColorId();
+  const preset = tableColorPreset(tableColorId);
   return (
     <div aria-hidden className="relative mx-auto h-36 w-full max-w-[17rem]">
       <div
-        className="absolute inset-x-3 bottom-3 top-3 rounded-full bg-chrome"
+        className="absolute inset-x-3 bottom-3 top-3 rounded-full"
         style={{
-          boxShadow:
-            'inset 0 0 0 5px rgb(var(--bg-overlay)), inset 0 0 0 7px rgb(var(--brass) / 0.35)',
+          backgroundColor: preset.swatch,
+          boxShadow: `inset 0 0 0 5px rgb(${preset.feltDeep}), inset 0 0 0 7px rgb(var(--brass) / 0.35)`,
         }}
       />
       {Array.from({ length: seats }, (_, index) => {
@@ -373,7 +428,7 @@ function FeltPreview({
                   <PlayerAvatar userId={heroUserId} size={28} title={heroName} />
                 </span>
               ) : (
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brass text-xs font-bold text-sidebar ring-2 ring-brass">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brass text-xs font-bold text-[rgb(var(--accent-ink))] ring-2 ring-brass">
                   {initial(heroName)}
                 </span>
               )
@@ -397,7 +452,7 @@ function FaceRow({ names, size }: { names: string[]; size: number }) {
       {faces.map((botName, index) => (
         <div
           key={`${botName}-${index}`}
-          className={cn('rounded-full ring-2 ring-page', index > 0 && '-ml-2.5')}
+          className={cn('rounded-full ring-2 ring-chrome', index > 0 && '-ml-2.5')}
         >
           <PlayerAvatar userId={`offline-bot:${botName}`} size={size} title={botName} />
         </div>
@@ -417,18 +472,20 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 
 function ResumeCard({ detail, onResume }: { detail: string; onResume: () => void }) {
   return (
-    <section className="surface-card flex flex-col gap-3 p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between xl:flex-col xl:items-stretch">
-      <div className="flex min-w-0 gap-2.5">
-        <RefreshIcon />
+    <section className="surface-card flex flex-col gap-3 p-5 sm:p-6">
+      <div className="flex min-w-0 items-start gap-2.5">
+        <span className="mt-0.5 text-muted" aria-hidden>
+          <RefreshIcon />
+        </span>
         <div className="min-w-0">
           <h2 className="text-[15px] font-bold text-primary">Resume last game</h2>
-          <p className="mt-0.5 text-sm text-muted">{detail}</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted">{detail}</p>
         </div>
       </div>
       <Button
         type="button"
         variant="ghost"
-        className="w-full shrink-0 lg:w-auto xl:w-full"
+        className="w-full shrink-0"
         onClick={onResume}
       >
         Resume
@@ -439,23 +496,33 @@ function ResumeCard({ detail, onResume }: { detail: string; onResume: () => void
 
 function GuestBanner() {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-brass-light px-4 py-3 text-sidebar sm:flex-row sm:items-center sm:gap-4">
-      <ShellIcon name="sparkles" size={20} className="hidden shrink-0 sm:block" />
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold">Playing as a guest. No account needed for this table.</p>
-        <p className="text-sm text-sidebar/80">
-          Practice chips stay on this device. Your wallet is never touched.
-        </p>
-      </div>
-      <div className="flex shrink-0 items-center gap-3">
-        <Button href={authHref('sign-up', '/solo')} variant="ink" size="sm">
-          Create free account
+    <>
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-brass-light px-3.5 py-2.5 text-[rgb(var(--accent-ink))] sm:hidden">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-bold">Playing as a guest</p>
+          <p className="truncate text-[11px] text-[rgb(var(--accent-ink)/0.8)]">No account needed · practice chips</p>
+        </div>
+        <Button href={authHref('sign-up', '/solo')} variant="ink" size="sm" className="shrink-0">
+          Join free
         </Button>
-        <Link href={authHref('sign-in', '/solo')} className="text-sm font-semibold text-sidebar">
-          Sign in
-        </Link>
       </div>
-    </div>
+      <div className="hidden flex-row items-center gap-4 rounded-2xl bg-brass-light px-4 py-3 text-[rgb(var(--accent-ink))] sm:flex">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold">Playing as a guest. No account needed for this table.</p>
+          <p className="text-sm text-[rgb(var(--accent-ink)/0.8)]">
+            Practice chips stay on this device. Your wallet is never touched.
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <Button href={authHref('sign-up', '/solo')} variant="ink" size="sm">
+            Join free
+          </Button>
+          <Button href={authHref('sign-in', '/solo')} variant="text" className="text-[rgb(var(--accent-ink))]">
+            Sign in
+          </Button>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -472,17 +539,9 @@ function GuestProgressCard() {
         </div>
       </div>
       <Button href={authHref('sign-up', '/solo')} variant="ghost" className="w-full">
-        Create free account
+        Join free
       </Button>
     </section>
-  );
-}
-
-function PlayIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <polygon points="6 3 20 12 6 21 6 3" />
-    </svg>
   );
 }
 
@@ -527,7 +586,7 @@ function resumeDetail(session: OfflineSessionSnapshot, groups: PublicBotGroup[])
   const parts = [group?.name, size].filter(Boolean);
   const human = session.state.players.find((player) => player.userId === HUMAN_ID);
   if (human && Number.isFinite(human.stack)) {
-    parts.push(`${new Intl.NumberFormat('en-US').format(human.stack)} practice chips`);
+    parts.push(`${formatMoneyLabel(human.stack)} practice chips`);
   }
   return parts.join(' · ');
 }

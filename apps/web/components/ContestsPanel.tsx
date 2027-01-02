@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { contestModeLabel } from '@/lib/contestLabels';
 import {
@@ -20,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
 import { StatusChip } from '@/components/ui/StatusChip';
 import type { StatusChipTone } from '@/components/ui/StatusChip';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 const TABLE_SIZES = [2, 3, 4, 5, 6, 7, 8, 9] as const;
 const HAND_LIMITS = [10, 15, 20, 30, 50] as const;
@@ -39,7 +39,7 @@ const FORMAT_TABS: {
     points: [
       'Same stack for every seat at the start',
       "Bust out and you're eliminated",
-      'Last player standing wins the pot — everyone earns 1 Whuffie when it finishes',
+      'Last player standing takes first',
     ],
   },
   {
@@ -50,7 +50,7 @@ const FORMAT_TABS: {
     points: [
       'Same stack for every seat at the start',
       'Session ends after the hand limit',
-      'Highest stack wins the pot — everyone earns 1 Whuffie when it finishes',
+      'Highest stack takes first',
     ],
   },
 ];
@@ -109,11 +109,11 @@ function ContestListItem({
 }) {
   return (
     <li>
-      <button
+      <Button variant="menu"
         type="button"
         disabled={disabled}
         onClick={onOpen}
-        className="flex w-full items-center justify-between gap-3 rounded-lg border border-sidebar/10 bg-page/60 px-3 py-2.5 text-left transition hover:border-sidebar/25 hover:bg-sidebar/[0.04] disabled:opacity-50"
+        className="w-full justify-between"
       >
         <span className="min-w-0">
           <span className="block truncate font-medium text-primary">{contest.name}</span>
@@ -133,7 +133,7 @@ function ContestListItem({
           {contestModeLabel(contest.mode)} · {contest.entrants.length}/{contest.fieldSize}
           {contest.mode === 'rounds' && contest.handLimit ? ` · ${contest.handLimit}h` : ''}
         </span>
-      </button>
+      </Button>
     </li>
   );
 }
@@ -170,7 +170,7 @@ export function ContestsPanel({
   const [invite, setInvite] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const listError: string | null = null;
+  useToastOnMessage(error);
 
   const maxFriendInvites = Math.min(8, Math.max(0, fieldSize - 1));
   const moreSummary =
@@ -320,8 +320,8 @@ export function ContestsPanel({
           />
           <p className="field-help mt-2.5">
             {stakes.error
-              ? 'Each player pays the starting stack from their wallet. Winner takes the pot.'
-              : `Each player pays ${formatMoneyLabel(stakes.stack)} chips. Winner takes the pot.`}
+              ? 'Each player pays the starting stack from their wallet.'
+              : `Each player pays ${formatMoneyLabel(stakes.stack)} chips.`}
           </p>
         </div>
 
@@ -386,19 +386,11 @@ export function ContestsPanel({
         </div>
       )}
 
-      {(error || listError) && (
-        <p
-          role="alert"
-          className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-sm leading-snug text-danger"
-        >
-          {error ?? listError}
-        </p>
-      )}
-
       {sessionToken ? (
-        <Link
+        <Button
           href="/profile?tab=contests"
-          className="surface-row flex items-center justify-between gap-3 px-3.5 py-3 transition hover:border-sidebar/25 hover:bg-sidebar/[0.04] sm:px-4"
+          variant="row"
+          className="justify-between sm:px-4"
         >
           <span className="min-w-0">
             <span className="block font-display text-[0.7rem] font-bold uppercase tracking-[0.16em] text-muted">
@@ -411,7 +403,7 @@ export function ContestsPanel({
           <span className="shrink-0 text-xs font-display font-semibold uppercase tracking-[0.12em] text-sidebar">
             Profile →
           </span>
-        </Link>
+        </Button>
       ) : null}
     </LobbySplitCard>
   );

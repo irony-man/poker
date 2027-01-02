@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { pageJsonLd, publicPageMetadata } from '@/lib/site';
+import { publicPageMetadata } from '@/lib/site';
 
 const title = 'Teen Patti';
 const description =
@@ -9,15 +9,5 @@ const path = '/teen-patti';
 export const metadata: Metadata = publicPageMetadata({ title, description, path });
 
 export default function TeenPattiLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(pageJsonLd({ path, name: title, description })),
-        }}
-      />
-      {children}
-    </>
-  );
+  return children;
 }

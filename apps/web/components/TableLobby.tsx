@@ -5,9 +5,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MoneyAmount } from '@/components/CurrencyIcon';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
-import { MAX_TABLE_SEATS, TableInviteFriends } from '@/components/TableInviteFriends';
+import { MAX_TABLE_SEATS, TableInviteSheet } from '@/components/TableInviteFriends';
 import { Button } from '@/components/ui/Button';
-import { cancelFriendChallenge, resendFriendChallenge, type BotGroupLabels, type PublicBotGroup } from '@/lib/api';
+import { cancelFriendChallenge } from '@/lib/api';
 import { imageAssetUrl } from '@/lib/assets';
 import { formatMoneyAmount } from '@/lib/currency';
 import { useSession } from '@/lib/store';
@@ -15,10 +15,7 @@ import { canNativeShare as deviceCanShare, shareOrCopy } from '@/lib/share';
 import { buildTableJoinLink, buildTableJoinShareText } from '@/lib/tableLink';
 import { useIsNarrow } from '@/lib/tableLayout';
 import {
-  BOT_DIFFICULTIES,
-  BOT_DIFFICULTY_COPY,
   countdownSecond,
-  DEFAULT_BOT_DIFFICULTY,
   difficultyLabel,
   formatRemaining,
   formatRoomCode,
@@ -26,11 +23,9 @@ import {
   getLobbySeatCoords,
   getSeatStepperState,
   getStakeLabel,
-  groupBotGroups,
   isBotPlayer,
   isJustJoined,
   MIN_TABLE_SEATS,
-  type BotDifficulty,
 } from '@/lib/tableLobbyData';
 import { useModalFocus } from '@/lib/useModalFocus';
 import { useSheetSwipe } from '@/lib/useSheetSwipe';
@@ -39,19 +34,12 @@ export function TableLobby({
   table,
   userId,
   inviteCode,
-  botGroups,
-  botGroupLabels,
-  botGroupId,
-  onBotGroupChange,
   onAddBot,
-  onFillBots,
   onRemoveBot,
   onSetSeats,
   onStart,
   onCancelStart,
   onLeave,
-  botDifficulty = DEFAULT_BOT_DIFFICULTY,
-  onBotDifficultyChange,
   voiceControl,
   soundControl,
   helpControl,
@@ -62,19 +50,12 @@ export function TableLobby({
   table: import('@/lib/store').PublicTable;
   userId: string | null;
   inviteCode: string | null;
-  botGroups: PublicBotGroup[];
-  botGroupLabels?: BotGroupLabels | null;
-  botGroupId: string | null;
-  onBotGroupChange: (id: string) => void;
   onAddBot: (seat: number) => void;
-  onFillBots: () => void;
   onRemoveBot: (seat: number) => void;
   onSetSeats: (maxSeats: number) => void;
   onStart: () => void;
   onCancelStart?: () => void;
   onLeave: () => void;
-  botDifficulty?: BotDifficulty;
-  onBotDifficultyChange?: (difficulty: BotDifficulty) => void;
   voiceControl?: ReactNode;
   soundControl?: ReactNode;
   helpControl?: ReactNode;
@@ -123,27 +104,17 @@ export function TableLobby({
     [table.players, userId],
   );
 
-  const groupedBots = useMemo(
-    () => groupBotGroups(botGroups, botGroupLabels),
-    [botGroups, botGroupLabels],
-  );
-  const selectedBotGroup =
-    botGroups.find((g) => g.id === botGroupId) ?? botGroups[0] ?? null;
-
   const [now, setNow] = useState(() => Date.now());
   const [countSheetOpen, setCountSheetOpen] = useState(true);
   const [copiedWhat, setCopiedWhat] = useState<'code' | 'link' | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
-  const [botsModalOpen, setBotsModalOpen] = useState(false);
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
   const [desktopChatVisible, setDesktopChatVisible] = useState(true);
   const [cancelingInviteId, setCancelingInviteId] = useState<string | null>(null);
-  const [resendingInviteId, setResendingInviteId] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [canNativeShare, setCanNativeShare] = useState(false);
 
-  const inviteSectionRef = useRef<HTMLElement | null>(null);
   const shareModalRef = useRef<HTMLDivElement | null>(null);
-  const botsModalRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setCanNativeShare(deviceCanShare());
@@ -171,10 +142,13 @@ export function TableLobby({
     return map;
   }, [pendingInvites]);
 
+  const inviteExcludeIds = useMemo(
+    () => [...humanIds, ...pendingInvites.map((c) => c.challenged.userId)],
+    [humanIds, pendingInvites],
+  );
+
   useModalFocus({ open: shareOpen, containerRef: shareModalRef, onClose: () => setShareOpen(false) });
-  useModalFocus({ open: botsModalOpen, containerRef: botsModalRef, onClose: () => setBotsModalOpen(false) });
   const shareSwipe = useSheetSwipe({ enabled: shareOpen && narrow, onClose: () => setShareOpen(false), maxSheetWidth: 1101 });
-  const botsSwipe = useSheetSwipe({ enabled: botsModalOpen && narrow, onClose: () => setBotsModalOpen(false), maxSheetWidth: 1101 });
   const countSwipe = useSheetSwipe({ enabled: countSheetOpen && narrow, onClose: () => setCountSheetOpen(false), maxSheetWidth: 1101 });
 
   useEffect(() => {
@@ -210,24 +184,9 @@ export function TableLobby({
     setShareOpen(true);
   };
 
-  const focusInviteSection = () => {
-    const el = inviteSectionRef.current;
-    if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    const input = el.querySelector<HTMLInputElement>('input');
-    input?.focus();
-  };
-
-  const handleResendInvite = async (challengeId: string) => {
-    if (!sessionToken || resendingInviteId) return;
-    setResendingInviteId(challengeId);
-    try {
-      await resendFriendChallenge(challengeId, { sessionToken, silent: true });
-    } catch {
-      /* keep current pending row */
-    } finally {
-      setResendingInviteId(null);
-    }
+  const openInviteModal = () => {
+    if (!isHost || seatsLocked) return;
+    setInviteOpen(true);
   };
 
   const handleCancelInvite = async (challengeId: string) => {
@@ -261,25 +220,25 @@ export function TableLobby({
       </div>
       {isHost ? (
         <div className="tl-stepper">
-          <button
+          <Button variant="iconGhost"
             type="button"
-            className="tl-step-btn"
+           
             aria-label="Remove a seat"
             disabled={!stepper.canDecrement || seatsLocked}
             onClick={() => onSetSeats(maxSeats - 1)}
           >
             −
-          </button>
+          </Button>
           <span className="tl-step-val tabular-nums">{maxSeats}</span>
-          <button
+          <Button variant="iconGhost"
             type="button"
-            className="tl-step-btn"
+           
             aria-label="Add a seat"
             disabled={!stepper.canIncrement || seatsLocked}
             onClick={() => onSetSeats(maxSeats + 1)}
           >
             +
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="tl-detail-val tabular-nums inline-flex items-center gap-1.5">
@@ -332,158 +291,6 @@ export function TableLobby({
     </>
   );
 
-  const renderBotsCard = () => {
-    if (!isHost) return null;
-    const fillLabel =
-      emptyCount === 0
-        ? 'Seats full'
-        : narrow
-          ? `Fill ${emptyCount}`
-          : `Fill ${emptyCount} ${emptyCount === 1 ? 'seat' : 'seats'}`;
-    return (
-      <section aria-labelledby="tl-bots-title" className="tl-card">
-        <div className="tl-card-head">
-          <h2 id="tl-bots-title" className="tl-card-title">
-            Bots
-          </h2>
-          <span className="tl-card-sub">
-            {emptyCount === 0
-              ? 'All seats are taken — add a seat to bring in more'
-              : 'Fill empty seats in one tap'}
-          </span>
-        </div>
-
-        <div className="tl-level-row">
-          <span className="tl-level-kicker">Level</span>
-          {BOT_DIFFICULTIES.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className={`tl-level-chip ${botDifficulty === d ? 'is-on' : ''}`}
-              aria-pressed={botDifficulty === d}
-              disabled={seatsLocked}
-              onClick={() => onBotDifficultyChange?.(d)}
-            >
-              {difficultyLabel(d)}
-            </button>
-          ))}
-          <span className="tl-level-hint">{BOT_DIFFICULTY_COPY[botDifficulty]}</span>
-        </div>
-
-        <div className={narrow ? 'tl-bots-stack' : 'tl-bots-row'}>
-          {botGroups.length > 0 ? (
-            <button
-              type="button"
-              className="tl-bot-select"
-              onClick={() => setBotsModalOpen(true)}
-            >
-              <span className="tl-bot-select-icon">
-                <ShellIcon name="offline" className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1 text-left">
-                <span className="tl-bot-select-kicker">Bot style · group</span>
-                <span className="tl-bot-select-name">
-                  {selectedBotGroup?.name ?? 'Default bots'}
-                </span>
-              </span>
-              <ShellIcon name="chevron-right" className="h-4 w-4 shrink-0 opacity-70" />
-            </button>
-          ) : null}
-
-          <Button
-            type="button"
-            variant="ink"
-            disabled={emptyCount === 0 || seatsLocked}
-            onClick={onFillBots}
-            className="tl-fill-btn"
-          >
-            <ShellIcon name="offline" className="h-4 w-4" />
-            <span>{fillLabel}</span>
-          </Button>
-        </div>
-      </section>
-    );
-  };
-
-  const renderInviteCard = () => {
-    if (!isHost) return null;
-    const openSlots = Math.max(0, MAX_TABLE_SEATS - seatedCount);
-    return (
-      <section
-        ref={inviteSectionRef}
-        aria-labelledby="tl-invite-title"
-        className="tl-card tl-invite-card"
-      >
-        <div className="tl-card-head">
-          <h2 id="tl-invite-title" className="tl-card-title">
-            Invite friends
-          </h2>
-          <span className="tl-card-sub tabular-nums">
-            {openSlots > 0
-              ? `Up to ${openSlots} more · max ${MAX_TABLE_SEATS} seats`
-              : `Max ${MAX_TABLE_SEATS} seats reached`}
-          </span>
-        </div>
-
-        {pendingInvites.length > 0 ? (
-          <div className="tl-pending-wrap">
-            {pendingInvites.map((c) => {
-              const remaining = (c.expiresAt ?? 0) - now;
-              return (
-                <div key={c.id} className="tl-invite-pending-row">
-                  <span className="tl-tag is-invited">INVITED</span>
-                  <PlayerAvatar
-                    userId={c.challenged.userId}
-                    avatarId={c.challenged.avatarId}
-                    avatarUrl={c.challenged.avatarUrl}
-                    size={22}
-                  />
-                  <span className="truncate font-semibold">{c.challenged.name}</span>
-                  <span className="tabular-nums opacity-80">
-                    waiting · {formatRemaining(remaining)}
-                  </span>
-                  {sessionToken ? (
-                    <span className="tl-invite-pending-actions">
-                      <button
-                        type="button"
-                        className="tl-invite-resend"
-                        disabled={resendingInviteId === c.id || seatsLocked}
-                        onClick={() => void handleResendInvite(c.id)}
-                      >
-                        Resend
-                      </button>
-                      <button
-                        type="button"
-                        className="tl-invite-cancel-link"
-                        disabled={cancelingInviteId === c.id}
-                        onClick={() => void handleCancelInvite(c.id)}
-                      >
-                        Cancel
-                      </button>
-                    </span>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-
-        <TableInviteFriends
-          tableId={table.tableId}
-          seatedUserIds={humanIds}
-          seatedCount={seatedCount}
-          pickerTitle=""
-          previewLimit={4}
-          help={
-            openSlots > 0
-              ? 'Seats are added for invited friends.'
-              : undefined
-          }
-        />
-      </section>
-    );
-  };
-
   const renderGuestBottomCards = () => {
     if (isHost) return null;
     return (
@@ -519,9 +326,8 @@ export function TableLobby({
             Before you start
           </h2>
           <p className="tl-card-copy">
-            Everyone gets {formatMoneyAmount(table.config.buyIn)} chips. You can leave
-            before the game starts — nothing is charged.
-            {table.playMoney ? ' Play money only.' : ''}
+            Sitting takes {formatMoneyAmount(table.config.buyIn)} chips from your wallet.
+            Leave to cash out your remaining stack. Busting rebought when your wallet covers it.
           </p>
         </section>
       </div>
@@ -534,14 +340,14 @@ export function TableLobby({
       <header className="tl-top">
         {narrow ? (
           <>
-            <button
+            <Button variant="iconOnChrome"
               type="button"
-              className="tl-top-back"
+             
               onClick={onLeave}
               aria-label="Leave lobby"
             >
               <ShellIcon name="chevron-right" className="h-5 w-5 rotate-180" />
-            </button>
+            </Button>
             <div className="min-w-0 flex-1">
               <div className="tl-top-title truncate">
                 {table.name || 'Private table'}
@@ -553,15 +359,17 @@ export function TableLobby({
               </div>
             </div>
             <div className="tl-top-actions">
+              {voiceControl}
+              {soundControl}
               {helpControl}
-              <button
+              <Button variant="chromeLeave"
                 type="button"
-                className="tl-leave-btn"
+               
                 onClick={onLeave}
               >
                 <ShellIcon name="logout" className="h-4 w-4" />
                 <span>Leave</span>
-              </button>
+              </Button>
             </div>
           </>
         ) : (
@@ -605,9 +413,9 @@ export function TableLobby({
                     {formattedCode}
                   </div>
                 </div>
-                <button
+                <Button
+                  variant={copiedWhat === 'code' ? 'choiceOnChromeSelected' : 'chrome'}
                   type="button"
-                  className={`tl-code-copy ${copiedWhat === 'code' ? 'is-copied' : ''}`}
                   onClick={() => void copyText(inviteCode, 'code')}
                 >
                   <ShellIcon
@@ -615,15 +423,15 @@ export function TableLobby({
                     className="h-3.5 w-3.5"
                   />
                   <span>{copiedWhat === 'code' ? 'Copied' : 'Copy'}</span>
-                </button>
-                <button
+                </Button>
+                <Button variant="gold"
                   type="button"
-                  className="tl-code-share"
+                 
                   onClick={openShare}
                 >
                   <ShellIcon name="share" className="h-3.5 w-3.5" />
                   <span>Share</span>
-                </button>
+                </Button>
               </div>
             ) : null}
 
@@ -631,10 +439,10 @@ export function TableLobby({
               {voiceControl}
               {soundControl}
               {helpControl}
-              <button type="button" className="tl-leave-btn" onClick={onLeave}>
+              <Button variant="chromeLeave" type="button" onClick={onLeave}>
                 <ShellIcon name="logout" className="h-4 w-4" />
                 <span>Leave</span>
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -659,9 +467,9 @@ export function TableLobby({
                 </p>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <button
+                <Button
+                  variant={copiedWhat === 'code' ? 'choiceOnChromeSelected' : 'chrome'}
                   type="button"
-                  className={`tl-m-code-btn ${copiedWhat === 'code' ? 'is-copied' : ''}`}
                   onClick={() => void copyText(inviteCode, 'code')}
                 >
                   <ShellIcon
@@ -669,15 +477,15 @@ export function TableLobby({
                     className="h-4 w-4"
                   />
                   <span>{copiedWhat === 'code' ? 'Copied' : 'Copy code'}</span>
-                </button>
-                <button
+                </Button>
+                <Button variant="gold"
                   type="button"
-                  className="tl-m-share-btn"
+                 
                   onClick={openShare}
                 >
                   <ShellIcon name="share" className="h-4 w-4" />
                   <span>Share invite</span>
-                </button>
+                </Button>
               </div>
             </section>
           ) : null}
@@ -691,9 +499,22 @@ export function TableLobby({
                 {isHost ? 'Add bots or invite friends' : `Host: ${hostName}`}
               </p>
             </div>
-            <span className="tl-seat-count-badge tabular-nums">
-              {maxSeats} seats
-            </span>
+            <div className="flex items-center gap-2">
+              {isHost ? (
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  disabled={seatsLocked || seatedCount + pendingInvites.length >= MAX_TABLE_SEATS}
+                  onClick={openInviteModal}
+                >
+                  Invite friends
+                </Button>
+              ) : null}
+              <span className="tl-seat-count-badge tabular-nums">
+                {maxSeats} seats
+              </span>
+            </div>
           </div>
 
           {/* 2-column seat grid */}
@@ -723,6 +544,16 @@ export function TableLobby({
                             Invited · {formatRemaining((invited.expiresAt ?? 0) - now)}
                           </div>
                         </div>
+                        {isHost ? (
+                          <Button
+                            variant="textDanger"
+                            type="button"
+                            disabled={cancelingInviteId === invited.id}
+                            onClick={() => void handleCancelInvite(invited.id)}
+                          >
+                            Cancel
+                          </Button>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -735,21 +566,21 @@ export function TableLobby({
                     </div>
                     {isHost && !seatsLocked && !inviteBySeat.get(p.seat) ? (
                       <div className="mt-2 grid grid-cols-2 gap-1.5">
-                        <button
+                        <Button variant="ghost" size="sm"
                           type="button"
-                          className="tl-seat-bot-btn"
+                          className="tl-seat-act"
                           onClick={() => onAddBot(p.seat)}
                         >
                           <ShellIcon name="offline" className="h-3.5 w-3.5" />
                           <span>Bot</span>
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="ghost" size="sm"
                           type="button"
-                          className="tl-seat-inv-btn"
-                          onClick={focusInviteSection}
+                          className="tl-seat-act"
+                          onClick={openInviteModal}
                         >
                           <span>Invite</span>
-                        </button>
+                        </Button>
                       </div>
                     ) : null}
                   </div>
@@ -771,7 +602,7 @@ export function TableLobby({
                 <div key={p.seat} className="tl-card tl-m-seat-card">
                   <div className="flex items-center gap-2 min-w-0">
                     <div
-                      className={`tl-avatar-ring ${
+                      className={`tl-avatar-ring relative ${
                         isSeatHost
                           ? 'is-host'
                           : isSelf
@@ -786,6 +617,16 @@ export function TableLobby({
                         size={36}
                         title={p.name ?? `Seat ${p.seat + 1}`}
                       />
+                      {isHost && bot ? (
+                        <button
+                          type="button"
+                          className="tl-seat-remove"
+                          aria-label={`Remove ${p.name ?? 'bot'}`}
+                          onClick={() => onRemoveBot(p.seat)}
+                        >
+                          ×
+                        </button>
+                      ) : null}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-bold">
@@ -795,16 +636,6 @@ export function TableLobby({
                         {roleParts.join(' · ')}
                       </div>
                     </div>
-                    {isHost && bot ? (
-                      <button
-                        type="button"
-                        className="tl-seat-remove-inline"
-                        aria-label={`Remove ${p.name ?? 'bot'}`}
-                        onClick={() => onRemoveBot(p.seat)}
-                      >
-                        ×
-                      </button>
-                    ) : null}
                   </div>
                 </div>
               );
@@ -813,9 +644,9 @@ export function TableLobby({
 
           {/* Collapsible Room details */}
           <section className="tl-card tl-accordion">
-            <button
+            <Button variant="row"
               type="button"
-              className="tl-accordion-btn"
+              className="w-full"
               aria-expanded={mobileDetailsOpen}
               onClick={() => setMobileDetailsOpen((v) => !v)}
             >
@@ -834,7 +665,7 @@ export function TableLobby({
                   mobileDetailsOpen ? 'rotate-180' : ''
                 }`}
               />
-            </button>
+            </Button>
             {mobileDetailsOpen ? (
               <div className="px-4 pb-4 pt-1 border-t border-black/10 dark:border-white/10">
                 {renderRoomDetailsBody()}
@@ -842,14 +673,12 @@ export function TableLobby({
             ) : null}
           </section>
 
-          {renderBotsCard()}
-          {renderInviteCard()}
           {renderGuestBottomCards()}
 
           {/* Mobile chat bar */}
-          <button
+          <Button variant="row"
             type="button"
-            className="tl-card tl-m-chat-bar"
+            className="w-full"
             onClick={onOpenMobileChat}
           >
             <ShellIcon name="chat" className="h-4 w-4 shrink-0" />
@@ -863,7 +692,7 @@ export function TableLobby({
               <div className="tl-card-sub truncate">{chatSummaryText}</div>
             </div>
             <ShellIcon name="chevron-right" className="h-4 w-4 shrink-0 opacity-60" />
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="tl-desktop-scroll">
@@ -893,13 +722,13 @@ export function TableLobby({
                 ) : isHost ? (
                   <Button
                     type="button"
-                    variant={banner.canStart ? 'primary' : 'ghost'}
-                    disabled={!banner.canStart}
-                    onClick={onStart}
-                    className={`tl-start-btn ${banner.canStart ? 'is-ready' : 'is-disabled'}`}
+                    variant="soft"
+                    disabled={seatsLocked || seatedCount + pendingInvites.length >= MAX_TABLE_SEATS}
+                    onClick={openInviteModal}
+                    className="min-h-11 shrink-0 px-4"
                   >
-                    <ShellIcon name="play" className="h-4 w-4" />
-                    <span>Start game</span>
+                    <ShellIcon name="user-plus" className="h-4 w-4" />
+                    <span>Invite friends</span>
                   </Button>
                 ) : (
                   <span className="tl-guest-wait-pill">
@@ -917,13 +746,13 @@ export function TableLobby({
                       <>
                         <div className="tl-count-orb">{countSec || 1}</div>
                         {isHost ? (
-                          <button
+                          <Button variant="dangerQuiet"
                             type="button"
-                            className="tl-cancel-start"
+                           
                             onClick={() => onCancelStart?.()}
                           >
                             Cancel start
-                          </button>
+                          </Button>
                         ) : null}
                       </>
                     ) : (
@@ -979,17 +808,17 @@ export function TableLobby({
                                 size={54}
                                 title={player.name ?? `Seat ${seat + 1}`}
                               />
+                              {isHost && bot ? (
+                                <button
+                                  type="button"
+                                  className="tl-seat-remove"
+                                  aria-label={`Remove ${player.name ?? 'bot'}`}
+                                  onClick={() => onRemoveBot(seat)}
+                                >
+                                  ×
+                                </button>
+                              ) : null}
                             </div>
-                            {isHost && bot ? (
-                              <button
-                                type="button"
-                                className="tl-seat-remove"
-                                aria-label={`Remove ${player.name ?? 'bot'}`}
-                                onClick={() => onRemoveBot(seat)}
-                              >
-                                ×
-                              </button>
-                            ) : null}
                           </div>
                           <div className="tl-plate">
                             {player.name ?? `Seat ${seat + 1}`}
@@ -1030,6 +859,16 @@ export function TableLobby({
                               <span className="tl-tag is-invited">
                                 INVITED · {formatRemaining((inviteBySeat.get(seat)!.expiresAt ?? 0) - now)}
                               </span>
+                              {isHost ? (
+                                <button
+                                  type="button"
+                                  className="tl-seat-cancel"
+                                  disabled={cancelingInviteId === inviteBySeat.get(seat)!.id}
+                                  onClick={() => void handleCancelInvite(inviteBySeat.get(seat)!.id)}
+                                >
+                                  Cancel
+                                </button>
+                              ) : null}
                             </>
                           ) : (
                             <>
@@ -1037,22 +876,22 @@ export function TableLobby({
                               <div className="tl-plate is-open">Open seat</div>
                               {isHost && !seatsLocked ? (
                                 <div className="flex items-center gap-1">
-                                  <button
+                                  <Button variant="ghost" size="sm"
                                     type="button"
-                                    className="tl-mini-bot"
+                                    className="tl-seat-act"
                                     onClick={() => onAddBot(seat)}
                                   >
                                     <ShellIcon name="offline" className="h-3 w-3" />
                                     <span>Bot</span>
-                                  </button>
-                                  <button
+                                  </Button>
+                                  <Button variant="ghost" size="sm"
                                     type="button"
-                                    className="tl-mini-inv"
-                                    onClick={focusInviteSection}
+                                    className="tl-seat-act"
+                                    onClick={openInviteModal}
                                   >
                                     <ShellIcon name="user-plus" className="h-3 w-3" />
                                     <span>Invite</span>
-                                  </button>
+                                  </Button>
                                 </div>
                               ) : null}
                             </>
@@ -1065,14 +904,7 @@ export function TableLobby({
               </div>
 
               {/* Bottom host/guest action cards */}
-              {isHost ? (
-                <div className="grid grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] gap-4 items-start">
-                  {renderBotsCard()}
-                  {renderInviteCard()}
-                </div>
-              ) : (
-                renderGuestBottomCards()
-              )}
+              {!isHost ? renderGuestBottomCards() : null}
             </div>
 
             {/* Right sidebar column */}
@@ -1096,13 +928,12 @@ export function TableLobby({
                     className="tl-chat-card"
                   >
                     <div className="tl-chat-card-inner">{desktopChat}</div>
-                    <button
+                    <Button variant="text"
                       type="button"
-                      className="tl-chat-hide-btn"
                       onClick={() => setDesktopChatVisible(false)}
                     >
                       Hide
-                    </button>
+                    </Button>
                   </section>
                 ) : (
                   <section className="tl-card flex items-center justify-between gap-2 py-3">
@@ -1113,13 +944,12 @@ export function TableLobby({
                         <span className="tl-chat-count">{chat.length}</span>
                       ) : null}
                     </div>
-                    <button
+                    <Button variant="text"
                       type="button"
-                      className="text-xs font-semibold underline underline-offset-2"
                       onClick={() => setDesktopChatVisible(true)}
                     >
                       Show
-                    </button>
+                    </Button>
                   </section>
                 )
               ) : null}
@@ -1133,13 +963,13 @@ export function TableLobby({
         <div className="tl-mobile-footer">
           {countingDown ? (
             isHost ? (
-              <button
+              <Button variant="dangerQuiet"
                 type="button"
-                className="tl-cancel-start w-full"
+                className="w-full"
                 onClick={() => onCancelStart?.()}
               >
                 Cancel start
-              </button>
+              </Button>
             ) : (
               <p role="status" className="text-center text-sm font-semibold tl-on">
                 Dealing in {countSec}…
@@ -1149,12 +979,10 @@ export function TableLobby({
             <>
               <Button
                 type="button"
-                variant={banner.canStart ? 'primary' : 'ghost'}
+                variant="primary"
                 disabled={!banner.canStart}
                 onClick={onStart}
-                className={`w-full h-12 text-base font-bold ${
-                  banner.canStart ? 'tl-start-btn is-ready' : 'tl-start-btn is-disabled'
-                }`}
+                className="h-12 w-full"
               >
                 <ShellIcon name="play" className="h-4 w-4" />
                 <span>Start game</span>
@@ -1171,7 +999,46 @@ export function TableLobby({
             </p>
           )}
         </div>
-      ) : null}
+      ) : (
+        <div className="tl-desktop-footer">
+          {countingDown ? (
+            isHost ? (
+              <Button
+                variant="dangerQuiet"
+                type="button"
+                className="tl-start-cta"
+                onClick={() => onCancelStart?.()}
+              >
+                Cancel start
+              </Button>
+            ) : (
+              <p role="status" className="text-center text-sm font-semibold tl-on">
+                Dealing in {countSec}…
+              </p>
+            )
+          ) : isHost ? (
+            <>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={!banner.canStart}
+                onClick={onStart}
+                className="tl-start-cta"
+              >
+                <ShellIcon name="play" className="h-4 w-4" />
+                <span>Start game</span>
+              </Button>
+              {!banner.canStart ? (
+                <p className="text-sm tl-onm">Need at least 2 players</p>
+              ) : null}
+            </>
+          ) : (
+            <p role="status" className="text-center text-sm font-semibold tl-on">
+              Waiting for {hostName} to start…
+            </p>
+          )}
+        </div>
+      )}
 
       {narrow && countingDown && countSheetOpen ? (
         <div
@@ -1188,14 +1055,14 @@ export function TableLobby({
                 </h2>
                 <p className="mt-0.5 text-sm opacity-75">Host started the game</p>
               </div>
-              <button
+              <Button variant="close"
                 type="button"
-                className="tl-modal-close"
+               
                 aria-label="Hide countdown"
                 onClick={() => setCountSheetOpen(false)}
               >
                 <ShellIcon name="close" className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
             <div className="tl-count-orb">{countSec || 1}</div>
             <div className="tl-count-pills justify-center">
@@ -1207,12 +1074,23 @@ export function TableLobby({
               Seats are locked · {seatedCount} players · {formatMoneyAmount(table.config.buyIn)} chips each
             </p>
             {isHost ? (
-              <button type="button" className="tl-cancel-start w-full" onClick={() => onCancelStart?.()}>
+              <Button variant="dangerQuiet" type="button" className="w-full" onClick={() => onCancelStart?.()}>
                 Cancel start
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
+      ) : null}
+
+      {isHost ? (
+        <TableInviteSheet
+          open={inviteOpen}
+          onClose={() => setInviteOpen(false)}
+          tableId={table.tableId}
+          seatedUserIds={inviteExcludeIds}
+          seatedCount={seatedCount}
+          inLobby
+        />
       ) : null}
 
       {/* Share / Invite modal (74a / 74aM) */}
@@ -1244,14 +1122,14 @@ export function TableLobby({
                   {maxSeats} seated
                 </p>
               </div>
-              <button
+              <Button variant="close"
                 type="button"
-                className="tl-modal-close"
+               
                 aria-label="Close"
                 onClick={() => setShareOpen(false)}
               >
                 <ShellIcon name="close" className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
 
             <div className="tl-share-code-hero">
@@ -1328,141 +1206,6 @@ export function TableLobby({
               Anyone with the code can join while seats are open.
               {table.playMoney ? ' Play money only — no deposits.' : ''}
             </p>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Choose bots modal / bottom sheet (73b / 73bM) */}
-      {botsModalOpen ? (
-        <div
-          className="tl-modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setBotsModalOpen(false);
-          }}
-        >
-          <div
-            ref={botsModalRef}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="tl-bots-modal-title"
-            {...botsSwipe.panelProps}
-            style={botsSwipe.sheetStyle}
-            className={`tl-modal tl-bots-modal ${narrow ? 'is-sheet' : ''}`}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 id="tl-bots-modal-title" className="text-xl font-bold">
-                  Choose bots
-                </h2>
-                <p className="mt-0.5 text-sm opacity-75">
-                  Applies to bots added from now on
-                </p>
-              </div>
-              <button
-                type="button"
-                className="tl-modal-close"
-                aria-label="Close"
-                onClick={() => setBotsModalOpen(false)}
-              >
-                <ShellIcon name="close" className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="tl-level-row">
-              <span className="tl-level-kicker">Level</span>
-              {BOT_DIFFICULTIES.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  className={`tl-level-chip ${botDifficulty === d ? 'is-on' : ''}`}
-                  aria-pressed={botDifficulty === d}
-                  onClick={() => onBotDifficultyChange?.(d)}
-                >
-                  {difficultyLabel(d)}
-                </button>
-              ))}
-              <span className="tl-level-hint">{BOT_DIFFICULTY_COPY[botDifficulty]}</span>
-            </div>
-
-            <div className="tl-bots-modal-body">
-              {groupedBots.map(({ label, groups }) => (
-                <div key={label.id} className="space-y-2">
-                  <div className="text-xs font-bold uppercase tracking-wider opacity-65">
-                    {label.name}
-                  </div>
-                  <div className={narrow ? 'space-y-2' : 'grid grid-cols-2 gap-2.5'}>
-                    {groups.map((g) => {
-                      const active = g.id === (selectedBotGroup?.id ?? '');
-                      return (
-                        <button
-                          key={g.id}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => onBotGroupChange(g.id)}
-                          className={`tl-bot-option ${active ? 'is-active' : ''}`}
-                        >
-                          <span
-                            className={`tl-radio ${active ? 'is-active' : ''}`}
-                            aria-hidden
-                          />
-                          <span className="min-w-0 flex-1 text-left">
-                            <span className="block text-sm font-bold">{g.name}</span>
-                            {g.description ? (
-                              <span className="mt-0.5 block text-xs opacity-75">
-                                {g.description}
-                              </span>
-                            ) : null}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-black/10">
-              <span className="text-xs opacity-70">
-                Bots use play money only
-              </span>
-              <div className="flex items-center gap-2 ml-auto">
-                <Button
-                  type="button"
-                  variant="soft"
-                  size="sm"
-                  onClick={() => setBotsModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                {emptyCount > 0 ? (
-                  <Button
-                    type="button"
-                    variant="ink"
-                    size="sm"
-                    onClick={() => {
-                      onFillBots();
-                      setBotsModalOpen(false);
-                    }}
-                  >
-                    <ShellIcon name="offline" className="h-4 w-4" />
-                    <span>
-                      Fill {emptyCount} {emptyCount === 1 ? 'seat' : 'seats'}
-                      {` · ${difficultyLabel(botDifficulty)}`}
-                      {selectedBotGroup ? ` · ${selectedBotGroup.name}` : ''}
-                    </span>
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="ink"
-                    size="sm"
-                    onClick={() => setBotsModalOpen(false)}
-                  >
-                    Done
-                  </Button>
-                )}
-              </div>
-            </div>
           </div>
         </div>
       ) : null}

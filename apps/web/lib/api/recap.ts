@@ -9,7 +9,7 @@ export async function fetchMyRecap(
   opts?: { refresh?: boolean },
 ): Promise<RecapYearPayload> {
   const qs = opts?.refresh ? '?refresh=1' : '';
-  return authedFetch(`/api/me/recap/${year}${qs}`, { sessionToken }) as Promise<RecapYearPayload>;
+  return authedFetch(`/api/me/recap/${year}${qs}`, { sessionToken, silent: true }) as Promise<RecapYearPayload>;
 }
 
 export async function fetchPublicRecap(

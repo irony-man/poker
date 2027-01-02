@@ -57,7 +57,7 @@ export function HomeLanding({
   }, [homeFeatures, homeFeaturesByTheme, uiTheme, lobbyNav, initialFeatures]);
 
   return (
-    <div className="mx-auto w-full max-w-5xl pb-12 pt-10 sm:pb-20 sm:pt-14 lg:pt-16">
+    <div className="mx-auto w-full max-w-5xl pb-12 pt-0 sm:pb-20">
       <HomeFeatureRows features={features} />
       <HomeAuthFooter />
       <LegalLinks

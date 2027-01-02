@@ -176,6 +176,9 @@ export function buildRecapYear(input: {
     rival,
     busiestMonth,
     complete: !input.truncated,
+    trophyCount: sessions.filter((session) => session.winner === 'you').length > 0 ? Math.min(3, sessions.filter((session) => session.bestHandOwner === 'you').length) : 0,
+    favouriteTable: sessions.slice().sort((a, b) => b.sharedHands - a.sharedHands)[0]?.name ?? null,
+    title: bestHandName?.toLowerCase().includes('flush') ? 'The River King' : handsWon / Math.max(hands, 1) >= 0.4 ? 'Table Captain' : 'Regular',
   };
 }
 

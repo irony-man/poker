@@ -526,16 +526,22 @@ export interface SeatPayout {
   handName?: string;
 }
 
+/** Chips each seat put into the pot, rebuilt from blinds and betting actions. */
+export function committedChipsBySeat(result: HandResultPayload): Map<number, number> {
+  const committed = new Map<number, number>();
+  for (const entry of decodeActionLog(result)) {
+    if (entry.type === 'bet') committed.set(entry.seat, (committed.get(entry.seat) ?? 0) + entry.amount);
+  }
+  return committed;
+}
+
 /**
  * Splits pot awards into real winnings and uncalled chips handed back. The engine
  * pays the biggest contributor a side pot nobody else could match, which looks like
  * a win in `winners` even when that player lost the hand.
  */
 export function handPayouts(result: HandResultPayload): SeatPayout[] {
-  const committed = new Map<number, number>();
-  for (const entry of decodeActionLog(result)) {
-    if (entry.type === 'bet') committed.set(entry.seat, (committed.get(entry.seat) ?? 0) + entry.amount);
-  }
+  const committed = committedChipsBySeat(result);
   const ranked = [...committed.entries()].sort((a, b) => b[1] - a[1]);
   const top = ranked[0];
   const excess = top ? top[1] - (ranked[1]?.[1] ?? 0) : 0;

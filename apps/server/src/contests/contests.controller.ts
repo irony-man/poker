@@ -78,6 +78,7 @@ export class ContestsController {
         inviteCode: d.inviteCode,
         autoStart: d.autoStart,
         handLimit: d.handLimit,
+        startsAt: d.startsAt ?? null,
       });
 
       let inviteCount = 0;
@@ -156,6 +157,12 @@ export class ContestsController {
     };
   }
 
+  @Get('last-week')
+  lastWeek() {
+    const since = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    return { contests: this.contests.listCompletedSince(since) };
+  }
+
   @Get()
   listPublic() {
     return { contests: this.contests.listPublic() };
@@ -170,6 +177,29 @@ export class ContestsController {
   @UseGuards(SessionAuthGuard)
   listMine(@CurrentUser() user: User) {
     return { contests: this.contests.listForUser(user.id) };
+  }
+
+  @Get('social')
+  @UseGuards(SessionAuthGuard)
+  async listSocial(@CurrentUser() user: User) {
+    const all = this.contests.listAll().filter((c) => c.status !== 'cancelled');
+    const invited = all.filter(
+      (c) =>
+        (c.pendingInvites ?? []).some((p) => p.userId === user.id) &&
+        !c.entrants.some((e) => e.userId === user.id),
+    );
+    const invitedIds = new Set(invited.map((c) => c.id));
+    const friendList = await this.friends.listFriends(user.id);
+    const friendIds = new Set(friendList.map((f) => f.userId));
+    const friends =
+      friendIds.size === 0
+        ? []
+        : all.filter(
+            (c) =>
+              !invitedIds.has(c.id) &&
+              (friendIds.has(c.hostUserId) || c.entrants.some((e) => friendIds.has(e.userId))),
+          );
+    return { invited, friends };
   }
 
   @Get('invite/:code')

@@ -7,6 +7,7 @@ import {
   Get,
   HttpCode,
   HttpException,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -17,18 +18,25 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { isDevServer } from '../config/dev-env.js';
 import {
   AvatarUploadUrlBodySchema,
   ChangePasswordBodySchema,
   GoogleLinkBodySchema,
   SetEmailBodySchema,
+  GiftWhuffiesBodySchema,
   UpdateMeBodySchema,
+  UsernameSchema,
   canUseStreamingMode,
   clampKeyboardShortcuts,
+  isMilestoneBadgeUnlocked,
+  normalizeFeaturedTrophyIds,
   parseRecapYear,
   resolveUiLook,
+  type PlayerRating,
   type UiLooksConfig,
 } from '@poker/protocol';
+import { RatingService } from '../ratings/rating.service.js';
 import { toAuthHttpError } from '../auth/auth.errors.js';
 import { AuthError } from '../auth/auth.types.js';
 import { CurrentUser } from '../common/session-auth.guard.js';
@@ -45,7 +53,13 @@ import { parseTogetherQuery } from '../history/tables-together.js';
 import { ALLOWED_AVATAR_CONTENT_TYPES } from '../storage/storage.constants.js';
 import { StorageService } from '../storage/storage.service.js';
 import { WalletService } from '../wallet/wallet.service.js';
+import { WalletError } from '../wallet/wallet.constants.js';
+import { denyGiftWhuffies } from '../wallet/gift-whuffies.js';
 import { listTrailFromQuery } from '../wallet/wallet-trail.query.js';
+import { PrivacyService } from '../account/privacy.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
+import { TrophyService } from '../trophies/trophy.service.js';
 import { SiteConfigService } from '../site-config/site-config.service.js';
 import { clampTableLayout } from '../table-layout.js';
 import {
@@ -77,6 +91,7 @@ function toMeProfile(
   whuffieBalance: number,
   friendCount: number,
   uiLooks: UiLooksConfig,
+  rating: PlayerRating,
 ) {
   return {
     id: user.id,
@@ -89,6 +104,7 @@ function toMeProfile(
     uiTheme: resolveUiLook(uiLooks, user.uiTheme),
     tableLayout: clampTableLayout(user.tableLayout),
     sfxMuted: user.sfxMuted === true,
+    showWinModal: user.showWinModal !== false,
     ...(canUseStreamingMode(user.username)
       ? { streamingMode: user.streamingMode === true }
       : {}),
@@ -103,7 +119,13 @@ function toMeProfile(
     createdAt: user.createdAt,
     chipBalance,
     whuffieBalance,
+    rating,
     handsPlayed: user.handsPlayed ?? 0,
+    equippedBadgeId: user.equippedBadgeId ?? null,
+    featuredTrophyIds: user.featuredTrophyIds ?? null,
+    city: user.city ?? null,
+    bio: user.bio ?? null,
+    tableNickname: user.tableNickname ?? null,
     friendCount,
     role: user.role,
     isAdmin: user.isAdmin === true || user.role === 'admin' || user.role === 'superadmin',
@@ -121,6 +143,11 @@ export class UsersController {
     private readonly history: HistoryService,
     private readonly storage: StorageService,
     private readonly site: SiteConfigService,
+    private readonly trophies: TrophyService,
+    private readonly privacy: PrivacyService,
+    private readonly realtime: RealtimeService,
+    private readonly notifications: NotificationsService,
+    private readonly ratings: RatingService,
   ) {}
 
   @Get('me')
@@ -131,25 +158,27 @@ export class UsersController {
     if (!fresh) {
       throw new UnauthorizedException({ error: 'Unknown user' });
     }
-    const friendCount = await this.friends.countFriends(fresh.id);
-    return toMeProfile(
-      fresh,
-      this.wallet.getBalance(user.id),
-      this.wallet.getWhuffieBalance(user.id),
-      friendCount,
-      this.site.getUiLooks(),
-    );
+    return this.profileFor(fresh);
   }
 
   private async profileFor(user: User) {
-    const friendCount = await this.friends.countFriends(user.id);
+    const [friendCount, rating] = await Promise.all([
+      this.friends.countFriends(user.id),
+      this.ratings.ratingFor(user.id),
+    ]);
     return toMeProfile(
       user,
       this.wallet.getBalance(user.id),
       this.wallet.getWhuffieBalance(user.id),
       friendCount,
       this.site.getUiLooks(),
+      rating,
     );
+  }
+
+  @Get('me/rating')
+  myRating(@CurrentUser() user: User) {
+    return this.ratings.overview(user.id);
   }
 
   /** Set the recovery email and send a confirmation link. */
@@ -347,12 +376,19 @@ export class UsersController {
       throw new BadRequestException({ error: 'tableId is required' });
     }
     const record = body as Record<string, unknown>;
-    if (Object.keys(record).some((key) => key !== 'tableId')) {
-      throw new BadRequestException({ error: 'Only tableId is accepted' });
+    if (Object.keys(record).some((key) => key !== 'tableId' && key !== 'rerun')) {
+      throw new BadRequestException({ error: 'Only tableId and rerun are accepted' });
     }
     const tableId = typeof record.tableId === 'string' ? record.tableId.trim() : '';
     if (!tableId || tableId.length > 200) throw new BadRequestException({ error: 'tableId is required' });
-    const outcome = await this.history.queueCoachTable(user.id, tableId);
+    if (record.rerun !== undefined && typeof record.rerun !== 'boolean') {
+      throw new BadRequestException({ error: 'rerun must be a boolean' });
+    }
+    const rerun = record.rerun === true;
+    if (rerun && !isDevServer()) {
+      throw new ForbiddenException({ error: 'Rerunning analysis is only available on the dev server' });
+    }
+    const outcome = await this.history.queueCoachTable(user.id, tableId, new Date(), { rerun });
     if (outcome.ok) return outcome;
     const payload = {
       error: outcome.message,
@@ -370,6 +406,29 @@ export class UsersController {
   @Get('me/wallet/trail')
   myWalletTrail(@CurrentUser() user: User, @Query() query: Record<string, unknown>) {
     return listTrailFromQuery(this.wallet, user.id, query);
+  }
+
+  @Get('me/learn')
+  myLearnProgress(@CurrentUser() user: User) {
+    const fresh = this.auth.getUser(user.id);
+    return { progress: fresh?.learnProgress ?? {} };
+  }
+
+  @Put('me/learn')
+  async saveLearnProgress(@CurrentUser() user: User, @Body() body: unknown) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new BadRequestException({ error: 'Invalid learn progress payload' });
+    }
+    const raw = (body as { progress?: unknown }).progress ?? body;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new BadRequestException({ error: 'Invalid learn progress payload' });
+    }
+    const serialized = JSON.stringify(raw);
+    if (serialized.length > 16_384) {
+      throw new BadRequestException({ error: 'Learn progress payload too large' });
+    }
+    const updated = await this.auth.setLearnProgress(user.id, raw as Record<string, unknown>);
+    return { progress: updated?.learnProgress ?? {} };
   }
 
   @Post('me/avatar/upload-url')
@@ -457,6 +516,9 @@ export class UsersController {
     if (parsed.data.sfxMuted !== undefined) {
       updated = await this.auth.setSfxMuted(user.id, parsed.data.sfxMuted);
     }
+    if (parsed.data.showWinModal !== undefined) {
+      updated = await this.auth.setShowWinModal(user.id, parsed.data.showWinModal);
+    }
     if (parsed.data.streamingMode !== undefined) {
       if (!canUseStreamingMode(user.username)) {
         throw new ForbiddenException({ error: 'Streaming mode is not available on this account' });
@@ -469,16 +531,128 @@ export class UsersController {
         clampKeyboardShortcuts(parsed.data.keyboardShortcuts),
       );
     }
+    if (parsed.data.username !== undefined) {
+      try {
+        updated = await this.auth.setUsername(user.id, parsed.data.username);
+      } catch (err) {
+        if (err instanceof AuthError) throw toAuthHttpError(err, 'Could not change username');
+        throw err;
+      }
+    }
+    if (
+      parsed.data.displayName !== undefined ||
+      parsed.data.city !== undefined ||
+      parsed.data.bio !== undefined ||
+      parsed.data.tableNickname !== undefined
+    ) {
+      updated = await this.auth.setProfile(user.id, {
+        displayName: parsed.data.displayName,
+        city: parsed.data.city,
+        bio: parsed.data.bio,
+        tableNickname: parsed.data.tableNickname,
+      });
+    }
+    if (parsed.data.equippedBadgeId !== undefined) {
+      const nextBadge = parsed.data.equippedBadgeId;
+      if (nextBadge !== null && !isMilestoneBadgeUnlocked(nextBadge, user.handsPlayed ?? 0)) {
+        throw new BadRequestException({ error: 'Badge is not unlocked yet' });
+      }
+      updated = await this.auth.setEquippedBadgeId(user.id, nextBadge);
+    }
+    if (parsed.data.featuredTrophyIds !== undefined) {
+      const requested = normalizeFeaturedTrophyIds(parsed.data.featuredTrophyIds);
+      if (requested && requested.length > 0) {
+        const earned = new Set(
+          (await this.trophies.shelfFor(user.id, { includeLocked: false })).map((trophy) => trophy.id),
+        );
+        if (requested.some((id) => !earned.has(id))) {
+          throw new BadRequestException({ error: 'Only earned trophies can be featured' });
+        }
+      }
+      updated = await this.auth.setFeaturedTrophyIds(user.id, requested);
+    }
     if (!updated) {
       throw new UnauthorizedException({ error: 'Unknown user' });
     }
-    const friendCount = await this.friends.countFriends(updated.id);
-    return toMeProfile(
-      updated,
-      this.wallet.getBalance(user.id),
-      this.wallet.getWhuffieBalance(user.id),
-      friendCount,
-      this.site.getUiLooks(),
-    );
+    return this.profileFor(updated);
+  }
+
+  @Get('me/hands/stats')
+  async myHandStats(@CurrentUser() user: User) {
+    return this.history.handStatsForUser(user.id);
+  }
+
+  @Post('users/:username/gift-whuffies')
+  @HttpCode(200)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async giftWhuffies(
+    @CurrentUser() user: User,
+    @Param('username') rawUsername: string,
+    @Body() body: unknown,
+  ) {
+    const parsedBody = GiftWhuffiesBodySchema.safeParse(body);
+    if (!parsedBody.success) {
+      throw new BadRequestException({ error: 'Enter a whole number of Whuffies to gift' });
+    }
+    const parsedName = UsernameSchema.safeParse(rawUsername);
+    const recipient = parsedName.success ? this.auth.getUserByUsername(parsedName.data) : undefined;
+    const rel = recipient
+      ? await this.friends.getRelationship(user.id, recipient.id)
+      : { relationship: 'none' as const };
+    const areFriends = rel.relationship === 'friends' || rel.relationship === 'self';
+    const canSee = recipient
+      ? this.privacy.canSeeProfile(user.id, recipient, areFriends)
+      : false;
+    const denied = denyGiftWhuffies({
+      senderId: user.id,
+      rawUsername,
+      recipient,
+      canSeeProfile: canSee,
+    });
+    if (denied) {
+      if (denied.status === 404) throw new NotFoundException({ error: denied.error });
+      throw new BadRequestException({ error: denied.error });
+    }
+    const target = recipient!;
+    try {
+      await this.wallet.ensureStartingWhuffies(user.id);
+      await this.wallet.ensureStartingWhuffies(target.id);
+      const result = await this.wallet.transferWhuffies(user.id, target.id, parsedBody.data.amount);
+      this.realtime.sendToUser(user.id, {
+        type: 'wallet_update',
+        whuffieBalance: result.fromBalance,
+      });
+      this.realtime.sendToUser(target.id, {
+        type: 'wallet_update',
+        whuffieBalance: result.toBalance,
+      });
+      const amount = parsedBody.data.amount;
+      const unit = amount === 1 ? 'Whuffie' : 'Whuffies';
+      await this.notifications.notify(target.id, {
+        type: 'whuffie_gift',
+        title: 'Whuffies received',
+        body: `${user.username} gifted you ${amount.toLocaleString()} ${unit}`,
+        href: '/profile?tab=wallet&currency=whuffies',
+        actorUserId: user.id,
+        payload: {
+          amount,
+          fromUserId: user.id,
+          fromUsername: user.username,
+          balance: result.toBalance,
+        },
+      });
+      return {
+        ok: true as const,
+        amount,
+        balance: result.fromBalance,
+        recipientBalance: result.toBalance,
+        username: target.username,
+      };
+    } catch (err) {
+      if (err instanceof WalletError) {
+        throw new BadRequestException({ error: err.message, code: err.code });
+      }
+      throw err;
+    }
   }
 }

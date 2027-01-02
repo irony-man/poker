@@ -16,6 +16,11 @@ if ! grep -q '^NEXT_PUBLIC_WS_URL=wss://' .env; then
   echo "warning: NEXT_PUBLIC_WS_URL should be wss://pokr.site/ws (rebuild will bake wrong client WS URL)" >&2
 fi
 
+if grep -qE '^SITE_ENV=["'"'"']?staging' .env; then
+  echo "error: SITE_ENV=staging in .env; production deploys must use SITE_ENV=production" >&2
+  exit 1
+fi
+
 echo "==> docker compose up -d --build"
 docker compose up -d --build
 

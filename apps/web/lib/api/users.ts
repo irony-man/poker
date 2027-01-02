@@ -1,3 +1,4 @@
+import type { PlayerRating } from '@poker/protocol';
 import { coerceMoney } from '@/lib/currency';
 import { apiBase, apiFetch, parseError, sessionHeaders } from './client';
 import type { MyHandRow } from './history';
@@ -17,9 +18,15 @@ export interface PublicProfile {
   avatarUrl: string | null;
   createdAt: number;
   handsPlayed: number;
+  city?: string | null;
+  bio?: string | null;
+  tableNickname?: string | null;
+  equippedBadgeId?: string | null;
   friendCount: number;
   chipBalance: number;
   whuffieBalance: number;
+  rating?: PlayerRating;
+  weeklyRank?: number | null;
   relationship?: PublicProfileRelationship;
   incomingRequestId?: string;
   outgoingRequestId?: string;
@@ -42,6 +49,10 @@ function normalizePublicProfile(data: PublicProfile): PublicProfile {
       typeof data.friendCount === 'number' && Number.isFinite(data.friendCount)
         ? Math.max(0, Math.floor(data.friendCount))
         : 0,
+    weeklyRank:
+      typeof data.weeklyRank === 'number' && Number.isFinite(data.weeklyRank)
+        ? Math.max(1, Math.floor(data.weeklyRank))
+        : null,
     avatarId:
       typeof data.avatarId === 'number' && Number.isFinite(data.avatarId)
         ? Math.max(0, Math.floor(data.avatarId))
@@ -75,6 +86,7 @@ export async function fetchPublicProfile(
 ): Promise<PublicProfile> {
   const res = await apiFetch(`${apiBase()}/api/users/${encodeURIComponent(username)}`, {
     headers: sessionHeaders(sessionToken),
+    silent: true,
   });
   if (res.status === 404) throw new Error('User not found');
   if (!res.ok) throw new Error(await parseError(res, 'Could not load profile'));
@@ -193,24 +205,79 @@ export async function fetchTablesTogether(
   username: string,
   sessionToken: string,
   query: TablesTogetherQuery = {},
+  options?: { silent?: boolean },
 ): Promise<TablesTogetherPayload> {
   const qs = togetherQueryString(query);
   const res = await apiFetch(
     `${apiBase()}/api/users/${encodeURIComponent(username)}/tables-together?${qs}`,
-    { headers: sessionHeaders(sessionToken) },
+    { headers: sessionHeaders(sessionToken), silent: options?.silent },
   );
   if (res.status === 404) throw new Error('User not found');
   if (!res.ok) throw new Error(await parseError(res, 'Could not load tables together'));
   return res.json() as Promise<TablesTogetherPayload>;
 }
 
+export async function fetchPublicTrophies(username: string, sessionToken?: string | null) {
+  const res = await apiFetch(`${apiBase()}/api/users/${encodeURIComponent(username)}/trophies`, {
+    headers: sessionHeaders(sessionToken),
+    silent: true,
+  });
+  if (res.status === 404) throw new Error('User not found');
+  if (!res.ok) throw new Error(await parseError(res, 'Could not load trophies'));
+  return res.json() as Promise<{ trophies: import('@poker/protocol').TrophyShelfItem[] }>;
+}
+
+export interface PublicFriend {
+  userId: string;
+  username: string;
+  name: string;
+  avatarId: number;
+  avatarUrl: string | null;
+  online: boolean | null;
+  playing: { tableId: string | null; name: string | null; isPrivate: boolean } | null;
+}
+
+/** Friends visible on this public profile. Hidden and blocked profiles are omitted. */
+export async function fetchPublicUserFriends(
+  username: string,
+  sessionToken?: string | null,
+): Promise<{ friends: PublicFriend[] }> {
+  const res = await apiFetch(`${apiBase()}/api/users/${encodeURIComponent(username)}/friends`, {
+    headers: sessionHeaders(sessionToken),
+    silent: true,
+  });
+  if (res.status === 404) throw new Error('User not found');
+  if (!res.ok) throw new Error(await parseError(res, 'Could not load friends'));
+  const data = (await res.json()) as { friends?: PublicFriend[] };
+  return { friends: Array.isArray(data.friends) ? data.friends : [] };
+}
+
+/** Tables this public profile has played. Hole cards stay hidden for other viewers. */
+export async function fetchPublicUserTables(
+  username: string,
+  sessionToken?: string | null,
+  query: TablesTogetherQuery = {},
+  options?: { silent?: boolean },
+): Promise<TablesTogetherPayload> {
+  const qs = togetherQueryString(query);
+  const res = await apiFetch(
+    `${apiBase()}/api/users/${encodeURIComponent(username)}/tables?${qs}`,
+    { headers: sessionHeaders(sessionToken), silent: options?.silent },
+  );
+  if (res.status === 404) throw new Error('User not found');
+  if (!res.ok) throw new Error(await parseError(res, 'Could not load tables'));
+  return res.json() as Promise<TablesTogetherPayload>;
+}
+
 export async function fetchMyTables(
   sessionToken: string,
   query: TablesTogetherQuery = {},
+  options?: { silent?: boolean },
 ): Promise<TablesTogetherPayload> {
   const qs = togetherQueryString(query);
   const res = await apiFetch(`${apiBase()}/api/me/tables?${qs}`, {
     headers: sessionHeaders(sessionToken),
+    silent: options?.silent,
   });
   if (!res.ok) throw new Error(await parseError(res, 'Could not load your tables'));
   return res.json() as Promise<TablesTogetherPayload>;

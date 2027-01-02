@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { isGameVisible, isLobbyNavVisible } from '@poker/protocol';
 import { ShellIcon } from '@/components/ShellIcon';
+import { Button } from '@/components/ui/Button';
 import { useGameCatalog, useLobbyNav } from '@/lib/useLobbyNav';
 
 /** Hold'em is this page. Court Piece and Learn follow Admin → Sidebar. */
@@ -16,28 +16,22 @@ export function GameSwitcher() {
         role="group"
         aria-label="Game"
       >
-        <span className="inline-flex items-center gap-2 rounded-full bg-sidebar px-3.5 py-2 text-sm font-semibold text-on-chrome">
+        <Button variant="segmentSelected" type="button" className="gap-2" aria-pressed="true">
           <ShellIcon name="cards" size={16} />
           Hold&apos;em
-        </span>
+        </Button>
         {courtPieceVisible ? (
-          <Link
-            href="/court-piece"
-            className="inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold text-primary transition hover:bg-panel"
-          >
+          <Button href="/court-piece" variant="segment" className="gap-2">
             <ShellIcon name="cards" size={16} />
             Court Piece
-          </Link>
+          </Button>
         ) : null}
       </div>
       {learnVisible ? (
-        <Link
-          href="/learn"
-          className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 text-xs font-semibold text-primary"
-        >
+        <Button href="/learn" variant="soft" size="sm" className="max-w-full gap-1.5 px-3">
           <ShellIcon name="help" size={14} className="shrink-0" />
           <span className="min-w-0 truncate">New to poker? Learn the basics</span>
-        </Link>
+        </Button>
       ) : null}
     </div>
   );

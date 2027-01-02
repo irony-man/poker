@@ -5,8 +5,9 @@ import { z } from 'zod';
  * - `rounds`: fixed hand count, equal start stacks, no top-ups; chip leader wins.
  * - `chips`: knockout freezeout — equal start stacks, no top-ups; last player with chips wins.
  *
- * New contests are paid: `entryFee` is debited from each entrant's wallet on registration and
- * the whole pot goes to first place. Contests saved before paid entries have `entryFee` 0.
+ * New contests are paid: `entryFee` is debited from each entrant's wallet on registration.
+ * Finish awards podium Whuffies only; entry chips are not returned as prizes.
+ * Contests saved before paid entries have `entryFee` 0.
  */
 export const ContestModeSchema = z.enum(['rounds', 'chips']);
 export type ContestMode = z.infer<typeof ContestModeSchema>;
@@ -39,6 +40,10 @@ export const ContestEntrantSchema = z.object({
   name: z.string(),
   isBot: z.boolean().optional(),
   registeredAt: z.number(),
+  /** Profile picture preset, when the player has an account. */
+  avatarId: z.number().int().optional(),
+  /** Custom profile photo URL, when the player uploaded one. */
+  avatarUrl: z.string().nullable().optional(),
 });
 export type ContestEntrant = z.infer<typeof ContestEntrantSchema>;
 
@@ -56,16 +61,19 @@ export const ContestPlacementSchema = z.object({
   place: z.number().int().positive(),
   /** Whuffies (rating) awarded for finishing this contest (0 if none). */
   prizeWhuffies: z.number().int().nonnegative().optional(),
-  /** Wallet chips won from a paid contest's pot (first place only). */
+  /** Wallet chips won from a contest pot. Always 0: contests award Whuffies only. */
   prizeChips: z.number().int().nonnegative().optional(),
+  /** Skill rating before and after this contest, when it was rated. */
+  ratingBefore: z.number().int().optional(),
+  ratingAfter: z.number().int().optional(),
 });
 export type ContestPlacement = z.infer<typeof ContestPlacementSchema>;
 
 /**
- * Whuffies every player earns when a contest completes, regardless of place.
- * Cancelled contests award nothing (paid entries are refunded instead).
+ * Fallback Whuffies shown for a completed contest when a placement has no stored award.
+ * Live payouts use `contestWhuffieForPlace`. Cancelled contests award nothing.
  */
-export const CONTEST_COMPLETION_WHUFFIES = 1;
+export const CONTEST_COMPLETION_WHUFFIES = 0;
 
 /** One finished hand in a contest, for the contest page's hand list. */
 export interface ContestHandSummary {
@@ -111,7 +119,7 @@ export const ContestViewSchema = z.object({
   turnTimeMs: z.number().int().positive(),
   /** Wallet chips each entrant pays to register; 0 only for contests created before paid entries. */
   entryFee: z.number().int().nonnegative().default(0),
-  /** Wallet chips first place receives: entry fee times paid entrants. */
+  /** Entry fees collected. Not paid back as chip prizes. */
   prizePool: z.number().int().nonnegative().default(0),
   isPrivate: z.boolean(),
   entrants: z.array(ContestEntrantSchema),
@@ -129,6 +137,18 @@ export const ContestViewSchema = z.object({
   createdAt: z.number(),
   startedAt: z.number().nullable(),
   completedAt: z.number().nullable(),
+  /** Scheduled start, or null when the host starts the contest. */
+  startsAt: z.number().nullable().default(null),
+  payouts: z
+    .array(
+      z.object({
+        placeFrom: z.number().int().positive(),
+        placeTo: z.number().int().positive(),
+        chipsEach: z.number().int().nonnegative(),
+        whuffiesEach: z.number().int().nonnegative(),
+      }),
+    )
+    .default([]),
 });
 export type ContestView = z.infer<typeof ContestViewSchema>;
 
@@ -161,6 +181,8 @@ export const CreateContestBodySchema = z.object({
   handLimit: z.number().int().min(5).max(100).optional(),
   /** Friends to receive a contest invite when created. */
   inviteFriendIds: z.array(z.string().min(1).max(128)).max(8).default([]),
+  /** Unix ms scheduled start. Null/omitted means the host starts manually. */
+  startsAt: z.number().int().positive().nullable().optional(),
 });
 export type CreateContestBody = z.infer<typeof CreateContestBodySchema>;
 

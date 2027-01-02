@@ -64,8 +64,8 @@ export const PAGE_COPY_LABELS: Record<PageCopyKey, string> = {
 };
 
 export const PAGE_COPY_PATHS: Record<PageCopyKey, string> = {
-  host: '/play',
-  join: '/play?mode=join',
+  host: '/host',
+  join: '/join',
   public: '/public',
   contests: '/contests',
   friends: '/friends',
@@ -128,7 +128,7 @@ export const DEFAULT_PAGES_COPY: PagesCopy = {
   friends: {
     title: 'Community and Social',
     subtitle:
-      'Find people by username, build groups for the tables you play together, invite a group to sit down, or challenge a friend to heads-up.',
+      'Find people by username, save a crew for the tables you play together, invite a crew to sit down, or challenge a friend to heads-up.',
     image: '/home-host.webp',
     imageAlt: 'Invite friends to your table',
   },

@@ -6,9 +6,9 @@ import { GoogleSignInButton, OrDivider } from '@/components/GoogleSignInButton';
 import { InstagramSignInButton } from '@/components/InstagramSignInButton';
 import { AvatarPicker } from '@/components/PlayerAvatar';
 import { Button } from '@/components/ui/Button';
-import { StatusChip } from '@/components/ui/StatusChip';
 import { TextField } from '@/components/ui/TextField';
 import { googleAuth, isGoogleNeedsUsername } from '@/lib/api';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { loadSavedAvatarId, saveAvatarId } from '@/lib/avatars';
 
 type PendingGoogle = { idToken: string; email: string | null };
@@ -39,6 +39,7 @@ export function GoogleAuthPanel({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [available, setAvailable] = useState(false);
   const [instagramAvailable, setInstagramAvailable] = useState(false);
 
@@ -129,11 +130,6 @@ export function GoogleAuthPanel({
             saveAvatarId(id);
           }}
         />
-        {error && (
-          <StatusChip tone="danger" role="alert" className="text-xs">
-            {error}
-          </StatusChip>
-        )}
         <Button disabled={busy} type="submit" className="min-h-11 w-full">
           {busy ? 'Creating…' : 'Create account'}
         </Button>
@@ -172,11 +168,6 @@ export function GoogleAuthPanel({
           label={mode === 'sign-up' ? 'Sign up with Instagram' : 'Continue with Instagram'}
         />
       </div>
-      {error && (
-        <StatusChip tone="danger" role="alert" className="text-xs">
-          {error}
-        </StatusChip>
-      )}
       {available || instagramAvailable ? <OrDivider label={dividerLabel} /> : null}
     </div>
   );

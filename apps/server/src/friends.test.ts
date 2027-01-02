@@ -307,7 +307,19 @@ describe('FriendsStore', () => {
       'user-bob',
       'user-carol',
     ]);
-    expect(group.members.map((m) => m.userId)).toEqual([
+    expect(group.members.map((m) => m.userId)).toEqual(['user-alice']);
+    expect(group.pendingInvites?.map((invite) => invite.to.userId).sort()).toEqual([
+      'user-bob',
+      'user-carol',
+    ]);
+
+    const bobInvite = (await friends.listIncomingCrewInvites(auth, 'user-bob'))[0]!;
+    const carolInvite = (await friends.listIncomingCrewInvites(auth, 'user-carol'))[0]!;
+    expect((await friends.respondCrewInvite(auth, 'user-bob', bobInvite.id, true)).ok).toBe(true);
+    expect((await friends.respondCrewInvite(auth, 'user-carol', carolInvite.id, true)).ok).toBe(true);
+
+    const joined = (await friends.listGroups(auth, 'user-alice'))[0]!;
+    expect(joined.members.map((m) => m.userId).sort()).toEqual([
       'user-alice',
       'user-bob',
       'user-carol',
@@ -327,6 +339,32 @@ describe('FriendsStore', () => {
     expect(bobPending[0]!.groupName).toBe('Crew');
     expect(bobPending[0]!.inviteCode).toBe('1234');
     expect(bobPending[0]!.kind).toBe('table');
+  });
+
+  it('lets a crew invitee accept or decline', async () => {
+    const req = await friends.sendRequest('user-alice', 'user-bob');
+    await friends.respondRequest('user-bob', req.id, true);
+    const req2 = await friends.sendRequest('user-alice', 'user-carol');
+    await friends.respondRequest('user-carol', req2.id, true);
+
+    const group = await friends.createGroup(auth, 'user-alice', 'Friday', []);
+    const bobInvite = await friends.inviteToCrew(auth, 'user-alice', group.id, 'user-bob');
+    const carolInvite = await friends.inviteToCrew(auth, 'user-alice', group.id, 'user-carol');
+
+    expect(await friends.listIncomingCrewInvites(auth, 'user-bob')).toHaveLength(1);
+    expect((await friends.listGroups(auth, 'user-bob')).map((g) => g.id)).toEqual([]);
+
+    const declined = await friends.respondCrewInvite(auth, 'user-carol', carolInvite.invite.id, false);
+    expect(declined.ok).toBe(true);
+    expect(await friends.listIncomingCrewInvites(auth, 'user-carol')).toHaveLength(0);
+    expect(await friends.listGroups(auth, 'user-carol')).toEqual([]);
+
+    const accepted = await friends.respondCrewInvite(auth, 'user-bob', bobInvite.invite.id, true);
+    expect(accepted.ok).toBe(true);
+    expect((await friends.listGroups(auth, 'user-bob')).map((g) => g.name)).toEqual(['Friday']);
+
+    const again = await friends.respondCrewInvite(auth, 'user-bob', bobInvite.invite.id, true);
+    expect(again.ok).toBe(false);
   });
 
   it('invites friends to a contest', async () => {

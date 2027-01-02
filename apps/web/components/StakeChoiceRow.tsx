@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { STAKE_PRESETS, stakeById, validateStakes } from '@poker/protocol';
-import { ChoiceRow } from '@/components/ChoiceRow';
-import { MoneyAmount } from '@/components/CurrencyIcon';
+import { StakeCards } from '@/features/play/StakeCards';
 import { TextField } from '@/components/ui/TextField';
 
 export const CUSTOM_STAKE_ID = 'custom';
@@ -49,7 +48,7 @@ function presetText(id: string): CustomText {
  * With `allowCustom`, a Custom option reveals blind and stack inputs seeded from the last preset.
  */
 export function StakeChoiceRow({
-  name,
+  name: _name,
   selected,
   onSelect,
   onStakesChange,
@@ -85,10 +84,6 @@ export function StakeChoiceRow({
     onStakesChangeRef.current?.(stakes);
   }, [stakes]);
 
-  const options = allowCustom
-    ? [...STAKE_PRESETS.map((s) => s.id), CUSTOM_STAKE_ID]
-    : STAKE_PRESETS.map((s) => s.id);
-
   function select(id: string) {
     if (id === CUSTOM_STAKE_ID) {
       if (selected !== CUSTOM_STAKE_ID) setCustom(presetText(lastPreset.current));
@@ -117,38 +112,15 @@ export function StakeChoiceRow({
   }
 
   const row = (
-    <ChoiceRow
-      label={label}
-      name={name}
-      selected={selected}
-      options={options}
-      onSelect={select}
-      disabled={disabled}
-      trackClassName="gap-2.5"
-      optionClassName="min-h-14 min-w-[5.5rem] px-3.5 py-2.5"
-      format={(id) => {
-        if (id === CUSTOM_STAKE_ID) {
-          return (
-            <div className="inline-flex flex-col items-start gap-0.5 leading-tight">
-              <div className="text-sm font-bold">Custom</div>
-              <div className="text-[11px] font-semibold opacity-80 sm:text-xs">Your own</div>
-            </div>
-          );
-        }
-        const s = stakeById(id)!;
-        return (
-          <div className="inline-flex flex-col items-start gap-0.5 leading-tight">
-            <div className="text-sm font-bold">{s.label}</div>
-            <div className="flex items-center gap-1 text-[11px] font-semibold tabular-nums opacity-80 sm:text-xs">
-              <MoneyAmount amount={s.buyIn} showChips chipsClassName="!h-3.5 sm:!h-3.5" />
-              <div>
-                {s.smallBlind}/{s.bigBlind}
-              </div>
-            </div>
-          </div>
-        );
-      }}
-    />
+    <div className="min-w-0">
+      {label ? <p className="hud-label mb-2.5">{label}</p> : null}
+      <StakeCards
+        selected={selected}
+        onSelect={select}
+        disabled={disabled}
+        allowCustom={allowCustom}
+      />
+    </div>
   );
   if (!allowCustom) return row;
 

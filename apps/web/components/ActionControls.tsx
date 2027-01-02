@@ -6,13 +6,12 @@ import styles from '@/features/table/feltChrome.module.css';
 import { ReadyPlayersRoster, type ReadyRosterPlayer } from './WinHandModal';
 import { useSession, type PrivateView, type PublicTable } from '@/lib/store';
 import { formatMoneyAmount } from '@/lib/currency';
-import { Button } from '@/components/ui/Button';
-import { Modal } from '@/components/ui/Modal';
-import { Select } from '@/components/ui/Select';
+import { Button, RangeField } from '@/components/ui';
 import { NextHandCountdown } from '@/components/NextHandCountdown';
 import { formatTurnSeconds, useIsLandscapePhone, useIsNarrow, useTurnRemainingMs } from '@/lib/tableLayout';
 import { formatShortcutKey, isTypingTarget, useKeyboardShortcuts } from '@/lib/keyboardShortcuts';
 import type { PlayHotkeyHandlers } from '@/lib/useTableHotkeys';
+import { cn } from '@/lib/cn';
 
 function waitingCopy(opts: {
   spectating: boolean;
@@ -78,10 +77,6 @@ export type ActionTableTools = {
   onFillBots?: () => void;
   canRemoveBots?: boolean;
   onRemoveBots?: () => void;
-  /** Bot display-name packs from site config. */
-  botGroups?: { id: string; name: string }[];
-  botGroupId?: string | null;
-  onBotGroupChange?: (id: string) => void;
 };
 
 function hasTableTools(t: ActionTableTools | undefined): boolean {
@@ -101,17 +96,24 @@ function hasTableTools(t: ActionTableTools | undefined): boolean {
   );
 }
 
+/** Portrait / desktop floating dock: waiting, ready, confirm, and turn share this height. */
+const DOCK_LOCK_H = 'h-[13.5rem]';
+
 function TableToolsPanel({
   tools,
   bare,
+  stacked,
   copy,
 }: {
   tools: ActionTableTools;
   bare: boolean;
+  stacked: boolean;
   copy: string;
 }) {
   const shell = bare
-    ? 'flex w-full min-h-0 flex-1 flex-col justify-center gap-2 px-4 py-3'
+    ? stacked
+      ? 'flex h-full w-full min-h-0 flex-1 flex-col justify-center gap-2 px-4 py-3'
+      : `flex ${DOCK_LOCK_H} w-full flex-col justify-center gap-2 overflow-y-auto px-4 py-2.5`
     : 'hud-panel flex min-h-[180px] flex-col gap-2 px-3 py-3';
 
   const primaryLabel = tools.canReady
@@ -163,8 +165,7 @@ function TableToolsPanel({
   const showSecondaryNeedChips =
     tools.needChips && tools.onNeedChips && !tools.canTopUp && !primaryIsNeedChips;
 
-  const hostRow =
-    tools.canAddBot || tools.canRemoveBots || showSecondaryTopUp || showSecondaryNeedChips;
+  const hostRow = showSecondaryTopUp || showSecondaryNeedChips;
 
   return (
     <div className={shell} role="status" aria-live="polite">
@@ -203,11 +204,7 @@ function TableToolsPanel({
             variant="soft"
             onClick={tools.onSitOut}
             title={tools.sitOutTitle}
-            className={
-              tools.canCancelSitOut
-                ? 'min-h-10 px-3 text-[11px]'
-                : 'min-h-10 border-amber-600/30 px-3 text-[11px] text-amber-900 hover:bg-amber-500/10'
-            }
+            className="min-h-10 px-3 text-[11px]"
           >
             {tools.sitOutLabel ?? 'Sit out'}
           </Button>
@@ -225,48 +222,7 @@ function TableToolsPanel({
         ) : null}
       </div>
       {hostRow ? (
-        <div className="flex flex-col items-center gap-1.5">
-          {tools.canAddBot && tools.botGroups && tools.botGroups.length > 0 && tools.onBotGroupChange ? (
-            <div className="flex items-center gap-1.5 text-[10px] font-display font-semibold uppercase tracking-wide text-muted">
-              <span className="sr-only sm:not-sr-only" aria-hidden>
-                Bots
-              </span>
-              <Select
-                size="xs"
-                value={tools.botGroupId ?? tools.botGroups[0]!.id}
-                onChange={(id) => tools.onBotGroupChange?.(id)}
-                options={tools.botGroups.map((g) => ({ value: g.id, label: g.name }))}
-                className="w-auto max-w-[10rem] normal-case tracking-normal"
-                aria-label="Bot name pack"
-              />
-            </div>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-center gap-1">
-          {tools.canAddBot && tools.onAddBot ? (
-            <Button type="button" variant="soft" onClick={tools.onAddBot} className="px-2.5 py-1 text-[10px]">
-              + Bot
-            </Button>
-          ) : null}
-          {tools.canAddBot && tools.onFillBots ? (
-            <Button
-              type="button"
-              variant="soft"
-              onClick={tools.onFillBots}
-              className="px-2 py-1 text-[10px] text-muted"
-            >
-              Fill
-            </Button>
-          ) : null}
-          {tools.canRemoveBots && tools.onRemoveBots ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={tools.onRemoveBots}
-              className="rounded px-2 py-1 text-[10px] font-display font-semibold uppercase tracking-wide text-muted hover:text-danger"
-            >
-              − Bots
-            </Button>
-          ) : null}
+        <div className="flex flex-wrap items-center justify-center gap-1">
           {showSecondaryTopUp ? (
             <Button
               type="button"
@@ -287,7 +243,6 @@ function TableToolsPanel({
               Need chips
             </Button>
           ) : null}
-          </div>
         </div>
       ) : null}
     </div>
@@ -333,6 +288,7 @@ export function ActionControls({
   const userId = userIdProp !== undefined ? userIdProp : userIdFromStore;
   const narrow = useIsNarrow();
   const landscape = useIsLandscapePhone();
+  const stacked = narrow && landscape;
   const shortcuts = useKeyboardShortcuts();
 
   const connectionOpen = connection === 'open';
@@ -353,7 +309,8 @@ export function ActionControls({
   const pot = table?.pot ?? 0;
 
   const [betAmount, setBetAmount] = useState(min);
-  const [raiseSheet, setRaiseSheet] = useState(false);
+  const [raiseArmed, setRaiseArmed] = useState(false);
+  const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | { action: string; amount?: number; label: string }>(
     null,
   );
@@ -369,8 +326,9 @@ export function ActionControls({
 
   useEffect(() => {
     setBetAmount(min);
+    setRaiseArmed(false);
+    setSelectedPreset(null);
     setConfirm(null);
-    setRaiseSheet(false);
   }, [min, table?.actionSeq]);
 
   const snap = useCallback((v: number) => Math.round(v / bb) * bb, [bb]);
@@ -385,13 +343,28 @@ export function ActionControls({
 
   const setBet = useCallback((raw: number) => setBetAmount(clampBet(raw)), [clampBet]);
 
+  const armRaise = useCallback(
+    (raw: number, preset: string | null = null) => {
+      setBet(raw);
+      setRaiseArmed(true);
+      setSelectedPreset(preset);
+    },
+    [setBet],
+  );
+
   const canBet = Boolean(legal?.types.includes('bet') || legal?.types.includes('raise'));
   const betLabel = legal?.types.includes('bet') ? 'Bet' : 'Raise';
   const betAction = legal?.types.includes('bet') ? 'bet' : 'raise';
   const amount = clampBet(betAmount);
   const sliderMax = Math.max(min, max);
-  const halfPot = snap(Math.min(max, Math.max(min, Math.floor(pot / 2) + (table?.currentBet ?? 0))));
+  const thirdPot = snap(Math.min(max, Math.max(min, Math.floor(pot / 3) + (table?.currentBet ?? 0))));
+  const threeQuarterPot = snap(
+    Math.min(max, Math.max(min, Math.floor((pot * 3) / 4) + (table?.currentBet ?? 0))),
+  );
   const potBet = snap(Math.min(max, Math.max(min, pot + (table?.currentBet ?? 0))));
+  const twoPot = snap(Math.min(max, Math.max(min, pot * 2 + (table?.currentBet ?? 0))));
+  const ink = 'text-on-chrome';
+  const mutedInk = 'text-white/75';
 
   const needsConfirm = useCallback(
     (action: string, amt?: number) => {
@@ -441,6 +414,7 @@ export function ActionControls({
       if (e.key !== 'Enter') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (isTypingTarget(e.target)) return;
+      if (document.querySelector('[data-table-settings]')) return;
       e.preventDefault();
       e.stopPropagation();
       confirmPending();
@@ -462,9 +436,31 @@ export function ActionControls({
       check: active && types.includes('check') ? () => commit('check') : noop,
       betRaise: active && canBet ? () => submitBet(amount) : noop,
       allIn: active && types.includes('allin') ? () => commit('allin', undefined, 'All-in') : noop,
+      potThird:
+        active && canBet
+          ? () => {
+              armRaise(thirdPot);
+              submitBet(thirdPot);
+            }
+          : undefined,
+      potThreeQuarter:
+        active && canBet
+          ? () => {
+              armRaise(threeQuarterPot);
+              submitBet(threeQuarterPot);
+            }
+          : undefined,
+      potFull:
+        active && canBet
+          ? () => {
+              armRaise(potBet);
+              submitBet(potBet);
+            }
+          : undefined,
     };
   }, [
     amount,
+    armRaise,
     canBet,
     commit,
     confirm,
@@ -472,7 +468,10 @@ export function ActionControls({
     isTurn,
     legal,
     playHotkeysRef,
+    potBet,
     submitBet,
+    thirdPot,
+    threeQuarterPot,
   ]);
 
   const shortcutHint =
@@ -489,7 +488,9 @@ export function ActionControls({
       : '';
 
   const shell = bare
-    ? 'flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden text-primary'
+    ? stacked
+      ? 'flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden text-primary'
+      : `flex ${DOCK_LOCK_H} w-full flex-col overflow-hidden text-primary`
     : 'hud-panel mx-auto w-full max-w-xl overflow-hidden p-0';
 
   if (contestOver) {
@@ -497,16 +498,18 @@ export function ActionControls({
       <div
         className={
           bare
-            ? 'flex h-full min-h-0 flex-1 flex-row flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-3 text-center'
+            ? stacked
+              ? 'flex h-full min-h-0 flex-1 flex-row flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-3 text-center'
+              : `flex ${DOCK_LOCK_H} flex-row flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4 py-3 text-center`
             : 'hud-panel flex min-h-[180px] flex-col items-center justify-center gap-2.5 px-3 py-3 text-center'
         }
         role="status"
         aria-live="polite"
       >
-        <p className={`font-display text-xs font-bold uppercase tracking-[0.16em] ${bare ? 'text-on-chrome' : 'text-sidebar'}`}>
+        <p className={`font-display text-xs font-bold uppercase tracking-[0.16em] ${bare ? ink : 'text-sidebar'}`}>
           Contest complete
         </p>
-        <p className={`max-w-[16rem] text-[11px] leading-snug sm:text-xs ${bare ? 'text-on-chrome/75' : 'text-muted'}`}>
+        <p className={`max-w-[16rem] text-[11px] leading-snug sm:text-xs ${bare ? mutedInk : 'text-muted'}`}>
           Results and placements are on the contest page.
         </p>
         {onViewContest ? (
@@ -535,13 +538,15 @@ export function ActionControls({
     });
     // Between-hand / sit tools beat the spinner when connection is live and tools exist.
     if (connectionOpen && hasTableTools(tableTools) && tableTools) {
-      return <TableToolsPanel tools={tableTools} bare={bare} copy={copy} />;
+      return <TableToolsPanel tools={tableTools} bare={bare} stacked={stacked} copy={copy} />;
     }
     return (
       <div
         className={
           bare
-            ? 'flex h-full min-h-0 flex-1 flex-row items-center justify-center gap-2.5 px-4 py-3 text-center'
+            ? stacked
+              ? 'flex h-full min-h-0 flex-1 flex-row items-center justify-center gap-2.5 px-4 py-3 text-center'
+              : `flex ${DOCK_LOCK_H} flex-row items-center justify-center gap-2.5 px-4 py-3 text-center`
             : 'hud-panel flex min-h-[180px] flex-col items-center justify-center gap-1.5 px-3 py-3 text-center'
         }
         role="status"
@@ -557,7 +562,7 @@ export function ActionControls({
           aria-hidden
           decoding="async"
         />
-        <p className={`text-xs font-medium leading-snug tracking-wide sm:text-sm ${bare ? 'text-on-chrome/85' : 'max-w-[16rem] text-muted'}`}>
+        <p className={`text-xs font-medium leading-snug tracking-wide sm:text-sm ${bare ? mutedInk : 'max-w-[16rem] text-muted'}`}>
           {copy}
         </p>
       </div>
@@ -575,8 +580,8 @@ export function ActionControls({
         tabIndex={-1}
       >
         <div className="flex h-full min-h-0 flex-1 flex-col justify-center space-y-3 p-3 sm:p-4">
-          <p id="action-confirm-title" className={`text-center text-sm font-medium ${bare ? 'text-on-chrome' : 'text-primary'}`}>
-            Confirm <span className="font-bold text-sidebar">{confirm.label}</span>?
+          <p id="action-confirm-title" className={`text-center text-sm font-medium ${bare ? ink : 'text-primary'}`}>
+            Confirm <span className="font-bold text-brass">{confirm.label}</span>?
           </p>
           <div className="grid grid-cols-2 gap-2">
             <Button
@@ -592,31 +597,27 @@ export function ActionControls({
               Confirm
             </Button>
           </div>
-          <p className={`text-center text-[10px] ${bare ? 'text-on-chrome/60' : 'text-muted'}`}>Enter confirm · Esc cancel</p>
+          <p className={`text-center text-[10px] ${bare ? mutedInk : 'text-muted'}`}>Enter confirm · Esc cancel</p>
         </div>
       </div>
     );
   }
 
-  const secsLeft = remainingMs > 0 ? formatTurnSeconds(remainingMs) : null;
-  const timerPct =
-    turnEndsAt && remainingMs > 0 && turnTotalMs > 0
-      ? Math.min(100, Math.max(0, (remainingMs / turnTotalMs) * 100))
-      : 0;
-  const callLine = legal.types.includes('call')
-    ? `${formatMoneyAmount(callAmount)} to call`
-    : legal.types.includes('check')
-      ? 'Check is free'
-      : null;
-  const clockLine = [secsLeft ? `${secsLeft}s left` : null, callLine].filter(Boolean).join(' · ');
-  const shortClock = [secsLeft ? `${secsLeft}s` : null, callLine].filter(Boolean).join(' · ');
+  const raising = canBet && raiseArmed;
+  const allInAmount = raising && amount >= max && legal.types.includes('allin');
 
   const sizes = [
     ['Min', min],
-    ['½ Pot', halfPot],
     ['Pot', potBet],
-    ['Max', max],
+    ['2x pot', twoPot],
+    ['All-in', max],
   ] as const;
+
+  const disarmRaise = () => {
+    setRaiseArmed(false);
+    setSelectedPreset(null);
+    setBetAmount(min);
+  };
 
   const kbd = (id: 'fold' | 'call' | 'check' | 'betRaise' | 'allIn', onGold = false) =>
     narrow ? null : (
@@ -631,49 +632,64 @@ export function ActionControls({
       </span>
     );
 
-  const presetButtons = (fill: boolean, paper = false) => (
+  const nudgeBet = (dir: -1 | 1) => {
+    if (!canBet) return;
+    if (!raiseArmed) {
+      if (dir > 0) armRaise(min);
+      return;
+    }
+    if (dir < 0 && amount <= min) {
+      disarmRaise();
+      return;
+    }
+    armRaise(amount + dir * bb);
+  };
+
+  const presetButtons = (
     <div
-      className={
-        paper
-          ? 'flex gap-1 rounded-[11px] bg-primary/[0.05] p-1 ring-1 ring-inset ring-primary/10'
-          : 'flex gap-1 rounded-[11px] bg-white/[0.07] p-1 ring-1 ring-inset ring-white/10'
-      }
+      className={`flex gap-1 rounded-[11px] bg-white/[0.07] p-1 ring-1 ring-inset ring-white/10 ${
+        stacked ? 'flex-wrap' : ''
+      }`}
       role="group"
       aria-label="Bet sizing"
     >
       {sizes.map(([label, val]) => {
-        const on = amount === val;
+        const on = label === 'Min' ? !raiseArmed : raiseArmed && selectedPreset === label;
         return (
-          <button
+          <Button
+            variant={on ? 'choiceOnChromeSelected' : 'choiceOnChrome'}
             key={label}
             type="button"
             aria-pressed={on}
-            onClick={() => setBet(val)}
-            className={`${fill ? 'flex-1' : ''} inline-flex h-8 min-w-0 items-center justify-center whitespace-nowrap rounded-[8px] px-2.5 text-xs font-bold transition ${
-              on
-                ? `border border-brass/50 bg-brass text-[rgb(var(--accent-ink))] shadow-[0_1px_6px_rgb(0_0_0/0.28)]`
-                : paper
-                  ? 'border border-line bg-raised text-primary hover:bg-primary/10'
-                  : 'border border-transparent text-white/70 hover:bg-white/10 hover:text-white'
-            }`}
+            onClick={() => {
+              if (label === 'Min') {
+                disarmRaise();
+                return;
+              }
+              if (on) {
+                disarmRaise();
+                return;
+              }
+              armRaise(val, label);
+            }}
+            className={cn('min-h-11 whitespace-nowrap rounded-[10px] px-2', stacked ? 'min-w-[calc(50%-0.125rem)] flex-1' : 'flex-1')}
           >
             {label}
-          </button>
+          </Button>
         );
       })}
     </div>
   );
 
-  const slider = (paper = false) => (
-    <input
-      type="range"
+  const slider = (
+    <RangeField
       min={min}
       max={sliderMax}
       step={bb}
       value={amount}
       disabled={sliderMax <= min}
-      onChange={(e) => setBet(Number(e.target.value))}
-      className={paper ? 'bet-slider bet-slider-paper w-full' : `bet-slider w-full ${styles.slider}`}
+      onChange={(e) => armRaise(Number(e.target.value))}
+      className={`bet-slider w-full ${styles.slider}`}
       aria-label={`${betLabel} amount`}
     />
   );
@@ -682,7 +698,7 @@ export function ActionControls({
     <Button
       type="button"
       variant="ghost"
-      className="fold min-h-11 flex-1 whitespace-nowrap px-4"
+      className="fold min-h-12 flex-1 whitespace-nowrap px-4"
       onClick={() => commit('fold', undefined, 'Fold')}
     >
       Fold
@@ -690,229 +706,100 @@ export function ActionControls({
     </Button>
   ) : null;
 
-  const midBtn = legal.types.includes('check') ? (
-    <Button type="button" variant="ghost" className="min-h-11 flex-1 whitespace-nowrap px-4" onClick={() => commit('check')}>
-      Check
-      {kbd('check')}
-    </Button>
-  ) : legal.types.includes('call') ? (
-    <Button type="button" variant="ghost" className="min-h-11 flex-1 whitespace-nowrap px-4" onClick={() => commit('call')}>
-      Call {formatMoneyAmount(callAmount)}
-      {kbd('call')}
-    </Button>
-  ) : null;
+  const primaryLabel = raising
+    ? allInAmount
+      ? `All-in ${formatMoneyAmount(amount)}`
+      : `${betLabel} to ${formatMoneyAmount(amount)}`
+    : legal.types.includes('check')
+      ? 'Check'
+      : legal.types.includes('call')
+        ? `Call ${formatMoneyAmount(callAmount)}`
+        : legal.types.includes('allin')
+          ? 'All-in'
+          : betLabel;
 
-  const raiseBtn = canBet ? (
+  const primaryBtn = (
     <Button
       type="button"
-      className="min-h-11 flex-[1.4] whitespace-nowrap px-4 shadow-[0_4px_14px_rgb(var(--brass)/0.3)]"
-      onClick={() => (narrow && !landscape ? setRaiseSheet(true) : submitBet(amount))}
+      variant={raising ? (allInAmount ? 'danger' : 'primary') : legal.types.includes('allin') && !legal.types.includes('check') && !legal.types.includes('call') ? 'danger' : 'ghost'}
+      className="min-h-12 flex-[1.4] whitespace-nowrap px-4"
+      onClick={() => {
+        if (raising) {
+          submitBet(amount);
+          return;
+        }
+        if (legal.types.includes('check')) {
+          commit('check');
+          return;
+        }
+        if (legal.types.includes('call')) {
+          commit('call');
+          return;
+        }
+        if (legal.types.includes('allin')) {
+          commit('allin', undefined, 'All-in');
+        }
+      }}
     >
-      {betLabel} {formatMoneyAmount(amount)}
-      {narrow && !landscape ? (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="m18 15-6-6-6 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      ) : (
-        kbd('betRaise', true)
-      )}
+      {primaryLabel}
+      {raising
+        ? kbd('betRaise', !allInAmount)
+        : legal.types.includes('check')
+          ? kbd('check')
+          : legal.types.includes('call')
+            ? kbd('call')
+            : legal.types.includes('allin')
+              ? kbd('allIn')
+              : null}
     </Button>
-  ) : null;
+  );
 
-  const allInBtn = legal.types.includes('allin') ? (
-    <Button
-      type="button"
-      variant="danger"
-      className="min-h-11 flex-1 whitespace-nowrap px-4"
-      onClick={() => commit('allin', undefined, 'All-in')}
+  return (
+    <div
+      className={`flex flex-col text-on-chrome ${
+        stacked
+          ? 'h-full min-h-0 gap-2 p-3'
+          : bare
+            ? `${DOCK_LOCK_H} justify-center gap-2 ${narrow ? 'px-3.5 py-2.5' : `px-4 py-2.5 ${ink}`}`
+            : `gap-2 ${narrow ? 'px-3.5 py-3' : `px-4 py-3 ${ink}`}`
+      }`}
+      role="group"
+      aria-label="Table actions"
     >
-      All-in
-      {kbd('allIn')}
-    </Button>
-  ) : null;
-
-  const raiseSheetNode =
-    raiseSheet && canBet ? (
-      <Modal
-        open={raiseSheet}
-        onClose={() => setRaiseSheet(false)}
-        label="Raise"
-        size="lg"
-        zClass="z-[70]"
-        overlayClassName="bg-black/55"
-        panelClassName="lobby-paper border border-line bg-panel text-primary shadow-[0_-16px_40px_rgb(29_4_50/0.28)]"
-        contentClassName="px-4 pb-4 pt-1"
-      >
-          <div className="mb-3 flex items-start justify-between gap-3">
-            <div>
-              <h2 className="font-display text-xl font-bold text-sidebar">Raise</h2>
-              <p className="text-sm text-muted">
-                Pot {formatMoneyAmount(pot)}
-                {callAmount > 0 ? ` · ${formatMoneyAmount(callAmount)} to call` : ''}
-              </p>
-            </div>
-            <button
-              type="button"
-              className="btn-ghost h-10 w-10 px-0"
-              aria-label="Close"
-              onClick={() => setRaiseSheet(false)}
-            >
-              ×
-            </button>
-          </div>
-          <p className="text-center text-xs font-semibold uppercase tracking-wide text-muted">Raise to</p>
-          <p className="text-center font-display text-4xl font-bold tabular-nums text-sidebar">
-            {formatMoneyAmount(amount)}
-          </p>
-          <div className="my-3">{slider(true)}</div>
-          <div className="mb-3 flex justify-between text-xs text-muted">
-            <span>Min {formatMoneyAmount(min)}</span>
-            <span>Max {formatMoneyAmount(max)}</span>
-          </div>
-          <div className="mb-4">{presetButtons(true, true)}</div>
-          <div className="flex gap-2">
-            <Button type="button" variant="ghost" className="min-h-11 flex-1" onClick={() => setRaiseSheet(false)}>
-              Cancel
-            </Button>
-            <Button type="button" className="min-h-11 flex-[2]" onClick={() => submitBet(amount)}>
-              {betLabel} to {formatMoneyAmount(amount)}
-            </Button>
-          </div>
-          {legal.types.includes('allin') ? (
+      {canBet ? (
+        <>
+          <div className="flex items-center gap-2">
             <Button
               type="button"
-              variant="danger"
-              className="mt-2 min-h-11 w-full"
-              onClick={() => commit('allin', undefined, 'All-in')}
+              variant="choiceOnChrome"
+              size="icon"
+              aria-label={`Decrease ${betLabel.toLowerCase()} amount`}
+              disabled={!raiseArmed}
+              onClick={() => nudgeBet(-1)}
             >
-              All-in
+              −
             </Button>
-          ) : null}
-      </Modal>
-    ) : null;
-
-  /* Landscape phone: stacked actions in the side column. */
-  if (narrow && landscape) {
-    return (
-      <div className="flex h-full min-h-0 flex-col gap-2 p-3 text-on-chrome" role="group" aria-label="Table actions">
-        <div className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-brass" />
-          <span className="font-display text-base font-bold">Your turn</span>
-          {secsLeft ? <span className="ml-auto text-xs text-white/75">{secsLeft}s</span> : null}
-        </div>
-        {secsLeft ? (
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/15">
-            <div
-              className={`h-full rounded-full transition-[width] duration-100 ${timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
-              style={{ width: `${timerPct}%` }}
-            />
+            <div className="min-w-0 flex-1">{slider}</div>
+            <Button
+              type="button"
+              variant="choiceOnChrome"
+              size="icon"
+              aria-label={`Increase ${betLabel.toLowerCase()} amount`}
+              disabled={raiseArmed && amount >= max}
+              onClick={() => nudgeBet(1)}
+            >
+              +
+            </Button>
           </div>
-        ) : null}
-        {canBet ? presetButtons(true) : null}
-        <div className="min-h-2 flex-1" />
-        <div className="flex flex-col gap-2">
-          {raiseBtn}
-          {midBtn}
-          {foldBtn}
-          {!canBet ? allInBtn : null}
-        </div>
-      </div>
-    );
-  }
+          {presetButtons}
+        </>
+      ) : null}
 
-  /* Portrait: compact bar. Raise opens the sizing sheet. */
-  if (narrow) {
-    return (
-      <div className="flex flex-col gap-2 px-3.5 py-3 text-on-chrome" role="group" aria-label="Table actions">
-        <div className="flex items-center gap-2">
-          <span
-            className={`h-2 w-2 shrink-0 rounded-full ${timerPct > 0 && timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
-          />
-          <span className="font-display text-[17px] font-bold">Your turn</span>
-          {secsLeft ? (
-            <div className="h-1.5 min-w-[3rem] flex-1 overflow-hidden rounded-full bg-white/15">
-              <div
-                className={`h-full rounded-full transition-[width] duration-100 ${timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
-                style={{ width: `${timerPct}%` }}
-              />
-            </div>
-          ) : (
-            <span className="flex-1" />
-          )}
-          {shortClock ? <span className="whitespace-nowrap text-xs text-white/75">{shortClock}</span> : null}
-        </div>
-        {canBet ? presetButtons(true) : null}
-        <div className="flex gap-2">
-          {foldBtn}
-          {midBtn}
-          {raiseBtn ?? allInBtn}
-        </div>
-        {raiseSheetNode}
-      </div>
-    );
-  }
+      {stacked ? <div className="min-h-2 flex-1" /> : null}
 
-  /*
-   * Desktop / tablet float bar: header (turn + timer + price), then a
-   * sizing stack beside the actions. Two wrapping rows instead of one
-   * wide row, so the bar fits the table width at any chat width and
-   * nothing truncates (the old single row needed ~900px).
-   */
-  return (
-    <div className="flex flex-col gap-3 px-4 py-3.5 text-on-chrome" role="group" aria-label="Table actions">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span
-          className={`h-2.5 w-2.5 shrink-0 rounded-full shadow-[0_0_0_4px_rgb(255_255_255/0.08)] ${
-            timerPct > 0 && timerPct <= 25 ? 'bg-red-400' : 'bg-brass'
-          }`}
-        />
-        <span className="whitespace-nowrap font-display text-xl font-bold leading-none">Your turn</span>
-        {secsLeft ? (
-          <div
-            className="h-1.5 min-w-[3rem] max-w-[10rem] flex-1 overflow-hidden rounded-full bg-white/15"
-            role="progressbar"
-            aria-label="Time remaining"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(timerPct)}
-          >
-            <div
-              className={`h-full rounded-full transition-[width] duration-100 ${timerPct <= 25 ? 'bg-red-400' : 'bg-brass'}`}
-              style={{ width: `${timerPct}%` }}
-            />
-          </div>
-        ) : null}
-        {clockLine ? (
-          <span className="whitespace-nowrap text-xs font-medium text-white/65">{clockLine}</span>
-        ) : null}
-        {canBet ? (
-          <span className="ml-auto shrink-0 rounded-full border border-brass/40 bg-brass/15 px-3 py-1 font-display text-base font-bold tabular-nums text-brass-light">
-            {formatMoneyAmount(amount)}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        {canBet ? (
-          <div className="flex min-w-[14rem] flex-1 flex-col gap-2">
-            {presetButtons(true)}
-            <div className="flex items-center gap-2.5">
-              <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
-                {formatMoneyAmount(min)}
-              </span>
-              <div className="min-w-0 flex-1">{slider()}</div>
-              <span className="shrink-0 text-[11px] font-semibold tabular-nums text-white/50">
-                {formatMoneyAmount(max)}
-              </span>
-            </div>
-          </div>
-        ) : null}
-        <div className={`flex flex-wrap gap-2 ${canBet ? 'min-w-[16rem] flex-[1.15]' : 'ml-auto'}`}>
-          {foldBtn}
-          {midBtn}
-          {raiseBtn}
-          {allInBtn}
-        </div>
+      <div className={`flex gap-2 ${stacked ? 'flex-col' : ''}`}>
+        {foldBtn}
+        {primaryBtn}
       </div>
       {shortcutHint ? <span className="sr-only">{shortcutHint}</span> : null}
     </div>

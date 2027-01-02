@@ -41,6 +41,9 @@ export const RecapYearPayloadSchema = z.object({
   busiestMonth: RecapBusiestMonthSchema.nullable(),
   /** False when the year hand scan hit the server budget. */
   complete: z.boolean(),
+  trophyCount: z.number().int().nonnegative().default(0),
+  favouriteTable: z.string().nullable().default(null),
+  title: z.string().max(48).default('The River King'),
 });
 
 export const RecapBanterResponseSchema = z.object({

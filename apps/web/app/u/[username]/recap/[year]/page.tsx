@@ -2,8 +2,9 @@
 
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
+import { Button } from '@/components/ui/Button';
+import { RecapDashboard } from '@/features/recap/RecapDashboard';
 import { RecapEmpty, RecapStory } from '@/features/recap/RecapStory';
 import { RECAP_MIN_HANDS } from '@/features/recap/recapFormat';
 import {
@@ -37,6 +38,7 @@ function PublicRecapPageInner() {
   const [banterLoading, setBanterLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [storyOpen, setStoryOpen] = useState(false);
 
   const isOwner =
     signedIn &&
@@ -89,17 +91,17 @@ function PublicRecapPageInner() {
     };
   }, [username, year, data, isOwner, token]);
 
-  if (!authReady || year == null) return <LoadingScreen label="Loading…" />;
+  if (!authReady || year == null) return <PageSkeleton variant="default" label="Loading…" />;
 
-  if (loading) return <LoadingScreen label="Loading Recap…" />;
+  if (loading) return <PageSkeleton variant="default" label="Loading Recap…" />;
 
   if (error || !data) {
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-4 bg-[#1E0536] px-6 text-center text-[#E6D9D7]">
         <p className="font-display text-xl font-bold">{error ?? 'Not found'}</p>
-        <Link href="/" className="text-sm text-[#E8C15A] underline-offset-2 hover:underline">
+        <Button href="/" variant="textBrass">
           Back to POKR
-        </Link>
+        </Button>
       </div>
     );
   }
@@ -108,20 +110,35 @@ function PublicRecapPageInner() {
     return <RecapEmpty year={data.year} hands={data.hands} isOwner={isOwner} />;
   }
 
+  const backHref = isOwner ? '/profile' : closeHref;
+
+  if (storyOpen) {
+    return (
+      <RecapStory
+        data={data}
+        isOwner={isOwner}
+        onCloseHref={backHref}
+        onClose={() => setStoryOpen(false)}
+        banter={banter}
+        banterLoading={banterLoading}
+      />
+    );
+  }
+
   return (
-    <RecapStory
+    <RecapDashboard
       data={data}
       isOwner={isOwner}
-      onCloseHref={closeHref}
+      backHref={backHref}
       banter={banter}
-      banterLoading={banterLoading}
+      onOpenStory={() => setStoryOpen(true)}
     />
   );
 }
 
 export default function PublicRecapPage() {
   return (
-    <Suspense fallback={<LoadingScreen label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="default" label="Loading…" />}>
       <PublicRecapPageInner />
     </Suspense>
   );

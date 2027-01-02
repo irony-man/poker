@@ -9,18 +9,20 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { cn } from '@/lib/cn';
+import { Button } from './Button';
 import { Select, type SelectProps } from './Select';
 
 /* Paper fill + fixed dark ink — do not use text-primary (Glass page ground is light-on-dusk). */
 export const FORM_FIELD_CLASS =
-  'w-full rounded-lg border border-sidebar/15 bg-white px-3 py-2.5 text-sm text-[rgb(22_12_40)] shadow-sm outline-none transition placeholder:text-[rgb(58_40_82)]/75 focus:border-sidebar/40 focus:ring-2 focus:ring-sidebar/10 [color-scheme:light]';
+  'form-field w-full rounded-lg border border-sidebar/15 bg-white px-3 py-2.5 text-sm text-[rgb(22_12_40)] shadow-sm outline-none transition placeholder:text-[rgb(58_40_82)]/75 focus:border-sidebar/40 focus:ring-2 focus:ring-sidebar/10 [color-scheme:light]';
 
 export const FORM_LABEL_CLASS =
   'block text-xs font-display font-semibold uppercase tracking-[0.12em] text-muted';
 
-type FieldVariant = 'hud' | 'form';
+type FieldVariant = 'hud' | 'form' | 'unstyled';
 
 function fieldClass(variant: FieldVariant, extra = '') {
+  if (variant === 'unstyled') return extra;
   const base = variant === 'hud' ? 'hud-input' : FORM_FIELD_CLASS;
   return extra ? `${base} ${extra}` : base;
 }
@@ -76,11 +78,13 @@ export function TextField({
   className = '',
   id,
   type,
+  ref,
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & {
   label?: ReactNode;
   help?: ReactNode;
   variant?: FieldVariant;
+  ref?: Ref<HTMLInputElement>;
 }) {
   const generatedId = useId();
   const fieldId = id ?? generatedId;
@@ -90,6 +94,7 @@ export function TextField({
 
   const input = (
     <input
+      ref={ref}
       id={fieldId}
       type={inputType}
       className={fieldClass(variant, cn(isPassword && 'pr-11', className))}
@@ -102,16 +107,17 @@ export function TextField({
       {isPassword ? (
         <span className="relative block">
           {input}
-          <button
+          <Button
+            variant="iconGhost"
             type="button"
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md text-muted transition hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar/25"
+            className="absolute inset-y-0 right-0 h-auto w-11 rounded-md"
             aria-label={passwordVisible ? 'Hide password' : 'Show password'}
             aria-pressed={passwordVisible}
             aria-controls={fieldId}
             onClick={() => setPasswordVisible((v) => !v)}
           >
             <EyeIcon slashed={passwordVisible} />
-          </button>
+          </Button>
         </span>
       ) : (
         input
@@ -153,6 +159,59 @@ export function SelectField<T extends string>({
   return (
     <FieldWrap id={fieldId} label={label} help={help} variant="form">
       <Select id={fieldId} {...props} />
+    </FieldWrap>
+  );
+}
+
+export function CheckboxField({
+  label,
+  className = '',
+  inputClassName = '',
+  id,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  label?: ReactNode;
+  inputClassName?: string;
+}) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const input = (
+    <input
+      id={fieldId}
+      type="checkbox"
+      className={cn('h-4 w-4 rounded border-sidebar/25 accent-sidebar', inputClassName)}
+      {...props}
+    />
+  );
+  if (!label) return input;
+  return (
+    <label htmlFor={fieldId} className={cn('inline-flex cursor-pointer items-center gap-2', className)}>
+      {input}
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function RangeField({
+  label,
+  help,
+  className = '',
+  id,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  label?: ReactNode;
+  help?: ReactNode;
+}) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  return (
+    <FieldWrap id={fieldId} label={label} help={help} variant="form">
+      <input
+        id={fieldId}
+        type="range"
+        className={cn('w-full accent-sidebar', className)}
+        {...props}
+      />
     </FieldWrap>
   );
 }

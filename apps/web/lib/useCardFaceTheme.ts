@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { loadSavedCardThemeId } from '@/lib/cardThemePref';
+import { loadSavedCardThemeId, subscribeCardThemeId } from '@/lib/cardThemePref';
 import {
   getConfiguredCardThemes,
   resolveActiveCardTheme,
@@ -15,6 +15,7 @@ export function useCardFaceTheme(): CardFaceTheme {
   const [revision, setRevision] = useState(0);
 
   useEffect(() => subscribeCardThemes(() => setRevision((n) => n + 1)), []);
+  useEffect(() => subscribeCardThemeId(() => setRevision((n) => n + 1)), []);
 
   const preferredId =
     cardThemeIdFromSession?.trim() || loadSavedCardThemeId();

@@ -263,7 +263,7 @@ describe('defaultBotGroups', () => {
       'hard',
       'medium',
     ]);
-    expect(groups.find((g) => g.id === 'easy')?.description).toMatch(/soft/i);
+    expect(groups.find((g) => g.id === 'easy')?.description).toMatch(/call light/i);
   });
 });
 

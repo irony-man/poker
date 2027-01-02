@@ -1,6 +1,6 @@
 import Image from 'next/image';
-import Link from 'next/link';
 import type { HomeLandingFeature } from '@/lib/api';
+import { Button } from '@/components/ui/Button';
 import { resolvePublicImage } from '@/lib/assets';
 
 export function HomeFeatureRows({ features }: { features: HomeLandingFeature[] }) {
@@ -36,12 +36,12 @@ function FeatureRow({ feature, index }: { feature: HomeLandingFeature; index: nu
         <div className="relative aspect-square w-full sm:aspect-[5/4]">
           <Image
             src={resolvePublicImage(feature.image)}
-            alt={feature.imageAlt}
+            alt={feature.imageAlt || feature.title}
             fill
             unoptimized={feature.image.endsWith('.svg')}
             className="object-contain object-center drop-shadow-[0_12px_28px_rgb(29_4_50/0.12)]"
             sizes="(max-width: 1024px) 80vw, 38vw"
-            priority={index === 0}
+            loading="lazy"
           />
         </div>
       </div>
@@ -53,12 +53,9 @@ function FeatureRow({ feature, index }: { feature: HomeLandingFeature; index: nu
         <p className="mx-auto mt-3 max-w-md text-[0.98rem] leading-relaxed text-muted sm:mx-0 sm:mt-4 sm:text-lg">
           {feature.body}
         </p>
-        <Link
-          href={feature.href}
-          className="mt-6 inline-flex min-h-10 items-center justify-center rounded-full bg-sidebar px-8 py-2.5 text-xs font-display font-bold uppercase tracking-[0.16em] text-on-chrome shadow-[0_8px_22px_rgb(29_4_50/0.2)] transition duration-base ease-out hover:brightness-110 active:scale-[0.98] sm:mt-8"
-        >
+        <Button href={feature.href} variant="ink" className="mt-6 min-h-10 px-8 sm:mt-8">
           {feature.cta}
-        </Link>
+        </Button>
       </div>
     </section>
   );

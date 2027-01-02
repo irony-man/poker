@@ -1,0 +1,117 @@
+{
+  "pages": {
+    "host": {
+      "heading": "Host a private poker table",
+      "subtitle": "Free play-money Hold'em for friends. Share a room code and fill empty seats with bots."
+    },
+    "join": {
+      "heading": "Join a private poker game",
+      "subtitle": "Enter your host's room code to join a free play-money table."
+    },
+    "public": {
+      "heading": "Sit in when you're \nready.",
+      "subtitle": "Free public poker tables online."
+    },
+    "contests": {
+      "heading": "Play-money poker contests",
+      "subtitle": "Free play-money poker tournaments with chip buy-ins."
+    },
+    "friends": {
+      "heading": "Your table crew",
+      "subtitle": "Create a free account to add friends, see when they are online, and challenge them to a table."
+    },
+    "messages": {
+      "heading": "Chats",
+      "subtitle": "Private chats with friends."
+    },
+    "chat": {
+      "heading": "Your poker sparring partner",
+      "subtitle": "Poker hands and strategy only — pick a starter or describe a line you took."
+    },
+    "solo": {
+      "heading": "Practice poker against bots.",
+      "subtitle": "100% free solo practice with play money. Pick a bot lineup and your progress saves on this device."
+    },
+    "games": {
+      "heading": "Games",
+      "subtitle": "Ludo, card games and quick party games — with the same friends and chips as your poker table."
+    },
+    "analysis": {
+      "heading": "Every hand, replayed.",
+      "subtitle": "See your equity street by street, where you gained chips, and what the coach would play differently."
+    },
+    "learn": {
+      "heading": "Learn poker in\nabout 10 minutes.",
+      "subtitle": "Meera walks you through it — no account needed."
+    },
+    "ludo": {
+      "heading": "Ludo",
+      "subtitle": "A side quest — race four tokens home with friends or bots. No stakes, no wallet, just a 2–4 player board and a code you share."
+    },
+    "snakes": {
+      "heading": "Snakes & Ladders",
+      "subtitle": "Climb ladders, dodge snakes, and race to 100. Dice luck, optional bots, and a code you share — no stakes."
+    },
+    "memory": {
+      "heading": "Memory Match",
+      "subtitle": "Flip cards, find pairs, and outscore the table on a 4×4 or 6×6 grid. Friends or bots, no stakes."
+    },
+    "courtpiece": {
+      "heading": "Court Piece",
+      "subtitle": "Rang · 4 players in 2 teams — partners sit opposite. Win 7 of 13 tricks to take the deal."
+    },
+    "teenpatti": {
+      "heading": "Teen Patti",
+      "subtitle": "3 cards, 3-6 players, play blind or seen. Play money only. Practice chips stay on the table."
+    },
+    "gadha": {
+      "heading": "Gadha Ladan",
+      "subtitle": "Bhabhi / Thulla. The ace of spades leads. The last player holding cards is the Gadha."
+    },
+    "signIn": {
+      "heading": "Sign in",
+      "subtitle": "Welcome back. Your seat's warm."
+    },
+    "signUp": {
+      "heading": "Create free account",
+      "subtitle": "Pick your character, then pull up a seat."
+    }
+  },
+  "sidebar": [
+    { "id": "home", "label": "Home", "access": "players" },
+    { "id": "host", "label": "Private Tables", "access": "players" },
+    { "id": "join", "label": "Join with code", "access": "players" },
+    { "id": "public", "label": "Public tables", "access": "players" },
+    { "id": "solo", "label": "You vs bots", "access": "players" },
+    { "id": "games", "label": "Games", "access": "hidden" },
+    { "id": "contests", "label": "Contests", "access": "players" },
+    { "id": "friends", "label": "Friends", "access": "players" },
+    { "id": "crew", "label": "Crew", "access": "players" },
+    { "id": "messages", "label": "Messages", "access": "players" },
+    { "id": "chat", "label": "Chat", "access": "hidden" },
+    { "id": "analysis", "label": "Analysis", "access": "players" },
+    { "id": "learn", "label": "Learn poker", "access": "players" }
+  ],
+  "mobileBottomBar": [
+    { "id": "home", "label": "Home", "shortLabel": "Home", "access": "players" },
+    { "id": "play", "label": "Private Tables", "shortLabel": "Tables", "access": "players" },
+    { "id": "contests", "label": "Contests", "shortLabel": "Contests", "access": "players" },
+    { "id": "friends", "label": "Friends", "shortLabel": "Friends", "access": "players" },
+    { "id": "messages", "label": "Messages", "shortLabel": "Messages", "access": "hidden" },
+    { "id": "public", "label": "Public Tables", "shortLabel": "Public", "access": "hidden" },
+    { "id": "chat", "label": "Chat", "shortLabel": "Chat", "access": "hidden" },
+    { "id": "offline", "label": "Offline", "shortLabel": "Offline", "access": "hidden" },
+    { "id": "games", "label": "Games", "shortLabel": "Games", "access": "hidden" },
+    { "id": "analysis", "label": "Hand analysis", "shortLabel": "Analysis", "access": "hidden" },
+    { "id": "learn", "label": "Learn poker", "shortLabel": "Learn", "access": "hidden" },
+    { "id": "profile", "label": "More", "shortLabel": "More", "access": "players" }
+  ],
+  "games": [
+    { "id": "ludo", "access": "hidden" },
+    { "id": "snakes-ladders", "access": "hidden" },
+    { "id": "memory-match", "access": "hidden" },
+    { "id": "court-piece", "access": "hidden" },
+    { "id": "gadha-ladan", "access": "hidden" },
+    { "id": "teen-patti", "access": "hidden" }
+  ]
+}

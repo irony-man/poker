@@ -25,6 +25,7 @@ import {
   type WalletTrailSource,
   type WalletTrailView,
 } from '@/lib/walletTrail';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 
 export type WalletTrailFetcher = (
   currency: WalletCurrency,
@@ -183,7 +184,8 @@ function ViewToggle({
       {VIEW_OPTIONS.map((o) => {
         const selected = o.id === value;
         return (
-          <button
+          <Button
+            variant={selected ? 'segmentSelected' : 'segment'}
             key={o.id}
             type="button"
             aria-pressed={selected}
@@ -191,15 +193,10 @@ function ViewToggle({
             aria-label={`${o.label} view`}
             title={`${o.label} view`}
             onClick={() => onChange(o.id)}
-            className={cn(
-              'flex h-8 w-9 items-center justify-center rounded-lg transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar/30',
-              selected
-                ? 'bg-sidebar text-on-chrome shadow-sm'
-                : 'text-sidebar/70 hover:bg-sidebar/[0.08] hover:text-sidebar',
-            )}
+            className="w-9 px-0"
           >
             {o.id === 'list' ? <ListIcon /> : <ChartIcon />}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -340,6 +337,7 @@ export function WalletTrail({
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useToastOnMessage(error);
   const [listShown, setListShown] = useState(LIST_STEP);
   const requestRef = useRef(0);
   const loadedRef = useRef<{ entries: WalletTrailEntry[]; cursor: string | null }>({
@@ -635,10 +633,8 @@ export function WalletTrail({
           </div>
         )}
 
-        {error ? (
-          <p className="mt-4 text-sm text-danger" role="alert">
-            {error}
-          </p>
+        {error && entries.length === 0 && !loading ? (
+          <p className="mt-4 text-sm text-muted">Could not load history.</p>
         ) : null}
 
         {!loading && (truncated || loadingMore) ? (

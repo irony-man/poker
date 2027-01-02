@@ -1,48 +1,69 @@
-'use client';
+import type { Metadata } from 'next';
+import type { ContestView } from '@poker/protocol';
+import { JsonLd } from '@/components/JsonLd';
+import { SeoGuide } from '@/components/SeoGuide';
+import { PAGE_SEO } from '@/lib/pageSeo';
+import { pageJsonLd, publicPageMetadata } from '@/lib/site';
+import { fetchPublicApiServer } from '@/lib/siteServer';
+import { ContestsLobby } from './ContestsLobby';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ContestHub } from '@/features/contests/ContestHub';
-import { LoadingScreen } from '@/components/LoadingScreen';
-import { LobbyPageShell } from '@/components/LobbyPageShell';
-import { resolveContestInvite, registerContest } from '@/lib/api';
-import { useLobbySession } from '@/lib/useLobbySession';
+export const revalidate = 60;
 
-export default function ContestsListPage() {
-  const router = useRouter();
-  const { authReady, signedIn, name, sessionToken, ensureSession } = useLobbySession();
-  const [error, setError] = useState<string | null>(null);
+const { title, description, path } = PAGE_SEO.contests;
 
-  async function enterContestCode(code: string) {
-    const session = await ensureSession();
-    const { contest } = await resolveContestInvite(code);
-    if (contest.status === 'registering') {
-      await registerContest(contest.id, { sessionToken: session.sessionToken });
-    }
-    router.push(`/contest/${contest.id}`);
-  }
+export const metadata: Metadata = publicPageMetadata(PAGE_SEO.contests);
 
-  if (!authReady) return <LoadingScreen label="Loading…" />;
+export default async function ContestsListPage() {
+  const browse = await fetchPublicApiServer<{ contests?: ContestView[] }>('/api/contests/browse', revalidate);
+  const active = (browse?.contests ?? []).filter(
+    (contest) => !contest.isPrivate && (contest.status === 'registering' || contest.status === 'running'),
+  );
 
   return (
-    <LobbyPageShell
-      signedIn={signedIn}
-      requireAuth={false}
-      error={error}
-    >
-      <ContestHub
-        signedIn={signedIn}
-        sessionToken={sessionToken}
-        displayName={name || 'You'}
-        onJoinCode={async (code) => {
-          setError(null);
-          try {
-            await enterContestCode(code);
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Could not join');
-          }
-        }}
+    <>
+      <JsonLd data={pageJsonLd({ path, name: title, description })} />
+      <ContestsLobby
+        initialContests={active}
+        guide={
+          <SeoGuide
+            sections={[
+              {
+                heading: 'Knockout vs fixed-hand contests',
+                body: (
+                  <>
+                    <p>
+                      Knockout contests are freezeouts. Everyone starts with the same stack, there are no top-ups,
+                      and the last player holding chips wins.
+                    </p>
+                    <p>
+                      Rounds contests run for a fixed number of hands chosen by the host. Players start level, and
+                      whoever has the most chips after the final hand takes first place.
+                    </p>
+                  </>
+                ),
+              },
+              {
+                heading: 'Free play-money buy-ins',
+                body: (
+                  <p>
+                    Contests on pokr.site are 100% free. Buy-ins come from your play-money chip balance and stay as the entry.
+                    No real money is ever staked, and chips and Whuffies have no cash value.
+                  </p>
+                ),
+              },
+              {
+                heading: 'Standings and results',
+                body: (
+                  <p>
+                    Each contest page shows the field and the final standings. Your results feed your player rating. Open the Past tab to
+                    review finished contests, or host your own public or private event.
+                  </p>
+                ),
+              },
+            ]}
+          />
+        }
       />
-    </LobbyPageShell>
+    </>
   );
 }

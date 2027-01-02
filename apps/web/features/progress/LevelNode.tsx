@@ -1,6 +1,7 @@
 'use client';
 
 import { PlayingCard } from '@/components/PlayingCard';
+import { sortHoleCards } from '@/lib/sortCards';
 import type { NodeBadgeKind, NodeStatus } from './progress';
 import type { PlayedHandLevel } from './playedHand';
 
@@ -64,8 +65,9 @@ function MiniHoleFan({
   faceDown?: boolean;
   dimmed?: boolean;
 }) {
-  const left = cards?.[0];
-  const right = cards?.[1] ?? cards?.[0];
+  const sorted = sortHoleCards(cards);
+  const left = sorted?.[0];
+  const right = sorted?.[1] ?? sorted?.[0];
   return (
     <div className="relative h-[3.55rem] w-[3.6rem]">
       <div

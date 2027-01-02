@@ -16,6 +16,8 @@ const REASON_LABELS: Record<string, string> = {
   contest_entry: 'Contest entry',
   contest_payout: 'Contest winnings',
   offline_win: 'Beat the bots',
+  gift_sent: 'Gift sent',
+  gift_received: 'Gift received',
 };
 
 const CONTEST_REASONS = new Set(['contest_prize', 'cash_out', 'contest_entry', 'contest_payout']);
@@ -35,11 +37,16 @@ export function walletReasonLabel(reason: string, currency: WalletCurrency): str
   return REASON_LABELS[reason] ?? titleCase(reason);
 }
 
-/** Contest page for entries tied to a contest, else null. */
+const GIFT_REASONS = new Set(['gift_sent', 'gift_received']);
+
+/** Contest page for entries tied to a contest, or the other player on a gift. */
 export function walletEntryHref(entry: Pick<WalletTrailEntry, 'reason' | 'refId'>): string | null {
   if (!entry.refId) return null;
   if (CONTEST_REASONS.has(entry.reason)) {
     return `/contest/${encodeURIComponent(entry.refId)}`;
+  }
+  if (GIFT_REASONS.has(entry.reason)) {
+    return `/u/${encodeURIComponent(entry.refId)}`;
   }
   return null;
 }

@@ -134,6 +134,8 @@ describe('AdminController soundUploadUrl', () => {
       presence as never,
       realtime as never,
       storage,
+      undefined,
+      {} as never,
     );
     await expect(
       controller.soundUploadUrl({

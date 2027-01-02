@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
@@ -71,7 +72,7 @@ export function CpHandFan({
         const dim = canPlay && !isLegal;
         const isRaised = raised === card;
         return (
-          <button
+          <Button variant="unstyled"
             key={card}
             type="button"
             className={cn(
@@ -96,7 +97,7 @@ export function CpHandFan({
             }}
           >
             <CpCard code={card} size={size} playable={isLegal} />
-          </button>
+          </Button>
         );
       })}
     </div>

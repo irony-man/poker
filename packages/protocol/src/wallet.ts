@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /** Balance history ("trail") for the global chip wallet and Whuffie rating. */
 export type WalletCurrency = 'chips' | 'whuffies';
 
@@ -19,7 +21,14 @@ export type WalletTrailReason =
   | 'offline_win'
   | 'table_game'
   | 'admin_credit'
-  | 'admin_reset';
+  | 'admin_reset'
+  | 'daily_bonus'
+  | 'player_reset'
+  | 'gift_sent'
+  | 'gift_received';
+
+/** Max Whuffies in a single player-to-player gift. */
+export const GIFT_WHUFFIES_MAX = 100_000_000;
 
 export interface WalletTrailEntry {
   id: string;
@@ -43,3 +52,8 @@ export interface WalletTrailPage {
 
 export const WALLET_TRAIL_DEFAULT_LIMIT = 25;
 export const WALLET_TRAIL_MAX_LIMIT = 100;
+
+export const GiftWhuffiesBodySchema = z.object({
+  amount: z.number().int().positive().max(GIFT_WHUFFIES_MAX),
+});
+export type GiftWhuffiesBody = z.infer<typeof GiftWhuffiesBodySchema>;

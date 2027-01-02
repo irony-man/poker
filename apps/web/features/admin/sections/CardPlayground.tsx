@@ -302,20 +302,18 @@ export function CardPlaygroundSection({
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <AdminInset className="space-y-4 p-4">
             <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Layout suit</p>
+              <p className={FORM_LABEL_CLASS}>Layout suit</p>
               <div className="flex flex-wrap gap-1.5">
                 {SUIT_KEYS.map((key) => (
-                  <button
+                  <Button
+                    variant={editSuit === key ? 'segmentSelected' : 'segment'}
                     key={key}
                     type="button"
                     onClick={() => setEditSuit(key)}
-                    className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
-                      editSuit === key ? 'bg-sidebar text-white' : 'bg-sidebar/8 text-sidebar'
-                    }`}
                     title={SUIT_LABELS[key]}
                   >
                     {SUIT_TAB[key]} {SUIT_LABELS[key]}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <SelectField
@@ -331,7 +329,7 @@ export function CardPlaygroundSection({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Layers</p>
+              <p className={FORM_LABEL_CLASS}>Layers</p>
               <div className="flex flex-wrap gap-1.5">
                 <Button
                   type="button"
@@ -365,15 +363,12 @@ export function CardPlaygroundSection({
             <ul className="space-y-1">
               {activeLayers.map((layer) => (
                 <li key={layer.id} className="flex items-center gap-1">
-                  <button
+                  <Button
+                    variant={selectedLayerId === layer.id ? 'segmentSelected' : 'menu'}
                     type="button"
                     onClick={() => setSelectedLayerId(layer.id)}
                     aria-pressed={selectedLayerId === layer.id}
-                    className={`min-w-0 flex-1 rounded-lg px-3 py-2 text-left text-sm transition ${
-                      selectedLayerId === layer.id
-                        ? 'bg-sidebar font-semibold text-on-chrome shadow-[0_4px_12px_rgb(29_4_50/0.16)]'
-                        : 'hover:bg-sidebar/[0.06]'
-                    }`}
+                    className="min-w-0 flex-1"
                   >
                     <span className="block truncate">{layer.name}</span>
                     <span
@@ -383,11 +378,11 @@ export function CardPlaygroundSection({
                     >
                       {layerKindLabel(layer.kind)}
                     </span>
-                  </button>
+                  </Button>
                   <Button
                     type="button"
-                    variant="ghost"
-                    className="min-h-9 shrink-0 px-2 text-xs text-muted hover:text-danger"
+                    variant="textDanger"
+                    className="min-h-9 shrink-0 px-2 text-xs"
                     disabled={activeLayers.length <= 1}
                     onClick={() => deleteLayer(layer.id)}
                     aria-label={`Delete ${layer.name}`}
@@ -434,7 +429,7 @@ export function CardPlaygroundSection({
                     onChange={(e) => setSvgDraft(e.target.value)}
                     rows={6}
                     spellCheck={false}
-                    className="mt-1 w-full rounded-lg border border-sidebar/15 bg-page px-3 py-2 font-mono text-xs leading-relaxed"
+                    className="form-field mt-1 w-full rounded-lg border border-line bg-white px-3 py-2 font-mono text-xs leading-relaxed text-primary"
                     placeholder="<svg ...>...</svg>"
                   />
                 </label>
@@ -453,7 +448,7 @@ export function CardPlaygroundSection({
                         void onSvgFile(f);
                       }}
                     />
-                    <span className="inline-flex min-h-9 items-center rounded-lg border border-sidebar/15 bg-page px-3 text-xs font-semibold text-sidebar hover:bg-sidebar/[0.04]">
+                    <span className="btn-ghost inline-flex min-h-9 items-center px-3 text-xs">
                       Upload .svg
                     </span>
                   </label>
@@ -462,7 +457,7 @@ export function CardPlaygroundSection({
               </div>
             ) : null}
 
-            <div className="space-y-2 border-t border-sidebar/8 pt-3">
+            <div className="space-y-2 border-t border-line pt-3">
               <CheckboxRow
                 checked={snapEnabled}
                 onChange={setSnapEnabled}
@@ -481,7 +476,7 @@ export function CardPlaygroundSection({
               />
             </div>
 
-            <p className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted">Suit colors</p>
+            <p className={`${FORM_LABEL_CLASS} pt-2`}>Suit colors</p>
             <div className="grid grid-cols-2 gap-3">
               {(Object.keys(SUIT_LABELS) as (keyof typeof SUIT_LABELS)[]).map((key) => (
                 <label key={key} className="flex items-center gap-2 text-sm">
@@ -493,14 +488,14 @@ export function CardPlaygroundSection({
                         suitColors: { ...activeTheme.suitColors, [key]: e.target.value.toUpperCase() },
                       })
                     }
-                    className="h-9 w-12 cursor-pointer rounded border border-sidebar/15"
+                    className="h-9 w-12 cursor-pointer rounded border border-line"
                   />
                   <span>{SUIT_LABELS[key]}</span>
                 </label>
               ))}
             </div>
 
-            <p className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted">Selection</p>
+            <p className={`${FORM_LABEL_CLASS} pt-2`}>Selection</p>
             <div className="grid grid-cols-3 gap-2">
               <TextField
                 label="X %"
@@ -535,16 +530,14 @@ export function CardPlaygroundSection({
           <AdminInset className="flex flex-col items-center gap-4 p-6">
             <div className="flex flex-wrap justify-center gap-2">
               {PREVIEW_CODES.map((code) => (
-                <button
+                <Button
+                  variant={sampleCode === code ? 'filterSelected' : 'filter'}
                   key={code}
                   type="button"
                   onClick={() => setSampleCode(code)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    sampleCode === code ? 'bg-sidebar text-white' : 'bg-sidebar/8 text-sidebar'
-                  }`}
                 >
                   {code}
-                </button>
+                </Button>
               ))}
             </div>
             <CardLayoutEditor

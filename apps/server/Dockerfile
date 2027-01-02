@@ -20,6 +20,7 @@ WORKDIR /app
 COPY --from=deps /app ./
 COPY packages ./packages
 COPY apps/server ./apps/server
+COPY config ./config
 RUN npm run build -w @poker/protocol -w @poker/engine -w @poker/ludo-engine -w @poker/snakes-engine -w @poker/memory-engine -w @poker/courtpiece-engine -w @poker/gadha-engine -w @poker/teenpatti-engine -w @poker/db -w @poker/server \
   && npm prune --omit=dev
 
@@ -41,6 +42,7 @@ COPY --from=build /app/packages/teenpatti-engine ./packages/teenpatti-engine
 COPY --from=build /app/packages/protocol ./packages/protocol
 COPY --from=build /app/packages/db ./packages/db
 COPY --from=build /app/apps/server ./apps/server
+COPY --from=build /app/config ./config
 EXPOSE 4000
 WORKDIR /app/apps/server
 CMD ["node", "dist/main.js"]

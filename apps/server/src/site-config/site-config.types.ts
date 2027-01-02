@@ -9,6 +9,12 @@ import {
   type BotGroupLabelDef,
 } from '@poker/engine';
 import {
+  cloneBotPersona,
+  defaultBotPersonas,
+  normalizeBotPersonas,
+  type BotPersona,
+} from '../bot/bot-personas.js';
+import {
   cloneGameCatalog,
   cloneLegalDocs,
   cloneLobbyNavConfig,
@@ -24,10 +30,14 @@ import {
   normalizeLobbyNavConfig,
   normalizeMobileTabBarConfig,
   normalizeUiLooks,
+  cloneTrophies,
+  defaultTrophies,
+  normalizeTrophies,
   type GameCatalogConfig,
   type LegalDocs,
   type LobbyNavConfig,
   type MobileTabBarConfig,
+  type TrophyDefinition,
   type UiLooksConfig,
 } from '@poker/protocol';
 import {
@@ -59,6 +69,8 @@ export type {
 export { defaultCardFaceThemes, normalizeCardFaceThemes, DEFAULT_CARD_THEME_ID } from '../card-face-theme.js';
 
 export type { BotGroupLabelDef };
+export type { BotPersona };
+export { defaultBotPersonas, normalizeBotPersonas } from '../bot/bot-personas.js';
 export type { LegalDoc, LegalDocKey, LegalDocs } from '@poker/protocol';
 export { cloneLegalDocs, normalizeLegalDocs } from '@poker/protocol';
 export type { LobbyNavConfig, LobbyNavId, LobbyNavItemConfig } from '@poker/protocol';
@@ -73,6 +85,14 @@ export type { GameCatalogConfig, GameCatalogId, GameCatalogItemConfig } from '@p
 export { cloneGameCatalog, isGameVisible, normalizeGameCatalog } from '@poker/protocol';
 export type { UiLooksConfig } from '@poker/protocol';
 export { cloneUiLooks, normalizeUiLooks } from '@poker/protocol';
+export type { TrophyDefinition, TrophyMetric, TrophyShelfItem } from '@poker/protocol';
+export {
+  cloneTrophies,
+  defaultTrophies,
+  normalizeTrophies,
+  TROPHY_METRICS,
+  MAX_TROPHIES,
+} from '@poker/protocol';
 
 export interface SiteAnnouncement {
   enabled: boolean;
@@ -442,6 +462,34 @@ export function normalizeBotChatStarters(raw: unknown): string[] {
   return out.length > 0 ? out : [...DEFAULT_BOT_CHAT_STARTERS];
 }
 
+/** Table quick-chat preset phrases (admin-editable defaults; players can override locally). */
+export const MAX_TABLE_CHAT_PRESETS = 12;
+export const MAX_TABLE_CHAT_PRESET_CHARS = 60;
+
+export const DEFAULT_TABLE_CHAT_PRESETS: readonly string[] = [
+  'Nice hand',
+  'GG',
+  'All in?',
+  'Unlucky',
+  'Good luck!',
+  'Well played',
+] as const;
+
+export function normalizeTableChatPresets(raw: unknown): string[] {
+  if (!Array.isArray(raw)) {
+    return [...DEFAULT_TABLE_CHAT_PRESETS];
+  }
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const text = item.trim().slice(0, MAX_TABLE_CHAT_PRESET_CHARS);
+    if (!text) continue;
+    out.push(text);
+    if (out.length >= MAX_TABLE_CHAT_PRESETS) break;
+  }
+  return out.length > 0 ? out : [...DEFAULT_TABLE_CHAT_PRESETS];
+}
+
 /** Classic vs Arcade content bags. Independent of table felt color. */
 export type CopyTheme = 'v1' | 'v2';
 
@@ -459,6 +507,8 @@ export interface SiteConfigPayload {
   homeFeaturesByTheme: HomeFeaturesByTheme;
   rooms: RoomSettings;
   botGroups: BotGroup[];
+  /** Named table-only bots with human-like names. */
+  botPersonas: BotPersona[];
   /** Picker section titles on host / offline (Level vs Groups rows). */
   botGroupLabels: BotGroupLabels;
   sounds: TableSoundsConfig;
@@ -466,16 +516,19 @@ export interface SiteConfigPayload {
   /** Admin-designed playing card face themes (users pick in profile). */
   cardThemes: CardFaceTheme[];
   botChatStarters: string[];
+  tableChatPresets: string[];
   /** Privacy Policy and Terms & Conditions (served via `/api/site/legal`, not `/api/site`). */
   legal: LegalDocs;
   /** Lobby sidebar order + visibility; hidden items' pages 404 for players. Admins can still open them. */
   lobbyNav: LobbyNavConfig;
-  /** Shortcuts in the mobile tab bar, between fixed Home and Profile slots. */
+  /** Shortcuts in the mobile tab bar, between fixed Home and More slots. */
   mobileTabBar: MobileTabBarConfig;
   /** Games catalog visibility. Hidden games leave /games and their routes 404 for players. */
   gameCatalog: GameCatalogConfig;
   /** App looks players can pick + the default for new players and hidden choices. */
   uiLooks: UiLooksConfig;
+  /** Profile trophy catalog. Players earn a trophy when the metric reaches the threshold. */
+  trophies: TrophyDefinition[];
 }
 
 /** Ordered picker rows; packs reference a row via `BotGroup.labelId`. */
@@ -581,7 +634,7 @@ export const DEFAULT_HOME_FEATURES: HomeLandingFeature[] = [
     title: 'Open Tables',
     body: "Hold'em that runs the way a home game does, no set number of hands and no cap on buy-ins, so you can add chips whenever your stack runs low and leave when the night feels done.",
     cta: 'Join a Table',
-    href: '/play?mode=join',
+    href: '/join',
     image: '/poker-chip-shuffle.svg',
     imageAlt: 'POKR chips stacking for a fixed-round session',
     imageFirst: false,
@@ -605,23 +658,14 @@ export const DEFAULT_HOME_FEATURES: HomeLandingFeature[] = [
     imageFirst: false,
   },
   {
-    title: 'Offline arena',
+    title: 'You vs Bots',
     body: "Play Hold'em against bots with no connection. Practice lines and timing offline, then jump into live modes when you're ready.",
     cta: 'Offline',
     href: '/solo',
     image: '/home-offline.webp',
     imageAlt: 'Stack of red and white chips',
     imageFirst: true,
-  },
-  {
-    title: 'Chat with Bots',
-    body: 'Talk to BanterBot for sharp roasts — no table required.',
-    cta: 'Open Chat',
-    href: '/chat',
-    image: '/home-offline.webp',
-    imageAlt: 'Chat with BanterBot',
-    imageFirst: false,
-  },
+  }
 ];
 
 export const PAGE_COPY_KEYS: PageCopyKey[] = [
@@ -674,7 +718,7 @@ export const DEFAULT_PAGES_COPY: PagesCopy = {
   friends: {
     title: 'Community and Social',
     subtitle:
-      'Find people by username, build groups for the tables you play together, invite a group to sit down, or challenge a friend to heads-up.',
+      'Find people by username, save a crew for the tables you play together, invite a crew to sit down, or challenge a friend to heads-up.',
     image: '/home-host.webp',
     imageAlt: 'Invite friends to your table',
   },
@@ -746,8 +790,8 @@ export const DEFAULT_PAGES_COPY: PagesCopy = {
 };
 
 export const PAGE_COPY_LABELS: Record<PageCopyKey, string> = {
-  host: 'Host (/play)',
-  join: 'Join (/play?mode=join)',
+  host: 'Host (/host)',
+  join: 'Join (/join)',
   public: 'Public tables (/public)',
   contests: 'Contests (/contests)',
   friends: 'Friends (/friends)',
@@ -805,16 +849,19 @@ export function defaultSiteConfig(): SiteConfigPayload {
       publicTable: { ...DEFAULT_PUBLIC_TABLE_TIMINGS },
     },
     botGroups: DEFAULT_BOT_GROUPS.map((g) => cloneBotGroup(g)),
+    botPersonas: defaultBotPersonas().map(cloneBotPersona),
     botGroupLabels: DEFAULT_BOT_GROUP_LABELS.map((l) => ({ ...l })),
     sounds: defaultTableSounds(),
     avatarPresets: defaultAvatarPresets(),
     cardThemes: defaultCardFaceThemes(),
     botChatStarters: [...DEFAULT_BOT_CHAT_STARTERS],
+    tableChatPresets: [...DEFAULT_TABLE_CHAT_PRESETS],
     legal: cloneLegalDocs(DEFAULT_LEGAL_DOCS),
     lobbyNav: cloneLobbyNavConfig(DEFAULT_LOBBY_NAV),
     mobileTabBar: cloneMobileTabBarConfig(DEFAULT_MOBILE_TAB_BAR),
     gameCatalog: cloneGameCatalog(DEFAULT_GAME_CATALOG),
     uiLooks: cloneUiLooks(DEFAULT_UI_LOOKS),
+    trophies: defaultTrophies(),
   };
 }
 
@@ -1041,8 +1088,20 @@ function normalizeHref(value: unknown, fallback: string): string {
   if (typeof value !== 'string') return fallback;
   const t = value.trim().slice(0, 500);
   if (!t) return fallback;
+  if (t === '/play' || t.startsWith('/play?')) {
+    const params = new URLSearchParams(t.slice('/play'.length));
+    const target = params.get('mode') === 'join' ? '/join' : '/host';
+    params.delete('mode');
+    const qs = params.toString();
+    return qs ? `${target}?${qs}` : target;
+  }
   if (t.startsWith('/') || /^https:\/\//i.test(t)) return t;
   return fallback;
+}
+
+/** Stored copy predates the standard "Whuffies" spelling. */
+function spellWhuffies(text: string): string {
+  return text.replace(/\bwuffie/gi, (m) => (m[0] === 'W' ? 'Whuffie' : 'whuffie'));
 }
 
 export function normalizeHomeFeature(
@@ -1052,12 +1111,12 @@ export function normalizeHomeFeature(
   if (!raw || typeof raw !== 'object') return { ...fallback };
   const o = raw as Record<string, unknown>;
   return {
-    title: asTrimmedString(o.title, 120, fallback.title),
-    body: asTrimmedString(o.body, 2000, fallback.body),
-    cta: asTrimmedString(o.cta, 80, fallback.cta),
+    title: spellWhuffies(asTrimmedString(o.title, 120, fallback.title)),
+    body: spellWhuffies(asTrimmedString(o.body, 2000, fallback.body)),
+    cta: spellWhuffies(asTrimmedString(o.cta, 80, fallback.cta)),
     href: normalizeHref(o.href, fallback.href),
     image: asTrimmedString(o.image, 500, fallback.image),
-    imageAlt: asTrimmedString(o.imageAlt, 200, fallback.imageAlt),
+    imageAlt: spellWhuffies(asTrimmedString(o.imageAlt, 200, fallback.imageAlt)),
     imageFirst: typeof o.imageFirst === 'boolean' ? o.imageFirst : fallback.imageFirst,
   };
 }
@@ -1281,6 +1340,9 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
   const botGroups =
     o.botGroups !== undefined ? normalizeBotGroups(o.botGroups) : defaults.botGroups;
 
+  const botPersonas =
+    o.botPersonas !== undefined ? normalizeBotPersonas(o.botPersonas) : defaults.botPersonas;
+
   const botGroupLabels = normalizeBotGroupLabels(o.botGroupLabels);
 
   const sounds = o.sounds !== undefined ? normalizeTableSounds(o.sounds) : defaults.sounds;
@@ -1296,6 +1358,11 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
       ? normalizeBotChatStarters(o.botChatStarters)
       : defaults.botChatStarters;
 
+  const tableChatPresets =
+    o.tableChatPresets !== undefined
+      ? normalizeTableChatPresets(o.tableChatPresets)
+      : defaults.tableChatPresets;
+
   const legal = o.legal !== undefined ? normalizeLegalDocs(o.legal) : defaults.legal;
 
   const lobbyNav = normalizeLobbyNavConfig(o.lobbyNav);
@@ -1303,6 +1370,8 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
   const gameCatalog = normalizeGameCatalog(o.gameCatalog);
 
   const uiLooks = normalizeUiLooks(o.uiLooks);
+
+  const trophies = o.trophies !== undefined ? normalizeTrophies(o.trophies) : defaults.trophies;
 
   return {
     announcement,
@@ -1313,15 +1382,18 @@ export function normalizeSiteConfig(raw: unknown): SiteConfigPayload {
     pagesByTheme,
     rooms,
     botGroups,
+    botPersonas,
     botGroupLabels,
     sounds,
     avatarPresets,
     cardThemes,
     botChatStarters,
+    tableChatPresets,
     legal,
     lobbyNav,
     mobileTabBar,
     gameCatalog,
     uiLooks,
+    trophies,
   };
 }

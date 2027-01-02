@@ -1,9 +1,11 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { CourtpieceMatchLength, CourtpiecePlayerView, CourtpieceSeatStats, CourtpieceSuit } from '@poker/protocol';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
+import { IconButton, Modal, Table } from '@/components/ui';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
 import {
@@ -39,37 +41,28 @@ export function CpDialog({
   dismissible?: boolean;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useModalFocus({ open, containerRef: ref, onClose: dismissible ? onClose : () => {} });
-  const swipe = useSheetSwipe({ enabled: open && dismissible, onClose, maxSheetWidth: 761 });
-  if (!open || typeof document === 'undefined') return null;
-  // Portal to <body>: a transformed/animated ancestor would otherwise trap
-  // the fixed scrim inside the content column.
-  return createPortal(
-    <div
-      className={cn(s.root, s.scrim)}
-      onMouseDown={(e) => {
-        if (dismissible && e.target === e.currentTarget) onClose();
-      }}
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy={labelledBy}
+      dismissible={dismissible}
+      size={wide ? 'xl' : 'lg'}
+      overlayClassName={cn(s.root, s.scrim)}
+      panelClassName={cn(wide ? s.dialogWide : s.dialog, 'lobby-paper border-line bg-panel text-primary')}
+      bare
+      hideHandle
     >
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy}
-        {...swipe.panelProps}
-        style={swipe.sheetStyle}
-        className={cn(wide ? s.dialogWide : s.dialog, 'lobby-paper border-line bg-panel text-primary')}
-      >
-        {dismissible ? (
-          <button type="button" className={s.dialogClose} onClick={onClose} aria-label="Close">
-            <CloseIcon />
-          </button>
-        ) : null}
-        {children}
-      </div>
-    </div>,
-    document.body,
+      {dismissible ? (
+        <IconButton
+          variant="close"
+          onClick={onClose}
+          label="Close"
+          icon={<CloseIcon />}
+        />
+      ) : null}
+      {children}
+    </Modal>
   );
 }
 
@@ -128,16 +121,16 @@ export function HowToPlayDialog({ open, onClose }: { open: boolean; onClose: () 
       <p className={s.dialogSub}>Also called Rang or Coat Piece · 4 players · 2 teams · 52 cards</p>
       <div className={s.dialogTabs} role="tablist">
         {tabs.map((t) => (
-          <button
+          <Button
+            variant={tab === t.id ? 'underlineSelected' : 'underline'}
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
-            className={s.dialogTab}
             onClick={() => setTab(t.id)}
           >
             {t.label}
-          </button>
+          </Button>
         ))}
       </div>
       {tab === 'basics' ? (
@@ -166,9 +159,9 @@ export function HowToPlayDialog({ open, onClose }: { open: boolean; onClose: () 
         <span className={s.summary} style={{ flex: 'none', alignSelf: 'center' }}>
           Press <kbd>?</kbd> any time during a game
         </span>
-        <button type="button" className="btn-primary" style={{ flex: 'none' }} onClick={onClose}>
+        <Button variant="primary" type="button" style={{ flex: 'none' }} onClick={onClose}>
           Got it
-        </button>
+        </Button>
       </div>
     </CpDialog>
   );
@@ -284,12 +277,12 @@ export function SignInGate({
         </div>
       ) : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 16 }}>
-        <a className={cn('btn-primary', s.btnBlock)} href={authHref('sign-up', next)}>
+        <Button href={authHref('sign-up', next)} variant="primary" className={s.btnBlock}>
           Create free account
-        </a>
-        <a className={cn('btn-ghost', s.btnBlock)} href={authHref('sign-in', next)}>
+        </Button>
+        <Button href={authHref('sign-in', next)} variant="ghost" className={s.btnBlock}>
           Sign in
-        </a>
+        </Button>
       </div>
       <p className={s.summary} style={{ textAlign: 'center', marginTop: 12, fontSize: 12 }}>
         Free · play money only — chips have no cash value
@@ -452,11 +445,11 @@ export function DealResultDialog({
           </div>
         </div>
         <div className={s.dialogFoot}>
-          <button type="button" className="btn-ghost" onClick={onLeave}>
+          <Button variant="ghost" type="button" onClick={onLeave}>
             Leave table
-          </button>
+          </Button>
           {canReady ? (
-            <button type="button" className="btn-primary" onClick={onReady}>
+            <Button variant="primary" type="button" onClick={onReady}>
               {isReady
                 ? `Waiting for players · ${readyCount}/${readyTotal}`
                 : nextIn != null
@@ -464,11 +457,11 @@ export function DealResultDialog({
                   : readyTotal > 1
                     ? `Next deal · ${readyCount}/${readyTotal} ready`
                     : 'Next deal'}
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="btn-primary" onClick={onClose}>
+            <Button variant="primary" type="button" onClick={onClose}>
               {nextIn != null ? `Keep watching · ${nextIn}s` : 'Keep watching'}
-            </button>
+            </Button>
           )}
         </div>
       </CpDialog>
@@ -612,7 +605,7 @@ export function MatchOverDialog({
           <b style={{ fontSize: 15 }}>Deals</b>
           {deals.length > 0 ? (
             <div style={{ overflowX: 'auto', marginTop: 6 }}>
-              <table className={s.dealTable}>
+              <Table framed={false} className={s.dealTable}>
                 <thead>
                   <tr>
                     <th>Deal</th>
@@ -649,7 +642,7 @@ export function MatchOverDialog({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           ) : (
             <p className={s.note}>Deal-by-deal history appears for deals you watched at this table.</p>
@@ -700,33 +693,33 @@ export function MatchOverDialog({
             </dl>
           ) : null}
           {historyHref ? (
-            <a className={s.textLink} href={historyHref}>
+            <Button href={historyHref} variant="text">
               Trick-by-trick replay →
-            </a>
+            </Button>
           ) : null}
         </div>
       </div>
       <div className={s.matchFoot}>
-        <button type="button" className="btn-ghost" onClick={onBack}>
+        <Button variant="ghost" type="button" onClick={onBack}>
           Back to Court Piece
-        </button>
+        </Button>
         {canReady && isHost && onSwapRematch && !isReady ? (
-          <button type="button" className="btn-ghost" onClick={onSwapRematch}>
+          <Button variant="ghost" type="button" onClick={onSwapRematch}>
             ⟳ Rematch · swap partners
-          </button>
+          </Button>
         ) : null}
         {canReady ? (
-          <button type="button" className="btn-primary" onClick={onRematch}>
+          <Button variant="primary" type="button" onClick={onRematch}>
             {isReady
               ? `Waiting for rematch · ${readyCount}/${readyTotal}`
               : readyTotal > 1
                 ? `▷ Rematch · ${readyCount}/${readyTotal} ready`
                 : '▷ Rematch'}
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="btn-primary" onClick={onClose}>
+          <Button variant="primary" type="button" onClick={onClose}>
             Close
-          </button>
+          </Button>
         )}
       </div>
     </CpDialog>

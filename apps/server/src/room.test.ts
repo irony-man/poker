@@ -306,7 +306,7 @@ describe('RoomManager', () => {
     expect(room.detachIfActive('u1', newSend)).toBe(true);
   });
 
-  it('practice table: reseat after kick restores reserved chip stack, not table buy-in', async () => {
+  it('hosted table: kick cashes out and reseat is a fresh buy-in', async () => {
     const kv = new MemoryKv();
     const history = new FileHistoryStore(path.join(os.tmpdir(), `poker-kick-stack-${Date.now()}`));
     const chips = new MemoryTableChipStore();
@@ -326,14 +326,8 @@ describe('RoomManager', () => {
     expect((await room.kickPlayer('host1', 1)).ok).toBe(true);
     expect(room.state.players[1]?.status).toBe('empty');
 
-    // Client always sends table buy-in; server should use reserved 420 instead.
     expect((await room.sit('u2', 'Guest', 1, 1000)).ok).toBe(true);
     expect(room.state.players[1]?.userId).toBe('u2');
-    expect(room.state.players[1]?.stack).toBe(420);
-
-    // Reserved stack is single-use.
-    await room.stand('u2', 1);
-    expect((await room.sit('u2', 'Guest', 1, 1000)).ok).toBe(true);
     expect(room.state.players[1]?.stack).toBe(1000);
   });
 
@@ -566,6 +560,48 @@ describe('RoomManager', () => {
     expect(rooms.terminateIdleRooms(justIdle)).toEqual([meta.id]);
     expect(rooms.get(meta.id)).toBeUndefined();
     expect(rooms.getByInvite(meta.inviteCode)).toBeUndefined();
+  });
+
+  it('keeps a crew table open while anyone is seated and closes after the last player leaves', async () => {
+    const { CREW_TABLE_EMPTY_CLOSE_MS, ROOM_INACTIVITY_MS } = await import('./rooms/room.js');
+    const kv = new MemoryKv();
+    const history = new FileHistoryStore(path.join(os.tmpdir(), `poker-crew-idle-${Date.now()}`));
+    const rooms = new RoomManager(kv, history);
+    const meta = rooms.create({
+      name: 'Friday crew',
+      hostUserId: 'host1',
+      isPrivate: true,
+      crewGroupId: 'crew-1',
+      config: { ...cashConfig(), maxSeats: 9 },
+    });
+    const room = rooms.get(meta.id)!;
+    expect(rooms.findCrewTable('crew-1')?.meta.id).toBe(meta.id);
+
+    const attach = (userId: string, name: string) => {
+      room.attach({
+        userId,
+        name,
+        avatarId: 0,
+        avatarUrl: null,
+        send: () => {},
+      });
+    };
+    attach('u1', 'A');
+    attach('u2', 'B');
+    expect((await room.sit('u1', 'A', 0, 1000)).ok).toBe(true);
+    expect((await room.sit('u2', 'B', 1, 1000)).ok).toBe(true);
+
+    room.leave('u1');
+    expect(rooms.findCrewTable('crew-1')).toBeDefined();
+    const stillHosted = Date.now() + ROOM_INACTIVITY_MS;
+    expect(rooms.terminateIdleRooms(stillHosted)).toEqual([]);
+
+    room.leave('u2');
+    expect(room.hasHumanPresence()).toBe(false);
+    const emptiedAt = Date.now();
+    expect(rooms.terminateIdleRooms(emptiedAt + CREW_TABLE_EMPTY_CLOSE_MS - 50)).toEqual([]);
+    expect(rooms.terminateIdleRooms(emptiedAt + CREW_TABLE_EMPTY_CLOSE_MS + 50)).toEqual([meta.id]);
+    expect(rooms.findCrewTable('crew-1')).toBeUndefined();
   });
 
   it('does not idle-terminate tournament rooms', async () => {

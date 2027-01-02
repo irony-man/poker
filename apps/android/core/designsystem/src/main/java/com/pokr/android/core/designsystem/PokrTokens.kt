@@ -126,7 +126,7 @@ data class PokrPalette(
             inkStrongMuted = Color(0xFF3D2A45),
             mushroom = Color(0xFFFFD23F),
             sidebar = Chrome,
-            lobbyPanel = Color.White,
+            lobbyPanel = Color(0xFFFFF59D),
             lobbyCard = Color(0xFFFFF59D),
             feltGreen = felt[0],
             feltGreenDark = felt[1],

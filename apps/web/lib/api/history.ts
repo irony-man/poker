@@ -62,8 +62,15 @@ function analysisSearch(query: AnalysisHandsQuery): string {
   return qs ? `?${qs}` : '';
 }
 
-export async function fetchAnalysisHands(sessionToken: string, query: AnalysisHandsQuery = {}) {
-  return authedFetch(`/api/me/analysis/hands${analysisSearch(query)}`, { sessionToken }) as Promise<{
+export async function fetchAnalysisHands(
+  sessionToken: string,
+  query: AnalysisHandsQuery = {},
+  opts?: { silent?: boolean },
+) {
+  return authedFetch(`/api/me/analysis/hands${analysisSearch(query)}`, {
+    sessionToken,
+    silent: opts?.silent,
+  }) as Promise<{
     hands: MyHandRow[];
     nextBefore: number | null;
   }>;
@@ -148,11 +155,15 @@ export async function fetchCoachQuota(sessionToken: string, tableId?: string) {
   }) as Promise<CoachQuota>;
 }
 
-export async function requestTableCoach(sessionToken: string, tableId: string) {
+export async function requestTableCoach(
+  sessionToken: string,
+  tableId: string,
+  opts?: { rerun?: boolean },
+) {
   return authedFetch('/api/me/analysis/coach', {
     sessionToken,
     method: 'POST',
-    body: { tableId },
+    body: opts?.rerun ? { tableId, rerun: true } : { tableId },
     silent: true,
   }) as Promise<CoachStartResponse>;
 }
@@ -162,4 +173,20 @@ export async function fetchMyHands(sessionToken: string, limit = 50) {
   return authedFetch(`/api/me/hands?limit=${n}`, { sessionToken }) as Promise<{
     hands: MyHandRow[];
   }>;
+}
+
+export type MyHandStats = {
+  handsPlayed: number;
+  handsWon: number;
+  showdownsPlayed: number;
+  showdownsWon: number;
+  /** `at` is the end time of the session the hand was made in (ms). */
+  bestHand: { handName: string; at: number } | null;
+  favouriteTable: { name: string; hands: number } | null;
+  bestHands?: { handName: string; net: number; at: number; tableName: string | null }[];
+  byPosition?: { position: string; hands: number; won: number; winRate: number }[];
+};
+
+export async function fetchMyHandStats(sessionToken: string) {
+  return authedFetch('/api/me/hands/stats', { sessionToken, silent: true }) as Promise<MyHandStats>;
 }

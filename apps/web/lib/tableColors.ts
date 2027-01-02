@@ -37,13 +37,38 @@ export interface TableColorPreset {
 }
 
 /**
- * 0 Purple · 1 Indigo · 2 Royal blue · 3 Plum · 4 Charcoal
+ * 0 Navy felt · 1 Purple · 2 Royal blue · 3 Plum · 4 Charcoal
  * 5 Emerald · 6 Burgundy · 7 Teal · 8 Sand
  * Accents avoid pure red/green/yellow reserved for danger/success/warning.
  */
 export const TABLE_COLOR_PRESETS: readonly TableColorPreset[] = [
   {
     id: 0,
+    label: 'Navy felt',
+    // chrome #101a36 vs cream ≈ 14:1; gold accent #e8c15a vs fg #1a1008 ≈ 10:1
+    contrastNotes: 'chrome/text ≥14:1; accent/fg ≥10:1',
+    swatch: '#2a2880',
+    felt: '42 40 128',
+    feltDeep: '28 24 88',
+    feltMid: '56 54 156',
+    feltEdge: '#181352',
+    feltRim: '24 20 74',
+    feltRimEdge: '148 164 226',
+    chrome: '16 26 54',
+    chromeRaised: '26 40 78',
+    textOnChrome: '242 240 246',
+    textMutedOnFelt: '214 222 242',
+    accent: '232 193 90',
+    accentHover: '242 208 118',
+    accentActive: '196 158 64',
+    accentFg: '26 16 8',
+    focusRing: '232 193 90',
+    chipFace: '28 52 108',
+    chipRim: '232 193 90',
+    chipInk: '255 244 214',
+  },
+  {
+    id: 1,
     label: 'Purple',
     // chrome #1d0432 vs text #f2eae8 ≈ 14:1; accent #d6ba80 vs fg #1a1008 ≈ 9:1
     contrastNotes: 'chrome/text ≥14:1; accent/fg ≥9:1',
@@ -66,31 +91,6 @@ export const TABLE_COLOR_PRESETS: readonly TableColorPreset[] = [
     chipFace: '29 4 50',
     chipRim: '214 186 128',
     chipInk: '255 240 210',
-  },
-  {
-    id: 1,
-    label: 'Indigo',
-    // chrome #121a3a vs cream ≈ 13:1; cool silver accent on dark ink
-    contrastNotes: 'chrome/text ≥13:1; accent/fg ≥8:1',
-    swatch: '#1a2550',
-    felt: '26 40 88',
-    feltDeep: '14 22 52',
-    feltMid: '40 56 112',
-    feltEdge: '#0a1028',
-    feltRim: '28 32 48',
-    feltRimEdge: '160 168 196',
-    chrome: '18 26 58',
-    chromeRaised: '32 42 78',
-    textOnChrome: '242 240 246',
-    textMutedOnFelt: '200 208 228',
-    accent: '192 200 220',
-    accentHover: '212 218 232',
-    accentActive: '156 166 192',
-    accentFg: '16 20 36',
-    focusRing: '220 226 242',
-    chipFace: '18 26 58',
-    chipRim: '192 200 220',
-    chipInk: '244 246 252',
   },
   {
     id: 2,
@@ -270,6 +270,7 @@ export const TABLE_COLOR_PRESETS: readonly TableColorPreset[] = [
 ] as const;
 
 const TABLE_COLOR_KEY = 'felt-table-color-id';
+const TABLE_COLOR_EVENT = 'felt-table-color';
 
 export function clampTableColorId(id: number | undefined | null, fallback = 0): number {
   if (id == null || !Number.isFinite(id) || !Number.isInteger(id)) {
@@ -295,9 +296,27 @@ export function loadSavedTableColorId(): number {
 }
 
 export function saveTableColorId(id: number): void {
+  const next = clampTableColorId(id);
   try {
-    localStorage.setItem(TABLE_COLOR_KEY, String(clampTableColorId(id)));
+    localStorage.setItem(TABLE_COLOR_KEY, String(next));
   } catch {
     /* ignore */
   }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(TABLE_COLOR_EVENT, { detail: next }));
+  }
+}
+
+export function subscribeTableColorId(listener: (id: number) => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  const onCustom = (event: Event) => listener(clampTableColorId((event as CustomEvent<number>).detail));
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === TABLE_COLOR_KEY) listener(loadSavedTableColorId());
+  };
+  window.addEventListener(TABLE_COLOR_EVENT, onCustom);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    window.removeEventListener(TABLE_COLOR_EVENT, onCustom);
+    window.removeEventListener('storage', onStorage);
+  };
 }

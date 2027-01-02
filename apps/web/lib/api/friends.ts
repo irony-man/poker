@@ -16,6 +16,7 @@ export interface FriendProfile {
   avatarUrl?: string | null;
   /** True when they recently used the app (for invite UX). */
   online?: boolean;
+  playing?: { tableId: string; name: string; isPrivate: boolean } | null;
 }
 
 export interface PendingRequest {
@@ -67,6 +68,20 @@ export interface OutgoingChallenge {
   groupName?: string;
 }
 
+export interface CrewPendingInvite {
+  id: string;
+  to: FriendProfile;
+  createdAt: number;
+}
+
+export interface IncomingCrewInvite {
+  id: string;
+  groupId: string;
+  groupName: string;
+  from: FriendProfile;
+  createdAt: number;
+}
+
 export interface FriendGroup {
   id: string;
   name: string;
@@ -74,6 +89,20 @@ export interface FriendGroup {
   isOwner: boolean;
   members: FriendProfile[];
   createdAt: number;
+  pendingInvites?: CrewPendingInvite[];
+}
+
+/** A crew table that is still running so members can join mid-session. */
+export interface ActiveCrewTable {
+  groupId: string;
+  groupName: string;
+  tableId: string;
+  inviteCode: string;
+  seatedCount: number;
+  maxSeats: number;
+  handInProgress: boolean;
+  lobby?: boolean;
+  players: { userId: string; name: string | null }[];
 }
 
 export interface FriendSuggestion extends FriendProfile {
@@ -169,6 +198,14 @@ export async function listFriends(options: AuthOptions) {
     pendingChallenges: PendingChallenge[];
     outgoingChallenges?: OutgoingChallenge[];
     groups: FriendGroup[];
+    incomingCrewInvites?: IncomingCrewInvite[];
+    activeCrewTables?: ActiveCrewTable[];
+  }>;
+}
+
+export async function listActiveCrewTables(options: AuthOptions) {
+  return authedFetch('/api/friends/crew-tables', { ...options, silent: true }) as Promise<{
+    tables: ActiveCrewTable[];
   }>;
 }
 
@@ -253,6 +290,45 @@ export async function deleteFriendGroup(groupId: string, options: AuthOptions) {
   }) as Promise<{ ok: boolean }>;
 }
 
+export async function inviteCrewMember(
+  groupId: string,
+  targetUserId: string,
+  options: AuthOptions,
+) {
+  return authedFetch(`/api/friends/groups/${groupId}/crew-invites`, {
+    ...options,
+    method: 'POST',
+    body: { targetUserId },
+  }) as Promise<{ group: FriendGroup }>;
+}
+
+export async function respondCrewInvite(
+  inviteId: string,
+  accept: boolean,
+  options: AuthOptions,
+) {
+  return authedFetch(`/api/friends/crew-invites/${inviteId}/respond`, {
+    ...options,
+    method: 'POST',
+    body: { accept },
+  }) as Promise<{ ok: boolean }>;
+}
+
+export async function cancelCrewInvite(inviteId: string, options: AuthOptions) {
+  return authedFetch(`/api/friends/crew-invites/${inviteId}`, {
+    ...options,
+    method: 'DELETE',
+  }) as Promise<{ ok: boolean }>;
+}
+
+export async function leaveFriendGroup(groupId: string, options: AuthOptions) {
+  return authedFetch(`/api/friends/groups/${groupId}/leave`, {
+    ...options,
+    method: 'POST',
+    body: {},
+  }) as Promise<{ ok: boolean }>;
+}
+
 export async function inviteFriendGroup(
   groupId: string,
   options: AuthOptions,
@@ -267,12 +343,13 @@ export async function inviteFriendGroup(
   return authedFetch(`/api/friends/groups/${groupId}/invite`, {
     ...options,
     method: 'POST',
-    body: { ...body, lobby: true },
+    body: { ...body, lobby: false },
   }) as Promise<{
     tableId: string;
     inviteCode: string;
     inviteCount: number;
     challengeIds: string[];
+    reused?: boolean;
   }>;
 }
 

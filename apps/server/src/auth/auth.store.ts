@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as argon2 from 'argon2';
 import { nanoid } from 'nanoid';
-import { USERNAME_MAX, UsernameSchema, canUseStreamingMode } from '@poker/protocol';
+import { USERNAME_MAX, UsernameSchema, canUseStreamingMode, normalizeFeaturedTrophyIds } from '@poker/protocol';
 import type { Queryable } from '../database/queryable.js';
 import type { KvStore } from '../kv/kv.store.js';
 import { avatarIdFromUserId, clampAvatarId } from '../avatars.js';
@@ -61,6 +61,10 @@ export const AUTH_KV_KEYS = {
 interface KvGrant {
   userId: string;
   expiresAt: number;
+  createdAt?: number;
+  lastSeenAt?: number;
+  userAgent?: string | null;
+  ip?: string | null;
 }
 
 interface KvEmailToken extends KvGrant {
@@ -176,11 +180,30 @@ function normalizeUser(
     uiTheme: clampUiTheme(u.uiTheme),
     tableLayout: clampTableLayout(u.tableLayout),
     sfxMuted: clampSfxMuted(u.sfxMuted),
+    showWinModal: u.showWinModal !== false,
     streamingMode: canUseStreamingMode(u.username) && u.streamingMode === true,
     keyboardShortcuts: clampUserKeyboardShortcuts(u.keyboardShortcuts),
     chipBalance: normalizeNonNegInt(u.chipBalance, fallbackChips),
     whuffieBalance: normalizeNonNegInt(u.whuffieBalance, fallbackWhuffies),
     handsPlayed: normalizeNonNegInt(u.handsPlayed, 0),
+    equippedBadgeId:
+      typeof u.equippedBadgeId === 'string' && u.equippedBadgeId.trim()
+        ? u.equippedBadgeId.trim().slice(0, 64)
+        : null,
+    featuredTrophyIds: normalizeFeaturedTrophyIds(u.featuredTrophyIds),
+    name:
+      typeof u.name === 'string' && u.name.trim() ? u.name.trim().slice(0, 32) : u.username,
+    city: typeof u.city === 'string' && u.city.trim() ? u.city.trim().slice(0, 48) : null,
+    bio: typeof u.bio === 'string' && u.bio.trim() ? u.bio.trim().slice(0, 160) : null,
+    tableNickname:
+      typeof u.tableNickname === 'string' && u.tableNickname.trim()
+        ? u.tableNickname.trim().slice(0, 16)
+        : null,
+    privacy: u.privacy && typeof u.privacy === 'object' && !Array.isArray(u.privacy) ? u.privacy : {},
+    dailyBonusOn:
+      typeof u.dailyBonusOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(u.dailyBonusOn)
+        ? u.dailyBonusOn
+        : null,
     isAdmin: u.isAdmin === true || u.role === 'admin' || u.role === 'superadmin',
     role: normalizeUserRole(u.role, u.isAdmin === true),
   };
@@ -327,7 +350,14 @@ export class AuthStore {
     const ttl = ttlSecondsUntil(s.expiresAt);
     if (ttl <= 0) return;
     const key = AUTH_KV_KEYS.session(s.token);
-    const grant: KvGrant = { userId: s.userId, expiresAt: s.expiresAt };
+    const grant: KvGrant = {
+      userId: s.userId,
+      expiresAt: s.expiresAt,
+      createdAt: s.createdAt ?? Date.now(),
+      lastSeenAt: s.lastSeenAt ?? s.createdAt ?? Date.now(),
+      userAgent: s.userAgent ?? null,
+      ip: s.ip ?? null,
+    };
     await kv.set(key, JSON.stringify(grant), ttl);
     await this.kvIndexAdd(kv, AUTH_KV_KEYS.userSessions(s.userId), key, ttl);
   }
@@ -462,13 +492,42 @@ export class AuthStore {
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS sfx_muted boolean NOT NULL DEFAULT false`,
     );
     await this.pool.query(
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS show_win_modal boolean NOT NULL DEFAULT true`,
+    );
+    await this.pool.query(
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS streaming_mode boolean NOT NULL DEFAULT false`,
     );
     await this.pool.query(
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS keyboard_shortcuts jsonb NOT NULL DEFAULT '{}'::jsonb`,
     );
     await this.pool.query(
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS learn_progress jsonb NOT NULL DEFAULT '{}'::jsonb`,
+    );
+    await this.pool.query(
       `ALTER TABLE users ADD COLUMN IF NOT EXISTS card_theme_id text NOT NULL DEFAULT 'classic'`,
+    );
+    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS equipped_badge_id text`);
+    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS featured_trophy_ids jsonb`);
+    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS city text`);
+    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS bio text`);
+    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS table_nickname text`);
+    await this.pool.query(
+      `ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy jsonb NOT NULL DEFAULT '{}'::jsonb`,
+    );
+    await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_bonus_on text`);
+    await this.pool.query(`ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS created_at timestamptz`);
+    await this.pool.query(`ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS last_seen_at timestamptz`);
+    await this.pool.query(`ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS user_agent text`);
+    await this.pool.query(`ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS ip text`);
+    await this.pool.query(
+      `CREATE TABLE IF NOT EXISTS user_blocks (
+         id text PRIMARY KEY,
+         blocker_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+         blocked_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+         reason text,
+         created_at timestamptz NOT NULL DEFAULT now(),
+         UNIQUE (blocker_id, blocked_id)
+       )`,
     );
     await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email text`);
     await this.pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email_lower text`);
@@ -526,7 +585,7 @@ export class AuthStore {
       `CREATE INDEX IF NOT EXISTS auth_email_tokens_user_idx ON auth_email_tokens (user_id)`,
     );
     const result = await this.pool.query(
-      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, streaming_mode, keyboard_shortcuts, chip_balance, whuffie_balance, hands_played, is_admin, role, created_at
+      `SELECT id, name, username, password_hash, email, email_verified, google_sub, google_email, instagram_id, instagram_username, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, show_win_modal, streaming_mode, keyboard_shortcuts, learn_progress, chip_balance, whuffie_balance, hands_played, equipped_badge_id, featured_trophy_ids, city, bio, table_nickname, privacy, daily_bonus_on, is_admin, role, created_at
        FROM users
        WHERE username IS NOT NULL AND (password_hash IS NOT NULL OR google_sub IS NOT NULL OR instagram_id IS NOT NULL)`,
     );
@@ -550,11 +609,20 @@ export class AuthStore {
       ui_theme?: string | null;
       table_layout?: string | null;
       sfx_muted?: boolean | null;
+      show_win_modal?: boolean | null;
       streaming_mode?: boolean | null;
       keyboard_shortcuts?: Record<string, string> | null;
+      learn_progress?: Record<string, unknown> | null;
       chip_balance?: number | null;
       whuffie_balance?: number | null;
       hands_played?: number | null;
+      equipped_badge_id?: string | null;
+      featured_trophy_ids?: unknown;
+      city?: string | null;
+      bio?: string | null;
+      table_nickname?: string | null;
+      privacy?: Record<string, unknown> | null;
+      daily_bonus_on?: string | null;
       is_admin?: boolean | null;
       role?: string | null;
       created_at: Date | string;
@@ -566,7 +634,7 @@ export class AuthStore {
       const user: User = {
         id: row.id,
         username: row.username,
-        name: row.username || row.name,
+        name: row.name?.trim() || row.username,
         passwordHash: row.password_hash || null,
         email: row.email?.trim() ? normalizeEmail(row.email) : null,
         emailVerified: row.email_verified === true && !!row.email?.trim(),
@@ -584,11 +652,35 @@ export class AuthStore {
         uiTheme: clampUiTheme(row.ui_theme),
         tableLayout: clampTableLayout(row.table_layout),
         sfxMuted: clampSfxMuted(row.sfx_muted),
+        showWinModal: row.show_win_modal !== false,
         streamingMode: canUseStreamingMode(row.username) && row.streaming_mode === true,
         keyboardShortcuts: clampUserKeyboardShortcuts(row.keyboard_shortcuts),
+        learnProgress:
+          row.learn_progress && typeof row.learn_progress === 'object' && !Array.isArray(row.learn_progress)
+            ? (row.learn_progress as Record<string, unknown>)
+            : {},
         chipBalance: normalizeNonNegInt(row.chip_balance, STARTING_CHIP_GRANT),
         whuffieBalance: normalizeNonNegInt(row.whuffie_balance, STARTING_WHUFFIE_GRANT),
         handsPlayed: normalizeNonNegInt(row.hands_played, 0),
+        equippedBadgeId:
+          typeof row.equipped_badge_id === 'string' && row.equipped_badge_id.trim()
+            ? row.equipped_badge_id.trim().slice(0, 64)
+            : null,
+        featuredTrophyIds: normalizeFeaturedTrophyIds(row.featured_trophy_ids),
+        city: typeof row.city === 'string' && row.city.trim() ? row.city.trim().slice(0, 48) : null,
+        bio: typeof row.bio === 'string' && row.bio.trim() ? row.bio.trim().slice(0, 160) : null,
+        tableNickname:
+          typeof row.table_nickname === 'string' && row.table_nickname.trim()
+            ? row.table_nickname.trim().slice(0, 16)
+            : null,
+        privacy:
+          row.privacy && typeof row.privacy === 'object' && !Array.isArray(row.privacy)
+            ? row.privacy
+            : {},
+        dailyBonusOn:
+          typeof row.daily_bonus_on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(row.daily_bonus_on)
+            ? row.daily_bonus_on
+            : null,
         isAdmin: row.is_admin === true || row.role === 'admin' || row.role === 'superadmin',
         role: normalizeUserRole(row.role, row.is_admin === true),
         createdAt,
@@ -597,21 +689,31 @@ export class AuthStore {
     }
 
     const sessions = await this.pool.query(
-      `SELECT token, user_id, expires_at FROM auth_sessions WHERE expires_at > NOW()`,
+      `SELECT token, user_id, expires_at, created_at, last_seen_at, user_agent, ip FROM auth_sessions WHERE expires_at > NOW()`,
     );
     for (const row of sessions.rows as {
       token: string;
       user_id: string;
       expires_at: Date | string;
+      created_at?: Date | string | null;
+      last_seen_at?: Date | string | null;
+      user_agent?: string | null;
+      ip?: string | null;
     }[]) {
       const expiresAt =
         row.expires_at instanceof Date
           ? row.expires_at.getTime()
           : new Date(row.expires_at).getTime();
+      const ms = (value: Date | string | null | undefined) =>
+        value ? (value instanceof Date ? value.getTime() : new Date(value).getTime()) : Date.now();
       this.sessions.set(row.token, {
         token: row.token,
         userId: row.user_id,
         expiresAt,
+        createdAt: ms(row.created_at),
+        lastSeenAt: ms(row.last_seen_at),
+        userAgent: row.user_agent ?? null,
+        ip: row.ip ?? null,
       });
     }
 
@@ -687,12 +789,23 @@ export class AuthStore {
   private async upsertSessionPostgres(session: Session): Promise<void> {
     if (!this.pool) return;
     await this.pool.query(
-      `INSERT INTO auth_sessions (token, user_id, expires_at)
-       VALUES ($1, $2, to_timestamp($3 / 1000.0))
+      `INSERT INTO auth_sessions (token, user_id, expires_at, created_at, last_seen_at, user_agent, ip)
+       VALUES ($1, $2, to_timestamp($3 / 1000.0), to_timestamp($4 / 1000.0), to_timestamp($5 / 1000.0), $6, $7)
        ON CONFLICT (token) DO UPDATE SET
          user_id = EXCLUDED.user_id,
-         expires_at = EXCLUDED.expires_at`,
-      [session.token, session.userId, session.expiresAt],
+         expires_at = EXCLUDED.expires_at,
+         last_seen_at = EXCLUDED.last_seen_at,
+         user_agent = COALESCE(EXCLUDED.user_agent, auth_sessions.user_agent),
+         ip = COALESCE(EXCLUDED.ip, auth_sessions.ip)`,
+      [
+        session.token,
+        session.userId,
+        session.expiresAt,
+        session.createdAt ?? Date.now(),
+        session.lastSeenAt ?? Date.now(),
+        session.userAgent ?? null,
+        session.ip ?? null,
+      ],
     );
   }
 
@@ -723,8 +836,8 @@ export class AuthStore {
   private async persistUserToPostgres(user: User): Promise<void> {
     if (!this.pool) return;
     await this.pool.query(
-      `INSERT INTO users (id, name, username, username_lower, password_hash, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, keyboard_shortcuts, chip_balance, whuffie_balance, hands_played, created_at, email, email_lower, email_verified, google_sub, instagram_id, google_email, instagram_username)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, to_timestamp($17 / 1000.0), $18, $19, $20, $21, $22, $23, $24)
+      `INSERT INTO users (id, name, username, username_lower, password_hash, avatar_id, avatar_url, table_color_id, card_theme_id, ui_theme, table_layout, sfx_muted, keyboard_shortcuts, chip_balance, whuffie_balance, hands_played, created_at, email, email_lower, email_verified, google_sub, instagram_id, google_email, instagram_username, city, bio, table_nickname, privacy, daily_bonus_on)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, $15, $16, to_timestamp($17 / 1000.0), $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28::jsonb, $29)
        ON CONFLICT (id) DO UPDATE SET
          name = EXCLUDED.name,
          username = EXCLUDED.username,
@@ -747,7 +860,12 @@ export class AuthStore {
          keyboard_shortcuts = EXCLUDED.keyboard_shortcuts,
          chip_balance = EXCLUDED.chip_balance,
          whuffie_balance = EXCLUDED.whuffie_balance,
-         hands_played = EXCLUDED.hands_played`,
+         hands_played = EXCLUDED.hands_played,
+         city = EXCLUDED.city,
+         bio = EXCLUDED.bio,
+         table_nickname = EXCLUDED.table_nickname,
+         privacy = EXCLUDED.privacy,
+         daily_bonus_on = EXCLUDED.daily_bonus_on`,
       [
         user.id,
         user.name,
@@ -773,6 +891,11 @@ export class AuthStore {
         user.instagramId,
         user.googleEmail,
         user.instagramUsername,
+        user.city ?? null,
+        user.bio ?? null,
+        user.tableNickname ?? null,
+        JSON.stringify(user.privacy ?? {}),
+        user.dailyBonusOn ?? null,
       ],
     );
   }
@@ -830,6 +953,7 @@ export class AuthStore {
       uiTheme: this.defaultUiThemeProvider(),
       tableLayout: DEFAULT_TABLE_LAYOUT,
       sfxMuted: false,
+      showWinModal: true,
       streamingMode: false,
       keyboardShortcuts: clampUserKeyboardShortcuts({}),
       chipBalance: this.startingGrant(),
@@ -846,6 +970,7 @@ export class AuthStore {
     password: string,
     avatarId?: number,
     email?: string,
+    meta?: { userAgent?: string | null; ip?: string | null },
   ): Promise<AuthSessionPayload> {
     await this.ensureLoaded();
     const trimmed = username.trim();
@@ -872,10 +997,14 @@ export class AuthStore {
     this.indexUser(user);
     await this.persistUserToPostgres(user);
     if (!this.pool) await this.persistFile();
-    return this.issueAuthSession(user);
+    return this.issueAuthSession(user, meta);
   }
 
-  async login(username: string, password: string): Promise<AuthSessionPayload> {
+  async login(
+    username: string,
+    password: string,
+    meta?: { userAgent?: string | null; ip?: string | null },
+  ): Promise<AuthSessionPayload> {
     await this.ensureLoaded();
     const key = username.trim().toLowerCase();
     const id = this.usernameIndex.get(key);
@@ -894,11 +1023,14 @@ export class AuthStore {
     if (!ok) {
       throw new AuthError('invalid_credentials', 'Invalid username or password');
     }
-    return this.issueAuthSession(user);
+    return this.issueAuthSession(user, meta);
   }
 
-  private async issueAuthSession(user: User): Promise<AuthSessionPayload> {
-    const sessionToken = await this.createSession(user.id);
+  private async issueAuthSession(
+    user: User,
+    meta?: { userAgent?: string | null; ip?: string | null },
+  ): Promise<AuthSessionPayload> {
+    const sessionToken = await this.createSession(user.id, SESSION_TTL_MS, meta);
     const ticket = await this.issueTicket(user.id);
     if (this.kv) {
       // Already written to the KV store with TTLs.
@@ -1336,7 +1468,7 @@ export class AuthStore {
     return this.issueAuthSession(user);
   }
 
-  private async revokeAllSessions(userId: string): Promise<void> {
+  async revokeAllSessions(userId: string): Promise<void> {
     if (this.kv) {
       await this.kvDeleteIndexed(this.kv, AUTH_KV_KEYS.userSessions(userId));
       await this.kvDeleteIndexed(this.kv, AUTH_KV_KEYS.userTickets(userId));
@@ -1363,9 +1495,22 @@ export class AuthStore {
   }
 
   /** Without a KV store the session is only in memory until the caller persists it. */
-  async createSession(userId: string, ttlMs = SESSION_TTL_MS): Promise<string> {
+  async createSession(
+    userId: string,
+    ttlMs = SESSION_TTL_MS,
+    meta?: { userAgent?: string | null; ip?: string | null },
+  ): Promise<string> {
     const token = randomBytes(32).toString('hex');
-    const session: Session = { token, userId, expiresAt: Date.now() + ttlMs };
+    const now = Date.now();
+    const session: Session = {
+      token,
+      userId,
+      expiresAt: now + ttlMs,
+      createdAt: now,
+      lastSeenAt: now,
+      userAgent: meta?.userAgent?.slice(0, 240) ?? null,
+      ip: meta?.ip?.slice(0, 64) ?? null,
+    };
     if (this.kv) await this.kvPutSession(this.kv, session);
     else this.sessions.set(token, session);
     return token;
@@ -1516,6 +1661,39 @@ export class AuthStore {
     return user;
   }
 
+  async setEquippedBadgeId(userId: string, equippedBadgeId: string | null): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    user.equippedBadgeId =
+      typeof equippedBadgeId === 'string' && equippedBadgeId.trim()
+        ? equippedBadgeId.trim().slice(0, 64)
+        : null;
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET equipped_badge_id = $1 WHERE id = $2`, [
+        user.equippedBadgeId,
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
+  async setFeaturedTrophyIds(userId: string, featuredTrophyIds: string[] | null): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    user.featuredTrophyIds = normalizeFeaturedTrophyIds(featuredTrophyIds);
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET featured_trophy_ids = $1::jsonb WHERE id = $2`, [
+        user.featuredTrophyIds == null ? null : JSON.stringify(user.featuredTrophyIds),
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
   async setUiTheme(userId: string, uiTheme: string): Promise<User | null> {
     const user = this.users.get(userId);
     if (!user) return null;
@@ -1561,6 +1739,21 @@ export class AuthStore {
     return user;
   }
 
+  async setShowWinModal(userId: string, showWinModal: boolean): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    user.showWinModal = showWinModal !== false;
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET show_win_modal = $1 WHERE id = $2`, [
+        user.showWinModal,
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
   async setStreamingMode(userId: string, streamingMode: boolean): Promise<User | null> {
     const user = this.users.get(userId);
     if (!user || !canUseStreamingMode(user.username)) return null;
@@ -1586,6 +1779,24 @@ export class AuthStore {
     if (this.pool) {
       await this.pool.query(`UPDATE users SET keyboard_shortcuts = $1::jsonb WHERE id = $2`, [
         JSON.stringify(user.keyboardShortcuts),
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
+  async setLearnProgress(
+    userId: string,
+    progress: Record<string, unknown>,
+  ): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    user.learnProgress = progress;
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET learn_progress = $1::jsonb WHERE id = $2`, [
+        JSON.stringify(user.learnProgress),
         userId,
       ]);
     } else {
@@ -1661,6 +1872,136 @@ export class AuthStore {
       await this.persistFile();
     }
     return user;
+  }
+
+  async setProfile(
+    userId: string,
+    patch: {
+      displayName?: string;
+      city?: string | null;
+      bio?: string | null;
+      tableNickname?: string | null;
+    },
+  ): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    if (patch.displayName !== undefined) user.name = patch.displayName.trim().slice(0, 32) || user.username;
+    if (patch.city !== undefined) user.city = patch.city?.trim() ? patch.city.trim().slice(0, 48) : null;
+    if (patch.bio !== undefined) user.bio = patch.bio?.trim() ? patch.bio.trim().slice(0, 160) : null;
+    if (patch.tableNickname !== undefined) {
+      user.tableNickname = patch.tableNickname?.trim() ? patch.tableNickname.trim().slice(0, 16) : null;
+    }
+    if (this.pool) {
+      await this.pool.query(
+        `UPDATE users SET name = $1, city = $2, bio = $3, table_nickname = $4 WHERE id = $5`,
+        [user.name, user.city ?? null, user.bio ?? null, user.tableNickname ?? null, userId],
+      );
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
+  async setUsername(userId: string, username: string): Promise<User | null> {
+    await this.ensureLoaded();
+    const user = this.users.get(userId);
+    if (!user) return null;
+    const parsed = UsernameSchema.safeParse(username.trim());
+    if (!parsed.success) throw new AuthError('invalid_username', 'Enter a valid username');
+    const next = parsed.data;
+    const key = next.toLowerCase();
+    const taken = this.usernameIndex.get(key);
+    if (taken && taken !== userId) throw new AuthError('username_taken', 'Username already taken');
+    this.usernameIndex.delete(user.username.toLowerCase());
+    user.username = next;
+    this.usernameIndex.set(key, userId);
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET username = $1, username_lower = $2 WHERE id = $3`, [
+        next,
+        key,
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
+  async setPrivacy(userId: string, privacy: Record<string, unknown>): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    user.privacy = privacy;
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET privacy = $1::jsonb WHERE id = $2`, [
+        JSON.stringify(privacy),
+        userId,
+      ]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
+  async setDailyBonusOn(userId: string, day: string): Promise<User | null> {
+    const user = this.users.get(userId);
+    if (!user) return null;
+    user.dailyBonusOn = day;
+    if (this.pool) {
+      await this.pool.query(`UPDATE users SET daily_bonus_on = $1 WHERE id = $2`, [day, userId]);
+    } else {
+      await this.persistFile();
+    }
+    return user;
+  }
+
+  async listSessions(userId: string): Promise<Session[]> {
+    const now = Date.now();
+    if (this.kv) {
+      const keys = await this.kv.sMembers(AUTH_KV_KEYS.userSessions(userId));
+      const sessions: Session[] = [];
+      for (const key of keys) {
+        const grant = parseKvJson<KvGrant>(await this.kv.get(key));
+        if (!grant || grant.userId !== userId) continue;
+        const token = key.startsWith('auth:sess:') ? key.slice('auth:sess:'.length) : key;
+        sessions.push({
+          token,
+          userId,
+          expiresAt: grant.expiresAt,
+          createdAt: grant.createdAt ?? grant.expiresAt - SESSION_TTL_MS,
+          lastSeenAt: grant.lastSeenAt ?? grant.createdAt ?? now,
+          userAgent: grant.userAgent ?? null,
+          ip: grant.ip ?? null,
+        });
+      }
+      return sessions.sort((a, b) => (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0));
+    }
+    return [...this.sessions.values()]
+      .filter((s) => s.userId === userId && s.expiresAt > now)
+      .sort((a, b) => (b.lastSeenAt ?? 0) - (a.lastSeenAt ?? 0));
+  }
+
+  async touchSession(token: string, meta?: { userAgent?: string | null; ip?: string | null }): Promise<void> {
+    if (this.kv) {
+      const key = AUTH_KV_KEYS.session(token);
+      const grant = parseKvJson<KvGrant>(await this.kv.get(key));
+      if (!grant) return;
+      grant.lastSeenAt = Date.now();
+      if (meta?.userAgent) grant.userAgent = meta.userAgent.slice(0, 240);
+      if (meta?.ip) grant.ip = meta.ip.slice(0, 64);
+      const ttl = ttlSecondsUntil(grant.expiresAt);
+      if (ttl > 0) await this.kv.set(key, JSON.stringify(grant), ttl);
+      return;
+    }
+    const session = this.sessions.get(token);
+    if (!session) return;
+    session.lastSeenAt = Date.now();
+    if (meta?.userAgent) session.userAgent = meta.userAgent.slice(0, 240);
+    if (meta?.ip) session.ip = meta.ip.slice(0, 64);
+    if (this.pool) await this.upsertSessionPostgres(session);
+  }
+
+  poolOrNull(): Queryable | null {
+    return this.pool;
   }
 
   /**

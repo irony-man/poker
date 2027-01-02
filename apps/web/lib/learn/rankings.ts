@@ -10,7 +10,8 @@ import {
 /**
  * Teaching copy and example cards, keyed by the engine category.
  * Order is not stored here. `handRankings()` sorts by `HandCategory` value.
- * A royal flush is an ace-high straight flush, so it is not its own row.
+ * A royal flush is an ace-high straight flush. The rankings page still lists it
+ * first so beginners see the best hand before the other straight flushes.
  * Percents are published seven-card approximations, not player stats.
  */
 const TEACHING: Record<
@@ -44,12 +45,12 @@ const TEACHING: Record<
     approx: '4.6%',
   },
   [HandCategory.ThreeOfAKind]: {
-    example: '7s 7h 7d Kc 2s',
+    example: 'Ks Kh Kd 7c 2s',
     blurb: 'Three cards of the same rank.',
     approx: '4.8%',
   },
   [HandCategory.TwoPair]: {
-    example: 'Jh Jc 5s 5d Ac',
+    example: 'Jh Jc 5s 5d 3c',
     blurb: 'Two different pairs.',
     approx: '23.5%',
   },
@@ -82,7 +83,7 @@ export function handRankings(): HandRankingRow[] {
   );
   categories.sort((a, b) => b - a);
 
-  return categories.map((category, index) => {
+  const rows = categories.map((category) => {
     const teaching = TEACHING[category];
     const cards = teaching.example.split(/\s+/);
     const scored = categoryOf(evaluate5(parseCards(teaching.example)));
@@ -92,7 +93,7 @@ export function handRankings(): HandRankingRow[] {
       );
     }
     return {
-      place: index + 1,
+      place: 0,
       category,
       name: HAND_CATEGORY_NAMES[category],
       cards,
@@ -100,6 +101,15 @@ export function handRankings(): HandRankingRow[] {
       approx: teaching.approx,
     };
   });
+  const royal: HandRankingRow = {
+    place: 1,
+    category: HandCategory.StraightFlush,
+    name: 'Royal flush',
+    cards: ['As', 'Ks', 'Qs', 'Js', 'Ts'],
+    blurb: 'Ace-high straight flush. The best possible hand.',
+    approx: '0.003%',
+  };
+  return [royal, ...rows].map((row, index) => ({ ...row, place: index + 1 }));
 }
 
 /** Pair of aces on A-7-2-9-4. The engine decides which kicker wins. */

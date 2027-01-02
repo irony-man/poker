@@ -16,6 +16,7 @@ import type {
   ContestView,
   FriendGroup,
   FriendProfile,
+  IncomingCrewInvite,
   OutgoingChallenge,
   OutgoingRequest,
   PendingChallenge,
@@ -110,6 +111,8 @@ function dispatchMessage(msg: { type?: string; [key: string]: unknown }): void {
         outgoingChallenges:
           ((msg as { outgoingChallenges?: OutgoingChallenge[] }).outgoingChallenges) ?? [],
         groups: (msg.groups as FriendGroup[]) ?? [],
+        incomingCrewInvites:
+          ((msg as { incomingCrewInvites?: IncomingCrewInvite[] }).incomingCrewInvites) ?? [],
       });
       break;
     }

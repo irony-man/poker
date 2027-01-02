@@ -16,7 +16,7 @@ export const DEFAULT_HOME_FEATURES: HomeLandingFeature[] = [
     title: 'Open Tables',
     body: "Hold'em that runs the way a home game does, no set number of hands and no cap on buy-ins, so you can add chips whenever your stack runs low and leave when the night feels done.",
     cta: 'Join a Table',
-    href: '/play?mode=join',
+    href: '/join',
     image: imageAssetUrl('poker-chip-shuffle.svg'),
     imageAlt: 'POKR chips stacking for a fixed-round session',
     imageFirst: false,
@@ -40,7 +40,7 @@ export const DEFAULT_HOME_FEATURES: HomeLandingFeature[] = [
     imageFirst: false,
   },
   {
-    title: 'Offline arena',
+    title: 'You vs Bots',
     body: "Play Hold'em against bots with no connection. Practice lines and timing offline, then jump into live modes when you're ready.",
     cta: 'Offline',
     href: '/solo',

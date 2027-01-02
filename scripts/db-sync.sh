@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Copy the app's Postgres data (public schema) between Supabase and the local dev DB.
 #
-#   scripts/db-sync.sh pull [-y]   Supabase → local dev DB (pokr-dev stack, 127.0.0.1:5433)
+#   scripts/db-sync.sh pull [-y]   Supabase → local dev DB (pokr-dev Postgres, 127.0.0.1:5433)
 #   scripts/db-sync.sh push        local dev DB → Supabase (production; asks for confirmation)
 #   scripts/db-sync.sh backup      dump both DBs to data/db-backups/ without changing anything
 #
 # The target DB is always dumped to data/db-backups/ before it is overwritten.
 # Restore a backup with: scripts/db-sync.sh restore <local|supabase> <file.dump>
+#
+# pull / local restore only touch Postgres. They do not stop or start the app, web, or Redis.
 #
 # Supabase URL: $SUPABASE_DATABASE_URL, else SUPABASE_DATABASE_URL / DATABASE_URL from .env.
 # The IPv6-only db.<ref>.supabase.co host is rewritten to the IPv4 session pooler using
@@ -75,12 +77,19 @@ restore() {
          --no-owner --no-privileges --single-transaction --exit-on-error /tmp/db.dump' <"$file"
 }
 
+# Close other sessions so --clean can DROP tables. App pools reconnect on the next query.
+disconnect_others() {
+  pg "$1" 'psql "$PGURL" -v ON_ERROR_STOP=1 -c "select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid();"' >/dev/null
+}
+
 table_counts() {
-  pg "$1" 'psql "$PGURL" -Atc "select count(*) from information_schema.tables where table_schema = '"'"'public'"'"'"' \
-    | sed 's/$/ tables/'
+  pg "$1" "psql \"\$PGURL\" -Atc \"select (select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE') || ' tables, ' || (select count(*) from users) || ' users, ' || (select count(*) from chat_messages) || ' chat_messages, ' || (select count(*) from hand_history) || ' hands'\""
 }
 
 ensure_local_db() {
+  if pg "$LOCAL_URL" 'pg_isready -d "$PGURL" -q'; then
+    return 0
+  fi
   "${COMPOSE[@]}" up -d postgres >/dev/null 2>&1 || die "could not start the dev Postgres container"
   for _ in $(seq 1 30); do
     pg "$LOCAL_URL" 'pg_isready -d "$PGURL" -q' && return 0
@@ -96,6 +105,13 @@ confirm() {
   [[ "$answer" == "$expected" ]] || die "aborted"
 }
 
+restore_local() {
+  local file="$1"
+  log "restoring into local dev DB"
+  disconnect_others "$LOCAL_URL"
+  restore "$LOCAL_URL" "$file"
+}
+
 cmd_pull() {
   local yes="${1:-}" remote
   remote="$(supabase_url)"
@@ -106,13 +122,7 @@ cmd_pull() {
   dump "$LOCAL_URL" "$BACKUP_DIR/local-$STAMP.dump"
   dump "$remote" "$BACKUP_DIR/supabase-$STAMP.dump"
 
-  log "stopping dev server"
-  "${COMPOSE[@]}" stop server >/dev/null 2>&1 || true
-  log "restoring into local dev DB"
-  restore "$LOCAL_URL" "$BACKUP_DIR/supabase-$STAMP.dump"
-  "${COMPOSE[@]}" exec -T redis redis-cli FLUSHALL >/dev/null 2>&1 || true
-  log "starting dev stack"
-  "${COMPOSE[@]}" up -d >/dev/null 2>&1 || die "dev stack failed to start; check: ${COMPOSE[*]} logs server"
+  restore_local "$BACKUP_DIR/supabase-$STAMP.dump"
   log "done: local now has $(table_counts "$LOCAL_URL")"
 }
 
@@ -158,9 +168,7 @@ cmd_restore() {
     local)
       ensure_local_db
       confirm "Overwrite the LOCAL dev DB from $file? [y/N]" y
-      "${COMPOSE[@]}" stop server >/dev/null 2>&1 || true
-      restore "$LOCAL_URL" "$file"
-      "${COMPOSE[@]}" up -d >/dev/null 2>&1 || die "dev stack failed to start"
+      restore_local "$file"
       ;;
     supabase)
       confirm "Type 'push to production' to overwrite Supabase from $file:" "push to production"
@@ -178,7 +186,7 @@ case "${1:-}" in
   backup) cmd_backup ;;
   restore) cmd_restore "${2:-}" "${3:-}" ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac

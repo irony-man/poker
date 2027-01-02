@@ -2,10 +2,11 @@
 
 import { useState } from 'react';
 import type { WalletCurrency, WalletTrailPage } from '@poker/protocol';
-import { MoneyAmount } from '@/components/CurrencyIcon';
+import { ChipsImage, CurrencyIcon, MoneyAmount } from '@/components/CurrencyIcon';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { WalletTrail } from '@/components/WalletTrail';
 import { Button } from '@/components/ui/Button';
+import { StatusChip } from '@/components/ui/StatusChip';
 import { FORM_LABEL_CLASS, TextField } from '@/components/ui/TextField';
 import type { AdminUserRow, SiteEconomy } from '@/lib/api';
 import { formatMoneyLabel } from '@/lib/currency';
@@ -84,7 +85,11 @@ function CurrencyAdjust({
 }) {
   return (
     <AdminInset className="py-3">
-      <p className={FORM_LABEL_CLASS}>{label}</p>
+      <p className={`${FORM_LABEL_CLASS} inline-flex items-center gap-1`}>
+        {showChips ? <ChipsImage className="!h-3.5" /> : null}
+        {showWhuffies ? <CurrencyIcon size={13} /> : null}
+        {label}
+      </p>
       <div className="mt-1.5">
         <MoneyAmount
           amount={balance}
@@ -116,14 +121,14 @@ function CurrencyAdjust({
           {addBusy ? 'Adding…' : addLabel}
         </Button>
       </form>
-      <button
+      <Button variant="text"
         type="button"
         disabled={disabled}
         onClick={onReset}
-        className="mt-2.5 text-xs font-medium text-muted underline-offset-2 transition hover:text-primary hover:underline disabled:opacity-50"
+        className="mt-2.5"
       >
         {resetBusy ? 'Resetting…' : resetLabel}
-      </button>
+      </Button>
     </AdminInset>
   );
 }
@@ -207,8 +212,14 @@ export function UsersSection({
         {users.length > 0 ? (
           <AdminTableHeadRow className={`${ROW_GRID} hidden sm:grid`}>
             <span>User</span>
-            <span>Chips</span>
-            <span>Whuffies</span>
+            <span className="inline-flex items-center gap-1">
+              <ChipsImage className="!h-3.5" />
+              Chips
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <CurrencyIcon size={13} />
+              Whuffies
+            </span>
             <span>Joined</span>
             <span className="sr-only">Actions</span>
           </AdminTableHeadRow>
@@ -230,7 +241,7 @@ export function UsersSection({
             const historyPanelId = `user-history-${u.id}`;
 
             return (
-              <li key={u.id} className="border-b border-sidebar/6 last:border-0">
+              <li key={u.id} className="border-b border-line last:border-0">
                 <AdminTableBodyRow
                   className={ROW_GRID}
                   interactive
@@ -248,19 +259,11 @@ export function UsersSection({
                         <p className={cn('truncate', ADMIN_CELL_PRIMARY_DISPLAY)}>
                           {u.username}
                         </p>
-                        {isSelf ? (
-                          <span className="shrink-0 rounded-full border border-sidebar/15 bg-sidebar/8 px-1.5 py-px text-[10px] font-display font-semibold uppercase tracking-wider text-sidebar">
-                            You
-                          </span>
-                        ) : null}
+                        {isSelf ? <StatusChip tone="muted">You</StatusChip> : null}
                         {u.role === 'superadmin' ? (
-                          <span className="shrink-0 rounded-full border border-brass/30 bg-brass/15 px-1.5 py-px text-[10px] font-display font-semibold uppercase tracking-wider text-brass">
-                            Superadmin
-                          </span>
+                          <StatusChip tone="brass">Superadmin</StatusChip>
                         ) : u.role === 'admin' ? (
-                          <span className="shrink-0 rounded-full border border-sidebar/20 bg-sidebar/10 px-1.5 py-px text-[10px] font-display font-semibold uppercase tracking-wider text-sidebar">
-                            Admin
-                          </span>
+                          <StatusChip>Admin</StatusChip>
                         ) : null}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-muted sm:hidden">
@@ -348,7 +351,7 @@ export function UsersSection({
                       />
                     </div>
                     {!isSelf ? (
-                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sidebar/8 pt-3">
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
                         {isSuperAdmin && u.role !== 'superadmin' ? (
                           <Button
                             type="button"
@@ -366,15 +369,15 @@ export function UsersSection({
                         ) : (
                           <span />
                         )}
-                        <button
+                        <Button variant="textDanger"
                           type="button"
                           disabled={busy}
                           onClick={() => onDeleteUser(u)}
                           title={`Delete ${u.username}`}
-                          className="text-xs font-medium text-danger/70 underline-offset-2 transition hover:text-danger hover:underline disabled:opacity-50"
+                          className="text-xs"
                         >
                           {deleting ? 'Deleting…' : 'Delete account'}
-                        </button>
+                        </Button>
                       </div>
                     ) : null}
                   </AdminExpandPanel>

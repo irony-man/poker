@@ -33,6 +33,7 @@ const MIME: Record<string, string> = {
 /** PNG sources at public root; synced to static/images/*.webp (or svg unchanged). */
 const STATIC_IMAGES = [
   'chips-stack.png',
+  'chips-stack-icon.png',
   'currency.svg',
   'home-challenge.png',
   'home-host.png',

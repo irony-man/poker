@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/Button';
-import { choiceOptionClass, choiceTrackClass } from '@/components/ui/choiceStyles';
+import { choiceTrackClass } from '@/components/ui/choiceStyles';
 import type { CopyTheme } from '@/lib/api';
 
 const LOOKS: { id: CopyTheme; label: string }[] = [
@@ -25,17 +25,18 @@ export function CopyThemeSwitcher({
         {LOOKS.map((look) => {
           const selected = value === look.id;
           return (
-            <button
+            <Button
               key={look.id}
               type="button"
               role="radio"
               aria-checked={selected}
               disabled={disabled}
               onClick={() => onChange(look.id)}
-              className={choiceOptionClass('segmented', selected)}
+              variant={selected ? 'segmentSelected' : 'segment'}
+              className="flex-1"
             >
               {look.label}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -44,7 +45,7 @@ export function CopyThemeSwitcher({
         variant="ghost"
         disabled={disabled}
         onClick={onCopyFromOther}
-        className="min-h-9 px-4 text-xs"
+        size="sm"
       >
         Copy from {otherLabel}
       </Button>

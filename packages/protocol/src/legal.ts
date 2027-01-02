@@ -44,12 +44,12 @@ const PRIVACY_BODY = `This Privacy Policy explains what information {{siteName}}
 
 - **Account details:** your username, password (stored only as a salted hash), avatar choice, and, if you provide it, your email address.
 - **Social sign-in:** if you sign in with Google or Instagram, we receive your account identifier and the basic profile details that provider shares (such as name and email). We never receive your provider password.
-- **Content you post:** table chat messages, contest and table names, friend groups, and messages you send to our chat bots.
+- **Content you post:** table chat messages, contest and table names, friend crews, and messages you send to our chat bots.
 
 ### Information created when you play
 
 - Game activity such as hands played, hand history, results, contest entries, and your play-money chip and Whuffie balances.
-- Social data such as friends, friend requests, groups, invitations, and online presence.
+- Social data such as friends, friend requests, crews, invitations, and online presence.
 - Preferences such as theme, card style, table layout, sound, and keyboard shortcuts.
 
 ### Technical information

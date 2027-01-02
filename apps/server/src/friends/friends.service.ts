@@ -10,10 +10,12 @@ import { MailService } from '../mail/mail.service.js';
 import { playerUserIdsFromResultJson } from '../history/history.store.js';
 import { HistoryService } from '../history/history.service.js';
 import { PresenceService } from '../presence/presence.service.js';
+import { RoomsService } from '../rooms/rooms.service.js';
 import { RealtimeService } from '../realtime/realtime.service.js';
 import { normalizeInviteEmails, splitInviteTargets } from './email-invites.js';
 import { FriendsStore, type Challenge, type FriendProfile } from './friends.store.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { PrivacyService } from '../account/privacy.service.js';
 import { rankSuggestions, type SuggestionReason } from './suggestions.js';
 
 /** Recent hands scanned for "played together" suggestions. */
@@ -52,6 +54,8 @@ export class FriendsService implements OnModuleInit {
     private readonly mail: MailService,
     @InjectDataSource() private readonly dataSource: DataSource,
     @Optional() private readonly notifications?: NotificationsService,
+    @Optional() private readonly rooms?: RoomsService,
+    @Optional() private readonly privacy?: PrivacyService,
   ) {
     const dataDir = this.config.get<string>('DATA_DIR') ?? `${process.cwd()}/data`;
     this.store = new FriendsStore(dataDir, dataSourceAsQueryable(this.dataSource));
@@ -74,15 +78,24 @@ export class FriendsService implements OnModuleInit {
   }
 
   async buildSocialSync(userId: string) {
-    const [friends, incoming, outgoing, pendingChallenges, outgoingChallenges, groups] =
-      await Promise.all([
+    const [
+      friends,
+      incoming,
+      outgoing,
+      pendingChallenges,
+      outgoingChallenges,
+      groups,
+      incomingCrewInvites,
+    ] = await Promise.all([
         this.listFriends(userId),
         this.listIncomingRequests(userId),
         this.listOutgoingRequests(userId),
         this.listPendingChallenges(userId),
         this.listOutgoingChallenges(userId),
         this.listGroups(userId),
+        this.listIncomingCrewInvites(userId),
       ]);
+    this.releaseExpiredInviteSeats();
     return {
       type: 'social_sync' as const,
       friends,
@@ -91,6 +104,7 @@ export class FriendsService implements OnModuleInit {
       pendingChallenges,
       outgoingChallenges,
       groups,
+      incomingCrewInvites,
     };
   }
 
@@ -101,6 +115,17 @@ export class FriendsService implements OnModuleInit {
 
   private nameOf(userId: string): string {
     return this.auth.getUser(userId)?.name ?? 'A player';
+  }
+
+  private releaseTableInviteSeat(tableId: string | null | undefined, userId: string): void {
+    if (!tableId) return;
+    this.rooms?.get(tableId)?.releaseInviteSeat(userId);
+  }
+
+  private releaseExpiredInviteSeats(): void {
+    for (const invite of this.store.takeExpiredTableInvites()) {
+      this.releaseTableInviteSeat(invite.tableId, invite.challengedId);
+    }
   }
 
   /** Deep link mirroring `challengeInvitePath` on the web. */
@@ -153,10 +178,18 @@ export class FriendsService implements OnModuleInit {
 
   async listFriends(userId: string) {
     const list = await this.store.listFriends(this.authStore(), userId);
-    return list.map((p) => ({
-      ...p,
-      online: this.presence.isOnline(p.userId),
-    }));
+    return list.map((p) => {
+      const seat = this.rooms?.locateSeated?.(p.userId) ?? null;
+      const subject = this.auth.getUser(p.userId);
+      const showOnline = subject ? subject.privacy?.showOnlineStatus !== false : true;
+      return {
+        ...p,
+        online: showOnline && this.presence.isOnline(p.userId),
+        playing: seat
+          ? { tableId: seat.tableId, name: seat.name, isPrivate: seat.isPrivate }
+          : null,
+      };
+    });
   }
 
   listIncomingRequests(userId: string) {
@@ -167,20 +200,66 @@ export class FriendsService implements OnModuleInit {
     return this.store.listOutgoingRequests(this.authStore(), userId);
   }
 
-  listPendingChallenges(userId: string) {
-    return this.store.listPendingChallenges(this.authStore(), userId);
+  async listPendingChallenges(userId: string) {
+    const list = await this.store.listPendingChallenges(this.authStore(), userId);
+    this.releaseExpiredInviteSeats();
+    return list;
   }
 
-  listOutgoingChallenges(userId: string) {
-    return this.store.listOutgoingChallenges(this.authStore(), userId);
+  async listOutgoingChallenges(userId: string) {
+    const list = await this.store.listOutgoingChallenges(this.authStore(), userId);
+    this.releaseExpiredInviteSeats();
+    return list;
   }
 
   listGroups(userId: string) {
     return this.store.listGroups(this.authStore(), userId);
   }
 
+  async isCrewMember(groupId: string, userId: string): Promise<boolean> {
+    try {
+      const group = await this.store.requireGroup(groupId);
+      return group.ownerUserId === userId || group.memberUserIds.includes(userId);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Live crew tables the viewer can join, like an ongoing group call. */
+  async listActiveCrewTables(userId: string) {
+    if (!this.rooms) return [];
+    const groups = await this.listGroups(userId);
+    const byId = new Map(groups.map((group) => [group.id, group]));
+    const tables = [];
+    for (const room of this.rooms.listCrewTables()) {
+      const groupId = room.meta.crewGroupId;
+      if (!groupId) continue;
+      const group = byId.get(groupId);
+      if (!group) continue;
+      const street = room.state.street;
+      tables.push({
+        groupId,
+        groupName: group.name,
+        tableId: room.meta.id,
+        inviteCode: room.meta.inviteCode,
+        seatedCount: room.seatedCount(),
+        maxSeats: room.meta.config.maxSeats,
+        handInProgress: street !== 'waiting' && street !== 'payout',
+        lobby: room.isLobby(),
+        players: room.seatedPlayers(),
+      });
+    }
+    return tables;
+  }
+
+  listIncomingCrewInvites(userId: string) {
+    return this.store.listIncomingCrewInvites(this.authStore(), userId);
+  }
+
   searchUsers(query: string, excludeUserId: string) {
-    return this.store.searchUsers(this.authStore(), query, excludeUserId);
+    const rows = this.store.searchUsers(this.authStore(), query, excludeUserId);
+    if (!this.privacy) return rows;
+    return rows.filter((user) => !this.privacy!.isBlockedEitherWay(excludeUserId, user.id));
   }
 
   private async handsTogetherCounts(userId: string): Promise<Map<string, number>> {
@@ -215,6 +294,9 @@ export class FriendsService implements OnModuleInit {
     for (const s of ranked) {
       const user = auth.getUser(s.userId);
       if (!user) continue;
+      if (this.privacy && (!this.privacy.allowsSuggestions(user) || this.privacy.isBlockedEitherWay(userId, user.id))) {
+        continue;
+      }
       const mutualNames = s.mutualFriendIds
         .map((id) => auth.getUser(id)?.name)
         .filter((n): n is string => Boolean(n))
@@ -380,6 +462,7 @@ export class FriendsService implements OnModuleInit {
   async removeFriend(userId: string, friendUserId: string) {
     const result = await this.store.removeFriend(userId, friendUserId);
     if (result.ok) {
+      this.releaseExpiredInviteSeats();
       await this.notifyUsers(userId, friendUserId);
     }
     return result;
@@ -398,6 +481,14 @@ export class FriendsService implements OnModuleInit {
     inviteCode: string,
     extra?: { groupId?: string; groupName?: string },
   ) {
+    const challenged = this.auth.getUser(challengedId);
+    if (challenged && this.privacy) {
+      const rel = await this.getRelationship(challengerId, challengedId);
+      const friends = rel.relationship === 'friends';
+      if (!this.privacy.canReceiveInvite(challengerId, challenged, friends, 'challenge')) {
+        throw new Error('This player is not accepting challenges');
+      }
+    }
     const challenge = await this.store.createChallenge(
       challengerId,
       challengedId,
@@ -421,7 +512,20 @@ export class FriendsService implements OnModuleInit {
       | { kind: 'memory'; memoryId: string; inviteCode: string }
       | { kind: 'courtpiece'; courtpieceId: string; inviteCode: string },
   ) {
-    const result = await this.store.createFriendInvites(hostUserId, friendUserIds, target);
+    const allowed: string[] = [];
+    for (const friendId of friendUserIds) {
+      const other = this.auth.getUser(friendId);
+      if (!other || !this.privacy) {
+        allowed.push(friendId);
+        continue;
+      }
+      const rel = await this.getRelationship(hostUserId, friendId);
+      const kind = target.kind === 'table' ? 'table' : 'challenge';
+      if (this.privacy.canReceiveInvite(hostUserId, other, rel.relationship === 'friends', kind)) {
+        allowed.push(friendId);
+      }
+    }
+    const result = await this.store.createFriendInvites(hostUserId, allowed, target);
     await this.notifyUsers(hostUserId, ...friendUserIds);
     for (const challenge of result) await this.notifyChallengeInvite(challenge);
     return result;
@@ -449,6 +553,8 @@ export class FriendsService implements OnModuleInit {
   async declineChallenge(challengeId: string, userId: string) {
     const result = await this.store.declineChallenge(challengeId, userId);
     if (result.ok) {
+      this.releaseTableInviteSeat(result.tableId, result.challengedId);
+      this.releaseExpiredInviteSeats();
       await this.notifyUsers(userId, result.challengerId);
       if (this.notifications && result.challengerId !== userId) {
         await this.notifications.notify(result.challengerId, {
@@ -468,6 +574,8 @@ export class FriendsService implements OnModuleInit {
   async cancelChallenge(challengeId: string, userId: string) {
     const result = await this.store.cancelChallenge(challengeId, userId);
     if (result.ok) {
+      this.releaseTableInviteSeat(result.tableId, result.challengedId);
+      this.releaseExpiredInviteSeats();
       await this.notifyUsers(result.challengerId, result.challengedId);
       if (this.notifications && result.challengedId !== userId) {
         await this.notifications.notify(result.challengedId, {
@@ -493,13 +601,89 @@ export class FriendsService implements OnModuleInit {
   }
 
   async setChallengeSeats(seatsById: Record<string, number>) {
-    return this.store.setChallengeSeats(seatsById);
+    await this.store.setChallengeSeats(seatsById);
+    const users = await this.store.challengeParticipantIds(Object.keys(seatsById));
+    await this.notifyUsers(...users);
   }
 
   async createGroup(ownerUserId: string, name: string, memberUserIds: string[]) {
     const group = await this.store.createGroup(this.authStore(), ownerUserId, name, memberUserIds);
-    await this.notifyUsers(ownerUserId, ...memberUserIds);
+    const inviteeIds = (group.pendingInvites ?? []).map((invite) => invite.to.userId);
+    await this.notifyUsers(ownerUserId, ...inviteeIds);
+    for (const invite of group.pendingInvites ?? []) {
+      await this.notifyCrewInvite(invite.id, ownerUserId, invite.to.userId, group.id, group.name);
+    }
     return group;
+  }
+
+  async inviteToCrew(fromUserId: string, groupId: string, toUserId: string) {
+    const { invite, group } = await this.store.inviteToCrew(
+      this.authStore(),
+      fromUserId,
+      groupId,
+      toUserId,
+    );
+    await this.notifyUsers(fromUserId, toUserId);
+    await this.notifyCrewInvite(invite.id, fromUserId, toUserId, group.id, group.name);
+    return group;
+  }
+
+  async respondCrewInvite(userId: string, inviteId: string, accept: boolean) {
+    const result = await this.store.respondCrewInvite(this.authStore(), userId, inviteId, accept);
+    if (result.ok) {
+      const group = this.store.getGroup(result.groupId);
+      await this.notifyUsers(
+        result.fromUserId,
+        result.toUserId,
+        ...(group ? group.memberUserIds : []),
+      );
+      if (accept && this.notifications) {
+        await this.notifications.notify(result.fromUserId, {
+          type: 'crew_accepted',
+          title: 'Crew invite accepted',
+          body: `${this.nameOf(result.toUserId)} joined ${result.groupName}`,
+          href: '/crew',
+          actorUserId: result.toUserId,
+          payload: { inviteId, groupId: result.groupId },
+          dedupeKey: `crew_accepted:${inviteId}`,
+        });
+      }
+    }
+    return result;
+  }
+
+  async cancelCrewInvite(userId: string, inviteId: string) {
+    const result = await this.store.cancelCrewInvite(userId, inviteId);
+    if (result.ok) {
+      await this.notifyUsers(result.fromUserId, result.toUserId);
+    }
+    return result;
+  }
+
+  async leaveGroup(userId: string, groupId: string) {
+    const before = await this.store.requireGroup(groupId);
+    const group = await this.store.leaveGroup(userId, groupId);
+    await this.notifyUsers(userId, before.ownerUserId, ...before.memberUserIds);
+    return group;
+  }
+
+  private async notifyCrewInvite(
+    inviteId: string,
+    fromUserId: string,
+    toUserId: string,
+    groupId: string,
+    groupName: string,
+  ): Promise<void> {
+    if (!this.notifications) return;
+    await this.notifications.notify(toUserId, {
+      type: 'crew_invite',
+      title: 'Crew invite',
+      body: `${this.nameOf(fromUserId)} invited you to ${groupName}`,
+      href: '/crew',
+      actorUserId: fromUserId,
+      payload: { inviteId, groupId },
+      dedupeKey: `crew_invite:${inviteId}`,
+    });
   }
 
   async updateGroup(
@@ -517,8 +701,14 @@ export class FriendsService implements OnModuleInit {
 
   async deleteGroup(userId: string, groupId: string) {
     const before = await this.store.requireGroup(groupId);
+    const pendingIds =
+      (await this.listGroups(userId)).find((g) => g.id === groupId)?.pendingInvites?.map(
+        (invite) => invite.to.userId,
+      ) ?? [];
     await this.store.deleteGroup(userId, groupId);
-    await this.notifyUsers(before.ownerUserId, ...before.memberUserIds);
+    const live = this.rooms?.findCrewTable(groupId);
+    if (live) this.rooms?.destroy(live.meta.id, 'Crew deleted');
+    await this.notifyUsers(before.ownerUserId, ...before.memberUserIds, ...pendingIds);
   }
 
   requireGroup(groupId: string) {

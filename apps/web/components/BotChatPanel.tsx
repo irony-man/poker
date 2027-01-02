@@ -1,9 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { AppleEmoji } from '@/components/AppleEmoji';
 import { Button } from '@/components/ui/Button';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
 import {
   BOT_CHAT_ASSISTANT_EMOJI,
@@ -65,7 +65,15 @@ function emptyProviderUi(): ProviderUiState {
   return { draft: '', error: null };
 }
 
-export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
+export type BotChatHandle = {
+  send: (text: string) => void;
+  clear: () => void;
+};
+
+export const BotChatPanel = forwardRef<
+  BotChatHandle,
+  { disabled?: boolean; onStarters?: (starters: string[]) => void }
+>(function BotChatPanel({ disabled = false, onStarters }, ref) {
   const [threads, setThreads] = useState<BotChatThreadsByProvider>(() => emptyBotChatThreads());
   const [threadsHydrated, setThreadsHydrated] = useState(false);
   const [uiByProvider, setUiByProvider] = useState<Record<BotChatLlmProvider, ProviderUiState>>({
@@ -97,6 +105,7 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
   const messages = threads[llmProvider];
   const draft = uiByProvider[llmProvider].draft;
   const error = uiByProvider[llmProvider].error;
+  useToastOnMessage(error);
   const busy = busyProvider === llmProvider;
 
   useEffect(() => {
@@ -133,7 +142,10 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
     const session = readStoredSession();
     if (!session?.sessionToken) return;
     void fetchBotChatProviders(session.sessionToken).then(({ providers, default: def, starters: next }) => {
-      if (next.length > 0) setStarters(next);
+      if (next.length > 0) {
+        setStarters(next);
+        onStarters?.(next);
+      }
       if (providers.length === 0) return;
       setAvailableProviders(providers);
       const stored = readStoredProvider();
@@ -144,7 +156,7 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
       if (def && providers.includes(def)) setLlmProvider(def);
       else setLlmProvider(providers[0]!);
     });
-  }, [disabled]);
+  }, [disabled, onStarters]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -233,14 +245,29 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
 
   const send = () => void sendMessage(draft);
 
+  useImperativeHandle(ref, () => ({
+    send: (text: string) => {
+      void sendMessage(text);
+    },
+    clear,
+  }));
+
   const empty = messages.length === 0 && !busy;
 
   return (
     <div className="chat-panel-shell bot-chat-panel relative flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent">
-      <header className="bot-chat-surface shrink-0 border-b border-sidebar/15 px-3 py-2.5 sm:px-4">
+      <header className="bot-chat-surface shrink-0 border-b border-line bg-panel px-3 py-2.5 sm:px-4">
         <div className="flex items-center gap-2 sm:gap-3">
+          <div className="min-w-0">
+            <p className="truncate font-display text-base font-bold text-[#1E0536]">
+              Messages with BanterBot
+              <span className="ml-2 inline-flex rounded-full bg-positive/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-positive">
+                Online
+              </span>
+            </p>
+          </div>
           <div
-            className="flex min-w-0 flex-1 rounded-xl border border-sidebar/12 bg-sidebar/[0.04] p-1"
+            className="ml-auto hidden min-w-0 max-w-[14rem] rounded-xl border border-line bg-white p-1 sm:flex"
             role="group"
             aria-label="BanterBot mode"
           >
@@ -249,20 +276,15 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
                 const available = availableProviders.includes(id);
                 const threadCount = threads[id].length;
                 return (
-                  <button
+                  <Button
+                    variant={on ? 'segmentSelected' : 'segment'}
                     key={id}
                     type="button"
                     disabled={disabled || anyThreadBusy || !available}
                     title={available ? undefined : 'This mode is unavailable right now'}
                     aria-pressed={on}
                     onClick={() => setLlmProvider(id)}
-                    className={cn(
-                      'relative flex-1 rounded-lg px-2 py-2.5 text-xs font-display font-semibold uppercase tracking-[0.08em] transition sm:text-xs',
-                      on
-                        ? 'bg-sidebar text-on-chrome shadow-[0_4px_12px_rgb(29_4_50/0.2)]'
-                        : 'text-primary hover:bg-sidebar/[0.06]',
-                      !available && 'cursor-not-allowed opacity-45',
-                    )}
+                    className="relative h-auto flex-1 px-2 py-2.5 text-xs font-display uppercase tracking-[0.08em]"
                   >
                     {BOT_CHAT_LLM_PROVIDER_LABELS[id]}
                     {threadCount > 0 && !on ? (
@@ -271,24 +293,25 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
                         aria-hidden
                       />
                     ) : null}
-                  </button>
+                  </Button>
                 );
               })}
           </div>
-          <button
+          <Button
+            variant="filter"
             type="button"
             onClick={clear}
             disabled={busy || messages.length === 0}
-            className="bot-chat-surface shrink-0 rounded-full border border-sidebar/20 px-3 py-2 text-xs font-display font-semibold uppercase tracking-wider text-primary transition hover:border-sidebar/35 disabled:opacity-40"
+            className="hidden shrink-0 lg:inline-flex"
           >
             Clear chat
-          </button>
+          </Button>
         </div>
       </header>
 
       <ul
         ref={scroller}
-        className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto px-3 py-4 sm:px-5"
+        className="flex min-h-0 flex-1 flex-col space-y-3 overflow-y-auto bg-panel px-3 py-4 sm:px-5"
         aria-live="polite"
         aria-relevant="additions"
         aria-label="Messages with BanterBot"
@@ -316,16 +339,16 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
               </p>
               <div className="flex flex-col gap-2.5 sm:grid sm:grid-cols-2">
                 {starters.map((prompt) => (
-                  <button
+                  <Button variant="choiceCard"
                     key={prompt}
                     type="button"
                     disabled={disabled || anyThreadBusy}
                     onClick={() => void sendMessage(prompt)}
-                    className="bot-chat-starter-pill flex items-start gap-2.5 rounded-xl px-3 py-3 text-left text-sm font-medium leading-snug"
+                    className="items-start gap-2.5 px-3 py-3 text-left text-sm"
                   >
                     <BotChatAssistantAvatar provider={llmProvider} size={28} />
                     <span className="min-w-0 flex-1 pt-0.5">{prompt}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -363,17 +386,10 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
                       : 'bot-chat-message-bubble--assistant bot-chat-bubble-assistant border',
                   )}
                 >
+                  <p className="sr-only">{speaker}</p>
                   <p
                     className={cn(
-                      'font-display text-[11px] font-bold uppercase tracking-[0.1em]',
-                      isUser ? 'text-on-chrome/85' : 'text-muted',
-                    )}
-                  >
-                    {speaker}
-                  </p>
-                  <p
-                    className={cn(
-                      'mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed',
+                      'whitespace-pre-wrap break-words text-sm leading-relaxed',
                       isUser ? 'text-on-chrome' : 'text-primary',
                     )}
                   >
@@ -392,13 +408,6 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
         )}
       </ul>
 
-      {error ? (
-        <div className="shrink-0 px-4 pb-2 sm:px-5">
-          <StatusChip tone="danger" role="alert" className="w-full text-xs">
-            {error}
-          </StatusChip>
-        </div>
-      ) : null}
 
       {!empty ? (
         <div className="shrink-0 border-t border-sidebar/15 px-3 py-2 sm:px-5">
@@ -408,18 +417,18 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
             aria-label="Quick starters"
           >
             {starters.slice(0, 4).map((prompt) => (
-              <button
+              <Button variant="chip"
                 key={`foot-${prompt}`}
                 type="button"
                 disabled={disabled || anyThreadBusy}
                 onClick={() => void sendMessage(prompt)}
-                className="bot-chat-starter-pill bot-chat-starter-pill--chip flex shrink-0 items-center gap-2 rounded-full py-2 pl-2 pr-3.5 text-xs font-medium"
+                className="shrink-0 gap-2 py-2 pl-2 pr-3.5"
               >
                 <BotChatAssistantAvatar provider={llmProvider} size={26} />
                 <span className="max-w-[14rem] truncate">
                   {prompt.length > 36 ? `${prompt.slice(0, 34)}…` : prompt}
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -439,7 +448,7 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
             value={draft}
             disabled={disabled || anyThreadBusy}
             rows={1}
-            placeholder={disabled ? 'Sign in to chat' : 'Chat...'}
+            placeholder={disabled ? 'Sign in to chat' : 'Send a message to BanterBot'}
             aria-label={llmProvider === 'cohere' ? 'Message to BanterBot' : 'Message to BoostBot'}
             className="max-h-28 min-h-[2.75rem] min-w-0 flex-1 resize-none border-0 bg-transparent py-2 text-base font-body text-primary shadow-none placeholder:text-muted disabled:opacity-60 sm:text-sm"
             onChange={(e) => patchUi(llmProvider, { draft: e.target.value })}
@@ -452,6 +461,7 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
           />
           <Button
             type="submit"
+            variant="gold"
             disabled={disabled || anyThreadBusy || !draft.trim()}
             className="shrink-0 min-h-0 rounded-xl px-4 py-2.5 text-[11px] disabled:cursor-not-allowed"
           >
@@ -461,4 +471,4 @@ export function BotChatPanel({ disabled = false }: { disabled?: boolean }) {
       </div>
     </div>
   );
-}
+});

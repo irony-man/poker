@@ -1,3 +1,5 @@
+import { LegalLinks } from '@/components/LegalLinks';
+
 /** Play-money disclaimer shown on every page. */
 export function SiteLegalFooter({ inset = false }: { inset?: boolean }) {
   return (
@@ -11,6 +13,10 @@ export function SiteLegalFooter({ inset = false }: { inset?: boolean }) {
       <p>
         © {new Date().getFullYear()} pokr.site · Play money only — chips and Whuffies have no cash value. 18+.
       </p>
+      <LegalLinks
+        className="mt-2 text-xs text-muted"
+        linkClassName="underline-offset-4 hover:text-primary hover:underline"
+      />
     </footer>
   );
 }

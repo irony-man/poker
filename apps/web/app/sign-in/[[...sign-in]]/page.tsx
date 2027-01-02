@@ -1,19 +1,21 @@
 'use client';
+import { Button } from '@/components/ui';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, Suspense, useEffect, useState } from 'react';
 import type { AuthSession } from '@poker/protocol';
 import { AuthSplitShell } from '@/components/AuthSplitShell';
 import { GoogleAuthPanel } from '@/components/GoogleAuthPanel';
-import { LoadingScreen } from '@/components/LoadingScreen';
-import { StatusChip } from '@/components/ui/StatusChip';
+import { PageSkeleton } from '@/components/skeleton';
+import { CheckboxField, TextField } from '@/components/ui';
 import { login } from '@/lib/api';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { authHref, safeReturnPath } from '@/lib/authRedirect';
 import { loadSavedAvatarId, saveAvatarId } from '@/lib/avatars';
 import { writeStoredSession } from '@/lib/session';
 import { useSession } from '@/lib/store';
 import { useLobbySession } from '@/lib/useLobbySession';
+import { usePageHeading } from '@/lib/usePageHeading';
 
 function SignInForm() {
   const router = useRouter();
@@ -28,6 +30,8 @@ function SignInForm() {
   const [error, setError] = useState<string | null>(null);
   const [choosingUsername, setChoosingUsername] = useState(false);
   const returnTo = safeReturnPath(search.get('next'));
+  const pageHeading = usePageHeading('signIn');
+  useToastOnMessage(error);
 
   useEffect(() => {
     if (authReady && signedIn) router.replace('/');
@@ -56,14 +60,14 @@ function SignInForm() {
   }
 
   if (!authReady || signedIn) {
-    return <LoadingScreen compact label="Loading…" />;
+    return <PageSkeleton variant="compact" label="Loading…" />;
   }
 
   return (
     <AuthSplitShell
       mode="sign-in"
-      title="Welcome back"
-      subtitle="Your chips, hands map, wallet and settings are waiting."
+      title={pageHeading.heading}
+      subtitle={pageHeading.subtitle}
     >
       <div className="flex flex-col gap-5">
         <GoogleAuthPanel
@@ -76,7 +80,7 @@ function SignInForm() {
 
         <form onSubmit={onSubmit} className={choosingUsername ? 'hidden' : 'flex flex-col gap-4'}>
           <div>
-            <label htmlFor="sign-in-username" className="mb-1.5 block text-xs font-semibold text-[#2A0440]">
+            <label htmlFor="sign-in-username" className="mb-1.5 block text-xs font-semibold text-[#1E0536]">
               Username
             </label>
             <div className="flex items-center gap-2.5 rounded-xl border border-[#D9CDD5] bg-white px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/25">
@@ -93,7 +97,8 @@ function SignInForm() {
                 <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                 <circle cx="12" cy="7" r="4" />
               </svg>
-              <input
+              <TextField
+                variant="unstyled"
                 id="sign-in-username"
                 type="text"
                 value={username}
@@ -111,15 +116,12 @@ function SignInForm() {
 
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <label htmlFor="sign-in-password" className="text-xs font-semibold text-[#2A0440]">
+              <label htmlFor="sign-in-password" className="text-xs font-semibold text-[#1E0536]">
                 Password
               </label>
-              <Link
-                href="/forgot-password"
-                className="text-xs font-semibold text-[#6D28D9] underline decoration-[#6D28D9]/50 underline-offset-2 transition hover:text-[#4C1D95]"
-              >
+              <Button href="/forgot-password" variant="textBrass" className="text-xs underline underline-offset-2">
                 Forgot password?
-              </Link>
+              </Button>
             </div>
             <div className="flex items-center gap-2.5 rounded-xl border border-[#D9CDD5] bg-white px-3.5 transition focus-within:border-[#8B5CF6] focus-within:ring-2 focus-within:ring-[#8B5CF6]/25">
               <svg
@@ -146,10 +148,10 @@ function SignInForm() {
                 placeholder="••••••••"
                 className="h-11 w-full bg-transparent text-sm text-[#2A0440] placeholder:text-muted/60 focus:outline-none"
               />
-              <button
+              <Button variant="iconGhost"
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition hover:text-[#2A0440]"
+                className="h-8 w-8"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? (
@@ -181,13 +183,12 @@ function SignInForm() {
                     <circle cx="12" cy="12" r="3" />
                   </svg>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
 
           <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#2A0440]">
-            <input
-              type="checkbox"
+            <CheckboxField
               checked={keepSignedIn}
               onChange={(e) => setKeepSignedIn(e.target.checked)}
               className="h-4 w-4 rounded border-[#C8BAC4] accent-[#2A0440]"
@@ -195,35 +196,24 @@ function SignInForm() {
             Keep me signed in
           </label>
 
-          {error && (
-            <StatusChip tone="danger" role="alert" className="text-xs">
-              {error}
-            </StatusChip>
-          )}
-
-          <button
+          <Button
+            variant="gold"
             disabled={busy}
             type="submit"
-            className="mt-1 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#28043F] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#3B0757] disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-1 min-h-12 w-full px-5 font-bold"
           >
             {busy ? 'Signing in…' : 'Sign in'}
-          </button>
+          </Button>
 
           <p className="mt-1 text-center text-xs text-muted">
-            New to Pokr?{' '}
-            <Link
-              href={authHref('sign-up', returnTo)}
-              className="font-semibold text-[#6D28D9] underline decoration-[#6D28D9]/50 underline-offset-2 transition hover:text-[#4C1D95]"
-            >
-              Create a free account
-            </Link>
+            New here?{' '}
+            <Button href={authHref('sign-up', returnTo)} variant="text" className="underline underline-offset-2">
+              Join free
+            </Button>
           </p>
 
           <div className="mt-2 flex justify-center">
-            <Link
-              href="/offline"
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#6D28D9] transition hover:text-[#4C1D95]"
-            >
+            <Button href="/offline" variant="text" className="gap-2 text-xs">
               <svg
                 className="h-3.5 w-3.5"
                 viewBox="0 0 24 24"
@@ -240,8 +230,8 @@ function SignInForm() {
                 <line x1="8" x2="8" y1="16" y2="16" />
                 <line x1="16" x2="16" y1="16" y2="16" />
               </svg>
-              <span>Continue as guest → Offline arena</span>
-            </Link>
+              <span>Continue as guest → You vs Bots</span>
+            </Button>
           </div>
         </form>
       </div>
@@ -251,7 +241,7 @@ function SignInForm() {
 
 export default function SignInPage() {
   return (
-    <Suspense fallback={<LoadingScreen compact label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="compact" label="Loading…" />}>
       <SignInForm />
     </Suspense>
   );

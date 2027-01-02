@@ -24,6 +24,16 @@ import type { HandHistoryStore } from '../history/history.store.js';
 import type { TableChipStore } from '../table-chips/table-chips.store.js';
 import { MemoryTableChipStore } from '../table-chips/table-chips.store.js';
 import type { TableStakeStore } from '../table-chips/table-stakes.store.js';
+import type { RatedHand } from '../ratings/rating.service.js';
+import {
+  attributeBotVsHumans,
+  personaIdFromBotUserId,
+  pickBotPersona,
+  preferredPersonalitiesFromStyles,
+  resolveAnalyticsPersonaId,
+  type BotHandResult,
+  type BotPersona,
+} from '../bot/bot-personas.js';
 import {
   TABLE_GAME_MIN_HANDS,
   TABLE_GAME_WHUFFIES,
@@ -101,13 +111,14 @@ export interface TableMeta {
   /** Present when this room is owned by a tournament contest. */
   tournament?: TournamentTableRules;
   /**
-   * Sticky free-play flag for private host tables seated with bots before any human.
-   * Never set on public stake or tournament tables. Hosted tables without it charge the
-   * buy-in to the chip wallet and pay the stack back on leave.
+   * Legacy free-play flag. Cash tables now charge the chip wallet even when bots are seated.
+   * Contest tables still keep stacks off the wallet.
    */
   playMoney?: boolean;
   /** Hosted pre-game lobby: nothing deals until the host starts the game. */
   lobby?: boolean;
+  /** Crew that started this table; members can join while anyone is still seated. */
+  crewGroupId?: string;
 }
 
 /** Largest table the engine and UI support. */
@@ -141,6 +152,8 @@ export type TournamentHandEndedHook = (room: Room) => void;
 /** Fired after a contest seat's stack changes outside a hand (top-up). */
 export type TournamentStacksChangedHook = (room: Room) => void;
 /** Fired when it becomes a human player's turn (for closed-tab push alerts). */
+export type HandRatingHook = (hand: RatedHand) => void;
+
 export type TurnHook = (info: { userId: string; tableId: string; handId: string; tableName: string }) => void;
 
 export interface ConnectionContext {
@@ -158,6 +171,8 @@ const DISCONNECT_GRACE_MS = 120_000;
 
 /** Close cash/public rooms with no humans after this long. Tournament tables are exempt. */
 export const ROOM_INACTIVITY_MS = 15 * 60 * 1000;
+/** After the last human leaves (and disconnect grace), crew tables close shortly after. */
+export const CREW_TABLE_EMPTY_CLOSE_MS = 60_000;
 /** How often RoomManager checks idle rooms. */
 export const ROOM_IDLE_SWEEP_MS = 30_000;
 /** Same lifetime as the `table:{id}` snapshot; refreshed on every persist. */
@@ -198,6 +213,8 @@ export class Room {
   private history: HandHistoryStore;
   private chips: TableChipStore;
   private wallet: WalletStore;
+  /** In-flight bot buy-in ledger writes, awaited before cash-out. */
+  private botFunds = new Map<string, Promise<void>>();
   private stakes: TableStakeStore | null = null;
   /** Orders stake writes so a late hold can never land after the release that ends it. */
   private stakeChain: Promise<unknown> = Promise.resolve();
@@ -212,6 +229,14 @@ export class Room {
   private tournamentHook: TournamentHandEndedHook | null = null;
   private tournamentStacksHook: TournamentStacksChangedHook | null = null;
   private turnHook: TurnHook | null = null;
+  private handRatingHook: HandRatingHook | null = null;
+  private botHandHook: ((hand: BotHandResult) => void) | null = null;
+  private botPersonaSource: (() => readonly BotPersona[]) | null = null;
+  private occupiedPersonaIds: (() => ReadonlySet<string>) | null = null;
+  /** One bot-ledger write per hand. */
+  private lastBotLedgerHandId: string | null = null;
+  /** Seat → player dealt into the current hand; `left` holds chips committed by a mid-hand leaver. */
+  private handSeats = new Map<number, { userId: string; left: number | null }>();
   /** Last handId for which the turn hook fired per user (edge detection). */
   private lastTurnNotified = new Map<string, string>();
   private autoStartTimer: NodeJS.Timeout | null = null;
@@ -257,6 +282,8 @@ export class Room {
   private exploitLlm: PlayerExploitLlmService | null = null;
   /** True when this user has streaming mode on (allowlisted accounts only). */
   private streamingEnabled: (userId: string) => boolean = () => false;
+  /** Optional private-table seat veto. Returns an error string, or null to allow. */
+  private seatGuard: ((userId: string) => string | null) | null = null;
   /** Admin bot group id (e.g. station-crushers) for adaptive exploit + LLM refresh. */
   private botGroupId: string | null = null;
   private exploitCounters = new Map<string, TendencyCounters>();
@@ -323,9 +350,9 @@ export class Room {
     }
   }
 
-  /** Matchmade public tables deal on a timer instead of waiting for Ready. */
+  /** Public matchmade tables deal on a timer instead of waiting for Ready. */
   isAutoDeal(): boolean {
-    return Boolean(this.meta.matchmade) && !this.isTournament();
+    return Boolean(this.meta.matchmade) && !this.isTournament() && !this.isLobby();
   }
 
   isSeated(userId: string): boolean {
@@ -522,6 +549,10 @@ export class Room {
     this.streamingEnabled = enabled;
   }
 
+  setSeatGuard(guard: ((userId: string) => string | null) | null): void {
+    this.seatGuard = guard;
+  }
+
   private usesAdaptiveExploit(): boolean {
     return (
       this.botGroupId === 'station-crushers' ||
@@ -658,9 +689,18 @@ export class Room {
     return !this.meta.matchmade && !this.isTournament();
   }
 
-  /** Hosted tables move real chips: buy-in debits the wallet, leaving credits the stack. */
+  /** Cash tables debit/credit human wallets. Contests keep stacks off the wallet. */
   private usesWallet(userId: string): boolean {
-    return this.isHostedTable() && !this.meta.playMoney && !isBotUserId(userId);
+    return !this.isTournament() && !isBotUserId(userId);
+  }
+
+  /** Bot chip totals are analysis-only and never block sitting or rebuy. */
+  private usesBotLedger(userId: string): boolean {
+    return !this.isTournament() && isBotUserId(userId);
+  }
+
+  private tracksChips(userId: string): boolean {
+    return this.usesWallet(userId) || this.usesBotLedger(userId);
   }
 
   setStakeStore(store: TableStakeStore | null): void {
@@ -691,15 +731,21 @@ export class Room {
   }
 
   private async cashOut(userId: string, stack: number): Promise<void> {
-    if (!this.usesWallet(userId)) return;
+    if (!this.tracksChips(userId)) return;
+    if (this.usesBotLedger(userId)) await this.botFunds.get(userId);
     await this.queueStake((store) => store.release(this.meta.id, userId));
-    if (!Number.isFinite(stack) || stack <= 0) return;
+    if (!Number.isFinite(stack) || stack <= 0) {
+      this.botFunds.delete(userId);
+      return;
+    }
     try {
       const result = await this.wallet.credit(userId, stack, 'table_cash_out', this.meta.id);
       this.notifyWallet(userId, result.balance);
     } catch (err) {
       console.error('[wallet] table cash-out failed', this.meta.id, userId, err);
       this.recordStake(userId, stack);
+    } finally {
+      this.botFunds.delete(userId);
     }
   }
 
@@ -712,6 +758,18 @@ export class Room {
     }
   }
 
+  /** Debit a bot buy-in onto its analysis ledger. Play is never blocked by the signed total. */
+  private fundBotSeat(userId: string): void {
+    if (!this.usesBotLedger(userId)) return;
+    const run = this.wallet
+      .debit(userId, this.config.buyIn, 'buy_in', this.meta.id)
+      .then(() => undefined)
+      .catch((err) => {
+        console.error('[wallet] bot buy-in ledger failed', this.meta.id, userId, err);
+      });
+    this.botFunds.set(userId, run);
+  }
+
   /**
    * After a hand: Whuffies for every human whose game ended (busted or took every chip),
    * if that game lasted the minimum number of hands. Practice tables are skipped.
@@ -721,7 +779,7 @@ export class Room {
     const lasted = new Map(finished.map((userId) => [userId, this.gameHands.get(userId) ?? 0]));
     for (const userId of finished) this.gameHands.set(userId, 0);
 
-    if (this.isTournament() || this.meta.playMoney) return;
+    if (this.isTournament() || this.meta.matchmade) return;
     const rules = this.tableGameRules();
     const amount = Math.max(0, Math.floor(rules.whuffies));
     if (amount <= 0) return;
@@ -742,19 +800,9 @@ export class Room {
     }
   }
 
-  /**
-   * Mark private host rooms as free-play when bots are added before any human sits.
-   * Public and tournament tables never become play-money.
-   */
+  /** Practice tables now use the same wallet as other cash tables. */
   private maybeEnablePlayMoneyForBots(): void {
-    if (this.meta.playMoney) return;
-    if (this.meta.tournament || !this.meta.isPrivate) return;
-    const humanSeated = this.state.players.some(
-      (p) => p.userId && p.status !== 'empty' && !isBotUserId(p.userId),
-    );
-    if (!humanSeated) {
-      this.meta.playMoney = true;
-    }
+    return;
   }
 
   setTournamentHook(hook: TournamentHandEndedHook | null): void {
@@ -767,6 +815,111 @@ export class Room {
 
   setTurnHook(hook: TurnHook | null): void {
     this.turnHook = hook;
+  }
+
+  setHandRatingHook(hook: HandRatingHook | null): void {
+    this.handRatingHook = hook;
+  }
+
+  setBotHandHook(hook: ((hand: BotHandResult) => void) | null): void {
+    this.botHandHook = hook;
+  }
+
+  setBotPersonaSource(
+    source: (() => readonly BotPersona[]) | null,
+    occupied: (() => ReadonlySet<string>) | null,
+  ): void {
+    this.botPersonaSource = source;
+    this.occupiedPersonaIds = occupied;
+  }
+
+  /** Remember a dealt-in player's committed chips before their seat is vacated mid-hand. */
+  private noteHandLeaver(seat: number): void {
+    if (this.state.street === 'waiting' || this.state.street === 'payout') return;
+    const entry = this.handSeats.get(seat);
+    const p = this.state.players[seat];
+    if (!entry || entry.left !== null || !p || p.userId !== entry.userId) return;
+    entry.left = p.committed;
+  }
+
+  private handPlayerNets(): { userId: string; net: number }[] {
+    return [...this.handSeats].map(([seat, entry]) => {
+      if (entry.left !== null) return { userId: entry.userId, net: -entry.left };
+      const awarded = this.state.winners
+        .filter((w) => w.seat === seat)
+        .reduce((sum, w) => sum + w.amount, 0);
+      const committed = this.state.players[seat]?.committed ?? 0;
+      return { userId: entry.userId, net: awarded - committed };
+    });
+  }
+
+  private pickTablePersona(takenNames: ReadonlySet<string>): BotPersona | null {
+    const personas = this.botPersonaSource?.() ?? [];
+    if (personas.length === 0) return null;
+    return pickBotPersona(personas, {
+      takenNames,
+      occupiedIds: this.occupiedPersonaIds?.() ?? new Set(),
+      preferred: preferredPersonalitiesFromStyles(this.botStyles),
+    });
+  }
+
+  private recordBotHands(): void {
+    const hook = this.botHandHook;
+    if (!hook || !this.state.handId || this.isTournament()) return;
+    if (this.lastBotLedgerHandId === this.state.handId) return;
+    this.lastBotLedgerHandId = this.state.handId;
+    const players = this.handPlayerNets();
+    const vsHumans = attributeBotVsHumans(players);
+    const bots = players
+      .filter((p) => isBotUserId(p.userId))
+      .map((p) => {
+        const seatPlayer = this.state.players.find((seat) => seat.userId === p.userId);
+        const name = seatPlayer?.name ?? p.userId;
+        const personality = personalityForBot(p.userId, name, this.botStyles).id;
+        const personaId = resolveAnalyticsPersonaId(
+          p.userId,
+          name,
+          this.botPersonaSource?.() ?? [],
+        );
+        return {
+          personaId,
+          userId: p.userId,
+          name,
+          personality,
+          net: p.net,
+          vsHumans: vsHumans.get(p.userId) ?? 0,
+        };
+      })
+      .filter((bot) => bot.personaId);
+    if (bots.length === 0) return;
+    try {
+      hook({
+        tableId: this.meta.id,
+        handId: this.state.handId,
+        isPrivate: Boolean(this.meta.isPrivate),
+        matchmade: Boolean(this.meta.matchmade),
+        bots,
+      });
+    } catch (err) {
+      console.error('[bots] persona ledger failed', this.meta.id, err);
+    }
+  }
+
+  private rateHand(): void {
+    const hook = this.handRatingHook;
+    if (!hook || !this.state.handId || this.isTournament()) return;
+    const players = this.handPlayerNets();
+    try {
+      hook({
+        tableId: this.meta.id,
+        tableName: this.meta.name,
+        handId: this.state.handId,
+        bigBlind: this.config.bigBlind,
+        players,
+      });
+    } catch (err) {
+      console.error('[ratings] hand hook failed', this.meta.id, err);
+    }
   }
 
   isTournament(): boolean {
@@ -882,6 +1035,20 @@ export class Room {
    */
   scheduleTournamentAutoStart(_delayMs = 2200): void {
     // no-op: humans must Ready up before each deal on cash and contest tables
+  }
+
+  hostUserId(): string {
+    return this.meta.hostUserId;
+  }
+
+  seatedUserIds(): string[] {
+    return this.state.players
+      .filter((p) => p.userId && p.status !== 'empty')
+      .map((p) => p.userId as string);
+  }
+
+  seatedPlayers(): { userId: string; name: string | null }[] {
+    return this.seatedPlayersSnapshot().map((p) => ({ userId: p.userId, name: p.name }));
   }
 
   get config(): TableConfig {
@@ -1039,10 +1206,11 @@ export class Room {
     if (this.isTournament()) return { ok: false, error: 'Tournament seats are assigned' };
     const reserved = this.invitedSeatByUser.get(userId);
     const reservedOpen =
-      reserved !== undefined && this.state.players[reserved]?.status === 'empty'
+      reserved !== undefined && this.isSeatOpenFor(userId, reserved)
         ? this.state.players[reserved]
         : null;
-    const empty = reservedOpen ?? this.state.players.find((p) => p.status === 'empty');
+    const empty =
+      reservedOpen ?? this.state.players.find((p) => this.isSeatOpenFor(userId, p.seat));
     if (!empty) return { ok: false, error: 'Table full' };
     return this.sitUnlocked(userId, name, empty.seat, this.config.buyIn);
   }
@@ -1078,6 +1246,26 @@ export class Room {
 
   reservedInviteSeat(userId: string): number | undefined {
     return this.invitedSeatByUser.get(userId);
+  }
+
+  /** Free a reserved invite seat after cancel, decline, or expiry. */
+  releaseInviteSeat(userId: string): void {
+    this.invitedSeatByUser.delete(userId);
+    this.invitedUserIds.delete(userId);
+  }
+
+  private reservedSeatOwner(seat: number): string | undefined {
+    for (const [id, reserved] of this.invitedSeatByUser) {
+      if (reserved === seat) return id;
+    }
+    return undefined;
+  }
+
+  private isSeatOpenFor(userId: string, seat: number): boolean {
+    const player = this.state.players[seat];
+    if (!player || player.status !== 'empty' || this.pendingSeats.has(seat)) return false;
+    const owner = this.reservedSeatOwner(seat);
+    return owner === undefined || owner === userId;
   }
 
   /**
@@ -1134,6 +1322,7 @@ export class Room {
       const stack = this.state.players[seat]?.stack ?? 0;
       const result = leaveSeat(this.state, seat);
       if (result.ok) {
+        this.noteHandLeaver(seat);
         this.state = result.state;
         this.announceEngineEvents(result.events);
         this.systemChat('Dealer', `${name} leaves the table`);
@@ -1372,7 +1561,12 @@ export class Room {
 
     for (let i = 0; i < toAdd; i++) {
       const emptySeats = this.state.players
-        .filter((p) => p.status === 'empty' && !this.pendingSeats.has(p.seat))
+        .filter(
+          (p) =>
+            p.status === 'empty' &&
+            !this.pendingSeats.has(p.seat) &&
+            this.reservedSeatOwner(p.seat) === undefined,
+        )
         .map((p) => p.seat);
       if (emptySeats.length === 0) break;
 
@@ -1383,9 +1577,10 @@ export class Room {
       }
 
       const taken = new Set(this.state.players.filter((p) => p.name).map((p) => p.name!));
-      const name = pickBotName(taken, this.botNamePool ?? undefined);
-      const bareId = nanoid(8);
-      const personality = resolveBotPersonalityId(name, bareId, this.botStyles);
+      const persona = this.pickTablePersona(taken);
+      const name = persona?.name ?? pickBotName(taken, this.botNamePool ?? undefined);
+      const bareId = persona?.id ?? nanoid(8);
+      const personality = persona?.personality ?? resolveBotPersonalityId(name, bareId, this.botStyles);
       const userId = makeBotUserId(bareId, personality);
       const result = sitDown(this.state, nextSeat, userId, name, amount);
       if (!result.ok) break;
@@ -1393,6 +1588,7 @@ export class Room {
       this.avatarByUser.set(userId, avatarIdFromUserId(userId));
       this.botDifficultyByUser.set(userId, appliedDifficulty);
       this.seatedAtByUser.set(userId, Date.now());
+      this.fundBotSeat(userId);
       joined.push(name);
       added += 1;
     }
@@ -1405,7 +1601,6 @@ export class Room {
       }
     }
 
-    // Before humans paid in: private host + bots is free practice.
     this.maybeEnablePlayMoneyForBots();
 
     this.systemChat(
@@ -1429,6 +1624,8 @@ export class Room {
       this.state = returnToWaiting(this.state);
     }
     const name = p.name ?? 'Bot';
+    const botId = p.userId;
+    const stack = p.stack;
     if (p.userId) {
       this.clearBotReady(p.userId);
       this.botDifficultyByUser.delete(p.userId);
@@ -1436,7 +1633,9 @@ export class Room {
     }
     const result = standUp(this.state, seat);
     if (!result.ok) return { ok: false, error: result.error };
+    this.noteHandLeaver(seat);
     this.state = result.state;
+    if (botId) void this.cashOut(botId, stack);
     this.systemChat('Dealer', `${name} leaves the table`);
     void this.afterStateChange();
     return { ok: true };
@@ -1449,10 +1648,14 @@ export class Room {
     let removed = 0;
     for (const p of [...this.state.players]) {
       if (!isBotUserId(p.userId)) continue;
+      const botId = p.userId;
+      const stack = p.stack;
       if (p.userId) this.clearBotReady(p.userId);
       const result = standUp(this.state, p.seat);
       if (result.ok) {
+        this.noteHandLeaver(p.seat);
         this.state = result.state;
+        if (botId) void this.cashOut(botId, stack);
         removed += 1;
       }
     }
@@ -1591,6 +1794,9 @@ export class Room {
         this.lastGameCheckedHandId = this.state.handId;
         this.recordStakes();
         this.awardCompletedGames();
+        this.rateHand();
+        this.recordBotHands();
+        void this.autoRebuyBrokeSeats();
       }
       if (this.state.handId && this.state.handId !== this.lastRecordedHandId) {
         this.lastRecordedHandId = this.state.handId;
@@ -1639,6 +1845,11 @@ export class Room {
         }
       }
       // Cash: stay on payout until Next Hand. Tournament: hook schedules next deal.
+    } else if (
+      this.state.street === 'waiting' &&
+      this.state.players.some((p) => p.userId && p.stack <= 0 && p.status === 'sittingOut')
+    ) {
+      void this.autoRebuyBrokeSeats();
     }
     if (this.isAutoDeal()) this.scheduleAutoDeal();
     this.armTurnTimer();
@@ -1702,9 +1913,10 @@ export class Room {
         this.broadcast();
         return;
       }
-      this.topUpBrokeBotsInPlace();
-      const result = this.dealHand();
-      if (!result.ok) void this.afterStateChange();
+      void this.autoRebuyBrokeSeats().then(() => {
+        const result = this.dealHand();
+        if (!result.ok) void this.afterStateChange();
+      });
     }, delay);
   }
 
@@ -1863,6 +2075,11 @@ export class Room {
     this.dealtIn = new Set(
       this.state.players.filter((p) => p.userId && p.holeCards).map((p) => p.userId!),
     );
+    this.handSeats = new Map(
+      this.state.players
+        .filter((p) => p.userId && p.holeCards)
+        .map((p) => [p.seat, { userId: p.userId!, left: null }]),
+    );
     for (const userId of this.dealtIn) {
       this.gameHands.set(userId, (this.gameHands.get(userId) ?? 0) + 1);
     }
@@ -1907,6 +2124,7 @@ export class Room {
     if (isBotUserId(kickedId)) {
       const result = standUp(this.state, seat);
       if (!result.ok) return { ok: false, error: result.error };
+      this.noteHandLeaver(seat);
       this.state = result.state;
       this.systemChat('Dealer', `Host removed ${kickedName}`);
       void this.afterStateChange();
@@ -1916,6 +2134,7 @@ export class Room {
     // Human: vacate seat, return or hold the stack, and drop connection if present.
     const result = leaveSeat(this.state, seat);
     if (!result.ok) return { ok: false, error: result.error };
+    this.noteHandLeaver(seat);
     this.state = result.state;
     this.announceEngineEvents(result.events);
     if (this.usesWallet(kickedId)) {
@@ -1972,6 +2191,14 @@ export class Room {
     }
     if (targetSeat.status !== 'empty' || this.pendingSeats.has(seat)) {
       return { ok: false, error: 'Seat taken' };
+    }
+    const reservedFor = this.reservedSeatOwner(seat);
+    if (reservedFor && reservedFor !== userId) {
+      return { ok: false, error: 'Seat reserved' };
+    }
+    if (this.meta.isPrivate && this.seatGuard) {
+      const blocked = this.seatGuard(userId);
+      if (blocked) return { ok: false, error: blocked };
     }
 
     this.pendingSeats.add(seat);
@@ -2069,6 +2296,7 @@ export class Room {
     const stack = this.state.players[seat]?.stack ?? 0;
     const result = standUp(this.state, seat);
     if (!result.ok) return { ok: false, error: result.error };
+    this.noteHandLeaver(seat);
     this.state = result.state;
     void this.cashOut(userId, stack);
     this.refreshIdleClock();
@@ -2203,24 +2431,62 @@ export class Room {
   /** Between hands: rebuy bots to full buy-in when top-ups are allowed. */
   autoTopUpBrokeBots(): number {
     if (!this.meta.tournament?.allowTopUp && !this.meta.matchmade) return 0;
-    const count = this.topUpBrokeBotsInPlace();
-    if (count > 0) void this.afterStateChange();
-    return count;
+    void this.autoRebuyBrokeSeats();
+    return 0;
   }
 
-  private topUpBrokeBotsInPlace(): number {
-    if (this.state.street !== 'waiting' && this.state.street !== 'payout') return 0;
-    let count = 0;
-    for (const p of this.state.players) {
+  /**
+   * Bust-only rebuy between hands. Humans debit the wallet when it covers the buy-in;
+   * otherwise they stay seated at 0. Bots always rebuy; their ledger is analysis-only.
+   */
+  private autoRebuyBrokeSeats(): Promise<void> {
+    return this.enqueueSit(() => this.autoRebuyBrokeSeatsUnlocked());
+  }
+
+  private async autoRebuyBrokeSeatsUnlocked(): Promise<void> {
+    if (this.closed) return;
+    if (this.state.street !== 'waiting' && this.state.street !== 'payout') return;
+    if (this.isTournament() && !this.meta.tournament?.allowTopUp) return;
+    let changed = false;
+    for (const p of [...this.state.players]) {
       if (!p.userId || p.status === 'empty' || p.stack > 0) continue;
-      if (!isBotUserId(p.userId)) continue;
-      const result = topUp(this.state, p.seat, this.config.buyIn, this.config.buyIn);
-      if (result.ok) {
-        this.state = result.state;
-        count += 1;
+      const userId = p.userId;
+      const buyIn = this.config.buyIn;
+      if (this.usesBotLedger(userId) || (this.isTournament() && isBotUserId(userId))) {
+        try {
+          await this.wallet.debit(userId, buyIn, 'top_up', this.meta.id);
+        } catch (err) {
+          console.error('[wallet] bot rebuy ledger failed', this.meta.id, userId, err);
+        }
+      } else if (this.usesWallet(userId)) {
+        try {
+          const debited = await this.wallet.debit(userId, buyIn, 'top_up', this.meta.id);
+          this.notifyWallet(userId, debited.balance);
+        } catch (err) {
+          if (!(err instanceof WalletError && err.code === 'insufficient')) {
+            console.error('[wallet] auto rebuy failed', this.meta.id, userId, err);
+          }
+          continue;
+        }
+      } else if (!this.isTournament()) {
+        continue;
       }
+      const result = topUp(this.state, p.seat, buyIn, buyIn);
+      if (!result.ok) {
+        if (this.usesWallet(userId) || this.usesBotLedger(userId)) {
+          await this.refundBuyIn(userId, buyIn);
+        }
+        continue;
+      }
+      this.state = result.state;
+      this.recordStake(userId, this.state.players[p.seat]?.stack ?? 0);
+      this.gameHands.set(userId, 0);
+      changed = true;
     }
-    return count;
+    if (changed) {
+      this.broadcast();
+      this.maybeAutoStart();
+    }
   }
 
   action(
@@ -2569,10 +2835,15 @@ export class RoomManager {
   private tournamentHook: TournamentHandEndedHook | null = null;
   private tournamentStacksHook: TournamentStacksChangedHook | null = null;
   private turnHook: TurnHook | null = null;
+  private handRatingHook: HandRatingHook | null = null;
+  private botHandHook: ((hand: BotHandResult) => void) | null = null;
+  private botPersonaSource: (() => readonly BotPersona[]) | null = null;
   private onPublicLobbyChange: (() => void) | null = null;
   private banterLlm: BotBanterLlmService | null = null;
   private exploitLlm: PlayerExploitLlmService | null = null;
   private streamingEnabled: (userId: string) => boolean = () => false;
+  private seatGuardFor: ((hostUserId: string, seatedUserIds: string[], userId: string) => string | null) | null =
+    null;
 
   constructor(
     kv: KvStore,
@@ -2616,6 +2887,39 @@ export class RoomManager {
     }
   }
 
+  setHandRatingHook(hook: HandRatingHook | null): void {
+    this.handRatingHook = hook;
+    for (const room of this.rooms.values()) {
+      room.setHandRatingHook(hook);
+    }
+  }
+
+  setBotHandHook(hook: ((hand: BotHandResult) => void) | null): void {
+    this.botHandHook = hook;
+    for (const room of this.rooms.values()) {
+      room.setBotHandHook(hook);
+    }
+  }
+
+  setBotPersonaSource(source: (() => readonly BotPersona[]) | null): void {
+    this.botPersonaSource = source;
+    for (const room of this.rooms.values()) {
+      room.setBotPersonaSource(source, () => this.seatedPersonaIds());
+    }
+  }
+
+  private seatedPersonaIds(): Set<string> {
+    const ids = new Set<string>();
+    const roster = new Set((this.botPersonaSource?.() ?? []).map((p) => p.id));
+    for (const room of this.rooms.values()) {
+      for (const player of room.seatedPlayers()) {
+        const personaId = personaIdFromBotUserId(player.userId);
+        if (personaId && roster.has(personaId)) ids.add(personaId);
+      }
+    }
+    return ids;
+  }
+
   setTurnHook(hook: TurnHook | null): void {
     this.turnHook = hook;
     for (const room of this.rooms.values()) {
@@ -2642,6 +2946,22 @@ export class RoomManager {
     for (const room of this.rooms.values()) {
       room.setStreamingEnabled(enabled);
     }
+  }
+
+  setSeatGuard(
+    guard: ((hostUserId: string, seatedUserIds: string[], userId: string) => string | null) | null,
+  ): void {
+    this.seatGuardFor = guard;
+    for (const room of this.rooms.values()) {
+      room.setSeatGuard(this.guardFor(room));
+    }
+  }
+
+  private guardFor(room: Room): ((userId: string) => string | null) | null {
+    if (!this.seatGuardFor) return null;
+    return (userId: string) => {
+      return this.seatGuardFor!(room.hostUserId(), room.seatedUserIds(), userId);
+    };
   }
 
   setPublicLobbyChangeHandler(handler: (() => void) | null): void {
@@ -2671,6 +2991,8 @@ export class RoomManager {
     playMoney?: boolean;
     /** Private hosted tables only: wait in a lobby until the host starts. */
     lobby?: boolean;
+    /** When set, this is a crew table that members can join mid-session. */
+    crewGroupId?: string;
   }): TableMeta {
     const inviteCode = opts.inviteCode ?? this.allocateInviteCode();
     if (this.byInvite.has(inviteCode)) {
@@ -2694,6 +3016,7 @@ export class RoomManager {
       playMoney: opts.playMoney || undefined,
       lobby:
         opts.lobby && opts.isPrivate && !opts.matchmade && !opts.tournament ? true : undefined,
+      crewGroupId: opts.crewGroupId || undefined,
     };
     if (meta.timings) {
       void this.kv
@@ -2713,9 +3036,13 @@ export class RoomManager {
     );
     room.setTournamentStacksHook(this.tournamentStacksHook);
     room.setTurnHook(this.turnHook);
+    room.setHandRatingHook(this.handRatingHook);
+    room.setBotHandHook(this.botHandHook);
+    room.setBotPersonaSource(this.botPersonaSource, () => this.seatedPersonaIds());
     room.setTableGameRules(this.tableGameRules);
     room.setStakeStore(this.stakes);
     room.setStreamingEnabled(this.streamingEnabled);
+    room.setSeatGuard(this.guardFor(room));
     this.rooms.set(id, room);
     this.byInvite.set(inviteCode, id);
     void this.history.recordTable(meta).catch((err) => {
@@ -2752,6 +3079,20 @@ export class RoomManager {
     return id ? this.rooms.get(id) : undefined;
   }
 
+  /** Live crew table for a group, if one is still open. */
+  findCrewTable(groupId: string): Room | undefined {
+    return [...this.rooms.values()].find(
+      (room) => room.meta.crewGroupId === groupId && !room.isClosed(),
+    );
+  }
+
+  /** Every live crew table. */
+  listCrewTables(): Room[] {
+    return [...this.rooms.values()].filter(
+      (room) => Boolean(room.meta.crewGroupId) && !room.isClosed(),
+    );
+  }
+
   /** Live matchmade public tables, oldest first. */
   listMatchmade(): Room[] {
     return [...this.rooms.values()]
@@ -2785,6 +3126,7 @@ export class RoomManager {
   }
 
   private idleLimitMs(room: Room, inactivityMs: number): number {
+    if (room.meta.crewGroupId) return CREW_TABLE_EMPTY_CLOSE_MS;
     return room.meta.matchmade ? room.timings().idleCloseMs : inactivityMs;
   }
 
@@ -2815,6 +3157,8 @@ export class RoomManager {
     seatedCount: number;
     maxSeats: number;
     config: TableConfig;
+    pot: number;
+    players: { userId: string; name: string; avatarId: number; avatarUrl: string | null }[];
   }[] {
     return this.listMatchmade().map((r) => ({
       tableId: r.meta.id,
@@ -2824,6 +3168,13 @@ export class RoomManager {
       seatedCount: r.seatedCount(),
       maxSeats: r.meta.config.maxSeats,
       config: r.meta.config,
+      pot: r.state?.pot ?? 0,
+      players: r.seatedPlayersSnapshot().map((p) => ({
+        userId: p.userId,
+        name: p.name ?? 'Player',
+        avatarId: 0,
+        avatarUrl: null,
+      })),
     }));
   }
 
@@ -2844,6 +3195,11 @@ export class RoomManager {
       };
     }
     return null;
+  }
+
+  /** Every live room this player is seated at. */
+  listSeatedFor(userId: string): Room[] {
+    return [...this.rooms.values()].filter((room) => !room.isClosed() && room.isSeated(userId));
   }
 
   /** Every in-process room for admin (private, matchmade public, contest). */

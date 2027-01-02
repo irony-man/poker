@@ -8,11 +8,15 @@ import { toast } from '@/lib/toast';
 
 const coachInflight = new Map<string, Promise<CoachStartResponse>>();
 
-export function requestTableCoachOnce(sessionToken: string, tableId: string) {
-  const key = `${sessionToken}:${tableId}`;
+export function requestTableCoachOnce(
+  sessionToken: string,
+  tableId: string,
+  opts?: { rerun?: boolean },
+) {
+  const key = `${sessionToken}:${tableId}:${opts?.rerun ? 'rerun' : 'run'}`;
   const existing = coachInflight.get(key);
   if (existing) return existing;
-  const pending = requestTableCoach(sessionToken, tableId).finally(() => {
+  const pending = requestTableCoach(sessionToken, tableId, opts).finally(() => {
     coachInflight.delete(key);
   });
   coachInflight.set(key, pending);

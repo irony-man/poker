@@ -2,20 +2,25 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { STAKE_PRESETS, type StakePreset } from '@poker/protocol';
+import { ArtImage } from '@/components/ArtImage';
+import { PlayerAvatar } from '@/components/PlayerAvatar';
 import { ShellIcon } from '@/components/ShellIcon';
 import { FindSeatBar, useQuickMatch } from '@/components/QuickMatchPanel';
-import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
-import { buttonClass } from '@/components/ui/Button';
+import { AnchoredMenu, Button, IconButton, Modal } from '@/components/ui';
 import { SeatRing, type SeatMark } from '@/features/play/SeatRing';
-import type { ContestView, PublicTableSummary } from '@/lib/api';
+import { fetchPublicSite, type ContestView, type PublicTableSummary } from '@/lib/api';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
 import { contestModeLabel } from '@/lib/contestLabels';
 import { formatMoneyLabel } from '@/lib/currency';
 import { plural } from '@/lib/homeData';
 import { enterMobileFullscreen } from '@/lib/mobileFullscreen';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
+import { usePageHeading } from '@/lib/usePageHeading';
+import { useHydratedSearchParams } from '@/lib/useHydratedSearchParams';
 
 type SortId = 'players' | 'blinds';
 
@@ -80,73 +85,87 @@ function TableCard({
   signedIn,
   busy,
   onSit,
+  onGuestSit,
 }: {
   table: PublicTableSummary;
   signedIn: boolean;
   busy: boolean;
   onSit: (table: PublicTableSummary) => void;
+  onGuestSit: (context: { label: string; blinds: string; returnTo: string }) => void;
 }) {
   const open = Math.max(0, table.maxSeats - table.seatedCount);
   const blinds = blindsOf(table);
   const buyIn = buyInOf(table);
   const full = open === 0;
-  const empty = table.seatedCount === 0;
-  const action = empty ? 'Open table' : 'Sit down';
-  const signInLabel = empty ? 'Sign in to open' : 'Sign in to sit';
   const returnTo = `/public?stake=${encodeURIComponent(table.stakeId)}`;
 
+  const watchHref = `/table/${table.tableId}?mode=spectate&invite=${encodeURIComponent(table.inviteCode)}`;
+  const players = table.players ?? [];
+  const preview = players.length
+    ? players.slice(0, 5)
+    : Array.from({ length: Math.min(table.seatedCount, 5) }, (_, i) => ({
+        userId: '',
+        avatarId: i,
+        avatarUrl: null as string | null,
+      }));
+
   return (
-    <article className="surface-card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
-      <div className="flex justify-center rounded-2xl bg-brand-soft px-3 py-3 sm:px-3">
-        <SeatRing seats={marksFor(table)} className="hidden sm:block" />
-        <SeatRing seats={marksFor(table)} size="sm" className="sm:hidden" />
+    <article className="flex items-center gap-3 rounded-[20px] border border-line bg-white px-3 py-3 shadow-elev-sm sm:gap-4 sm:px-4">
+      <div className="flex shrink-0 -space-x-2">
+        {preview.map((player, i) => (
+          <span key={player.userId || `seat-${i}`} className="rounded-full ring-2 ring-white">
+            <PlayerAvatar
+              avatarId={player.avatarId}
+              avatarUrl={player.avatarUrl}
+              userId={player.userId || undefined}
+              size="sm"
+            />
+          </span>
+        ))}
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">{stakeLabel(table)}</p>
-            <p className="font-display text-[28px] font-bold leading-none text-primary">
-              {blinds ? `${blinds.sb}/${blinds.bb}` : table.name}
-            </p>
-            {table.name ? <p className="mt-1 truncate text-sm text-muted">{table.name}</p> : null}
-          </div>
-          <SeatBadge open={open} seated={table.seatedCount} />
-        </div>
-        <div className="flex flex-wrap gap-5 text-sm">
-          <div>
-            <p className="text-xs text-muted">Players</p>
-            <p className="font-semibold tabular-nums text-primary">
-              {table.seatedCount} / {table.maxSeats}
-            </p>
-          </div>
-          {buyIn != null ? (
-            <div>
-              <p className="text-xs text-muted">Buy-in</p>
-              <p className="font-semibold tabular-nums text-primary">{formatMoneyLabel(buyIn)}</p>
-            </div>
-          ) : null}
-        </div>
-        {full ? (
-          <p className="text-sm text-muted">No open seat at this table.</p>
-        ) : signedIn ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onSit(table)}
-            className={buttonClass('primary', 'md', 'min-h-11 w-full sm:w-auto sm:min-w-[140px]')}
-          >
-            {action}
-          </button>
-        ) : (
-          <Link
-            href={authHref('sign-in', returnTo)}
-            className={buttonClass('primary', 'md', 'min-h-11 w-full sm:w-auto sm:min-w-[140px]')}
-          >
-            {signInLabel}
-          </Link>
-        )}
-        {empty && !full ? <p className="text-xs text-muted">Be the first to sit</p> : null}
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold text-primary">{table.name}</p>
+        <p className="text-sm text-muted">
+          Blinds {blinds ? `${blinds.sb}/${blinds.bb}` : '—'} · {table.seatedCount}/{table.maxSeats} seats
+          {table.pot ? ` · pot ${formatMoneyLabel(table.pot)}` : ''}
+        </p>
       </div>
+      <SeatBadge open={open} seated={table.seatedCount} />
+      {full ? (
+        <Button href={watchHref} variant="ghost" size="sm" className="min-h-10 px-3">
+          Watch
+        </Button>
+      ) : signedIn ? (
+        <Button
+          variant="gold" size="sm"
+          type="button"
+          disabled={busy}
+          onClick={() => onSit(table)}
+          className="min-h-10 px-4"
+        >
+          Join
+        </Button>
+      ) : (
+        <Button
+          variant="gold" size="sm"
+          type="button"
+          onClick={() =>
+            onGuestSit({
+              label: stakeLabel(table),
+              blinds: blinds ? `${blinds.sb}/${blinds.bb}` : table.name,
+              returnTo,
+            })
+          }
+          className="min-h-10 px-4"
+        >
+          Join
+        </Button>
+      )}
+      {!full ? (
+        <Button href={watchHref} variant="ghost" size="sm" className="hidden min-h-10 px-3 sm:inline-flex">
+          Watch
+        </Button>
+      ) : null}
     </article>
   );
 }
@@ -195,10 +214,6 @@ function ContestCard({
           </p>
         </div>
         <div>
-          <p className="text-xs text-muted">Prize pool</p>
-          <p className="font-semibold tabular-nums text-primary">{formatMoneyLabel(contest.prizePool)}</p>
-        </div>
-        <div>
           <p className="text-xs text-muted">Players</p>
           <p className="font-semibold tabular-nums text-primary">
             {contest.entrants.length} / {contest.fieldSize}
@@ -213,20 +228,21 @@ function ContestCard({
           {full ? 'Full — waiting for the host to start' : 'Starts when the host starts it'}
         </p>
         {registered ? (
-          <Link href={href} className={buttonClass('primary', 'md', 'min-h-11 sm:min-w-[140px]')}>
+          <Button href={href} variant="primary" className="min-h-11 sm:min-w-[140px]">
             Registered · View
-          </Link>
+          </Button>
         ) : signedIn ? (
-          <Link href={href} className={buttonClass('primary', 'md', 'min-h-11 sm:min-w-[140px]')}>
+          <Button href={href} variant="primary" className="min-h-11 sm:min-w-[140px]">
             {full ? 'View' : 'Register'}
-          </Link>
+          </Button>
         ) : (
-          <Link
+          <Button
             href={authHref('sign-in', href)}
-            className={buttonClass('primary', 'md', 'min-h-11 sm:min-w-[140px]')}
+            variant="primary"
+            className="min-h-11 sm:min-w-[140px]"
           >
             Sign in to register
-          </Link>
+          </Button>
         )}
       </div>
     </article>
@@ -258,11 +274,23 @@ export function PublicTablesView({
   onFound: (tableId: string) => void;
 }) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const initial = searchParams.get('stake');
+  const pageHeading = usePageHeading('public');
+  const searchParams = useHydratedSearchParams();
+  const initial = searchParams.get('stake') ?? searchParams.get('table');
   const [stake, setStake] = useState(initial && initial.length > 0 ? initial : 'all');
+  const [startingChipGrant, setStartingChipGrant] = useState<number | null>(null);
+  useToastOnMessage(error);
   useEffect(() => {
-    const next = searchParams.get('stake');
+    void fetchPublicSite()
+      .then((site) => {
+        if (typeof site.startingChipGrant === 'number' && Number.isFinite(site.startingChipGrant)) {
+          setStartingChipGrant(Math.floor(site.startingChipGrant));
+        }
+      })
+      .catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    const next = searchParams.get('stake') ?? searchParams.get('table');
     setStake(next && next.length > 0 ? next : 'all');
   }, [searchParams]);
   const [openOnly, setOpenOnly] = useState(true);
@@ -270,6 +298,7 @@ export function PublicTablesView({
   const [sortOpen, setSortOpen] = useState(false);
   const sortTriggerRef = useRef<HTMLButtonElement>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [guestGate, setGuestGate] = useState<{ label: string; blinds: string; returnTo: string } | null>(null);
   const match = useQuickMatch(onFound);
 
   const list = tables ?? [];
@@ -292,6 +321,16 @@ export function PublicTablesView({
     );
     return rows;
   }, [list, stake, openOnly, sort]);
+
+  const visiblePresets = useMemo(
+    () => (stake === 'all' ? STAKE_PRESETS : STAKE_PRESETS.filter((s) => s.id === stake)),
+    [stake],
+  );
+
+  const featured = useMemo(() => {
+    const open = [...list].sort((a, b) => b.seatedCount - a.seatedCount)[0];
+    return open ?? null;
+  }, [list]);
 
   const visibleContests = useMemo(() => {
     let rows = (contests ?? []).filter((c) => !c.isPrivate && c.status === 'registering');
@@ -320,40 +359,94 @@ export function PublicTablesView({
     }
   }
 
+  const featuredBlinds = featured ? blindsOf(featured) : null;
+  const featuredOpen = featured ? Math.max(0, featured.maxSeats - featured.seatedCount) : 0;
+
   return (
-    <div className="flex flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-title-page">Public tables</h1>
-          <p className="font-prose-muted mt-2 max-w-2xl">
-            Open tables for everyone. Sit down, play a few orbits, leave anytime.
-          </p>
+    <div className="flex flex-col gap-6">
+      <LobbyFeatured
+        heading={pageHeading.heading}
+        subtitle={
+          loaded && list.length > 0
+            ? `${pageHeading.subtitle} ${formatMoneyLabel(list.length)} ${plural(list.length, 'table', 'tables')} running right now${
+                seatedSum > 0 ? `, ${formatMoneyLabel(seatedSum)} seated.` : '.'
+              }`
+            : pageHeading.subtitle
+        }
+        artSrc="/public-tables.webp"
+        artAlt="Open public ring games ready to join"
+      >
+        <div className="flex flex-wrap gap-2">
+          <FilterChip on={stake === 'all'} onClick={() => selectStake('all')}>
+            All stakes
+          </FilterChip>
+          {STAKE_PRESETS.map((preset) => (
+              <FilterChip key={preset.id} on={stake === preset.id} onClick={() => selectStake(preset.id)}>
+                {preset.label}
+              </FilterChip>
+            ))}
+          <FilterChip on={openOnly} onClick={() => setOpenOnly((v) => !v)}>
+            Seats open
+          </FilterChip>
         </div>
-        {loaded && list.length > 0 ? (
-          <p className="inline-flex items-center gap-2 rounded-full border border-line bg-panel px-3 py-1.5 text-sm font-semibold text-primary">
-            <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden />
-            On this list · {formatMoneyLabel(seatedSum)} seated · {formatMoneyLabel(openSum)}{' '}
-            {plural(openSum, 'seat open', 'seats open')}
-          </p>
+      </LobbyFeatured>
+
+      <div className="flex flex-col gap-3">
+        {featured ? (
+          <article className="overflow-hidden rounded-[24px] bg-chrome text-on-chrome">
+            <div className="grid gap-4 p-5 sm:grid-cols-[1.1fr_0.9fr] sm:items-center">
+              <div>
+                <span className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold">
+                  Featured · live
+                </span>
+                <h2 className="mt-3 font-display text-2xl font-bold">{featured.name}</h2>
+                <p className="mt-1 text-sm text-on-chrome/75">
+                  Blinds {featuredBlinds ? `${featuredBlinds.sb}/${featuredBlinds.bb}` : '—'} · {featured.seatedCount} of{' '}
+                  {featured.maxSeats} seats
+                  {featured.pot ? ` · pot ${formatMoneyLabel(featured.pot)}` : ''}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {featuredOpen > 0 && signedIn ? (
+                    <Button
+                      variant="gold"
+                      type="button"
+                      className="min-h-11 px-4"
+                      onClick={() => void sit(featured)}
+                    >
+                      {featuredOpen === 1 ? 'Take last seat' : 'Take a seat'}
+                    </Button>
+                  ) : featuredOpen > 0 ? (
+                    <Button href={authHref('sign-up', '/public')} variant="gold" className="min-h-11 px-4">
+                      Join free
+                    </Button>
+                  ) : null}
+                  <Button
+                    href={`/table/${featured.tableId}?mode=spectate&invite=${encodeURIComponent(featured.inviteCode)}`}
+                    variant="ghostOnChrome"
+                    className="min-h-11 px-4"
+                  >
+                    Watch
+                  </Button>
+                </div>
+              </div>
+              <div className="hidden sm:block" aria-hidden>
+                <ArtImage
+                  src="/home-host.webp"
+                  alt=""
+                  sizes="240px"
+                  className="mx-auto h-auto max-h-[180px] w-auto object-contain"
+                />
+              </div>
+            </div>
+          </article>
         ) : null}
-      </header>
 
-      {!signedIn ? (
-        <p className="text-sm text-muted">
-          A free account is required to take a seat.{' '}
-          <Link href={authHref('sign-up', '/public')} className="link-sidebar font-semibold">
-            Create free account
-          </Link>{' '}
-          or{' '}
-          <Link href={authHref('sign-in', '/public')} className="link-sidebar font-semibold">
-            sign in
-          </Link>
-          .
-        </p>
-      ) : null}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex max-w-full gap-2 overflow-x-auto overflow-y-hidden" role="group" aria-label="Stake">
+      <div className="hidden flex-wrap items-center justify-between gap-3">
+        <div
+          className="flex max-w-full gap-1 overflow-x-auto overflow-y-hidden rounded-xl border border-line bg-brand-soft/60 p-1"
+          role="group"
+          aria-label="Stake"
+        >
           <FilterChip on={stake === 'all'} onClick={() => selectStake('all')}>
             All stakes
           </FilterChip>
@@ -367,17 +460,17 @@ export function PublicTablesView({
           })}
         </div>
         <div className="flex items-center gap-4">
-          <button
+          <Button variant="row"
             type="button"
             role="switch"
             aria-checked={openOnly}
             onClick={() => setOpenOnly((v) => !v)}
-            className="inline-flex items-center gap-2 text-sm font-semibold text-primary"
+            className="gap-2 px-0"
           >
             <span
               className={cn(
                 'relative h-6 w-11 rounded-full transition',
-                openOnly ? 'bg-sidebar' : 'bg-line-strong/40',
+                openOnly ? 'bg-positive' : 'bg-line-strong/40',
               )}
             >
               <span
@@ -388,19 +481,19 @@ export function PublicTablesView({
               />
             </span>
             Open seats only
-          </button>
+          </Button>
           <div className="relative">
-            <button
+            <Button variant="ghost" size="sm"
               ref={sortTriggerRef}
               type="button"
-              className={buttonClass('ghost', 'sm', 'min-h-10')}
+              className="min-h-10"
               aria-expanded={sortOpen}
               onClick={() => setSortOpen((v) => !v)}
             >
               <ShellIcon name="filter" size={16} />
               {sort === 'players' ? 'Most players' : 'Blinds'}
               <ShellIcon name="chevron-down" size={14} />
-            </button>
+            </Button>
             <AnchoredMenu
               open={sortOpen}
               onClose={() => setSortOpen(false)}
@@ -414,86 +507,31 @@ export function PublicTablesView({
                   ['blinds', 'Blinds'],
                 ] as const
               ).map(([id, label]) => (
-                <button
+                <Button
+                  variant={sort === id ? 'segmentSelected' : 'segment'}
                   key={id}
                   type="button"
-                  className={cn(
-                    'block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold',
-                    sort === id ? 'bg-sidebar text-on-chrome' : 'text-primary hover:bg-brand-soft',
-                  )}
+                  className="h-auto w-full justify-start px-3 py-2 text-left font-semibold"
                   onClick={() => {
                     setSort(id);
                     setSortOpen(false);
                   }}
                 >
                   {label}
-                </button>
+                </Button>
               ))}
             </AnchoredMenu>
           </div>
         </div>
       </div>
 
-      {error ? (
-        <p className="text-sm text-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      <StakePresets
-        presets={
-          stake === 'all'
-            ? [...STAKE_PRESETS]
-            : STAKE_PRESETS.some((s) => s.id === stake)
-              ? STAKE_PRESETS.filter((s) => s.id === stake)
-              : [...STAKE_PRESETS]
-        }
-        signedIn={signedIn}
-        balance={balance}
-        searchingStake={match.searchingStake}
-        onSit={(stakeId) => void match.sitDown(stakeId, onStartMatch)}
-      />
-
-      {visibleContests.length > 0 ? (
-        <section aria-label="Public contests" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <h2 className="font-display text-xl font-bold text-primary">Public contests</h2>
-              <p className="mt-1 text-sm text-muted">
-                Not instant seats — register now, the host starts it, winner takes the pot.
-              </p>
-            </div>
-            <Link href="/contests" className="link-sidebar text-sm font-semibold">
-              All contests
-            </Link>
-          </div>
-          <div className="grid gap-4 xl:grid-cols-2">
-            {visibleContests.map((contest) => (
-              <ContestCard
-                key={contest.id}
-                contest={contest}
-                signedIn={signedIn}
-                userId={userId ?? null}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
 
       {!loaded && !error ? (
         <p className="text-sm text-muted">Loading public tables…</p>
-      ) : visible.length === 0 ? (
-        <div className="surface-empty-lg text-sm text-muted">
-          {visibleContests.length > 0
-            ? list.length === 0
-              ? 'No public cash tables are open right now — the contests above are open for registration.'
-              : 'No cash tables match these filters.'
-            : list.length === 0
-              ? 'No public tables are open right now.'
-              : 'No tables match these filters.'}
-        </div>
-      ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+      ) : error && !loaded ? (
+        <p className="text-sm text-muted">Could not load public tables.</p>
+      ) : visible.length > 0 ? (
+        <div className="flex flex-col gap-3">
           {visible.map((table) => (
             <TableCard
               key={table.tableId}
@@ -501,10 +539,36 @@ export function PublicTablesView({
               signedIn={signedIn}
               busy={busyId === table.tableId}
               onSit={(t) => void sit(t)}
+              onGuestSit={setGuestGate}
             />
           ))}
         </div>
-      )}
+      ) : visiblePresets.length === 0 ? (
+        <div className="surface-empty-lg text-sm text-muted">
+          {visibleContests.length > 0 ? 'No cash tables match these filters.' : 'No tables match these filters.'}
+        </div>
+      ) : null}
+
+      {visiblePresets.length > 0 ? (
+        <section aria-labelledby="public-presets-title" className="flex flex-col gap-3">
+          <div>
+            <h2 id="public-presets-title" className="font-display text-lg font-bold text-primary">
+              Preset tables
+            </h2>
+            <p className="text-sm text-muted">Pick a stake and we&apos;ll find you a seat.</p>
+          </div>
+          <StakePresets
+            presets={visiblePresets}
+            signedIn={signedIn}
+            balance={balance}
+            searchingStake={match.searchingStake}
+            secondsLeft={match.secondsLeft}
+            onSit={(stakeId) => void match.sitDown(stakeId, onStartMatch)}
+            onCancel={match.cancel}
+            onGuestSit={setGuestGate}
+          />
+        </section>
+      ) : null}
 
       <FindSeatBar
         tables={tables}
@@ -513,7 +577,67 @@ export function PublicTablesView({
         signedIn={signedIn}
         onStart={onStartMatch}
         match={match}
+        fallbackStakeId={stake}
       />
+      </div>
+
+      <Modal
+        open={Boolean(guestGate)}
+        onClose={() => setGuestGate(null)}
+        labelledBy="public-gate-title"
+        zClass="z-[90]"
+        panelClassName="border border-[#D9CDD5] bg-[#FBF7F4] text-[#1E0536] shadow-[0_20px_50px_rgba(30,5,54,0.28)]"
+        contentClassName="p-5 sm:p-6"
+      >
+        {guestGate ? (
+          <>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="public-gate-title" className="font-display text-xl font-bold text-[#1E0536]">
+                  Sign in to sit down
+                </h2>
+                <p className="mt-1 text-sm text-[#5E4E6E]">
+                  Free account
+                  {startingChipGrant != null ? ` · ${formatMoneyLabel(startingChipGrant)} starter chips` : ''} · no real money.
+                </p>
+              </div>
+              <IconButton
+                variant="close"
+                onClick={() => setGuestGate(null)}
+                label="Close"
+                icon={<ShellIcon name="close" size={18} />}
+              />
+            </div>
+            <div className="mt-4 rounded-xl border border-[#E4D9E1] bg-[#F3ECF0] px-3.5 py-2.5 text-xs font-semibold text-[#1E0536]">
+              After you sign in: {guestGate.label} · {guestGate.blinds} · take a seat
+            </div>
+            <div className="mt-4 flex flex-col gap-2.5">
+              <Button
+                href={authHref('sign-up', guestGate.returnTo)}
+                variant="gold"
+                className="min-h-12 w-full rounded-[14px] px-4"
+              >
+                Join free
+              </Button>
+              <p className="text-center text-[13px] text-[#5E4E6E]">
+                Already playing?{' '}
+                <Link
+                  href={authHref('sign-in', guestGate.returnTo)}
+                  className="font-semibold text-[#1E0536] underline-offset-2 hover:underline"
+                >
+                  Sign in
+                </Link>
+              </p>
+              <Link
+                href="/solo"
+                className="mt-1 text-center text-xs font-semibold text-[#5E4E6E] underline-offset-4 hover:text-[#1E0536] hover:underline"
+              >
+                Not now — play offline as a guest
+              </Link>
+            </div>
+          </>
+        ) : null}
+      </Modal>
     </div>
   );
 }
@@ -523,45 +647,71 @@ function StakePresets({
   signedIn,
   balance,
   searchingStake,
+  secondsLeft,
   onSit,
+  onCancel,
+  onGuestSit,
 }: {
   presets: StakePreset[];
   signedIn: boolean;
   balance: number | null;
   searchingStake: string | null;
+  secondsLeft: number | null;
   onSit: (stakeId: string) => void;
+  onCancel: () => void;
+  onGuestSit: (context: { label: string; blinds: string; returnTo: string }) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
         {presets.map((preset) => {
           const short = balance != null && balance < preset.buyIn;
           const finding = searchingStake === preset.id;
-          const label = finding ? 'Finding a seat…' : short ? 'Not enough chips' : 'Sit down';
+          const label = short ? 'Not enough chips' : 'Sit down';
           return (
-            <article key={preset.id} className="surface-card flex flex-col gap-3 p-4">
+            <article key={preset.id} className="surface-card flex flex-col justify-between gap-3 p-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted">{preset.label} stakes</p>
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{preset.label} stakes</p>
                 <p className="font-display text-[28px] font-bold leading-none text-primary">
                   {preset.smallBlind}/{preset.bigBlind}
                 </p>
                 <p className="mt-2 text-sm text-muted">Buy-in {formatMoneyLabel(preset.buyIn)}</p>
               </div>
-              {signedIn ? (
-                <button
+              {finding ? (
+                <div className="flex flex-col gap-2">
+                  <p className="text-center text-sm text-muted" role="status">
+                    Finding a seat…{secondsLeft != null ? ` ${secondsLeft}s` : ''}
+                  </p>
+                  <Button variant="ghost" type="button" onClick={onCancel} className="min-h-11 w-full">
+                    Cancel
+                  </Button>
+                </div>
+              ) : signedIn ? (
+                <Button
+                  variant="gold"
                   type="button"
                   disabled={short || searchingStake != null}
+                  aria-label={`${label}, ${preset.label} stakes`}
                   onClick={() => onSit(preset.id)}
-                  className={buttonClass('primary', 'md', 'min-h-11 w-full')}
+                  className="min-h-11 w-full"
                 >
                   {label}
-                </button>
+                </Button>
               ) : (
-                <Link
-                  href={authHref('sign-in', `/public?stake=${encodeURIComponent(preset.id)}`)}
-                  className={buttonClass('primary', 'md', 'min-h-11 w-full')}
+                <Button
+                  variant="gold"
+                  type="button"
+                  aria-label={`Sign in to sit, ${preset.label} stakes`}
+                  onClick={() =>
+                    onGuestSit({
+                      label: `${preset.label} Stakes`,
+                      blinds: `${preset.smallBlind}/${preset.bigBlind}`,
+                      returnTo: `/public?stake=${encodeURIComponent(preset.id)}`,
+                    })
+                  }
+                  className="min-h-11 w-full"
                 >
                   Sign in to sit
-                </Link>
+                </Button>
               )}
             </article>
           );
@@ -580,16 +730,14 @@ function FilterChip({
   children: string;
 }) {
   return (
-    <button
+    <Button
+      variant={on ? 'segmentSelected' : 'segment'}
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={cn(
-        'shrink-0 rounded-full px-3.5 py-2 text-sm font-semibold',
-        on ? 'bg-sidebar text-on-chrome' : 'bg-brand-soft text-primary',
-      )}
+      className="h-auto shrink-0 whitespace-nowrap py-1.5"
     >
       {children}
-    </button>
+    </Button>
   );
 }

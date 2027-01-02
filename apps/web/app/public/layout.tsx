@@ -1,22 +1,16 @@
 import type { Metadata } from 'next';
+import { JsonLd } from '@/components/JsonLd';
+import { PAGE_SEO } from '@/lib/pageSeo';
 import { pageJsonLd, publicPageMetadata } from '@/lib/site';
 
-const title = 'Public tables';
-const description =
-  "Browse open public Texas Hold'em tables and jump into a free game on pokr.site.";
-const path = '/public';
+const { title, description, path } = PAGE_SEO.public;
 
 export const metadata: Metadata = publicPageMetadata({ title, description, path });
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(pageJsonLd({ path, name: title, description })),
-        }}
-      />
+      <JsonLd data={pageJsonLd({ path, name: title, description })} />
       {children}
     </>
   );

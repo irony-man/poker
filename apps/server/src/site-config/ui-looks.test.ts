@@ -23,6 +23,7 @@ function adminController(site: SiteConfigStore): AdminController {
     none,
     none,
     none,
+    none,
   );
 }
 

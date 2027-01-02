@@ -32,6 +32,12 @@ export class SessionAuthGuard implements CanActivate {
     }
     req[SESSION_USER_KEY] = user;
     this.presence.touch(user.id);
+    const forwarded = req.header('x-forwarded-for');
+    const ip = (forwarded?.split(',')[0] ?? req.ip ?? '').trim() || null;
+    void this.auth.touchSession(token, {
+      userAgent: req.header('user-agent') ?? null,
+      ip,
+    });
     return true;
   }
 }

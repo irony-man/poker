@@ -1,4 +1,5 @@
 'use client';
+import { Button } from '@/components/ui';
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { AppleEmoji } from '@/components/AppleEmoji';
@@ -88,7 +89,7 @@ export function MobileQuickReactions({ onEmoji }: { onEmoji: (emoji: string) => 
   const moreList = [...new Set([...QUICK_REACTIONS, ...MORE_REACTIONS])];
 
   return (
-    <div ref={rootRef} className="relative z-30 shrink-0 px-1.5 pb-1 pt-0.5">
+    <div ref={rootRef} className="mobile-quick-reactions relative z-30 shrink-0 px-1.5 pb-1 pt-0.5">
       {moreOpen && (
         <div
           ref={panelRef}
@@ -103,26 +104,26 @@ export function MobileQuickReactions({ onEmoji }: { onEmoji: (emoji: string) => 
             <span className="font-kicker-sidebar">
               React
             </span>
-            <button
+            <Button variant="text"
               type="button"
               onClick={() => setMoreOpen(false)}
               aria-label="Close reactions"
-              className="rounded px-1.5 py-0.5 text-[11px] font-display font-semibold uppercase tracking-wider text-muted hover:text-sidebar"
+              className="text-[11px] uppercase tracking-wider"
             >
               Close
-            </button>
+            </Button>
           </div>
           <div className="grid max-h-[min(34dvh,12rem)] grid-cols-6 gap-0.5 overflow-y-auto overscroll-contain p-2 sm:grid-cols-8">
             {moreList.map((e) => (
-              <button
+              <Button variant="iconGhost"
                 key={e}
                 type="button"
                 onClick={() => react(e)}
-                className="flex h-11 items-center justify-center rounded-lg transition active:scale-90 hover:bg-sidebar/8"
+                className="h-11 w-full"
                 aria-label={`React ${e}`}
               >
                 <AppleEmoji emoji={e} size={26} decorative />
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -135,30 +136,27 @@ export function MobileQuickReactions({ onEmoji }: { onEmoji: (emoji: string) => 
       >
         <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {QUICK_REACTIONS.slice(0, 10).map((e) => (
-            <button
+            <Button variant="iconGhost"
               key={e}
               type="button"
               onClick={() => react(e)}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-90 hover:bg-sidebar/8"
+              className="shrink-0 rounded-full"
               aria-label={`React ${e}`}
             >
               <AppleEmoji emoji={e} size={22} decorative />
-            </button>
+            </Button>
           ))}
         </div>
-        <button
+        <Button
+          variant={moreOpen ? 'segmentSelected' : 'segment'}
           type="button"
           onClick={() => setMoreOpen((v) => !v)}
           aria-expanded={moreOpen}
           aria-controls={panelId}
-          className={`shrink-0 rounded-full px-2.5 py-1.5 text-[11px] font-display font-bold uppercase tracking-wider transition ${
-            moreOpen
-              ? 'bg-sidebar text-on-chrome'
-              : 'bg-sidebar/8 text-primary hover:bg-sidebar/12'
-          }`}
+          className="h-auto shrink-0 px-2.5 py-1.5 text-[11px]"
         >
           {moreOpen ? 'Done' : 'More'}
-        </button>
+        </Button>
       </div>
     </div>
   );

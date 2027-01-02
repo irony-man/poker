@@ -25,6 +25,12 @@ import { toAuthHttpError } from './auth.errors.js';
 import { AuthService } from './auth.service.js';
 import { bearerToken } from './bearer.js';
 
+function sessionMeta(req: Request): { userAgent: string | null; ip: string | null } {
+  const forwarded = req.header('x-forwarded-for');
+  const ip = (forwarded?.split(',')[0] ?? req.ip ?? '').trim() || null;
+  return { userAgent: req.header('user-agent') ?? null, ip };
+}
+
 function safeNextPath(next: string | null | undefined): string {
   if (!next) return '/';
   const path = next.trim();
@@ -40,7 +46,7 @@ export class AuthController {
 
   @Post('signup')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async signup(@Body() body: unknown) {
+  async signup(@Body() body: unknown, @Req() req: Request) {
     const parsed = SignupBodySchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException({ error: parsed.error.message });
@@ -51,6 +57,7 @@ export class AuthController {
         parsed.data.password,
         parsed.data.avatarId,
         parsed.data.email,
+        sessionMeta(req),
       );
     } catch (err) {
       throw toAuthHttpError(err, 'Signup failed');
@@ -60,13 +67,13 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  async login(@Body() body: unknown) {
+  async login(@Body() body: unknown, @Req() req: Request) {
     const parsed = LoginBodySchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException({ error: parsed.error.message });
     }
     try {
-      return await this.auth.login(parsed.data.username, parsed.data.password);
+      return await this.auth.login(parsed.data.username, parsed.data.password, sessionMeta(req));
     } catch (err) {
       throw toAuthHttpError(err, 'Login failed');
     }
@@ -227,6 +234,21 @@ export class AuthController {
   async logout(@Req() req: Request) {
     const token = bearerToken(req.header('authorization') ?? req.header('Authorization') ?? undefined);
     if (token) await this.auth.revokeSession(token);
+    return { ok: true };
+  }
+
+  @Post('logout-all')
+  @HttpCode(200)
+  async logoutAll(@Req() req: Request) {
+    const token = bearerToken(req.header('authorization') ?? req.header('Authorization') ?? undefined);
+    if (!token) {
+      throw new UnauthorizedException({ error: 'Sign in required' });
+    }
+    const user = await this.auth.resolveSession(token);
+    if (!user) {
+      throw new UnauthorizedException({ error: 'Session expired' });
+    }
+    await this.auth.revokeAllSessions(user.id);
     return { ok: true };
   }
 

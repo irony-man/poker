@@ -16,9 +16,10 @@ import type { User } from '../auth/auth.types.js';
 import { CurrentUser, SessionAuthGuard } from '../common/session-auth.guard.js';
 import { FriendsService } from '../friends/friends.service.js';
 import { HistoryService, toPublicHandRows } from '../history/history.service.js';
+import { parseTogetherQuery } from '../history/tables-together.js';
 import { MAX_TABLE_SEATS } from '../rooms/room.js';
+import { AuthService } from '../auth/auth.service.js';
 import { RoomsService } from '../rooms/rooms.service.js';
-import { SiteConfigService } from '../site-config/site-config.service.js';
 import { publicErrorMessage } from '../common/public-error.js';
 
 @Controller('api/tables')
@@ -27,7 +28,7 @@ export class TablesController {
     private readonly rooms: RoomsService,
     private readonly friends: FriendsService,
     private readonly history: HistoryService,
-    private readonly site: SiteConfigService,
+    private readonly auth: AuthService,
   ) {}
 
   @Post()
@@ -44,8 +45,6 @@ export class TablesController {
     }
     const maxBots = Math.max(0, d.maxSeats - 1);
     const bots = Math.min(d.botCount, maxBots);
-    // Private host tables with bots are free practice (no bankroll moves).
-    const playMoney = d.isPrivate && bots > 0;
     let meta;
     try {
       meta = this.rooms.create({
@@ -53,7 +52,6 @@ export class TablesController {
         hostUserId: user.id,
         isPrivate: d.isPrivate,
         inviteCode: d.inviteCode,
-        playMoney,
         lobby: d.lobby && d.isPrivate,
         config: {
           maxSeats: d.maxSeats,
@@ -72,8 +70,7 @@ export class TablesController {
     }
     const room = this.rooms.get(meta.id)!;
     if (bots > 0) {
-      const seating = this.site.getBotSeatingConfig(d.botGroupId);
-      room.addBot(user.id, undefined, d.buyIn, bots, seating.names, seating, d.botGroupId);
+      room.addBot(user.id, undefined, d.buyIn, bots);
     }
 
     let inviteCount = 0;
@@ -98,7 +95,96 @@ export class TablesController {
 
   @Get()
   listPublic() {
-    return { tables: this.rooms.listPublicLobby() };
+    return { tables: this.withAvatars(this.rooms.listPublicLobby()) };
+  }
+
+  @Get('lobby-stats')
+  lobbyStats() {
+    const tables = this.rooms.listPublicLobby();
+    const playingNow = tables.reduce((sum, table) => sum + table.seatedCount, 0);
+    const openTables = tables.filter((table) => table.seatedCount < table.maxSeats).length;
+    return { playingNow, openTables, foreverFree: true };
+  }
+
+  private withAvatars(
+    tables: ReturnType<RoomsService['listPublicLobby']>,
+  ) {
+    return tables.map((table) => ({
+      ...table,
+      players: table.players.map((player) => {
+        const user = this.auth.getUser(player.userId);
+        return {
+          ...player,
+          name: user?.tableNickname || user?.name || player.name,
+          avatarId: user?.avatarId ?? 0,
+          avatarUrl: user?.avatarUrl ?? null,
+        };
+      }),
+    }));
+  }
+
+  @Get('recent')
+  @UseGuards(SessionAuthGuard)
+  async listRecent(@CurrentUser() user: User) {
+    const shared = await this.history.presentSharedTables({
+      viewerId: user.id,
+      otherId: null,
+      query: parseTogetherQuery({ limit: '6' }),
+      headsUpTableIds: (ids, metas) => this.friends.headsUpTableIds(ids, metas),
+    });
+    const sharedById = new Map(shared.tables.map((t) => [t.tableId, t]));
+    const seen = new Set<string>();
+    const tables: Array<{
+      tableId: string;
+      name: string;
+      inviteCode: string | null;
+      isLive: boolean;
+      smallBlind: number | null;
+      bigBlind: number | null;
+      seatedCount: number;
+      maxSeats: number;
+      handsPlayed: number;
+      lastPlayedAt: number;
+      seated: boolean;
+    }> = [];
+
+    for (const room of this.rooms.listSeatedFor(user.id)) {
+      const history = sharedById.get(room.meta.id);
+      seen.add(room.meta.id);
+      tables.push({
+        tableId: room.meta.id,
+        name: room.meta.name,
+        inviteCode: room.meta.inviteCode,
+        isLive: true,
+        smallBlind: room.meta.config.smallBlind,
+        bigBlind: room.meta.config.bigBlind,
+        seatedCount: room.seatedCount(),
+        maxSeats: room.meta.config.maxSeats,
+        handsPlayed: history?.sharedHands ?? 0,
+        lastPlayedAt: history?.endedAt ?? Date.now(),
+        seated: true,
+      });
+    }
+
+    for (const t of shared.tables) {
+      if (seen.has(t.tableId)) continue;
+      const liveRoom = this.rooms.get(t.tableId);
+      tables.push({
+        tableId: t.tableId,
+        name: liveRoom?.meta.name ?? t.name ?? 'Poker table',
+        inviteCode: liveRoom?.meta.inviteCode ?? null,
+        isLive: !!liveRoom,
+        smallBlind: liveRoom?.meta.config.smallBlind ?? t.smallBlind ?? null,
+        bigBlind: liveRoom?.meta.config.bigBlind ?? t.bigBlind ?? null,
+        seatedCount: liveRoom ? liveRoom.seatedCount() : 0,
+        maxSeats: liveRoom?.meta.config.maxSeats ?? 6,
+        handsPlayed: t.sharedHands,
+        lastPlayedAt: t.endedAt,
+        seated: liveRoom ? liveRoom.isSeated(user.id) : false,
+      });
+    }
+
+    return { tables: tables.slice(0, 8) };
   }
 
   @Get('invite/:code')

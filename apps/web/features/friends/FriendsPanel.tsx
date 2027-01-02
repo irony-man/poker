@@ -1,32 +1,33 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { NewBadge } from '@/components/NewBadge';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useState } from 'react';
+import { LobbyFeatured } from '@/components/LobbyFeatured';
 import { PlayerAvatar } from '@/components/PlayerAvatar';
-import { AnchoredMenu } from '@/components/ui/AnchoredMenu';
-import { Button } from '@/components/ui/Button';
+import { Button, Tabs } from '@/components/ui';
 import { resolvePublicImage } from '@/lib/assets';
 import { authHref } from '@/lib/authRedirect';
 import { cn } from '@/lib/cn';
 import { markFeatureSeen } from '@/lib/newFeatures';
-import { useNewFeature } from '@/lib/useNewFeature';
+import { SITE_HOST } from '@/lib/site';
+import { toast } from '@/lib/toast';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
+import { usePageHeading } from '@/lib/usePageHeading';
 import {
   cancelFriendChallenge,
   cancelFriendRequest,
   challengeFriend,
-  createFriendGroup,
   declineFriendChallenge,
-  deleteFriendGroup,
   dismissFriendSuggestion,
+  getFriendLink,
   inviteFriendGroup,
   joinFriendChallenge,
   registerContest,
   removeFriend,
+  respondCrewInvite,
   respondFriendRequest,
   sendFriendRequest,
-  updateFriendGroup,
-  type FriendGroup,
   type FriendProfile,
   type FriendSuggestion,
   type PendingChallenge,
@@ -35,28 +36,40 @@ import { useFriendSuggestions } from '@/hooks/useFriendSuggestions';
 import { useFriendsSocial } from '@/hooks/useFriendsSocial';
 import { useConfirm } from '@/components/ConfirmPopover';
 import { publicProfileHref } from '@/lib/publicProfile';
-import { FriendGroups } from './FriendGroups';
 import { FriendInvites } from './FriendInvites';
 import { EmailInviteDialog } from './EmailInviteDialog';
 import { FriendLinkDialog } from './FriendLinkDialog';
 import { FriendList } from './FriendList';
+import { GiftWhuffiesDialog } from '@/features/profile/GiftWhuffiesDialog';
 import { FriendSuggestions } from './FriendSuggestions';
 import { FriendSearchField } from './search';
-import { AddFriendIcon, CheckIcon, LinkIcon, MailIcon, XIcon } from './icons';
+import { MemberAvatarStack } from './rows';
+import { AddFriendIcon, LinkIcon, MailIcon } from './icons';
 
-type SocialTab = 'pending' | 'friends' | 'groups';
+type SocialTab = 'pending' | 'friends' | 'suggestions';
 
-function parseSocialTab(raw: string | null | undefined): SocialTab | null {
-  if (raw === 'pending' || raw === 'friends' || raw === 'groups') return raw;
+function parseSocialTab(raw: string | null | undefined): SocialTab | 'crew' | null {
+  if (raw === 'pending' || raw === 'requests') return 'pending';
+  if (raw === 'groups' || raw === 'crew') return 'crew';
+  if (raw === 'friends' || raw === 'suggestions') return raw;
   return null;
 }
 
-function tabFromLocation(): SocialTab | null {
+function tabFromLocation(): SocialTab | 'crew' | null {
   if (typeof window === 'undefined') return null;
   return parseSocialTab(new URLSearchParams(window.location.search).get('tab'));
 }
 
-/** Friends, groups, and challenges for the lobby and the profile tab. */
+function displayFriendLink(url: string, code: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.host}${parsed.pathname}`;
+  } catch {
+    return `${SITE_HOST}/f/${code}`;
+  }
+}
+
+/** Friends, requests, and challenges for the lobby and the profile tab. */
 export function FriendsPanel({
   disabled,
   onNavigateTable,
@@ -84,12 +97,15 @@ export function FriendsPanel({
   imageAlt?: string;
 }) {
   const confirm = useConfirm();
+  const router = useRouter();
+  const pageHeading = usePageHeading('friends');
   const {
     userId,
     sessionToken,
     refreshSocial,
     friends,
     groups,
+    incomingCrewInvites,
     incoming,
     outgoing,
     challenges,
@@ -105,7 +121,6 @@ export function FriendsPanel({
     error,
     setError,
     loadError,
-    setLoadError,
     auth,
     friendIds,
     flash,
@@ -113,96 +128,45 @@ export function FriendsPanel({
   } = useFriendsSocial({ disabled, onFriendCountChange });
   const { suggestions, removeSuggestion } = useFriendSuggestions({ disabled });
   const [inviteDialog, setInviteDialog] = useState<'link' | 'email' | null>(null);
+  const [giftFriend, setGiftFriend] = useState<FriendProfile | null>(null);
   const [onlineOnly, setOnlineOnly] = useState(false);
-  const [inviteMenu, setInviteMenu] = useState(false);
-  const inviteTriggerRef = useRef<HTMLButtonElement>(null);
-  const linkInviteNew = useNewFeature('friends-link-invite');
   const closeInviteDialog = useCallback(() => setInviteDialog(null), []);
+  const [inviteLink, setInviteLink] = useState<{ code: string; url: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  useToastOnMessage(error ?? loadError);
 
   const incomingPendingCount = incoming.length + challenges.length;
-  const sentPendingCount = outgoing.length + outgoingChallenges.length;
   const [socialTab, setSocialTab] = useState<SocialTab>(() => {
     const fromUrl = tabFromLocation();
-    if (fromUrl) return fromUrl;
-    return incomingPendingCount > 0 ? 'pending' : 'friends';
+    return fromUrl && fromUrl !== 'crew' ? fromUrl : 'friends';
   });
-  const didAutoSelectPending = useRef(false);
 
   useEffect(() => {
     const fromUrl = tabFromLocation();
-    if (fromUrl) {
-      setSocialTab(fromUrl);
+    if (fromUrl === 'crew') {
+      router.replace('/crew');
       return;
     }
-    if (!didAutoSelectPending.current && incomingPendingCount > 0) {
-      didAutoSelectPending.current = true;
-      setSocialTab('pending');
-    }
-  }, [incomingPendingCount]);
+    if (fromUrl) setSocialTab(fromUrl);
+  }, [router]);
 
-  const [newGroupName, setNewGroupName] = useState('');
-  const [selectedMembers, setSelectedMembers] = useState<Set<string>>(new Set());
-  const [showCreateGroup, setShowCreateGroup] = useState(false);
-  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
-  const [editMembers, setEditMembers] = useState<Set<string>>(new Set());
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-
-  function toggleMember(id: string) {
-    setSelectedMembers((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else if (next.size < 8) next.add(id);
-      return next;
-    });
-  }
-
-  function toggleEditMember(id: string) {
-    setEditMembers((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else if (next.size < 8) next.add(id);
-      return next;
-    });
-  }
-
-  function closeMemberEditor() {
-    setEditingGroupId(null);
-    setEditMembers(new Set());
-  }
-
-  function openManageMembers(group: FriendGroup) {
-    if (editingGroupId === group.id) {
-      closeMemberEditor();
+  useEffect(() => {
+    if (!sessionToken || disabled) {
+      setInviteLink(null);
       return;
     }
-    setShowCreateGroup(false);
-    setConfirmDeleteId(null);
-    setError(null);
-    setEditingGroupId(group.id);
-    setEditMembers(
-      new Set(
-        group.members
-          .filter((m) => m.userId !== group.ownerUserId && friendIds.has(m.userId))
-          .map((m) => m.userId),
-      ),
-    );
-  }
-
-  async function onSaveGroupMembers(groupId: string) {
-    setBusy(`edit-${groupId}`);
-    setError(null);
-    try {
-      const memberUserIds = [...editMembers].filter((id) => friendIds.has(id));
-      await updateFriendGroup(groupId, { memberUserIds }, auth());
-      closeMemberEditor();
-      flash('Group updated');
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update group');
-    } finally {
-      setBusy(null);
-    }
-  }
+    let cancelled = false;
+    void getFriendLink({ sessionToken, silent: true })
+      .then((data) => {
+        if (!cancelled) setInviteLink({ code: data.code, url: data.url });
+      })
+      .catch(() => {
+        if (!cancelled) setInviteLink(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionToken, disabled]);
 
   async function onAddFriend(targetUserId: string) {
     setBusy(targetUserId);
@@ -244,6 +208,20 @@ export function FriendsPanel({
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onRespondCrewInvite(inviteId: string, accept: boolean) {
+    setBusy(`crew-invite-${inviteId}`);
+    setError(null);
+    try {
+      await respondCrewInvite(inviteId, accept, auth());
+      flash(accept ? 'Joined crew' : 'Invite declined');
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not respond to invite');
     } finally {
       setBusy(null);
     }
@@ -374,31 +352,6 @@ export function FriendsPanel({
     }
   }
 
-  async function onCreateGroup(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newGroupName.trim()) {
-      setError('Give your group a name');
-      return;
-    }
-    setBusy('create-group');
-    setError(null);
-    try {
-      await createFriendGroup(
-        { name: newGroupName.trim(), memberUserIds: [...selectedMembers] },
-        auth(),
-      );
-      setNewGroupName('');
-      setSelectedMembers(new Set());
-      setShowCreateGroup(false);
-      flash('Group created');
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create group');
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function onInviteGroup(groupId: string) {
     setBusy(`invite-${groupId}`);
     setError(null);
@@ -409,7 +362,7 @@ export function FriendsPanel({
       const msg = err instanceof Error ? err.message : 'Could not start table';
       setError(
         /invite friends/i.test(msg)
-          ? 'Some people left your friends list. Open Manage and update the group.'
+          ? 'Some people left your friends list. Open the crew and invite them again.'
           : msg,
       );
     } finally {
@@ -417,29 +370,26 @@ export function FriendsPanel({
     }
   }
 
-  async function onDeleteGroup(groupId: string) {
-    setBusy(`delete-${groupId}`);
-    setError(null);
+  async function copyInviteLink() {
+    if (!inviteLink) return;
+    markFeatureSeen('friends-link-invite');
     try {
-      await deleteFriendGroup(groupId, auth());
-      setConfirmDeleteId(null);
-      if (editingGroupId === groupId) closeMemberEditor();
-      flash('Group deleted');
-      await refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete group');
-    } finally {
-      setBusy(null);
+      await navigator.clipboard.writeText(inviteLink.url);
+      setCopied(true);
+      toast.success('Link copied');
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error('Could not copy. Open the link dialog and copy it manually.');
+      setInviteDialog('link');
     }
   }
 
   const addable = searchResults.filter((u) => !friendIds.has(u.userId));
-  const pendingTotal = incoming.length + outgoing.length + challenges.length + outgoingChallenges.length;
-  const showRail = variant === "page" && (pendingTotal > 0 || groups.length > 0);
+  const onlineCount = friends.filter((f) => f.online === true).length;
+  const showRail = variant === 'page';
 
-  function openInvite(kind: "link" | "email") {
-    if (kind === "link") markFeatureSeen("friends-link-invite");
-    setInviteMenu(false);
+  function openInvite(kind: 'link' | 'email') {
+    if (kind === 'link') markFeatureSeen('friends-link-invite');
     setInviteDialog(kind);
   }
 
@@ -449,102 +399,94 @@ export function FriendsPanel({
 
   const inviteActions = userId ? (
     <>
-      <div className="hidden gap-2 sm:flex">
-        <div className="relative">
-          <Button type="button" variant="chrome" disabled={disabled} onClick={() => openInvite("link")}>
-            <LinkIcon /> Copy friend link
-          </Button>
-          {linkInviteNew ? <NewBadge tone="light" className="pointer-events-none absolute -right-1.5 -top-2" /> : null}
-        </div>
-        <Button type="button" variant="chrome" disabled={disabled} onClick={() => openInvite("email")}>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={disabled}
+          onClick={() => openInvite('email')}
+          className="h-10 px-4"
+        >
           <MailIcon /> Invite by email
         </Button>
-      </div>
-      <div className="relative sm:hidden">
         <Button
-          ref={inviteTriggerRef}
           type="button"
-          variant="chrome"
+          variant="ghost"
           disabled={disabled}
-          onClick={() => setInviteMenu((open) => !open)}
+          onClick={() => openInvite('link')}
+          className="h-10 px-4 lg:hidden"
         >
-          <AddFriendIcon /> Invite
+          <LinkIcon /> Friend link
         </Button>
-        <AnchoredMenu
-          open={inviteMenu}
-          onClose={() => setInviteMenu(false)}
-          anchorRef={inviteTriggerRef}
-          align="end"
-          className="w-52 rounded-xl border border-line bg-panel p-1 shadow-elev-sm"
-        >
-          <button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("link")}>
-            <LinkIcon /> Copy friend link
-          </button>
-          <button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-raised" onClick={() => openInvite("email")}>
-            <MailIcon /> Invite by email
-          </button>
-        </AnchoredMenu>
       </div>
-      <FriendLinkDialog open={inviteDialog === "link"} onClose={closeInviteDialog} />
-      <EmailInviteDialog open={inviteDialog === "email"} onClose={closeInviteDialog} />
+      <FriendLinkDialog open={inviteDialog === 'link'} onClose={closeInviteDialog} />
+      <EmailInviteDialog open={inviteDialog === 'email'} onClose={closeInviteDialog} />
     </>
   ) : null;
 
-  const errorAlert =
-    error || loadError ? (
-      <div role="alert" className="flex items-start justify-between gap-2 rounded-xl border border-danger/25 bg-danger/10 px-3 py-2 text-sm text-danger">
-        <p className="min-w-0 flex-1 leading-snug">{error ?? loadError}</p>
-        <button
+  const tabs: { id: SocialTab; label: string; count: number }[] = [
+    { id: 'friends', label: 'Friends', count: friends.length },
+    { id: 'pending', label: 'Requests', count: incomingPendingCount },
+    { id: 'suggestions', label: 'Suggestions', count: suggestions.length },
+  ];
+
+  const searchBlock = (
+    <div className="flex flex-col gap-2">
+      <div className="flex gap-2.5">
+        <FriendSearchField
+          value={searchQuery}
+          onChange={setSearchQuery}
+          label="Search by username"
+          placeholder="Search by username"
+          maxLength={32}
+          disabled={disabled}
+          className="min-w-0 flex-1"
+        />
+        <Button
           type="button"
-          className="shrink-0 text-xs font-semibold opacity-70 hover:opacity-100"
-          onClick={() => {
-            setError(null);
-            setLoadError(null);
-          }}
+          variant="gold"
+          disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId}
+          onClick={addLookedUp}
+          className="hidden shrink-0 px-5 sm:inline-flex"
         >
-          Dismiss
-        </button>
+          Add friend
+        </Button>
+        <Button
+          type="button"
+          variant="gold"
+          disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId}
+          onClick={addLookedUp}
+          aria-label="Add friend"
+          className="inline-flex shrink-0 px-4 sm:hidden"
+        >
+          Add
+        </Button>
+      </div>
+      <p className="text-xs text-muted">Usernames are exact — try the full name.</p>
+    </div>
+  );
+
+  const inviteLinkRow =
+    inviteLink && userId ? (
+      <div className="flex items-center gap-3 rounded-2xl border border-dashed border-brass/70 bg-lobby-card px-4 py-3">
+        <p className="min-w-0 flex-1 truncate text-sm text-primary">
+          <span className="font-semibold">Your invite link</span>
+          <span className="ml-2 text-muted">{displayFriendLink(inviteLink.url, inviteLink.code)}</span>
+        </p>
+        <Button type="button" variant="textBrass" onClick={() => void copyInviteLink()} className="shrink-0">
+          {copied ? 'Copied' : 'Copy'}
+        </Button>
       </div>
     ) : null;
 
-  const tabs: { id: SocialTab; label: string; count: number; alert: boolean }[] = [
-    { id: "friends", label: "Friends", count: friends.length, alert: false },
-    {
-      id: "pending",
-      label: "Pending",
-      count: incomingPendingCount > 0 ? incomingPendingCount : sentPendingCount,
-      alert: incomingPendingCount > 0,
-    },
-    { id: "groups", label: "Groups", count: groups.length, alert: false },
-  ];
-
   const workspace = (
-    <section className="flex min-w-0 flex-col gap-4 rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm sm:p-6">
-      {variant === "embedded" ? inviteActions : null}
-      {errorAlert}
-      <div className="flex flex-col gap-2">
-        <div className="flex gap-2">
-          <FriendSearchField
-            value={searchQuery}
-            onChange={setSearchQuery}
-            label="Find a friend"
-            placeholder="Find by username"
-            maxLength={32}
-            disabled={disabled}
-            className="min-w-0 flex-1"
-          />
-          <Button type="button" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} className="hidden shrink-0 sm:inline-flex">
-            <AddFriendIcon /> Add friend
-          </Button>
-          <Button type="button" disabled={disabled || addable.length !== 1 || busy === addable[0]?.userId} onClick={addLookedUp} aria-label="Add friend" className="inline-flex shrink-0 px-3 sm:hidden">
-            <AddFriendIcon />
-          </Button>
-        </div>
-        <p className="text-xs text-caption">Usernames are exact. Try the full name.</p>
-      </div>
+    <section className="flex min-w-0 flex-col gap-4">
+      {variant === 'embedded' ? inviteActions : null}
+      {variant === 'embedded' ? searchBlock : null}
+      {variant === 'embedded' ? inviteLinkRow : null}
 
       {searchResults.length > 0 ? (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <ul className="surface-list">
           {searchResults.map((u) => {
             const handle = u.username ?? u.name;
             return (
@@ -558,7 +500,7 @@ export function FriendsPanel({
                 {friendIds.has(u.userId) ? (
                   <span className="shrink-0 text-xs font-semibold text-positive">Friends</span>
                 ) : (
-                  <Button type="button" variant="ghost" size="sm" disabled={disabled || busy === u.userId} onClick={() => void onAddFriend(u.userId)}>
+                  <Button type="button" variant="gold" size="sm" disabled={disabled || busy === u.userId} onClick={() => void onAddFriend(u.userId)}>
                     <AddFriendIcon className="h-3.5 w-3.5" />
                     Add friend
                   </Button>
@@ -570,78 +512,64 @@ export function FriendsPanel({
       ) : null}
 
       {searchLookedUp && searchQuery.trim() && searchResults.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line px-3 py-3 text-sm text-muted">
+        <p className="surface-empty px-3 py-3 text-sm text-muted">
           No user named <span className="font-semibold text-primary">{searchQuery.trim()}</span>
         </p>
       ) : null}
 
-      {userId && !searchQuery.trim() ? (
-        <FriendSuggestions
-          suggestions={suggestions}
-          busy={busy}
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-sidebar/10">
+        <Tabs
+          label="Friends, requests, and suggestions"
+          variant="underline"
+          idPrefix="social-tab"
+          selected={socialTab}
+          onSelect={(tab) => {
+            setSocialTab(tab);
+          }}
           disabled={disabled}
-          onAdd={(id) => void onAddFriend(id)}
-          onDismiss={(s) => void onDismissSuggestion(s)}
+          className="-mb-px border-t-0"
+          options={tabs.map((tab) => ({
+            id: tab.id,
+            label: tab.label,
+            panelId: `social-panel-${tab.id}`,
+            badge:
+              tab.count > 0 ? (
+                <span className="text-xs font-semibold text-caption">{tab.count}</span>
+              ) : null,
+          }))}
         />
-      ) : null}
-
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
-        <div role="tablist" aria-label="Friends, pending, and groups" className="flex min-w-0 gap-4 overflow-x-auto overflow-y-hidden">
-          {tabs.map((tab) => {
-            const on = socialTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                id={`social-tab-${tab.id}`}
-                aria-selected={on}
-                aria-controls={`social-panel-${tab.id}`}
-                disabled={disabled}
-                onClick={() => setSocialTab(tab.id)}
-                className={cn("-mb-px shrink-0 border-b-2 pb-2 text-sm font-bold", on ? "border-sidebar text-primary" : "border-transparent text-muted")}
-              >
-                {tab.label}
-                {tab.count > 0 ? (
-                  <span
-                    className={cn(
-                      "ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-bold",
-                      tab.alert ? "bg-danger text-on-chrome [--on-chrome:255_255_255]" : "bg-brand-soft text-primary",
-                    )}
-                  >
-                    {tab.count}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-        {socialTab === "friends" ? (
-          <button
+        <Button href="/crew" variant="text" className="mb-2">
+          Crew
+        </Button>
+        {socialTab === 'friends' ? (
+          <Button
+            variant="row"
             type="button"
             role="switch"
             aria-checked={onlineOnly}
             onClick={() => setOnlineOnly((on) => !on)}
-            className="mb-2 inline-flex items-center gap-2 text-sm font-semibold text-primary"
+            className="mb-2 gap-2 px-0"
           >
-            <span className={cn("relative h-5 w-9 rounded-full", onlineOnly ? "bg-sidebar" : "border border-line bg-raised")}>
-              <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-panel shadow-elev-sm", onlineOnly ? "right-0.5" : "left-0.5")} />
+            <span className={cn('relative h-5 w-9 rounded-full', onlineOnly ? 'bg-positive' : 'border border-line bg-raised')}>
+              <span className={cn('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-soft', onlineOnly ? 'right-0.5' : 'left-0.5')} />
             </span>
             Online only
-          </button>
+          </Button>
         ) : null}
       </div>
 
-      {socialTab === "pending" ? (
+      {socialTab === 'pending' ? (
         <div role="tabpanel" id="social-panel-pending" aria-labelledby="social-tab-pending">
           <FriendInvites
             incoming={incoming}
             challenges={challenges}
+            incomingCrewInvites={incomingCrewInvites}
             outgoing={outgoing}
             outgoingChallenges={outgoingChallenges}
             busy={busy}
             disabled={disabled}
             onRespond={(id, accept) => void onRespond(id, accept)}
+            onRespondCrewInvite={(id, accept) => void onRespondCrewInvite(id, accept)}
             onJoinChallenge={(c) => void onJoinChallenge(c)}
             onDeclineChallenge={(id) => void onDeclineChallenge(id)}
             onCancelRequest={(id) => void onCancelRequest(id)}
@@ -650,40 +578,26 @@ export function FriendsPanel({
         </div>
       ) : null}
 
-      {socialTab === "groups" ? (
-        <FriendGroups
-          groups={groups}
-          friends={friends}
-          friendIds={friendIds}
-          userId={userId}
-          busy={busy}
-          disabled={disabled}
-          showCreateGroup={showCreateGroup}
-          newGroupName={newGroupName}
-          selectedMembers={selectedMembers}
-          editingGroupId={editingGroupId}
-          editMembers={editMembers}
-          confirmDeleteId={confirmDeleteId}
-          onToggleCreate={() => {
-            closeMemberEditor();
-            setConfirmDeleteId(null);
-            setShowCreateGroup((v) => !v);
-          }}
-          onCreateGroup={(e) => void onCreateGroup(e)}
-          onNewGroupName={setNewGroupName}
-          onToggleMember={toggleMember}
-          onInviteGroup={(id) => void onInviteGroup(id)}
-          onOpenManage={openManageMembers}
-          onCloseEditor={closeMemberEditor}
-          onToggleEditMember={toggleEditMember}
-          onSaveMembers={(id) => void onSaveGroupMembers(id)}
-          onConfirmDelete={setConfirmDeleteId}
-          onCancelDelete={() => setConfirmDeleteId(null)}
-          onDeleteGroup={(id) => void onDeleteGroup(id)}
-        />
+      {socialTab === 'suggestions' ? (
+        <div role="tabpanel" id="social-panel-suggestions" aria-labelledby="social-tab-suggestions">
+          {suggestions.length === 0 ? (
+            <div className="surface-empty-lg">
+              <p className="text-sm font-semibold text-primary">No suggestions right now</p>
+              <p className="mt-1 text-xs text-muted">People you may know will show up here.</p>
+            </div>
+          ) : (
+            <FriendSuggestions
+              suggestions={suggestions}
+              busy={busy}
+              disabled={disabled}
+              onAdd={(id) => void onAddFriend(id)}
+              onDismiss={(s) => void onDismissSuggestion(s)}
+            />
+          )}
+        </div>
       ) : null}
 
-      {socialTab === "friends" ? (
+      {socialTab === 'friends' ? (
         <div role="tabpanel" id="social-panel-friends" aria-labelledby="social-tab-friends">
           <FriendList
             friends={friends}
@@ -692,135 +606,126 @@ export function FriendsPanel({
             onlineOnly={onlineOnly}
             onRemoveFriend={(f) => void onRemoveFriend(f)}
             onChallenge={(id) => void onChallenge(id)}
+            onGift={(f) => setGiftFriend(f)}
           />
         </div>
       ) : null}
+
+      {variant === 'page' ? <div className="lg:hidden">{inviteLinkRow}</div> : null}
     </section>
   );
 
   const rail = showRail ? (
-    <aside className="hidden w-full flex-col gap-4 lg:flex lg:w-[340px] lg:shrink-0">
-      {pendingTotal > 0 ? (
-        <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-semibold">Pending · {pendingTotal}</h2>
-            <button type="button" className="text-sm font-semibold text-brass" onClick={() => setSocialTab("pending")}>
-              View all
-            </button>
-          </div>
-          <ul>
-            {incoming.slice(0, 4).map((req) => (
-              <li key={req.id} className="flex items-center gap-2 py-2.5">
-                <PlayerAvatar userId={req.from.userId} avatarId={req.from.avatarId} avatarUrl={req.from.avatarUrl} size={36} title={req.from.name} />
+    <aside className="hidden w-full flex-col gap-4 lg:flex lg:w-[320px] lg:shrink-0">
+      <section className="surface-card">
+        <h2 className="font-display text-base font-bold text-primary">Requests</h2>
+        {incoming.length === 0 && challenges.length === 0 && incomingCrewInvites.length === 0 ? (
+          <p className="py-3 text-xs text-muted">No pending friend requests.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-line">
+            {incomingCrewInvites.map((invite) => (
+              <li key={invite.id} className="flex items-center gap-2.5 py-3">
+                <PlayerAvatar userId={invite.from.userId} avatarId={invite.from.avatarId} avatarUrl={invite.from.avatarUrl} size={36} title={invite.from.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{req.from.name}</p>
-                  <p className="text-xs text-muted">Wants to be friends</p>
+                  <p className="truncate text-sm font-semibold text-primary">{invite.groupName}</p>
+                  <p className="text-xs text-muted">{invite.from.name} invited you to a crew</p>
                 </div>
-                <Button type="button" size="icon" aria-label={`Accept ${req.from.name}`} disabled={disabled || busy === req.id} onClick={() => void onRespond(req.id, true)}>
-                  <CheckIcon />
-                </Button>
-                <Button type="button" size="icon" variant="chrome" aria-label={`Decline ${req.from.name}`} disabled={disabled || busy === req.id} onClick={() => void onRespond(req.id, false)}>
-                  <XIcon />
+                <Button href="/crew" variant="gold" size="sm">
+                  Review
                 </Button>
               </li>
             ))}
-            {challenges.slice(0, Math.max(0, 4 - incoming.length)).map((challenge) => (
-              <li key={challenge.id} className="flex items-center gap-2 py-2.5">
+            {incoming.map((req) => (
+              <li key={req.id} className="flex items-center gap-2.5 py-3">
+                <PlayerAvatar userId={req.from.userId} avatarId={req.from.avatarId} avatarUrl={req.from.avatarUrl} size={36} title={req.from.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-primary">{req.from.name}</p>
+                  <p className="text-xs text-muted">Wants to be friends</p>
+                </div>
+                <Button type="button" variant="gold" size="sm" disabled={disabled || busy === req.id} onClick={() => void onRespond(req.id, true)}>
+                  Accept
+                </Button>
+              </li>
+            ))}
+            {challenges.map((challenge) => (
+              <li key={challenge.id} className="flex items-center gap-2.5 py-3">
                 <PlayerAvatar userId={challenge.challenger.userId} avatarId={challenge.challenger.avatarId} avatarUrl={challenge.challenger.avatarUrl} size={36} title={challenge.challenger.name} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{challenge.challenger.name}</p>
-                  <p className="text-xs text-muted">{challenge.groupName ? challenge.groupName : "Invited you to play"}</p>
+                  <p className="truncate text-sm font-semibold text-primary">{challenge.challenger.name}</p>
+                  <p className="text-xs text-muted">{challenge.groupName ? challenge.groupName : 'Invited you to play'}</p>
                 </div>
-                <Button type="button" size="sm" disabled={disabled || busy === `join-${challenge.id}`} onClick={() => void onJoinChallenge(challenge)}>
+                <Button type="button" variant="gold" size="sm" disabled={disabled || busy === `join-${challenge.id}`} onClick={() => void onJoinChallenge(challenge)}>
                   Join
                 </Button>
               </li>
             ))}
-            {outgoingChallenges.slice(0, Math.max(0, 4 - incoming.length - challenges.length - outgoing.length)).map((challenge) => (
-              <li key={challenge.id} className="flex items-center gap-2 py-2.5">
-                <PlayerAvatar userId={challenge.challenged.userId} avatarId={challenge.challenged.avatarId} avatarUrl={challenge.challenged.avatarUrl} size={36} title={challenge.challenged.name} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{challenge.challenged.name}</p>
-                  <p className="text-xs text-muted">Invite sent</p>
-                </div>
-                <Button type="button" variant="ghost" size="sm" disabled={disabled || busy === `cancel-ch-${challenge.id}`} onClick={() => void onCancelChallenge(challenge.id)}>
-                  Cancel
-                </Button>
-              </li>
-            ))}
-            {outgoing.slice(0, Math.max(0, 4 - incoming.length - challenges.length)).map((req) => (
-              <li key={req.id} className="flex items-center gap-2 py-2.5">
-                <PlayerAvatar userId={req.to.userId} avatarId={req.to.avatarId} avatarUrl={req.to.avatarUrl} size={36} title={req.to.name} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{req.to.name}</p>
-                  <p className="text-xs text-muted">Request sent</p>
-                </div>
-                <Button type="button" variant="ghost" size="sm" disabled={disabled || busy === `cancel-req-${req.id}`} onClick={() => void onCancelRequest(req.id)}>
-                  Cancel
-                </Button>
-              </li>
-            ))}
           </ul>
-        </section>
-      ) : null}
-      {groups.length > 0 ? (
-        <section className="rounded-[20px] border border-line bg-panel p-4 shadow-elev-sm">
-          <div className="mb-1 flex items-center justify-between gap-2">
-            <h2 className="font-display text-base font-semibold">Groups · {groups.length}</h2>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 text-sm font-semibold text-primary disabled:opacity-40"
-              disabled={disabled || friends.length === 0}
-              onClick={() => {
-                setSocialTab("groups");
-                setShowCreateGroup(true);
-              }}
-            >
-              + New
-            </button>
-          </div>
-          <ul>
+        )}
+      </section>
+      <section className="surface-card">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="font-display text-base font-bold text-primary">Crew</h2>
+          <Button href="/crew" variant="text">
+            Open
+          </Button>
+        </div>
+        {groups.length === 0 ? (
+          <p className="py-2 text-xs text-muted">
+            Create a crew, invite friends, and start a table in one tap.{' '}
+            <Link href="/crew" className="font-semibold text-primary hover:underline">Open Crew</Link>
+          </p>
+        ) : (
+          <ul className="divide-y divide-line">
             {groups.map((group) => (
-              <li key={group.id}>
-                <button type="button" className="flex w-full items-center gap-3 py-2.5 text-left" onClick={() => setSocialTab("groups")}>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-soft text-primary">
-                    <AddFriendIcon />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold">{group.name}</span>
-                  <span className="shrink-0 text-xs text-muted">
-                    {group.members.length} member{group.members.length === 1 ? "" : "s"}
-                  </span>
-                </button>
+              <li key={group.id} className="flex items-center gap-3 py-3">
+                <MemberAvatarStack members={group.members} selfUserId={userId} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-primary">{group.name}</p>
+                  <p className="text-xs text-muted">
+                    {group.members.length} {group.members.length === 1 ? 'person' : 'people'}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="textBrass"
+                  disabled={disabled || busy === `invite-${group.id}`}
+                  onClick={() => void onInviteGroup(group.id)}
+                  className="shrink-0"
+                >
+                  {busy === `invite-${group.id}` ? 'Opening…' : 'Invite'}
+                </Button>
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
+        )}
+      </section>
     </aside>
   ) : null;
 
   if (!userId) {
     return (
       <div className="flex flex-col gap-5">
-        {variant === "page" ? (
-          <header>
-            <h1 className="font-title-page">Friends</h1>
-            <p className="mt-1 text-sm text-muted sm:text-base">Play, challenge and keep tabs on your crew.</p>
-          </header>
+        {variant === 'page' ? (
+          <LobbyFeatured
+            heading={pageHeading.heading}
+            subtitle={pageHeading.subtitle}
+            artSrc="/art/art-friends.webp"
+            artAlt="Friends at a table"
+          />
         ) : null}
-        <section className="flex flex-col gap-5 rounded-[20px] border border-line bg-panel p-5 shadow-elev-sm sm:flex-row sm:items-center sm:p-8">
+        <section className="surface-card-lg flex flex-col gap-5 sm:flex-row sm:items-center">
           {imageSrc ? (
-            <img src={resolvePublicImage(imageSrc)} alt={imageAlt || "Friends at a table"} className="h-40 w-full rounded-2xl object-cover sm:h-44 sm:w-56" />
+            <img src={resolvePublicImage(imageSrc)} alt={imageAlt || 'Friends at a table'} className="h-40 w-full rounded-2xl object-cover sm:h-44 sm:w-56" />
           ) : null}
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wide text-caption">Free account</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-muted">Free account</p>
             <h2 className="mt-2 font-display text-2xl font-bold sm:text-3xl">Poker is better with your people</h2>
             <p className="mt-2 text-sm leading-6 text-muted">
               Create a free account to add friends, see when they are online, and challenge them to a table. Play money only.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button href={authHref("sign-up", "/friends")}>Create free account</Button>
-              <Button href={authHref("sign-in", "/friends")} variant="chrome">Sign in</Button>
+              <Button href={authHref('sign-up', '/friends')} variant="gold">Join free</Button>
+              <Button href={authHref('sign-in', '/friends')} variant="ghost">Sign in</Button>
             </div>
           </div>
         </section>
@@ -830,19 +735,33 @@ export function FriendsPanel({
 
   return (
     <div className="flex flex-col gap-5">
-      {variant === "page" ? (
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-title-page">Friends</h1>
-            <p className="mt-1 text-sm text-muted sm:text-base">Play, challenge, and keep tabs on your crew.</p>
+      {variant === 'page' ? (
+        <LobbyFeatured
+          heading={pageHeading.heading}
+          subtitle={`${friends.length} ${friends.length === 1 ? 'friend' : 'friends'} · ${onlineCount} online now`}
+          artSrc="/art/art-friends.webp"
+          artAlt="Friends at a table"
+        >
+          <div className="flex flex-col gap-3">
+            {searchBlock}
+            <div className="hidden lg:block">{inviteLinkRow}</div>
+            {inviteActions}
           </div>
-          <div className="flex flex-wrap gap-2">{inviteActions}</div>
-        </header>
+        </LobbyFeatured>
       ) : null}
-      <div className={cn("flex flex-col items-start gap-5", showRail && "lg:flex-row")}>
+      <div className={cn('flex flex-col items-start gap-5', showRail && 'lg:flex-row')}>
         <div className="min-w-0 w-full flex-1">{workspace}</div>
         {rail}
       </div>
+      {giftFriend && sessionToken ? (
+        <GiftWhuffiesDialog
+          open
+          username={giftFriend.username ?? giftFriend.name}
+          sessionToken={sessionToken}
+          onClose={() => setGiftFriend(null)}
+          onSent={() => setGiftFriend(null)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -70,7 +70,9 @@ export default {
         cream: {
           DEFAULT: token('cream'),
           muted: token('cream-muted'),
+          page: token('cream-page'),
         },
+        'lobby-card': token('lobby-card'),
         patina: {
           DEFAULT: token('patina'),
           dim: token('patina-dim'),

@@ -42,7 +42,7 @@ export function GamesSection({
       title="Live games"
       description="Private tables and active contests on this server. Permanent public stake lobbies and finished contests are omitted."
       action={
-        <Button variant="ghost" disabled={busy} onClick={onRefresh} className="min-h-9 px-4 text-xs">
+        <Button variant="ghost" disabled={busy} onClick={onRefresh} size="sm">
           {busyKey === 'games' ? '…' : 'Refresh'}
         </Button>
       }

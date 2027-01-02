@@ -4,9 +4,10 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { CourtPieceTable } from '@/components/courtpiece/CourtPieceTable';
 import { SignInGate } from '@/components/courtpiece/CpDialogs';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageSkeleton } from '@/components/skeleton';
 import { resolveCourtpieceInvite } from '@/lib/api';
 import { looksLikeInviteCode } from '@/lib/courtpieceUi';
+import { useToastOnMessage } from '@/lib/useToastOnMessage';
 import { ensurePlaySession, wipePlaySession } from '@/lib/ensurePlaySession';
 import { readStoredSession } from '@/lib/session';
 import { useSession } from '@/lib/store';
@@ -29,6 +30,7 @@ function CourtPieceTableInner() {
   const [needsAuth, setNeedsAuth] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const bootedFor = useRef<string | null>(null);
+  useToastOnMessage(error);
 
   // A room code in the path → resolve to the board id.
   useEffect(() => {
@@ -94,7 +96,7 @@ function CourtPieceTableInner() {
   }, [courtpieceId, needsAuth]);
 
   if (needsAuth === null || !courtpieceId) {
-    return <LoadingScreen label="Loading table…" compact />;
+    return <PageSkeleton variant="compact" label="Loading table…" />;
   }
 
   if (needsAuth) {
@@ -115,7 +117,7 @@ function CourtPieceTableInner() {
     );
   }
 
-  if (!ready) return <LoadingScreen compact label="Connecting…" />;
+  if (!ready) return <PageSkeleton variant="compact" label="Connecting…" />;
 
   return (
     <CourtPieceTable
@@ -129,7 +131,7 @@ function CourtPieceTableInner() {
 
 export default function CourtPieceTablePage() {
   return (
-    <Suspense fallback={<LoadingScreen compact label="Loading…" />}>
+    <Suspense fallback={<PageSkeleton variant="compact" label="Loading…" />}>
       <CourtPieceTableInner />
     </Suspense>
   );

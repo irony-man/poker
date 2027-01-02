@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { LEGAL_DOC_PATHS, type LegalDoc, type LegalDocKey } from '@poker/protocol';
+import { Button } from '@/components/ui/Button';
 import { LegalToc, type LegalTocItem } from '@/components/LegalToc';
 import { parseLegalMarkdown, type LegalInline, type LegalTokenValues } from '@/lib/legalMarkdown';
 import {
@@ -40,7 +41,7 @@ function Inlines({ inlines }: { inlines: LegalInline[] }) {
       {inlines.map((node, i) => {
         if (node.type === 'bold') {
           return (
-            <strong key={i} className="font-semibold text-[#2A0440]">
+            <strong key={i} className="font-semibold text-primary">
               {node.text}
             </strong>
           );
@@ -98,11 +99,11 @@ export function LegalDocument({ docKey, doc }: { docKey: LegalDocKey; doc: Legal
       {/* Header row */}
       <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight text-[#2A0440] sm:text-4xl">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-primary sm:text-4xl">
             {doc.title}
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-black/5 bg-white/75 px-3 py-1 text-xs font-medium text-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-lobby-card px-3 py-1 text-xs font-medium text-muted">
               <svg
                 className="h-3.5 w-3.5 shrink-0"
                 viewBox="0 0 24 24"
@@ -121,7 +122,7 @@ export function LegalDocument({ docKey, doc }: { docKey: LegalDocKey; doc: Legal
               Last updated <time dateTime={doc.lastUpdated}>{formatDate(doc.lastUpdated)}</time>
             </span>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-black/5 bg-white/75 px-3 py-1 text-xs font-medium text-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-lobby-card px-3 py-1 text-xs font-medium text-muted">
               <svg
                 className="h-3.5 w-3.5 shrink-0"
                 viewBox="0 0 24 24"
@@ -138,15 +139,17 @@ export function LegalDocument({ docKey, doc }: { docKey: LegalDocKey; doc: Legal
               {readMinutes} min read
             </span>
 
-            <span className="inline-flex items-center rounded-full bg-[#FCE786] px-3 py-1 text-xs font-semibold text-[#4A3500]">
+            <span className="inline-flex items-center rounded-full bg-brass px-3 py-1 text-xs font-semibold text-chrome">
               Play money only · {LEGAL_MIN_AGE}+
             </span>
           </div>
         </div>
 
-        <Link
+        <Button
           href={LEGAL_DOC_PATHS[otherKey]}
-          className="inline-flex w-fit items-center gap-2 rounded-xl border border-black/10 bg-white px-3.5 py-2 text-xs font-semibold text-[#2A0440] shadow-sm transition hover:bg-white/80"
+          variant="ghost"
+          size="sm"
+          className="w-fit"
         >
           <svg
             className="h-3.5 w-3.5 shrink-0"
@@ -164,15 +167,15 @@ export function LegalDocument({ docKey, doc }: { docKey: LegalDocKey; doc: Legal
             <line x1="16" x2="8" y1="17" y2="17" />
           </svg>
           {otherKey === 'privacy' ? 'Privacy' : 'Terms'}
-        </Link>
+        </Button>
       </header>
 
-      {/* Two-column layout: sticky TOC + warm-white document card */}
+      {/* Two-column layout: sticky TOC + document card */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
         <LegalToc items={tocItems} contactEmail={LEGAL_CONTACT_EMAIL} />
 
-        <div className="rounded-3xl border border-black/5 bg-[#FCF9F8] p-6 shadow-[0_2px_16px_rgba(42,4,64,0.04)] sm:p-8 lg:p-10">
-          <div className="space-y-4 text-sm leading-relaxed text-[#4A3E48] sm:text-[15px]">
+        <div className="surface-card p-6 sm:p-8 lg:p-10">
+          <div className="space-y-4 text-sm leading-relaxed text-muted sm:text-[15px]">
             {blocks.map((block, i) => {
               switch (block.type) {
                 case 'h2':
@@ -180,20 +183,20 @@ export function LegalDocument({ docKey, doc }: { docKey: LegalDocKey; doc: Legal
                     <h2
                       key={i}
                       id={block.id}
-                      className="scroll-mt-6 pt-5 font-display text-lg font-bold tracking-tight text-[#2A0440] first:pt-0 sm:text-xl"
+                      className="scroll-mt-6 pt-5 font-display text-lg font-bold tracking-tight text-primary first:pt-0 sm:text-xl"
                     >
                       {numberedHeadingByBlockIndex.get(i) ?? block.text}
                     </h2>
                   );
                 case 'h3':
                   return (
-                    <h3 key={i} className="pt-2 font-display text-base font-bold text-[#2A0440]">
+                    <h3 key={i} className="pt-2 font-display text-base font-bold text-primary">
                       {block.text}
                     </h3>
                   );
                 case 'ul':
                   return (
-                    <ul key={i} className="list-disc space-y-2 pl-5 marker:text-[#2A0440]/60">
+                    <ul key={i} className="list-disc space-y-2 pl-5 marker:text-primary/60">
                       {block.items.map((item, j) => (
                         <li key={j}>
                           <Inlines inlines={item} />
